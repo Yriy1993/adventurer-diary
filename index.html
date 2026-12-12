@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+<title>Дневник Авантюриста · Deluxe</title>
+<meta name="theme-color" content="#08191a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230b1f1e'/%3E%3Cpolygon points='24,5 43,18 36,41 12,41 5,18' fill='%23e9ab34'/%3E%3Ccircle cx='24' cy='25' r='5' fill='%23b02c14'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style-add.css">
+<link rel="manifest" href="manifest.webmanifest">
+
+<!-- iOS support -->
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- PNG icon links for better browser support -->
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+
+<style>
+:root{--bg:#08191a;--ln:#26443d;--lg:rgba(238,176,60,.16);--l2:rgba(238,176,60,.44);
+--tx:#f2ead4;--dim:#a6bcb2;--fa:#75908a;--red:#e0452c;--r2:#ff7a55;--gold:#e9ab34;--g2:#ffd67e;
+--grn:#6fc95f;--vio:#a97fff;--blu:#4fb3e8;
+--sf:'Palatino Linotype',Georgia,serif;--sn:system-ui,'Segoe UI',Arial,sans-serif;--mo:Consolas,'Courier New',monospace}
+html{scrollbar-color:#c79b45 #0b201f}
+#boot *::-webkit-scrollbar,#boot::-webkit-scrollbar{width:11px;height:9px}
+#boot *::-webkit-scrollbar-track,#boot::-webkit-scrollbar-track{background:#0b201f}
+#boot *::-webkit-scrollbar-thumb,#boot::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#d8ab52,#8a5f1e);border-radius:8px;border:2px solid #0b201f}
+#boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
+gap:13px;background:radial-gradient(900px 620px at 12% -8%,rgba(233,171,52,.16),transparent 62%),
+radial-gradient(760px 560px at 96% 104%,rgba(60,168,128,.16),transparent 60%),linear-gradient(180deg,#0a1f1e,#061414);
+color:var(--g2);font:17px var(--sf);text-align:center;padding:24px;overflow:auto}
+#boot .bs{font-size:38px;animation:bp 2.4s ease-in-out infinite}
+@keyframes bp{50%{opacity:.5;transform:scale(.94)}}
+#boot .bt{font:22px var(--sf);color:var(--g2)}
+.stamp{font:11px var(--mo);letter-spacing:1.4px;text-transform:uppercase;color:var(--fa);border:1px solid var(--ln);border-radius:999px;padding:4px 12px}
+.stamp b{color:var(--g2)}
+.loadbar{width:min(520px,92vw);height:8px;border-radius:6px;background:#0b2120;border:1px solid var(--ln);overflow:hidden}
+.loadbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d5951f,#ffd67e);transition:width .25s}
+#bm{font:13px/1.65 var(--sn);color:var(--dim);max-width:900px;width:100%}
+.diag{width:min(920px,96vw);text-align:left;border:1px solid rgba(255,122,85,.5);border-radius:15px;
+background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.diag h3{font:19px var(--sf);color:#ffb1a3;margin-bottom:8px}
+.diag p{font:13px/1.65 var(--sn);color:#e8dcc4;margin-bottom:9px}
+.diag code{font:12px var(--mo);background:rgba(0,0,0,.4);padding:2px 7px;border-radius:5px;color:var(--g2)}
+.pathline{font:11.5px var(--mo);color:var(--blu);word-break:break-all;margin-bottom:9px}
+.flist{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:6px;margin:10px 0;max-height:250px;overflow:auto;padding-right:4px}
+.fitem{display:flex;align-items:center;gap:7px;font:12px var(--mo);padding:5px 9px;border-radius:8px;border:1px solid var(--ln);background:rgba(8,25,24,.6);color:var(--dim)}
+.fitem.ok{border-color:rgba(111,201,95,.45);color:#b9e8ae}
+.fitem.bad{border-color:rgba(224,69,44,.55);color:#ffb1a3;background:rgba(224,69,44,.09)}
+.fitem.warn{border-color:var(--l2);color:var(--g2)}
+.fitem b{margin-left:auto;font-weight:400;opacity:.75;font-size:10.5px}
+.dbtns{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.dbtn{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:11px;font:600 13.5px var(--sn);border:1px solid transparent;cursor:pointer;transition:.15s;text-decoration:none}
+.dbtn:active{transform:scale(.97)}
+.dbtn.gold{background:linear-gradient(160deg,#ffd67e,#d5951f);border-color:#ffe3a5;color:#3a2708}
+.dbtn.ghost{border-color:var(--l2);color:var(--g2);background:rgba(233,171,52,.08)}
+.dbtn.dim{border-color:var(--ln);color:var(--dim)}
+.dnote{font:12px/1.6 var(--sn);color:var(--fa);margin-top:10px;border-top:1px dashed rgba(238,176,60,.28);padding-top:10px}
+.dnote b{color:var(--g2)}
+.errline{font:11.5px/1.55 var(--mo);color:#ffb1a3;background:rgba(224,69,44,.1);border:1px solid rgba(224,69,44,.35);border-radius:8px;padding:7px 10px;margin-top:8px;max-height:140px;overflow:auto}
+</style>
+</head>
+<body>
+<div id="boot">
+  <div class="bs">⚜</div>
+  <div class="bt">Дневник Авантюриста · Deluxe</div>
+  <div class="stamp">загрузчик · сборка <b>54</b></div>
+  <div class="loadbar"><i id="lbar"></i></div>
+  <div id="bm">Определяем состав папки…</div>
+</div>
+<canvas id="mo"></canvas><div class="grain"></div>
+<svg style="display:none" aria-hidden="true"><defs>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 7"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3L2 21h20L12 3zM12 10v5M12 18.2v.3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 21V9M6 13l6-6 6 6M4 3h16"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9H4zM17 8a5 5 0 0 1 0 8"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l6 5V4L8 9H4zM17 9l5 6M22 9l-5 6"/></symbol>
+<symbol id="i-inst" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M12 7v7M8.5 11L12 14.5 15.5 11"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16v4zM14 6l4 4"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01" stroke-width="3.4"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2L6.4 20l1.3-6.2L3 9.5l6.3-.7L12 3z"/></symbol>
+<symbol id="i-sword" viewBox="0 0 24 24"><path d="M4 20l4-1L19 8l-3-3L5 16l-1 4zM14 6l4 4"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/></symbol>
+<symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="5" width="11" height="16" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v13"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2z"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2V5zM20 17H6a2 2 0 0 0-2 2"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M6.5 15h11"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8zM9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></symbol>
+<symbol id="i-zz" viewBox="0 0 24 24"><path d="M4 5h6l-6 6h6M13 12h6l-6 6h6"/></symbol>
+<symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 5 3.5 6v4h9v-4c2-1 3.5-3 3.5-6a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.4"/><circle cx="15" cy="11" r="1.4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5c2.8.4 5 2.7 5 5.5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7h6l2 3h10v10H3z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4M8.6 13.4l6.8 4"/></symbol>
+<symbol id="i-seal" viewBox="0 0 48 48"><polygon points="24,3 44,17.5 36.5,42 11.5,42 4,17.5" fill="rgba(233,171,52,.12)" stroke="#e9ab34" stroke-width="2.4"/><polygon points="24,12 35,20 31,34 17,34 13,20" fill="none" stroke="#e0452c" stroke-width="2"/><circle cx="24" cy="25" r="3.4" fill="#e0452c"/></symbol>
+</defs></svg>
+<header id="top">
+  <button class="brand" data-a="go" data-v="list"><svg viewBox="0 0 48 48"><use href="#i-seal"/></svg><span><b>Дневник Авантюриста</b><i>Savage Worlds Deluxe</i></span></button>
+  <nav id="nav"></nav><div id="crumbs"></div>
+  <div class="tools"><span id="net" class="off">запуск…</span><button class="ib" id="ledw" data-a="layoutedit" title="Редактор интерфейса" aria-label="Редактор интерфейса" aria-pressed="false"><svg class="ic"><use href="#i-pencil"/></svg></button><button class="ib" id="snd" data-a="sound" aria-label="Звук"><svg class="ic"><use href="#i-sound"/></svg></button><button class="ib" id="inst" data-a="install" aria-label="Установить" hidden><svg class="ic"><use href="#i-inst"/></svg></button></div>
+<span id="bldg" aria-hidden="true"></span>
+</header>
+<main id="view"></main><div id="ts"></div><div id="md" hidden></div><div id="bk" hidden></div><div id="ft"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+(function () {
+  'use strict';
+  var BUILD = '54';
+  var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
+  var ERRORS = [];
+  window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
+  var BLDG = document.getElementById('bldg');
+  if (BLDG) BLDG.textContent = 'сб. ' + BUILD;
+  window.addEventListener('error', function (e) {
+    if (e && e.message) { var f = (e.filename || '').split('/').pop() || '?'; ERRORS.push(f + ': ' + e.message + (e.lineno ? ' (строка ' + e.lineno + ')' : '')); }
+  }, true);
+  var CORE = ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js'];
+  var PATCHES = [];
+  var OLD = ['data.js','app.js'];
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function say(t){ if (BM) BM.innerHTML = t; }
+  function bar(p){ if (BAR) BAR.style.width = Math.max(0, Math.min(100, p)) + '%'; }
+  function folder(){ return location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, ''); }
+  function purge(){
+    var j = [];
+    if (window.caches) j.push(caches.keys().then(function(k){return Promise.all(k.map(function(x){return caches.delete(x)}))}).catch(function(){}));
+    if (navigator.serviceWorker) j.push(navigator.serviceWorker.getRegistrations().then(function(r){return Promise.all(r.map(function(x){return x.unregister()}))}).catch(function(){}));
+    return Promise.all(j);
+  }
+  function guard(){
+    var seen=null, flag=null;
+    try{seen=localStorage.getItem('sw_html_build');flag=sessionStorage.getItem('sw_purged_'+BUILD)}catch(e){}
+    if (seen===BUILD||flag){try{localStorage.setItem('sw_html_build',BUILD)}catch(e){}return Promise.resolve(false)}
+    say('Снимаю старый кэш и service worker…');
+    try{sessionStorage.setItem('sw_purged_'+BUILD,'1')}catch(e){}
+    return purge().then(function(){try{localStorage.setItem('sw_html_build',BUILD)}catch(e){}location.replace(folder()+'index.html?fresh='+Date.now());return true});
+  }
+  function head(f){
+    return fetch(f+'?t='+Date.now(),{cache:'no-store'}).then(function(r){
+      if(!r.ok)return{ok:false,status:r.status,size:0};
+      return r.text().then(function(t){return{ok:true,status:r.status,size:t.length}});
+    }).catch(function(){return{ok:false,status:0,size:0}});
+  }
+  function load(f){
+    return new Promise(function(res){
+      var s=document.createElement('script');
+      s.src=f+'?v='+BUILD+'-'+Date.now();
+      s.onload=function(){res(true)};
+      s.onerror=function(){ERRORS.push(f+' — не удалось выполнить');res(false)};
+      document.body.appendChild(s);
+    });
+  }
+  function report(missing, found, scheme, extra){
+    var items=found.map(function(x){
+      var cls=x.ok?(x.size<400?'warn':'ok'):'bad', mk=x.ok?(x.size<400?'⚠':'✓'):'✗';
+      return '<div class="fitem '+cls+'">'+mk+' '+esc(x.name)+'<b>'+(x.ok?(x.size/1024).toFixed(1)+' КБ':'HTTP '+x.status)+'</b></div>';
+    }).join('');
+    say('<div class="diag"><h3>⚠ Дневник не запустился</h3><div class="pathline">Открыт файл: '+esc(location.href)+'</div>'+
+      '<p>Загрузчик сборки <b>'+BUILD+'</b>. Схема: <b>'+(scheme==='new'?'модульная':'через совместители')+'</b>. '+
+      (missing.length?'Нет или обрезаны: <code>'+missing.map(esc).join('</code>, <code>')+'</code>.':'Файлы на месте — смотрите ошибки ниже.')+'</p>'+
+      '<div class="flist">'+items+'</div>'+(ERRORS.length?'<div class="errline">'+ERRORS.slice(0,8).map(esc).join('<br>')+'</div>':'')+(extra||'')+
+      '<div class="dbtns"><button class="dbtn gold" id="d-reload">↻ Перезапустить</button><a class="dbtn ghost" href="reset.html">⟲ Жёсткий сброс кэша</a>'+
+      '<button class="dbtn ghost" id="d-copy">⧉ Скопировать отчёт</button><button class="dbtn dim" id="d-files">📁 Что лежит в папке</button>'+
+      '</div>'+
+      '<div class="dnote">Если экран показывал <b>«сборка 15»</b> — браузер отдавал закэшированную страницу. Перезапустите <code>start.bat</code>.</div></div>');
+    bar(100);
+    var rl=document.getElementById('d-reload'); if(rl)rl.onclick=function(){location.replace(folder()+'index.html?r='+Date.now())};
+    var cp=document.getElementById('d-copy');
+    if(cp)cp.onclick=function(){
+      var txt='Дневник · отчёт\nСборка: '+BUILD+'\n'+new Date().toLocaleString('ru-RU')+'\nОткрыт: '+location.href+'\n\n'+
+        found.map(function(x){return (x.ok?'OK  ':'NET ')+x.name+' — '+(x.ok?x.size+' симв.':'HTTP '+x.status)}).join('\n')+
+        '\n\nОшибки:\n'+(ERRORS.length?ERRORS.join('\n'):'нет');
+      if(navigator.clipboard)navigator.clipboard.writeText(txt).then(function(){cp.textContent='✓ Скопировано'},function(){alert(txt)});else alert(txt);
+    };
+    var fb=document.getElementById('d-files');
+    if(fb)fb.onclick=function(){
+      fb.textContent='… читаю папку';
+      fetch('_files?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(j){
+        if(!j||!j.files){fb.textContent='📁 нужен serve.py';return}
+        var box=document.createElement('div'); box.className='flist';
+        box.innerHTML=j.files.map(function(f){return '<div class="fitem'+(/\.js$/i.test(f.name)?' ok':'')+'">'+esc(f.name)+'<b>'+(f.size/1024).toFixed(1)+' КБ</b></div>'}).join('');
+        var a=document.querySelector('.dbtns'); a.parentNode.insertBefore(box,a);
+        fb.textContent='📁 '+j.files.length+' файлов';
+      });
+    };
+  }
+  function run(scheme, core){
+    var want = scheme==='new'?core.concat(PATCHES):core, found=[], missing=[], i=0;
+    function step(){
+      if(i>=want.length)return finish();
+      var f=want[i];
+      return head(f).then(function(r){
+        found.push({name:f,ok:r.ok,size:r.size,status:r.status});
+        var opt=PATCHES.indexOf(f)>=0;
+        if(!r.ok&&!opt)missing.push(f);
+        if(r.ok&&r.size<400&&!opt)missing.push(f+' (обрезан)');
+        i++;bar(12+46*i/want.length);
+        say('Проверяем файлы… <b style="color:var(--g2)">'+i+'/'+want.length+'</b>');
+        return step();
+      });
+    }
+    function finish(){
+      if(missing.length){report(missing,found,scheme);return}
+      var chain=Promise.resolve(), n=0;
+      var list=found.filter(function(x){return x.ok}).map(function(x){return x.name});
+      list.forEach(function(f){
+        chain=chain.then(function(){say('Загружаем <b style="color:var(--g2)">'+esc(f)+'</b>…');return load(f).then(function(){n++;bar(58+38*n/list.length)})});
+      });
+      chain.then(function(){
+        setTimeout(function(){
+          var bo=document.getElementById('boot');
+          var ok=window.SW&&window.SW.views&&window.SW.tabs&&bo&&bo.style.display==='none';
+          if(ok){bar(100);if(navigator.serviceWorker&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(function(){});return}
+          var mods=[];
+          if(!window.SW)mods.push('ядро SW не создано');
+          else{
+            ['list','editor','sheet','ref','rules','notes','shop','gm'].forEach(function(v){if(!window.SW.views||!window.SW.views[v])mods.push('вид '+v)});
+            ['main','build','cmb','bag','veh','shop','res','nt'].forEach(function(t){if(!window.SW.tabs||!window.SW.tabs[t])mods.push('вкладка '+t)});
+          }
+          report([],found,scheme,mods.length?'<div class="errline">Не собраны модули: '+esc(mods.join(', '))+'</div>':'');
+        },3000);
+      });
+    }
+    return step();
+  }
+  function boot(){
+    say('Определяем состав папки…');bar(6);
+    head('data1.js').then(function(p){
+      if(p.ok)return run('new',CORE);
+      return head('data.js').then(function(o){return o.ok?run('old',OLD):run('new',CORE)});
+    });
+  }
+  if(location.protocol==='file:'){
+    say('<div class="diag"><h3>⚠ Открыто с диска</h3><p>Запустите <code>start.bat</code> и откройте <code>http://localhost:8000</code>.</p><div class="dbtns"><a class="dbtn gold" href="http://localhost:8000/index.html">Перейти</a></div></div>');
+    bar(100);return;
+  }
+  guard().then(function(r){if(!r)boot()});
+})();
+</script>
+</body>
+</html>

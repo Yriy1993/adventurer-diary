@@ -1,0 +1,778 @@
+/* Дневник Авантюриста · Deluxe — приложение 6: справочник, правила стола, заметки, обмен кодом */
+(function () {
+  'use strict';
+  var D = (window.SW = window.SW || {});
+  var esc = D.esc, ic = D.ic, dl = D.dl, cl = D.cl, cp = D.cp;
+  var A = D.act;
+
+  /* ================= QR ================= */
+  var QR = (function () {
+    var EXP = new Array(512), LOG = new Array(256), x = 1, i;
+    for (i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11D; }
+    for (i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    function mul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
+    function poly(n) {
+      var g = [1], j, t, ng;
+      for (t = 0; t < n; t++) {
+        ng = [];
+        for (j = 0; j <= g.length; j++) ng.push(0);
+        for (j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= mul(g[j], EXP[t]); }
+        g = ng;
+      }
+      return g;
+    }
+    function ecc(data, n) {
+      var g = poly(n), res = [], k, j;
+      for (k = 0; k < n; k++) res.push(0);
+      for (k = 0; k < data.length; k++) {
+        var f = data[k] ^ res[0];
+        res.shift(); res.push(0);
+        for (j = 0; j < n; j++) res[j] ^= mul(g[j + 1], f);
+      }
+      return res;
+    }
+    /* версия: [ecc на блок, блоков1, данных1, блоков2, данных2] */
+    var SPEC = {
+      1: [7, 1, 19, 0, 0], 2: [10, 1, 34, 0, 0], 3: [15, 1, 55, 0, 0], 4: [20, 1, 80, 0, 0],
+      5: [26, 1, 108, 0, 0], 6: [18, 2, 68, 0, 0], 7: [20, 2, 78, 0, 0], 8: [24, 2, 97, 0, 0],
+      9: [30, 2, 116, 0, 0], 10: [18, 2, 68, 2, 69]
+    };
+    var ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+    function fmtBits(mask) {
+      var d = (1 << 3) | mask, v = d << 10, k;
+      for (k = 4; k >= 0; k--) if ((v >> (k + 10)) & 1) v ^= 0x537 << k;
+      return ((d << 10) | v) ^ 0x5412;
+    }
+    function verBits(ver) {
+      var v = ver << 12, k;
+      for (k = 5; k >= 0; k--) if ((v >> (k + 12)) & 1) v ^= 0x1F25 << k;
+      return (ver << 12) | v;
+    }
+    function maskFn(k, r, c) {
+      switch (k) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return (r * c) % 2 + (r * c) % 3 === 0;
+        case 6: return ((r * c) % 2 + (r * c) % 3) % 2 === 0;
+        default: return ((r + c) % 2 + (r * c) % 3) % 2 === 0;
+      }
+    }
+    function bytes(s) {
+      if (window.TextEncoder) return Array.prototype.slice.call(new TextEncoder().encode(s));
+      var e = unescape(encodeURIComponent(s)), a = [];
+      for (var q = 0; q < e.length; q++) a.push(e.charCodeAt(q));
+      return a;
+    }
+    function make(text) {
+      var data = bytes(text), ver = 0, v, spec, dcap;
+      for (v = 1; v <= 10; v++) {
+        spec = SPEC[v];
+        dcap = spec[1] * spec[2] + spec[3] * spec[4];
+        var need = 4 + (v < 10 ? 8 : 16) + data.length * 8;
+        if (need <= dcap * 8) { ver = v; break; }
+      }
+      if (!ver) return null;
+      spec = SPEC[ver];
+      dcap = spec[1] * spec[2] + spec[3] * spec[4];
+      var bits = [], k, j;
+      function put(val, cnt) { for (var q = cnt - 1; q >= 0; q--) bits.push((val >> q) & 1); }
+      put(4, 4);
+      put(data.length, ver < 10 ? 8 : 16);
+      for (k = 0; k < data.length; k++) put(data[k], 8);
+      var term = Math.min(4, dcap * 8 - bits.length);
+      for (k = 0; k < term; k++) bits.push(0);
+      while (bits.length % 8) bits.push(0);
+      var cw = [];
+      for (k = 0; k < bits.length; k += 8) {
+        var b = 0;
+        for (j = 0; j < 8; j++) b = (b << 1) | bits[k + j];
+        cw.push(b);
+      }
+      var pads = [0xEC, 0x11], pi = 0;
+      while (cw.length < dcap) { cw.push(pads[pi % 2]); pi++; }
+      var blocks = [], eccs = [], off = 0, bi;
+      for (bi = 0; bi < spec[1]; bi++) {
+        var blk = cw.slice(off, off + spec[2]); off += spec[2];
+        blocks.push(blk); eccs.push(ecc(blk, spec[0]));
+      }
+      for (bi = 0; bi < spec[3]; bi++) {
+        var blk2 = cw.slice(off, off + spec[4]); off += spec[4];
+        blocks.push(blk2); eccs.push(ecc(blk2, spec[0]));
+      }
+      var out = [], maxD = Math.max(spec[2], spec[4] || 0);
+      for (k = 0; k < maxD; k++) for (j = 0; j < blocks.length; j++) if (k < blocks[j].length) out.push(blocks[j][k]);
+      for (k = 0; k < spec[0]; k++) for (j = 0; j < eccs.length; j++) out.push(eccs[j][k]);
+      var n = 17 + 4 * ver, m = [], fx = [];
+      for (k = 0; k < n; k++) {
+        var row = [], fr = [];
+        for (j = 0; j < n; j++) { row.push(0); fr.push(false); }
+        m.push(row); fx.push(fr);
+      }
+      function set(r, c, val) { m[r][c] = val; fx[r][c] = true; }
+      function finder(r0, c0) {
+        for (var dr = -1; dr < 8; dr++) for (var dc = -1; dc < 8; dc++) {
+          var r = r0 + dr, c = c0 + dc;
+          if (r < 0 || r >= n || c < 0 || c >= n) continue;
+          var ins = dr >= 0 && dr < 7 && dc >= 0 && dc < 7;
+          set(r, c, ins && (dr === 0 || dr === 6 || dc === 0 || dc === 6 || (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)) ? 1 : 0);
+        }
+      }
+      finder(0, 0); finder(0, n - 7); finder(n - 7, 0);
+      for (k = 8; k < n - 8; k++) { var tv = k % 2 === 0 ? 1 : 0; set(6, k, tv); set(k, 6, tv); }
+      var ap = ALIGN[ver];
+      for (var a = 0; a < ap.length; a++) for (var b2 = 0; b2 < ap.length; b2++) {
+        var rr = ap[a], cc = ap[b2];
+        if ((rr <= 8 && cc <= 8) || (rr <= 8 && cc >= n - 9) || (rr >= n - 9 && cc <= 8)) continue;
+        for (var dr2 = -2; dr2 <= 2; dr2++) for (var dc2 = -2; dc2 <= 2; dc2++) {
+          set(rr + dr2, cc + dc2, Math.max(Math.abs(dr2), Math.abs(dc2)) !== 1 ? 1 : 0);
+        }
+      }
+      for (k = 0; k < 9; k++) { if (!fx[8][k]) set(8, k, 0); if (!fx[k][8]) set(k, 8, 0); }
+      for (k = 0; k < 8; k++) { if (!fx[8][n - 1 - k]) set(8, n - 1 - k, 0); if (!fx[n - 1 - k][8]) set(n - 1 - k, 8, 0); }
+      set(n - 8, 8, 1);
+      if (ver >= 7) {
+        var bv = verBits(ver);
+        for (k = 0; k < 18; k++) {
+          var bit = (bv >> k) & 1, aa = n - 11 + k % 3, bb = Math.floor(k / 3);
+          set(bb, aa, bit); set(aa, bb, bit);
+        }
+      }
+      var idx = 0, up = true, col = n - 1, total = out.length * 8;
+      while (col > 0) {
+        if (col === 6) col--;
+        for (k = 0; k < n; k++) {
+          var r2 = up ? n - 1 - k : k;
+          for (j = 0; j < 2; j++) {
+            var c2 = col - j;
+            if (!fx[r2][c2]) {
+              m[r2][c2] = idx < total ? ((out[idx >> 3] >> (7 - (idx & 7))) & 1) : 0;
+              idx++;
+            }
+          }
+        }
+        up = !up; col -= 2;
+      }
+      var best = null, bestScore = Infinity;
+      for (var mk = 0; mk < 8; mk++) {
+        var cand = [];
+        for (k = 0; k < n; k++) cand.push(m[k].slice());
+        for (k = 0; k < n; k++) for (j = 0; j < n; j++) if (!fx[k][j] && maskFn(mk, k, j)) cand[k][j] ^= 1;
+        var fm = fmtBits(mk);
+        for (k = 0; k < 15; k++) {
+          var fb = (fm >> k) & 1;
+          if (k < 6) cand[8][k] = fb;
+          else if (k === 6) cand[8][7] = fb;
+          else if (k === 7) cand[8][8] = fb;
+          else if (k === 8) cand[7][8] = fb;
+          else cand[14 - k][8] = fb;
+          if (k < 8) cand[n - 1 - k][8] = fb;
+          else cand[8][n - 15 + k] = fb;
+        }
+        var dark = 0, runPen = 0, r3, c3;
+        for (k = 0; k < n; k++) for (j = 0; j < n; j++) dark += cand[k][j];
+        for (k = 0; k < n; k++) {
+          var runR = 1, runC = 1;
+          for (j = 1; j < n; j++) {
+            runR = cand[k][j] === cand[k][j - 1] ? runR + 1 : 1;
+            runC = cand[j][k] === cand[j - 1][k] ? runC + 1 : 1;
+            if (runR === 5) runPen += 3; else if (runR > 5) runPen++;
+            if (runC === 5) runPen += 3; else if (runC > 5) runPen++;
+          }
+        }
+        for (r3 = 0; r3 < n - 1; r3++) for (c3 = 0; c3 < n - 1; c3++) {
+          var vv = cand[r3][c3];
+          if (vv === cand[r3][c3 + 1] && vv === cand[r3 + 1][c3] && vv === cand[r3 + 1][c3 + 1]) runPen += 3;
+        }
+        var score = runPen + Math.floor(Math.abs(dark * 100 / (n * n) - 50) / 5) * 10;
+        if (score < bestScore) { bestScore = score; best = cand; }
+      }
+      return best;
+    }
+    return {
+      ok: function (t) { return !!make(t); },
+      svg: function (text, px) {
+        var m = make(text);
+        if (!m) return '';
+        var n = m.length, q = 4, size = n + q * 2, d = '', r, c;
+        for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (m[r][c]) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
+        return '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + px + '" height="' + px +
+          '" shape-rendering="crispEdges"><rect width="' + size + '" height="' + size + '" fill="#fff"/>' +
+          '<path d="' + d + '" fill="#08191a"/></svg>';
+      }
+    };
+  })();
+
+  function b64u(s) {
+    return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64u(t) {
+    t = String(t).replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    return decodeURIComponent(escape(atob(t)));
+  }
+  function payloadOf(text) {
+    var t = String(text || '').trim();
+    var m = /[#&]p=([A-Za-z0-9\-_]+)/.exec(t);
+    return m ? m[1] : t;
+  }
+  D.shareModal = function (title, payload, extra) {
+    var url = location.origin + location.pathname + '#p=' + payload;
+    var fits = QR.ok(url);
+    D.modal('<div class="mh"><h3>' + esc(title) + '</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
+      '<div class="mb"><p>Отсканируйте код камерой или передайте строку сообщением. ' +
+      'Приём — кнопка «Принять по коду» у получателя.</p>' +
+      (fits ? '<div class="qrwrap">' + QR.svg(url, 244) + '</div>'
+        : '<div class="rnote">Данные слишком велики для QR-кода. Передайте строку ниже или выгрузите JSON-файл.</div>') +
+      '<textarea style="min-height:86px;font:11px var(--mo)" readonly>' + esc(url) + '</textarea>' +
+      '<p class="sub" style="margin-top:6px">Символов: ' + url.length + (fits ? ' · код читается камерой' : ' · используйте строку или файл') + '</p></div>' +
+      '<div class="mf">' + (extra || '') +
+      '<button class="btn bo" data-a="qrcopy">' + ic('copy') + ' Копировать строку</button>' +
+      '<button class="btn bg" data-a="mclose">Готово</button></div>');
+  };
+  D.qrShare = function (id) {
+    var c = D.get(id);
+    if (!c) return;
+    var o = cp(c);
+    delete o.id;
+    D.shareModal('Код персонажа · ' + (c.name || 'герой'), b64u(JSON.stringify({ t: 'char', d: o })),
+      '<button class="btn bo" data-a="exp" data-id="' + id + '">' + ic('down') + ' JSON</button>');
+  };
+  D.rulesShare = function () {
+    D.shareModal('Код правил стола', b64u(JSON.stringify({ t: 'rules', d: { rules: D.S.rules, states: D.S.states } })));
+  };
+  D.vehShare = function () {
+    var c = D.cur();
+    if (!c || !c.vehicles.length) { D.toast('Нет транспорта для передачи', 'err'); return; }
+    var v = c.vehicles[c.vehActive];
+    D.shareModal('Код транспорта · ' + (v.name || (D.veh(v.vid) || {}).n || 'машина'),
+      b64u(JSON.stringify({ t: 'veh', d: v })));
+  };
+  D.itemShare = function (uid) {
+    var c = D.cur();
+    if (!c) return;
+    var g = D.findU(c.ge, uid), i = g ? D.itemOf(c, g) : null;
+    if (!g || !i) { D.toast('Предмет не найден', 'err'); return; }
+    var o = { id: g.id, n: i.n, c: i.c, era: i.era, qty: g.qty, free: g.free, ov: g.ov, ench: g.ench };
+    ['p', 'w', 'sz', 'dmg', 'rg', 'rof', 'sh', 'ap', 'ms', 'par', 'reach', 'covArmor', 'ar', 'arBullet',
+     'apCancel', 'two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'reload', 'positional', 'tpl',
+     'capM', 'capL', 'beltMax', 'backMax', 'loadPlus', 'cons', 'uses', 'eff', 'effv', 'effpw', 'note', 'ammo', 'd']
+      .forEach(function (k) { if (i[k] != null) o[k] = i[k]; });
+    D.shareModal('Код предмета · ' + i.n, b64u(JSON.stringify({ t: 'item', d: o })),
+      '<button class="btn bd" data-a="itemgive" data-id="' + uid + '">' + ic('share') + ' Передать и убрать у себя</button>');
+  };
+  D.itemReceive = function () {
+    D.modal('<div class="mh"><h3>Принять предмет</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
+      '<div class="mb"><p>Вставьте код предмета от другого игрока. Предмет появится в инвентаре открытого персонажа ' +
+      'и соберётся в стак с одинаковыми.</p>' +
+      '<textarea id="it-in" style="min-height:96px;font:11px var(--mo)" placeholder="http://…#p=eyJ0… или eyJ0…"></textarea></div>' +
+      '<div class="mf"><button class="btn bh" data-a="mclose">Отмена</button>' +
+      '<button class="btn bg" data-a="itapply">' + ic('up') + ' Принять предмет</button></div>');
+  };
+  D.applyItem = function (text, removeUid) {
+    try {
+      var o = JSON.parse(unb64u(payloadOf(text)));
+      if (o.t !== 'item') throw new Error('это код не предмета');
+      var c = D.cur();
+      if (!c) throw new Error('сначала откройте персонажа-получателя');
+      var d = o.d, nid = D.isCust(d.id) ? d.id : 'u_' + D.uid();
+      if (!D.gd(nid)) {
+        var it = { id: nid, n: d.n || 'Предмет', c: d.c || 'misc', era: d.era || 'ancient', custom: true };
+        ['p', 'w', 'sz', 'dmg', 'rg', 'rof', 'sh', 'ap', 'ms', 'par', 'reach', 'covArmor', 'ar', 'arBullet',
+         'apCancel', 'two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'reload', 'positional', 'tpl',
+         'capM', 'capL', 'beltMax', 'backMax', 'loadPlus', 'cons', 'uses', 'eff', 'effv', 'effpw', 'note', 'ammo', 'd']
+          .forEach(function (k) { if (d[k] != null) it[k] = d[k]; });
+        D.S.custom.gear.push(it);
+      }
+      D.oGe(c, nid, d.qty || 1, '', !!d.free);
+      if (d.ov || d.ench) {
+        var last = null;
+        c.ge.forEach(function (g) { if (g.id === nid && !g.slot) last = g; });
+        if (last) { last.ov = d.ov || null; last.ench = d.ench || null; }
+      }
+      if (removeUid) D.oGeDel(c, removeUid);
+      D.touch(c); D.save(); D.mc(); D.render(true); D.SND.play('ok');
+      D.toast('Принят предмет: ' + (d.n || 'без названия'), 'ok');
+    } catch (e) { D.SND.play('err'); D.toast('Код не читается: ' + e.message, 'err'); }
+  };
+  D.qrReceive = function () {
+    D.modal('<div class="mh"><h3>Принять по коду</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
+      '<div class="mb"><p>Вставьте строку или ссылку: персонаж, правила стола, транспорт или предмет. ' +
+      'Персонаж с совпадающим именем обновится, остальные добавятся новыми.</p>' +
+      '<textarea id="qr-in" style="min-height:112px;font:11px var(--mo)" placeholder="http://…#p=eyJ0… или eyJ0…"></textarea></div>' +
+      '<div class="mf"><button class="btn bh" data-a="mclose">Отмена</button>' +
+      '<button class="btn bg" data-a="qraply">' + ic('up') + ' Принять</button></div>');
+  };
+  D.qrApply = function (text) {
+    try {
+      var o = JSON.parse(unb64u(payloadOf(text)));
+      if (o.t === 'item') { D.applyItem(text); return; }
+      if (o.t === 'char') {
+        var c = D.norm(o.d);
+        c.ut = Date.now();
+        if (!D.S.folders.length) D.S.folders.push({ id: D.uid(), n: 'Принятые' });
+        var ex = null;
+        D.S.chars.forEach(function (x) { if (x.name && x.name === c.name) ex = x; });
+        if (ex) {
+          c.id = ex.id; c.folder = ex.folder || D.S.folders[0].id;
+          D.S.chars[D.S.chars.indexOf(ex)] = c;
+          D.toast('Обновлён: ' + c.name, 'ok');
+        } else {
+          c.id = D.uid(); c.folder = D.S.folders[0].id;
+          D.S.chars.unshift(c);
+          D.toast('Принят: ' + (c.name || 'без имени'), 'ok');
+        }
+      } else if (o.t === 'rules') {
+        D.S.rules = Object.assign(D.S.rules, o.d.rules || {});
+        D.S.states = o.d.states || D.S.states;
+        D.toast('Правила стола приняты', 'ok');
+      } else if (o.t === 'veh') {
+        var c2 = D.cur();
+        if (!c2) { D.toast('Откройте персонажа-получателя транспорта', 'err'); return; }
+        var v = o.d;
+        v.id = D.uid();
+        c2.vehicles.push(v);
+        D.touch(c2);
+        D.toast('Транспорт принят в гараж', 'ok');
+      } else throw new Error('неизвестный тип данных');
+      D.save(); D.mc(); D.render(true); D.SND.play('ok');
+    } catch (e) { D.SND.play('err'); D.toast('Код не читается: ' + e.message, 'err'); }
+  };
+
+  /* ================= справочник ================= */
+  function gearTable() {
+    var cats = [['melee', 'Ближний бой'], ['ranged', 'Дальнее оружие'], ['ammo', 'Боезапас и взрывчатка'],
+      ['armor', 'Доспехи'], ['shield', 'Щиты'], ['rig', 'Разгрузки и пояса'], ['carrier', 'Переноски грузов'], ['misc', 'Прочее и расходники']];
+    var eras = [['all', 'Все эпохи'], ['ancient', 'Доиндустриальная'], ['firearms', 'Пороховая'], ['modern', 'Модерн'], ['sci', 'Научная']];
+    var nav = '<div class="chs tblnav">' + eras.map(function (x) {
+      return '<button class="ch' + (D.ui.refGearEra === x[0] ? ' on' : '') + '" data-a="refgearera" data-v="' + x[0] + '">' + x[1] + '</button>';
+    }).join('') + '</div><div class="chs">' + cats.map(function (x) {
+      return '<button class="ch' + (D.ui.refGearCat === x[0] ? ' on' : '') + '" data-a="refgearcat" data-v="' + x[0] + '">' + x[1] + '</button>';
+    }).join('') + '<button class="ch' + (D.ui.refGearCat === 'all' ? ' on' : '') + '" data-a="refgearcat" data-v="all">Все категории</button></div>';
+    var body = cats.filter(function (cc) {
+      return D.ui.refGearCat === 'all' || D.ui.refGearCat === cc[0];
+    }).map(function (cc) {
+      var list = D.GEAR().filter(function (g) {
+        return g.c === cc[0] && (D.ui.refGearEra === 'all' || g.era === D.ui.refGearEra);
+      });
+      if (!list.length) return '';
+      return '<h3>' + cc[1] + ' <span class="sub" style="display:inline">· ' + list.length + '</span></h3>' +
+        D.tblHTML({
+          cols: ['Предмет', 'Параметры', 'Цена', 'Вес'],
+          rows: list.map(function (g) {
+            return [g.n, D.gst(g, null), g.military ? 'военное' : D.mn(g.p || 0), (g.w || 0) + ' кг'];
+          })
+        });
+    }).join('');
+    return nav + (body || '<p class="sub">Под выбранные фильтры ничего не подходит.</p>');
+  }
+  function vehTable() {
+    var groups = [['all', 'Все'], ['ground', 'Наземный'], ['water', 'Водный'], ['air', 'Воздушный']];
+    var nav = '<div class="chs tblnav">' + groups.map(function (g) {
+      return '<button class="ch' + (D.ui.refVehType === g[0] ? ' on' : '') + '" data-a="refvehtype" data-v="' + g[0] + '">' + g[1] + '</button>';
+    }).join('') + '</div>';
+    var body = groups.slice(1).filter(function (g) {
+      return D.ui.refVehType === 'all' || D.ui.refVehType === g[0];
+    }).map(function (g) {
+      var list = D.VEH.filter(function (v) { return v.type === g[0]; });
+      if (!list.length) return '';
+      return '<h3>' + g[1] + '</h3>' + D.tblHTML({
+        cols: ['Транспорт', 'Уск/ПС', 'Стойкость (броня)', 'Экипаж', 'Груз, кг', 'Цена', 'Примечания'],
+        rows: list.map(function (v) {
+          var extra = [];
+          if (v.offroad) extra.push('внедорожник');
+          if (v.tracked) extra.push('гусеничный');
+          if (v.amph) extra.push('амфибия');
+          if (v.hover) extra.push('парящий');
+          if (v.heavyArmor) extra.push('тяжёлая броня');
+          if (v.nvg) extra.push('ПНВ');
+          if (v.stab) extra.push('стабилизатор −1');
+          if (v.stab2) extra.push('стабилизатор 0');
+          return [v.n, v.acc + '/' + v.top, v.tgh + ' (' + v.arm + ')', v.crew, String(v.load || 0),
+            v.military ? 'военное' : D.mn(v.cost || 0),
+            (v.wpn ? v.wpn + '. ' : '') + (extra.length ? extra.join(', ') + '. ' : '') + (v.d || '')];
+        })
+      });
+    }).join('');
+    return nav + body;
+  }
+  function pwBrowser() {
+    var q = D.ui.pq.trim().toLowerCase();
+    var list = D.POWERS().filter(function (p) {
+      if (D.ui.pwRank !== 'all' && (p.r || 0) !== +D.ui.pwRank) return false;
+      if (D.ui.pwCat !== 'all' && p.cat !== D.ui.pwCat) return false;
+      if (D.ui.pCust && !D.isCust(p.id)) return false;
+      if (q && p.n.toLowerCase().indexOf(q) < 0 && (p.d || '').toLowerCase().indexOf(q) < 0 &&
+        (p.full || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    return '<div class="fr sticky">' + D.searchBox('pq', 'Поиск по названию и описанию…', D.ui.pq) +
+      '<select data-c="pwrank" data-fk="rpwr"><option value="all"' + (D.ui.pwRank === 'all' ? ' selected' : '') + '>Все ранги</option>' +
+      D.RK.map(function (r, i) { return '<option value="' + i + '"' + (D.ui.pwRank === String(i) ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
+      '<select data-c="pwcat" data-fk="rpwc"><option value="all"' + (D.ui.pwCat === 'all' ? ' selected' : '') + '>Все назначения</option>' +
+      [['attack', 'Атакующие'], ['support', 'Поддержка'], ['control', 'Контроль'], ['utility', 'Польза'], ['summon', 'Призыв']]
+        .map(function (x) { return '<option value="' + x[0] + '"' + (D.ui.pwCat === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button>' +
+      '<button class="btn bv sm" data-a="newcust" data-kind="powers">' + ic('plus') + ' Своя сила</button>' + (D.S.custom.pwHide.length ? '<button class="btn bh sm" data-a="hiddenlist">Скрытые силы (' + D.S.custom.pwHide.length + ')</button>' : '') + '</div>' +
+      '<div class="pwgrid">' + (list.map(function (p) {
+        return '<button class="pwcard" data-a="pwinfo" data-id="' + p.id + '">' +
+          '<h4>' + esc(p.n) + (D.isCust(p.id) ? ' <span class="sev cust">своё</span>' : '') + '</h4>' +
+          '<div class="pwmeta"><span><i>Ранг</i><b>' + D.RK[p.r || 0] + '</b></span>' +
+          '<span><i>ОС</i><b>' + esc(p.pp) + '</b></span>' +
+          '<span><i>Дист.</i><b>' + esc(p.rg || '—') + '</b></span>' +
+          '<span><i>Длит.</i><b>' + esc(p.du || '—') + '</b></span>' +
+          (D.pwDmg && D.pwDmg(p) ? '<span><i>Урон</i><b>' + esc(D.pwDmg(p)) + '</b></span>' : '') +
+          (D.pwStatuses && D.pwStatuses(p).length ? '<span><i>Статус</i><b>' + esc(D.pwStatuses(p).join(', ')) + '</b></span>' : '') +
+          (D.pwSummons && D.pwSummons(p).length ? '<span><i>Призыв</i><b>' + esc(D.pwSummons(p).join(', ')) + '</b></span>' : '') +
+          (D.pwAttrs && D.pwAttrs(p).length ? '<span><i>Атрибут</i><b>' + esc(D.pwAttrs(p).join(', ')) + '</b></span>' : '') +
+          (D.pwSkills && D.pwSkills(p).length ? '<span><i>Навык</i><b>' + esc(D.pwSkills(p).join(', ')) + '</b></span>' : '') +
+          (D.pwMaxT && D.pwMaxT(p) ? '<span><i>Цели</i><b>' + esc(D.pwMaxTxt(p)) + '</b></span>' : '') +
+          (p.aspect && D.aspectOf && D.aspectOf(p.aspect) ? '<span><i>Аспект</i><b>' + esc(p.aspect) + '</b></span>' : '') + '</div>' +
+          '<p>' + esc(p.d || '') + '</p><span class="more">' + ic('book') + ' полное описание и аспекты</span></button>';
+      }).join('') || '<p class="sub">Ничего не найдено. Снимите фильтры или измените поиск.</p>') + '</div>';
+  }
+  function bestTable() {
+    var q = D.ui.bestQ.trim().toLowerCase();
+    var list = D.MONS().filter(function (m) {
+      if (D.ui.bestCust && !D.isCust(m.id)) return false;
+      if (q && m.n.toLowerCase().indexOf(q) < 0 && (m.sp || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    return '<div class="fr sticky">' + D.searchBox('bestq', 'Поиск по имени и особенностям…', D.ui.bestQ) +
+      '<button class="ch' + (D.ui.bestCust ? ' on' : '') + '" data-a="bestcust">Своё</button>' +
+      '<button class="btn bv sm" data-a="newcust" data-kind="monsters">' + ic('plus') + ' Свой монстр</button></div>' +
+      '<div class="pwgrid">' + (list.map(function (m) {
+        var stat = { at: m.at, tgh: m.tgh, atk: m.atk, sp: m.sp, tr: m.tr, wild: false, edges: [] };
+        var mt = D.mtype(m.t);
+        return '<div class="pwcard static' + (D.isCust(m.id) ? ' cust' : '') + '">' +
+          '<h4>' + (m.ico ? m.ico + ' ' : '') + esc(m.n) + '</h4>' +
+          '<div class="pwmeta"><span><i>Тип</i><b>' + esc(mt ? mt.n : m.t) + '</b></span>' +
+          '<span><i>Защита</i><b>' + m.par + '</b></span>' +
+          '<span><i>Стойкость</i><b>' + m.tgh + (m.arm ? ' (' + m.arm + ')' : '') + '</b></span>' +
+          '<span><i>Шаг</i><b>' + m.pace + '</b></span>' +
+          '<span><i>БР</i><b>' + D.battleRating(stat) + '</b></span></div>' +
+          '<p class="mono">' + D.AT.map(function (a) { return a.n.slice(0, 3) + ' ' + dl(D.mAtv(m, a.id)); }).join(' · ') + '</p>' +
+          (m.atk ? '<p class="violet">' + m.atk.map(function (a) { return esc(a.n) + ': ' + esc(a.dmg); }).join(' · ') + '</p>' : '') +
+          (m.tr && m.tr.length ? '<div class="ged">' + m.tr.map(function (t) {
+            var f = D.MTRAITS[t];
+            return '<span class="b v" title="' + esc(f ? f.d : '') + '">' + esc(f ? f.n : t) + '</span>';
+          }).join('') + '</div>' : '') +
+          (m.sp ? '<p>' + esc(m.sp) + '</p>' : '') +
+          '<button class="btn bo sm" data-a="gbadd" data-id="' + m.id + '">' + ic('cards') + ' В бой</button></div>';
+      }).join('') || '<p class="sub">Ничего не найдено.</p>') + '</div>';
+  }
+  function refBlock(b) {
+    if (b.t === 'p') return '<p>' + b.v + '</p>';
+    if (b.t === 'h') return '<h3>' + esc(b.v) + '</h3>';
+    if (b.t === 'note') return '<div class="rnote">' + b.v + '</div>';
+    if (b.t === 'ul') return '<ul>' + b.v.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>';
+    if (b.t === 'ol') return '<ol>' + b.v.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>';
+    if (b.t === 'table') return D.tblHTML(b);
+    if (b.t === 'tbl') return D.tblHTML(D.findTable(b.n2));
+    if (b.t === 'man') return D.tblHTML({ cols: ['Манёвр', 'Условие', 'Правило'], rows: D.MAN.map(function (m) { return [m.n, m.cond, m.full]; }) });
+    if (b.t === 'states') return D.tblHTML({ cols: ['Состояние', 'Эффект'], rows: D.stateList().map(function (s) { var d = D.stateDef(s.id); return [d.n, d.d]; }) });
+    if (b.t === 'injury') {
+      return '<div class="fr"><button class="btn bo sm" data-a="injury">' + ic('skull') + ' Бросок по таблице увечий</button></div>' +
+        D.tblHTML({
+          cols: ['2d6', 'Увечье', 'Эффект'],
+          rows: D.INJURY.map(function (r) {
+            return [r.min + (r.max !== r.min ? '–' + r.max : ''), r.n,
+              r.d + (r.sub ? ' ' + r.sub.map(function (s) { return s.min + '–' + s.max + ' ' + s.n + ': ' + s.d; }).join(' ') : '')];
+          })
+        });
+    }
+    if (b.t === 'setting') {
+      return '<div class="rows">' + D.SETTING.map(function (s) {
+        var on = D.setOn(s.id);
+        return '<div class="row"><div class="rm"><b>' + esc(s.n) + '</b><small>' + esc(s.d) + '</small></div>' +
+          '<span class="b ' + (on ? 'g' : '') + '">' + (on ? 'включено' : 'выключено') + '</span></div>';
+      }).join('') + '</div><div class="rnote">Переключатели и параметры — в разделе «Правила стола».</div>';
+    }
+    if (b.t === 'aspects') {
+      return D.ASPECTS.map(function (a) {
+        return '<div class="asp"><h4>' + esc(a.n) + '</h4><p class="sub">' + esc(a.d) + '</p><ul>' +
+          a.fx.map(function (f) { return '<li><b>' + esc(f[0]) + '</b> — ' + esc(f[1]) + '</li>'; }).join('') + '</ul></div>';
+      }).join('');
+    }
+    if (b.t === 'vehicles') return vehTable();
+    if (b.t === 'gear') return gearTable();
+    if (b.t === 'powers') return pwBrowser();
+    if (b.t === 'best') return bestTable();
+    if (b.t === 'carriers') {
+      return D.tblHTML({
+        cols: ['Переноска', 'Эпоха', 'Средних', 'Крупных', 'Огромных', '+ кг нагрузки', 'Вес', 'Цена'],
+        rows: D.GEAR().filter(function (g) { return g.c === 'carrier'; }).map(function (g) {
+          return [g.n, g.era, String(D.carrierStat(g.id, 'capM')), String(D.carrierStat(g.id, 'capL')),
+            String(D.carrierStat(g.id, 'capO')), String(D.carrierStat(g.id, 'loadPlus')), (D.carrierStat(g.id, 'w')) + ' кг', D.mn(D.carrierStat(g.id, 'p'))];
+        })
+      }) + '<div class="rnote">Значения редактируются в карточке переноски (Лавка или Инвентарь → «Своя вещь»).</div>';
+    }
+    if (b.t === 'mtraits') {
+      return D.tblHTML({
+        cols: ['Особенность', 'Правило'],
+        rows: Object.keys(D.MTRAITS).map(function (k) { return [D.MTRAITS[k].n, D.MTRAITS[k].d]; })
+      });
+    }
+    if (b.t === 'mtypes') {
+      return D.tblHTML({
+        cols: ['Тип', 'Наследуемые особенности', 'Описание'],
+        rows: D.MTYPES.map(function (t) {
+          return [t.n, t.tr.map(function (k) { return D.MTRAITS[k] ? D.MTRAITS[k].n : k; }).join(', ') || '—', t.d];
+        })
+      });
+    }
+    if (b.t === 'sizes') {
+      return D.tblHTML({
+        cols: ['Размер', 'Название', 'Пример', 'Мод. атаки по нему', 'Стойкость'],
+        rows: D.SIZES.map(function (s) { return [D.sgn(s.v), s.n, s.ex, D.sgn(s.atk), D.sgn(s.tgh)]; })
+      });
+    }
+    if (b.t === 'tables') {
+      return '<div class="chs tblnav">' + D.TBL.map(function (t, i) {
+        return '<button class="ch" data-a="tblgo" data-id="' + i + '">' + esc(t.t) + '</button>';
+      }).join('') + '</div>' + D.TBL.map(function (t, i) {
+        return '<div id="tbl-' + i + '" class="tblanchor"><h3>' + esc(t.t) + '</h3>' + D.tblHTML(t) + '</div>';
+      }).join('');
+    }
+    return '';
+  }
+  D.views.ref = function () {
+    var q = D.ui.rq.trim().toLowerCase();
+    var secs = D.REF.filter(function (s) {
+      if (!q) return true;
+      var txt = s.t + ' ' + s.b.map(function (b) {
+        return typeof b.v === 'string' ? b.v : (Array.isArray(b.v) ? b.v.join(' ') : '');
+      }).join(' ');
+      if (s.id === 'powerlist') txt += ' ' + D.POWERS().map(function (p) { return p.n + ' ' + p.d + ' ' + p.full; }).join(' ');
+      if (s.id === 'gear' || s.id === 'carrying') txt += ' ' + D.GEAR().map(function (g) { return g.n; }).join(' ');
+      if (s.id === 'bestiary') txt += ' ' + D.MONS().map(function (m) { return m.n + ' ' + m.sp; }).join(' ');
+      if (s.id === 'maneuvers') txt += ' ' + D.MAN.map(function (m) { return m.n + ' ' + m.full; }).join(' ');
+      if (s.id === 'tables') txt += ' ' + D.TBL.map(function (t) { return t.t; }).join(' ');
+      if (s.id === 'transport') txt += ' ' + D.VEH.map(function (v) { return v.n; }).join(' ');
+      if (s.id === 'aspects') txt += ' ' + D.ASPECTS.map(function (a) { return a.n; }).join(' ');
+      return txt.toLowerCase().indexOf(q) >= 0;
+    });
+    return '<div class="lh in"><div><h1 class="big">Справочник Deluxe</h1>' +
+      '<p class="sub">Правила, манёвры, состояния, силы и аспекты, снаряжение, переноски, транспорт, ' +
+      'ситуативные правила, ликантропы, Сердце науки, бестиарий и все таблицы</p></div>' +
+      '<button class="btn bo sm" data-a="print">' + ic('print') + ' Печать</button></div>' +
+      '<div class="tl sticky in">' + D.searchBox('rq', 'Поиск по всему справочнику…', D.ui.rq) +
+      '<span class="sub">' + secs.length + ' ' + D.plu(secs.length, 'раздел', 'раздела', 'разделов') + '</span></div>' +
+      '<div class="ref"><aside class="rnav in">' + D.REF.map(function (s) {
+        return '<button class="' + (D.ui.refSec === s.id ? 'on' : '') + '" data-a="refgo" data-id="' + s.id + '">' +
+          ic(s.i || 'book') + esc(s.t) + '</button>';
+      }).join('') + '</aside><div>' +
+      (secs.length ? secs.map(function (s) {
+        return '<section class="rsec in" id="ref-' + s.id + '"><h2>' + ic(s.i || 'book') + esc(s.t) + '</h2>' +
+          s.b.map(refBlock).join('') + '</section>';
+      }).join('') : '<div class="emp"><h3>Ничего не найдено</h3>' +
+        '<p>Попробуйте другое слово: манёвр, укрытие, увечье, транспорт, аспект, союзник, ликантроп.</p></div>') +
+      '</div></div>';
+  };
+
+  /* ================= правила стола ================= */
+  D.views.rules = function () {
+    var R = D.S.rules;
+    function num(k, label, hint, max, step) {
+      return '<div class="setc"><b>' + label + '</b><small>' + hint + '</small>' +
+        '<input type="number" min="0" step="' + (step || 1) + '" max="' + max + '" value="' + R[k] +
+        '" data-c="rule" data-k="' + k + '" data-fk="r' + k + '"></div>';
+    }
+    return '<div class="lh in" data-layout-id="rules-screen"><div><h1 class="big">Правила стола</h1>' +
+      '<p class="sub">Базовые лимиты создания, правила игровых миров, переноски грузов, тексты состояний и обмен с игроками</p></div>' +
+      '<div style="display:flex;gap:9px;flex-wrap:wrap">' +
+      '<button class="btn bo sm" data-a="preset" data-v="deluxe">Пресет Deluxe</button>' +
+      '<button class="btn bo sm" data-a="preset" data-v="home">Домашний 15 / 15</button>' +
+      '<button class="btn bg sm" data-a="rulesshare">' + ic('share') + ' Поделиться правилами</button></div></div>' +
+      '<div class="setg in">' +
+      num('attrPts', 'Очки атрибутов', 'Deluxe: 5.', 30) +
+      num('skillPts', 'Очки навыков', 'Deluxe: 15.', 40) +
+      num('funds', 'Стартовые средства', 'Deluxe: $500.', 100000) +
+      num('maxHind', 'Максимум очков изъянов', 'Deluxe: 4.', 10) +
+      num('majorMax', 'Больших изъянов', 'Deluxe: 1.', 3) +
+      num('minorMax', 'Малых изъянов', 'Deluxe: 2.', 6) +
+      num('loadMult', 'Множитель нагрузки', 'кг на кость Силы. Deluxe: 2,5.', 20, 0.5) +
+      num('pockets', 'Мелких предметов без сумки', 'Карманы и поясные мелочи.', 20) +
+      '<div class="setc' + (R.humanEdge ? ' on' : '') + '"><b>Бесплатная черта человека</b>' +
+      '<small>Deluxe: человек берёт одну черту на ранге Новичок бесплатно.</small>' +
+      '<label class="tg"><input type="checkbox" data-c="ruleb" data-k="humanEdge"' + (R.humanEdge ? ' checked' : '') + '> разрешить</label></div>' +
+      '</div>' +
+      '<div class="gt">Правила игровых миров · неконфликтующие включаются вместе</div>' +
+      '<div class="setg">' + D.SETTING.map(function (s) {
+        var on = D.setOn(s.id);
+        return '<div class="setc' + (on ? ' on' : '') + '"><b>' + esc(s.n) + '</b><small>' + esc(s.d) + '</small>' +
+          '<label class="tg"><input type="checkbox" data-c="setting" data-k="' + s.id + '"' + (on ? ' checked' : '') + '> включить</label>' +
+          (s.params.length && on ? '<div class="fg" style="margin-top:9px;grid-template-columns:1fr">' +
+            s.params.map(function (p) {
+              return D.fld(p.label, '<input type="' + (p.type === 'num' ? 'number' : 'text') +
+                '" step="0.5" data-c="sparam" data-s="' + s.id + '" data-k="' + p.k +
+                '" value="' + esc(D.spv(s.id, p.k, p.def)) + '">');
+            }).join('') + '</div>' : '') + '</div>';
+      }).join('') + '</div>' +
+'<div class="box"><h4>Силы для совместного использования</h4><div class="rc">' +
+      (D.cur() && D.cur().pw ? D.cur().pw.map(function (p) {
+        return '<label style="display:block;margin:4px 0"><input type="checkbox" data-c="jointpw" data-id="' + p.id + '"' + ((D.S.rules.jointpw || []).indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.n) + '</label>';
+      }).join('') : '<span class="sub">Выберите персонажа</span>') +
+      '</div></div>' +
+      (D.setOn('carryRules') ? '' :
+        '<div class="rnote">Расширенные переноски выключены: действуют базовые правила книги — нагрузка Сила×2,5 кг, ' +
+        'штраф −1 за каждую кратность максимума, без сумки только мелочь по карманам. ' +
+        'Включите правило выше; вместимость переносок задаётся в карточке каждой переноски.</div>') +
+      '<div class="gt">Эффекты состояний · текст виден игроку и ведущему</div>' +
+      '<div class="rows">' + D.stateList().map(function (s) {
+        return '<div class="row"><div class="rm" style="flex:0 0 150px"><b>' + esc(s.n) + '</b></div>' +
+          '<input class="mi" style="margin:0;flex:2" data-i="stateeff" data-id="' + s.id +
+          '" value="' + esc(D.stateDef(s.id).d) + '" data-fk="st' + s.id + '"></div>';
+      }).join('') + '</div>' +
+      '<div class="gt">Данные и обмен</div><div class="setg" data-layout-id="rules-data">' +
+      '<div class="setc"><b>Резервная копия</b><small>Персонажи, папки, каталог, заметки, бой и правила одним файлом.</small>' +
+      '<button class="btn bg sm" data-a="backup">' + ic('down') + ' Скачать копию</button></div>' +
+      '<div class="setc"><b>Восстановление</b><small>Добавит персонажей и свой каталог из файла.</small>' +
+      '<button class="btn bo sm" data-a="import">' + ic('up') + ' Загрузить файл</button></div>' +
+      '<div class="setc"><b>Приём по коду</b><small>Персонаж, правила, транспорт или предмет.</small>' +
+      '<button class="btn bo sm" data-a="qrscan">' + ic('search') + ' Принять по коду</button></div>' +
+      '<div class="setc"><b>Свой каталог</b><small>Черты ' + D.S.custom.edges.length + ' · Изъяны ' + D.S.custom.hinds.length +
+      ' · Силы ' + D.S.custom.powers.length + ' · Вещи ' + D.S.custom.gear.filter(function (x) { return !x.del; }).length + ' · Монстры ' + D.S.custom.monsters.length + '</small>' +
+      '<button class="btn bo sm" data-a="expcustom">' + ic('down') + ' Выгрузить каталог</button></div>' +
+      '<div class="setc"><b>Полный сброс</b><small>Удалит всё с этого устройства. Действие можно отменить сразу после.</small>' +
+      '<button class="btn bd sm" data-a="wipe">' + ic('trash') + ' Сбросить дневник</button></div></div>';
+  };
+
+  /* ================= заметки ================= */
+  D.noteNew = function (charId) {
+    var n = { id: D.uid(), title: '', body: '', pin: false, charId: charId || '', ct: Date.now(), ut: Date.now() };
+    D.S.notes.unshift(n);
+    D.ui.noteId = n.id;
+    D.ui.v = 'notes';
+    D.save(); D.render(); D.SND.play('ok');
+    setTimeout(function () {
+      var i = document.querySelector('[data-i="ntitle"]');
+      if (i) i.focus();
+    }, 70);
+  };
+  D.noteDel = function (id) {
+    if (!D.find(D.S.notes, id)) return;
+    D.push('удаление заметки');
+    D.S.notes = D.S.notes.filter(function (x) { return x.id !== id; });
+    if (D.ui.noteId === id) D.ui.noteId = null;
+    D.save(); D.render(true); D.SND.play('thud');
+    D.toast('Заметка удалена', 'i', 'Отменить');
+  };
+  D.views.notes = function () {
+    var c = D.cur(), q = D.ui.nq.trim().toLowerCase();
+    var list = D.S.notes.slice().sort(function (a, b) {
+      return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.ut - a.ut;
+    }).filter(function (n) {
+      return !q || ((n.title || '') + ' ' + (n.body || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    var cur = D.find(D.S.notes, D.ui.noteId);
+    if (!cur && list.length) cur = list[0];
+    var items = list.map(function (n) {
+      var ch = n.charId ? D.get(n.charId) : null;
+      return '<button class="ni' + (cur && n.id === cur.id ? ' on' : '') + '" data-a="notesel" data-id="' + n.id + '">' +
+        '<b>' + (n.pin ? '📌 ' : '') + esc(n.title || 'Без названия') + '</b>' +
+        '<small>' + (ch ? esc(ch.name) + ' · ' : '') + D.fd(n.ut) + '</small></button>';
+    }).join('');
+    var editor = cur
+      ? '<div class="ned in"><input class="tt" data-i="ntitle" data-id="' + cur.id + '" placeholder="Заголовок…" value="' + esc(cur.title) + '">' +
+        '<div class="fr"><span class="sub">' + D.fdt(cur.ut) + '</span>' +
+        '<button class="btn ' + (cur.pin ? 'bg' : 'bo') + ' sm" data-a="notepin" data-id="' + cur.id + '">' +
+        ic('pin') + ' ' + (cur.pin ? 'Открепить' : 'Закрепить') + '</button>' +
+        '<select data-c="notechar" data-id="' + cur.id + '" data-fk="nc"><option value="">Общая заметка</option>' +
+        D.S.chars.map(function (x) {
+          return '<option value="' + x.id + '"' + (cur.charId === x.id ? ' selected' : '') + '>' + esc(x.name || 'Без имени') + '</option>';
+        }).join('') + '</select>' +
+        '<button class="btn bo sm" data-a="noteexp" data-id="' + cur.id + '">' + ic('down') + ' В файл</button>' +
+        '<button class="btn bd sm" data-a="notedel" data-id="' + cur.id + '">' + ic('trash') + '</button></div>' +
+        '<textarea data-i="nbody" data-id="' + cur.id + '" placeholder="Улики, имена, планы, долги, обещания…">' + esc(cur.body) + '</textarea>' +
+        '<div class="sub" id="nsave" style="margin-top:8px">автосохранение включено</div></div>'
+      : '<div class="emp in"><h3>Заметок пока нет</h3><p>Запишите первую улику или имя — заметки хранятся вместе с дневником.</p><br>' +
+        '<button class="btn bp" data-a="notenew">' + ic('plus') + ' Первая заметка</button></div>';
+    return '<div class="lh in" data-layout-id="notes-screen"><div><h1 class="big">Заметки</h1>' +
+      '<p class="sub">' + D.S.notes.length + ' ' + D.plu(D.S.notes.length, 'запись', 'записи', 'записей') +
+      ' · закрепленные сверху · привязка к персонажу по желанию</p></div>' +
+      '<div style="display:flex;gap:9px;flex-wrap:wrap">' +
+      '<button class="btn bo sm" data-a="notesexpall">' + ic('down') + ' Выгрузить все</button>' +
+      '<button class="btn bp" data-a="notenew"' + (c ? ' data-char="' + c.id + '"' : '') + '>' + ic('plus') + ' Новая заметка</button></div></div>' +
+      '<div class="tl sticky in" data-layout-id="notes-search">' + D.searchBox('nq', 'Поиск по заголовкам и тексту…', D.ui.nq) + '</div>' +
+      '<div class="nts" data-layout-id="notes-body"><aside class="nlist in" data-layout-id="notes-page-list">' + (items || '<p class="sub" style="padding:8px">Ничего не найдено.</p>') +
+      '</aside><div data-layout-id="notes-editor">' + editor + '</div></div>';
+  };
+
+  /* ================= действия ================= */
+  A.refgo = function (id) {
+    D.ui.refSec = id;
+    D.render(true);
+    var el = document.getElementById('ref-' + id);
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 74, behavior: 'smooth' });
+  };
+  A.tblgo = function (id) {
+    var el = document.getElementById('tbl-' + id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  A.refgearcat = function (id, el) { D.ui.refGearCat = el.dataset.v; D.render(true); };
+  A.refgearera = function (id, el) { D.ui.refGearEra = el.dataset.v; D.render(true); };
+  A.refvehtype = function (id, el) { D.ui.refVehType = el.dataset.v; D.render(true); };
+  A.preset = function (id, el) {
+    var v = el.dataset.v;
+    D.S.rules.attrPts = v === 'deluxe' ? 5 : 15;
+    D.S.rules.skillPts = 15;
+    D.S.rules.loadMult = 2.5;
+    D.S.rules.funds = 500;
+    D.S.rules.maxHind = 4;
+    D.S.rules.majorMax = 1;
+    D.S.rules.minorMax = 2;
+    D.save(); D.SND.play('ok'); D.render(true);
+    D.toast('Пресet применён: ' + (v === 'deluxe' ? 'Deluxe 5 / 15' : 'домашний 15 / 15'), 'ok');
+  };
+  A.expcustom = function () {
+    D.dload('svoy-katalog.json', { app: 'swdeluxe', v: 17, custom: D.S.custom });
+    D.toast('Свой каталог выгружен', 'ok');
+  };
+  A.qrshare = function (id) { D.qrShare(id || D.ui.id); };
+  A.qrscan = function () { D.qrReceive(); };
+  A.qraply = function () { D.qrApply(D.val('qr-in')); };
+  A.qrcopy = function () {
+    var ta = document.querySelector('#md textarea');
+    if (!ta) return;
+    ta.select();
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(ta.value).then(function () { D.toast('Строка скопирована', 'ok'); },
+        function () { D.toast('Выделите и скопируйте вручную', 'i'); });
+    } else {
+      try { document.execCommand('copy'); D.toast('Строка скопирована', 'ok'); }
+      catch (e) { D.toast('Выделите и скопируйте вручную', 'i'); }
+    }
+  };
+  A.rulesshare = function () { D.rulesShare(); };
+  A.vehshare = function () { D.vehShare(); };
+  A.itemshare = function (uid) { D.itemShare(uid); };
+  A.itemreceive = function () { D.itemReceive(); };
+  A.itapply = function () { D.applyItem(D.val('it-in')); };
+  A.itemgive = function (uid) {
+    var ta = document.querySelector('#md textarea');
+    if (!ta) return;
+    D.applyItem(ta.value, uid);
+    D.toast('Предмет передан: у вас он убран, у получателя добавлен', 'ok');
+  };
+  A.notenew = function (id, el) { D.noteNew(el.dataset.char || (D.cur() ? D.cur().id : '')); };
+  A.notesel = function (id) { D.ui.noteId = id; D.SND.play('tab'); D.render(true); };
+  A.noteopen = function (id) { D.ui.noteId = id; D.ui.v = 'notes'; D.render(); window.scrollTo(0, 0); };
+  A.notepin = function (id) {
+    D.S.notes.forEach(function (x) { if (x.id === id) x.pin = !x.pin; });
+    D.save(); D.render(true);
+  };
+  A.notedel = function (id) { D.noteDel(id); };
+  A.noteexp = function (id) {
+    var n = D.find(D.S.notes, id);
+    if (n) D.tload(D.slug(n.title || 'zametka') + '.txt', (n.title || '') + '\n\n' + (n.body || ''));
+  };
+  A.notesexpall = function () {
+    D.tload('zametki.txt', D.S.notes.map(function (x) {
+      return '=== ' + (x.title || 'Без названия') + ' ===\n' + (x.body || '');
+    }).join('\n\n'));
+    D.toast('Заметки выгружены', 'ok');
+  };
+})();

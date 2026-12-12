@@ -1,0 +1,30 @@
+ok: true
+build: сб. 50  view: list  chars: 3
+sheet: {"ok":true,"where":"open-existing","id":"mxb9bg44uuc2a"}
+tabs: [{"id":null,"units":13,"h":1411}]
+drags: [{"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0},{"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8},{"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}]
+saved: {"ok":true}
+storage keys after save: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+diff entries: 4
+  c:pn#0                 before 12,1060,366,1380 -> after 12,1058,366,1378  d=0,-2,0,-2  mh 1378->1378
+  u:sum-sec-ben-1        before 29,308,258,63 -> after 29,225,258,63  d=0,-83,0,0  mh 0->0
+  u:sum-wnd              before 295,227,66,214 -> after 29,505,300,260  d=-266,278,234,46  mh 0->0
+  u:sum-sec-xp-1         before 0,0,0,0 -> after 29,621,332,185  d=29,621,332,185  mh 0->0
+console during entry: 4
+  warning: [edit] расхождение координат: sum-sec-st-1 сохранено 0,155 / встало 0,174 · размер сохранено 258×88 / встало 258×88
+  warning: [edit] pin-on-entry: не закреплена sum-met-2 — нет геометрии (0x0/скрыта)
+  warning: [edit] расхождение координат: sum-sec-ben-1 сохранено 0,81 / встало 0,-2 · размер сохранено 258×63 / встало 258×63
+  warning: Service Worker registration blocked by Playwright
+errors: 0
+warns(total run): 11
+  ~ Service Worker registration blocked by Playwright
+  ~ Service Worker registration blocked by Playwright
+  ~ [edit] pin-on-entry: не закреплена sum-met-2 — нет геометрии (0x0/скрыта)
+  ~ [edit] расхождение координат: sum-sec-ben-1 сохранено 0,72 / встало 0,4 · размер сохранено 258×63 / встало 258×63
+  ~ [edit] расхождение координат: sum-sec-st-1 сохранено 0,155 / встало 0,174 · размер сохранено 258×88 / встало 258×88
+  ~ Service Worker registration blocked by Playwright
+  ~ [edit] расхождение координат: sum-sec-st-1 сохранено 0,155 / встало 0,174 · размер сохранено 258×88 / встало 258×88
+  ~ [edit] расхождение координат: sum-sec-st-1 сохранено 0,155 / встало 0,174 · размер сохранено 258×88 / встало 258×88
+  ~ [edit] pin-on-entry: не закреплена sum-met-2 — нет геометрии (0x0/скрыта)
+  ~ [edit] расхождение координат: sum-sec-ben-1 сохранено 0,81 / встало 0,-2 · размер сохранено 258×63 / встало 258×63
+  ~ Service Worker registration blocked by Playwright

@@ -1,0 +1,1211 @@
+/* === style-add.css — этап 2: счётчик сложности, руки, союзники === */
+
+/* Переключатель рук */
+.handtg { display: flex; gap: 8px; margin: 8px 0 6px; }
+.htb { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 10px; border: 1px solid var(--br, #4a3b2a); border-radius: 8px;
+  background: rgba(0,0,0,.25); cursor: pointer; font-size: 13px; color: var(--fg, #d8c9a3);
+  transition: background .15s, border-color .15s; user-select: none; }
+.htb.on { border-color: var(--acc, #c9a35a); background: rgba(201,163,90,.12); color: var(--acc2, #e8d5a0);
+  box-shadow: inset 0 0 0 1px rgba(201,163,90,.25); }
+.htb input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Шапка счётчика сложности */
+.tnhead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; }
+.tnhead h5 { margin: 0; }
+.tnl { color: var(--sub, #9a8a6d); font-size: 12px; }
+.tnv { color: var(--acc, #c9a35a); font-weight: 700; font-size: 14px; }
+
+/* Строка значений +1/+2/+3 */
+.tnraise { display: flex; gap: 10px; margin: 6px 0; flex-wrap: wrap; }
+.tnraise span { color: var(--sub, #9a8a6d); font-size: 12px; }
+.tnraise b { color: var(--acc2, #e8d5a0); margin-left: 3px; }
+
+/* Сегменты модификаторов */
+.segrow { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.segrow > .sub { min-width: 84px; flex-shrink: 0; }
+.seg { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+.sgb { padding: 6px 10px; border: 1px solid var(--br, #4a3b2a); border-radius: 14px;
+  font-size: 12px; cursor: pointer; background: rgba(0,0,0,.2); color: var(--fg, #d8c9a3);
+  transition: background .15s, border-color .15s; }
+.sgb.on { border-color: var(--acc, #c9a35a); background: rgba(201,163,90,.15); color: var(--acc2, #e8d5a0); }
+.sgb input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Союзники */
+.gchips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.gchip { padding: 4px 10px; border: 1px dashed var(--br, #4a3b2a); border-radius: 12px;
+  font-size: 12px; color: var(--sub, #9a8a6d); background: rgba(0,0,0,.2); }
+
+/* Заблокированные элементы */
+.off, button[disabled].btn, button[disabled].sb { opacity: .45; pointer-events: none; }
+
+/* Пилюля «заморожено» (осталась в строке «План») */
+.frz { color: var(--r2, #d98a6a); font-weight: 600; }
+.mn2.dim{opacity:.45;cursor:not-allowed;pointer-events:none}
+.mn2.dim .n{white-space:normal;overflow:visible;text-overflow:clip;display:flex;flex-direction:column;min-width:0}
+.mn2 .n small{display:block;white-space:normal;font-size:9.5px;line-height:1.25;color:var(--fa,#a88);margin-top:2px}
+.handCard.twoHanded{border-color:var(--gold)}
+.handCard.twoHanded h5{color:var(--gold)}
+/* Этап 1: вторая рука занята двуручным — видна, но неактивна */
+.hcard.dim{opacity:.55}
+.hcard.dim *{pointer-events:none}
+/* Переключатель режима рук: одна / обе */
+.hand-mode-switch{display:flex;gap:6px;margin:0 0 8px}
+.hand-mode-switch .mode-btn{flex:1;min-height:36px;padding:7px 8px;font-size:12px;border-radius:9px;border:1px solid var(--ln);background:rgba(8,25,24,.6);color:var(--tx);cursor:pointer}
+.hand-mode-switch .mode-btn.active{border-color:var(--gold);background:rgba(233,171,52,.18);color:var(--g2);font-weight:600}
+.hand-mode-switch .mode-btn[disabled]{opacity:.45;cursor:not-allowed}
+.hm-hint{margin:0 0 6px;font-size:11px;color:var(--r2)}
+/* Журнал боя: сворачиваемый, прокрутка при развёртке */
+.battle-log-panel{border:1px solid var(--ln);border-radius:11px;background:rgba(8,25,24,.6);margin-bottom:10px}
+.battle-log-panel .log-header{padding:7px 10px;font:12.5px var(--sf);color:var(--g2);cursor:pointer;user-select:none}
+.battle-log-panel .log-count{font-family:var(--mo);font-size:10.5px;color:var(--fa);margin-left:6px}
+.battle-log-panel .log-content{border-top:1px dotted rgba(38,68,61,.7);max-height:200px;overflow-y:auto;padding:6px 10px}
+.battle-log-panel .log-row{font-size:11px;line-height:1.4;padding:2px 0;border-bottom:1px dotted rgba(38,68,61,.5)}
+.battle-log-panel .log-time{font-family:var(--mo);font-size:10px;color:var(--fa)}
+.battle-log-panel .log-txt{color:var(--tx)}
+
+.cb-base { width: 50px; padding: 4px; border-radius: 4px; border: 1px solid var(--ln); background: var(--bg); color: var(--tx); text-align: center; }
+
+/* Счётчик сложности: компактные сегменты и выпадающие списки */
+.seg-select-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.seg-label { width: 70px; font-size: 11px; color: var(--fa); }
+.seg-select { flex: 1; font-size: 11px; padding: 2px 4px; border-radius: 4px; border: 1px solid var(--ln); background: var(--bg); color: var(--tx); }
+.seg-row-compact { border-bottom: 1px solid var(--ln); padding-bottom: 4px; margin-bottom: 4px; }
+.seg-row-compact > .sub { width: 70px; min-width: 70px; font-size: 11px; }
+.seg-row-compact .sgb { font-size: 11px; padding: 3px 6px; }
+
+
+
+/* Этап 6.2: активный набор на панели боя (подсветка) и иконки содержимого набора */
+.presetbar .btn.preset-active{border-color:var(--gold);background:rgba(233,171,52,.16);box-shadow:0 0 0 1px rgba(233,171,52,.45),0 0 10px rgba(233,171,52,.25)}
+.presetbar .preset-ico{font-size:12px;letter-spacing:1px;margin-left:2px;white-space:nowrap}
+
+/* Теги «применяемое» и прочие: выравнивание по базовой линии соседних бейджей */
+.tag{line-height:1.4;vertical-align:middle}
+
+/* Плитки эффектов и состояний в памятке раунда + сводка в шапке свёрнутой памятки */
+.efftiles{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 0}
+.efftile{display:inline-flex;align-items:center;gap:3px;max-width:100%;padding:2px 3px 2px 9px;border-radius:999px;
+  border:1px solid rgba(169,127,255,.45);background:rgba(169,127,255,.1);color:var(--v2);font-size:10.5px;line-height:1.5;cursor:pointer}
+.efftile:hover{border-color:var(--v2)}
+.efftile.warn{border-color:var(--l2);background:rgba(233,171,52,.12);color:var(--g2)}
+.efftile.st{border-color:rgba(224,69,44,.45);background:rgba(224,69,44,.08);color:#ffb1a3}
+/* RUN 54: долгая сила (минуты/часы, без счётчика раундов) — приглушённый цвет, не синий и не красный */
+.efftile.lg{border-style:dashed;border-color:var(--fa);background:rgba(117,144,138,.12);color:var(--dim)}
+.effstrip .lg{color:var(--dim)}
+.efftile .x{border:none;background:none;color:inherit;font:12px/1 var(--sn);padding:2px 3px;margin-left:1px;cursor:pointer;opacity:.6}
+.efftile .x:hover{opacity:1}
+.effstrip{margin-left:6px;max-width:100%;font:10.5px var(--mo);color:var(--v2);font-weight:400;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* TASK 1: полярность в свёрнутой строке та же, что у плиток: состояние — красное, эффект — синее */
+.effstrip .st{color:#ffb1a3}
+.effstrip .fx{color:var(--v2)}
+
+/* ==========================================================================
+   R16a-i · mobile pass 1 — width sweep. ТОЛЬКО раскладка, ≤720px.
+   style-add.css подключается ПОСЛЕ style.css (index.html:10-11), поэтому
+   правила той же специфичности перекрывают патч-блоки style.css:711-724
+   без правки базы. --top не меняется, ширина >720px не затрагивается.
+   ========================================================================== */
+/* (g) кнопка «Редактор интерфейса» в шапке (#ledw). Нажатый вид держится на
+   классе .active, который синхронизируется с body.ule-on (enter/exitLayoutEditMode).
+   Глобально — режим правки не зависит от ширины экрана. */
+.ib.active{color:var(--gold);border-color:rgba(233,171,52,.75);background:rgba(233,171,52,.18);
+  box-shadow:0 0 0 1px rgba(233,171,52,.35) inset;transform:translateY(1px)}
+@media(max-width:720px){
+
+  /* (a) header: бренд сжимается, пилюли больше не выпихивают страницу —
+         навигация скроллится ВНУТРИ себя, высота шапки остаётся --top */
+  /* R16a-fix1: .brand — это <button>; flex:none запрещал сжатие (flex-basis:auto
+     = max-content, flex-shrink:0), а max-width на инлайновом <b> не действовал
+     вовсе. Отсюда «шапка шире экрана» и никогда не обрезанный заголовок. */
+  #top{max-width:100%;overflow-x:clip}
+  .brand{flex:0 1 auto;min-width:0;overflow:hidden}
+  .brand svg,.brand object,.brand img{flex:none;width:26px;height:26px;max-width:100%}
+  .brand span{display:block;min-width:0;overflow:hidden}
+  .brand b{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nav{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+       margin-left:4px;scrollbar-width:none;-ms-overflow-style:none}
+  #nav::-webkit-scrollbar{display:none}
+  #crumbs{flex:0 1 auto;min-width:0;overflow:hidden}
+  .cb{max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tools{flex:0 0 auto;min-width:0}
+
+  /* (b) .sum: дети не убегают вбок (overflow-x у .sum был auto из-за overflow-y).
+     R16a-fix1: hidden → clip — clip не делает бокс скролл-контейнером, поэтому
+     scrollWidth панели всегда равен clientWidth. */
+  .sum{overflow-x:clip;min-width:0;max-width:100%}
+  .sum *{min-width:0}
+
+  /* (e) R16a-fix1 · ГЛАВНЫЙ источник ширины. style.css:672 даёт
+         .ed{grid-template-columns:1fr} — это minmax(auto,1fr), где auto-минимум
+         = min-content содержимого вкладки. Трек распухает шире #view, вместе с
+         ним распухает вся панель .sum и её дети (cashbox/stchips/wic/sb2/…),
+         поэтому «список переполнения» одинаков на всех 8 вкладках. */
+  .ed{grid-template-columns:minmax(0,1fr)}
+  .ed>*{min-width:0;max-width:100%}
+
+  /* (f) R16a-fix1 · страховка: на ≤720 документ не может тянуться вбок.
+         overflow-x:clip (в отличие от hidden) не делает бокс скролл-контейнером,
+         поэтому documentElement.scrollWidth == clientWidth по построению. */
+  html{overflow-x:clip}
+  /* R16a-ii-h2 · style.css:20 даёт body{overflow-x:hidden}. По правилу одной оси
+     hidden по X тянет overflow-y в auto → BODY становится скролл-контейнером,
+     и sticky-полоса .tabs (style.css:253) цепляется за скроллпорт BODY, который
+     не скроллится (страницу скроллит root). Сбрасываем только на ≤720; html:clip
+     выше по-прежнему гасит горизонталь документа. */
+  body{max-width:100%;overflow:visible}
+  #view{max-width:100%;overflow-x:clip}
+
+  /* (d) длинный текст (описания навыков/черт) — перенос, не растяжение */
+  #view{overflow-wrap:break-word}
+
+  /* (c) непокрытые патч-блоки style.css:711-724 — рестек колонок */
+  .cmbgrid{grid-template-columns:minmax(0,1fr)}
+  .cmbspan{grid-column:auto}
+  .cgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .contwrap{grid-template-columns:minmax(0,1fr)}
+  /* R16a-fix1: 1fr == minmax(auto,1fr) — auto-минимум снова разрешал треку
+     расти по min-content; для однотрековых стеков нужен minmax(0,1fr) */
+  .eqgrid,.invcols,.hands2,.counters2{grid-template-columns:minmax(0,1fr)}
+  .attrhead .an{min-width:0;flex:1 1 auto}
+  .attrhead .sk-mini{justify-content:flex-start}
+  .quillbar span{flex:1 1 100%}
+  .shophead,.invhead{max-width:100%}
+
+  /* (3) touch-цели ≥44px — только на узком брейкпоинте */
+  .btn,.htb,.sgb,.mode-btn{min-height:44px}
+  .nv{min-height:44px}
+  .tab{min-height:44px}
+  .eqrow,.hrow,.attrhead,.hand .hl,.cont,.ci2 .l1,.log-row,.mn2{min-height:44px}
+
+  /* (g) R16a-ii-h · шапка остаётся постоянной полосой на всех ширинах.
+     #top — сиблинг #view (index.html:107-112); разметку внутрь панели
+     перенести нельзя: #view перерисовывается через innerHTML (app2.js:240),
+     шапка умерла бы при первом render(). Поэтому только CSS: #top снова
+     position:fixed и лежит поверх слоя правки (#ule-dnd — 9600, #ule-layer
+     внутри #view с его z-index:2), а --top:56px (style.css:679) держит все
+     отступы calc(var(--top)+N) точными: #view уезжает под шапку,
+     .tabs/.sticky/.tblnav встают ровно под ней. Липкая полоса .tabs
+     (app3.js:96, style.css:253) остаётся дублем «всегда под рукой». */
+  #top{position:fixed;top:0;left:0;width:100%;height:var(--top);min-height:0;
+       z-index:9700;padding:0 10px;border-bottom:1px solid var(--lg);
+       box-shadow:0 6px 24px rgba(0,0,0,.4)}
+  #view{padding-top:calc(var(--top) + 12px)}
+}
+
+@media(max-width:480px){
+  .cgrid4{grid-template-columns:minmax(0,1fr)}
+  .contgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  .brand b{font-size:12.5px}
+  .cb{max-width:64px}
+  .nv{padding:6px 8px}
+}
+
+
+
+/* ==========================================================================
+   R16a-ii-p · сворачиваемые разделы плашки + отступ .shophead под .tabs (≤720).
+   Плашка = aside#sum (app3.js D.sumH): «Свойства», «Монеты вдохновения»,
+   «Раны и усталость», «Состояния» обёрнуты в .sec > (.sech + .secb).
+   Класс .collapsed ставит A.secfold (app3.js), состояние живёт в
+   localStorage 'sw.sec.<characterId>' = {"plq":1,...}, 1 = свёрнут.
+   >720px ничего не меняется: .sech скрыт, .secb виден всегда — раскладка
+   десктопа байт-в-байт прежняя.
+   ========================================================================== */
+.sech{display:none}
+
+@media(max-width:720px){
+  .sec>.sech{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;
+    padding:6px 0;background:none;border:0;border-bottom:1px dashed var(--ln);
+    color:var(--fa);font:11px var(--sn);letter-spacing:1.1px;text-transform:uppercase;
+    text-align:left;cursor:pointer}
+  .sec>.sech .stt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sec>.sech .car{flex:none;display:flex;align-items:center;justify-content:center;
+    width:44px;height:44px;color:var(--gold);transition:.2s;transform:rotate(90deg)}
+  .sec.collapsed>.sech{border-bottom:0}
+  .sec.collapsed>.sech .car{transform:none}
+  .sec.collapsed>.secb{display:none}
+  .sec>.secb>.plq{margin-top:6px}
+  /* заголовок .bh2 не дублируется: тот же текст уже в .sech */
+  .sec .bh2t{display:none}
+  /* R16a-ii-h deferred: .shophead больше не ныряет под .tabs.
+     На ≤720 полоса = padding 5 + .tab{min-height:44px} + padding 5 + рамка 2 = 56px,
+     плюс 6px просвета — как у .sticky/.tblnav. Подбор по высоте, не z-index:
+     так не приходится перекрывать paint order (.tabs z-index 30). */
+  .shophead{top:62px}
+}
+
+/* ==========================================================================
+   Мобильная вкладка-заголовок (app3.js: D.tabs.hdr, D.hdrH, D.isMb).
+   ≤768px: колонка aside#sum в разметку не попадает (views.editor), её блоки —
+   имя/ранг/метки, свойства, монеты вдохновения, состояния — живут на первой
+   вкладке, имя которой = имя героя. Раскладка страницы хранится под своим
+   ключом экрана 'hdr-screen' (ui-layout-editor.js, TAB_KEYS.hdr) и не связана
+   с записями десктопа. >768px правила не действуют — вид прежний.
+   ========================================================================== */
+@media(max-width:768px){
+  /* имя героя в кнопке вкладки не раздувает полосу .tabs (style.css:253) */
+  .tab.hdrtab{max-width:46vw}
+  .tab.hdrtab .tnm{display:inline-block;max-width:30vw;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+  /* страница-заголовок: блоки плашки внутри section.pn */
+  .hdrpage{display:block;min-width:0;max-width:100%}
+  .hdrpage>.sec:last-child{margin-bottom:0}
+}
+
+/* ==========================================================================
+   data-layout-id · пропорциональное масштабирование блоков (Основное / Бой).
+   Режим правки ставит блоку inline width/height/left/top (ui-layout-editor.js),
+   поэтому содержимое обязано сжиматься и переноситься, а не вылезать за рамку.
+   Все правила привязаны к [data-layout-id]: экраны без метки (Лавка, Заметки,
+   Транспорт, Ресурсы…) рендерятся как раньше.
+   ========================================================================== */
+[data-layout-id]{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere}
+/* карточки рук и счётчиков: два столбца, пока хватает ширины, иначе стек */
+[data-layout-id] .hands2{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+[data-layout-id] .counters2{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+[data-layout-id] .fg,[data-layout-id] .rows,[data-layout-id] .plq,
+[data-layout-id] .mnlist,[data-layout-id] .ammoSum{min-width:0}
+/* строки и кнопочные полосы переносятся, а не выпихивают блок вбок */
+[data-layout-id] .fr,[data-layout-id] .presetbar,[data-layout-id] .bds,
+[data-layout-id] .qty,[data-layout-id] .mf,[data-layout-id] .hrow{flex-wrap:wrap;min-width:0}
+[data-layout-id] .fr>*,[data-layout-id] .row>*,[data-layout-id] .sl>*,
+[data-layout-id] .plq>*,[data-layout-id] .hcard h5>*{min-width:0}
+[data-layout-id] .row{flex-wrap:wrap}
+[data-layout-id] .hrow span{width:auto;min-width:62px;max-width:45%}
+[data-layout-id] .hcard h5 small{white-space:normal;overflow-wrap:anywhere}
+[data-layout-id] .mf span{width:auto;min-width:56px}
+[data-layout-id] input,[data-layout-id] select,[data-layout-id] textarea{max-width:100%;min-width:0}
+[data-layout-id] svg,[data-layout-id] canvas{max-width:100%}
+/* содержимое, которому тесно в заданной рамке: перенос + внутренняя прокрутка,
+   внешние отступы и соседние блоки не разъезжаются */
+[data-layout-id].bframe,[data-layout-id].sec>.secb,[data-layout-id].rc{overflow:auto}
+[data-layout-id] .met,[data-layout-id] .mt{min-width:0}
+[data-layout-id] .met .mt{flex-wrap:wrap;gap:4px 8px}
+/* боковая колонка боя: 300px на широком экране, но сжимается вместе с сеткой.
+   Внутри @media — чтобы не перебить однократный стек .cmbgrid на ≤720 */
+@media(min-width:721px){
+  .cmbgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,300px)}
+}
+
+
+/* ===== раскладка · второстепенные экраны: содержимое сжимается вместе с блоком =====
+   Рамку блока задаёт редактор раскладки (ui-layout-editor.js) по data-layout-id.
+   Здесь только запас прочности: box-sizing, min-width:0, перенос слов, перестройка
+   сеток и флекс-рядов — при уменьшении блока текст не вылезает за рамку, а соседние
+   блоки не наезжают друг на друга. Список префиксов намеренно узкий: блоки «Основное»
+   и «Бой» (main-, cmb-, sum-, props-, speed- и прочие) под эти правила не попадают. */
+:is([data-layout-id^="inventory-"],[data-layout-id^="shop-"],[data-layout-id^="veh-"],[data-layout-id^="res-"],[data-layout-id^="notes-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id="char-sheet"]),
+:is([data-layout-id^="inventory-"],[data-layout-id^="shop-"],[data-layout-id^="veh-"],[data-layout-id^="res-"],[data-layout-id^="notes-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id="char-sheet"]) *{
+  box-sizing:border-box;min-width:0;max-width:100%;
+  overflow-wrap:anywhere;word-break:break-word}
+/* сетки карточек: колонки пересчитываются по ширине блока, а не выпирают за рамку.
+   На не-сетках grid-template-columns игнорируется — правило безопасно для любой разметки */
+:is([data-layout-id^="inventory-"],[data-layout-id^="shop-"],[data-layout-id^="veh-"],[data-layout-id^="res-"],[data-layout-id^="notes-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id="char-sheet"]) :is(.eqgrid,.cgrid4,.contgrid,.res,.setg,.nlist,.rows){
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,168px),1fr))}
+/* строки и панели кнопок переносятся, а не выдавливают содержимое наружу */
+:is([data-layout-id^="inventory-"],[data-layout-id^="shop-"],[data-layout-id^="veh-"],[data-layout-id^="res-"],[data-layout-id^="notes-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id="char-sheet"]) :is(.row,.fr,.rrow,.cacts,.chs,.tl,.ph,.fh,.invtop,.rc h4){
+  flex-wrap:wrap;row-gap:6px}
+:is([data-layout-id^="inventory-"],[data-layout-id^="shop-"],[data-layout-id^="veh-"],[data-layout-id^="res-"],[data-layout-id^="notes-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id="char-sheet"]) :is(img,svg,canvas,video){max-width:100%;height:auto}
+:is([data-layout-id^="inventory-"],[data-layout-id^="shop-"],[data-layout-id^="veh-"],[data-layout-id^="res-"],[data-layout-id^="notes-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id="char-sheet"]) button{white-space:normal}
+/* заголовки страниц и подписи: длинное слово переносится, если блок сузили */
+:is([data-layout-id^="shop-"],[data-layout-id^="rules-"],[data-layout-id^="gm-"],[data-layout-id^="notes-"],[data-layout-id="char-sheet"]) :is(h1,h2,h3,h4){overflow-wrap:anywhere;hyphens:auto}
+
+
+/* ==========================================================================
+   R18 · масштабирование раскладки на всех экранах
+   (Основное, Бой, Снаряжение, Лавка, Мастер, Правила, Персонаж).
+
+   Симптом: блок не ужимается под рамку редактора (inline width/height из
+   ui-layout-editor.js) — текст вылезает за границы блока, соседние блоки
+   наезжают друг на друга. Причины в базе:
+   • жёсткие min-width на флекс-деталях — style.css:114 .sr 200px, 298 .rm 150,
+     337 .spr .l 140, 349 .gm2 170, 390 .mnrow .t 150, 427 .sht 190,
+     663 .gw 220, 712 .eqmain 160, 721 .attrhead .an 120;
+   • инлайновые min-width в разметке — app4.js:749 (280px), app5.js:93/95/97
+     (70px ×3), 237/239 (140px), 241 (120px), 414 (160px), app7.js:901 (150px);
+   • жёсткие треки сеток — style.css:165 340px, 381 330px, 502 242px, 540 300px,
+     558 230px, 578 170px, 712 300px;
+   • полы minmax(Npx,1fr) в auto-fill/fit сетках (style.css:128/313/365/408/
+     519/551/620, style-add.css:266-267).
+
+   Все правила привязаны к [data-layout-id] и лежат ПОСЛЕ базовых медиазапросов:
+   style.css не правится, на несжатых ширинах вид прежний — minmax(min(100%,Npx),
+   Npx) даёт ровно Npx при контейнере ≥ Npx. Блоки вне редактора раскладки не
+   затрагиваются вовсе.
+   ========================================================================== */
+
+/* (1) min-width флекс-деталей больше не держит блок распёртым: деталь с flex:1
+   сжимается до остатка строки, а строка (.fr/.row/.sl/.plq/.ph) переносится. */
+[data-layout-id] :is(.sr,.rm,.spr .l,.gm2,.mnrow .t,.sht,.gw,.eqmain,.attrhead .an,.lft,.qty){min-width:0}
+/* подпись-пилюля .lft (Защита/Стойкость/опыт) больше не рвёт строку .ph вбок */
+[data-layout-id] .lft{white-space:normal}
+/* .qty — степпер количества: был flex:none, из-за чего не сжимался вовсе */
+[data-layout-id] .qty{flex:0 1 auto}
+[data-layout-id] .qty>input{min-width:0;width:100%}
+/* поле поиска: в узкой рамке иконка и input расходятся по строкам, а не сжимают
+   input до пары пикселей */
+[data-layout-id] .sr{flex-wrap:wrap}
+[data-layout-id] .sr>input{flex:1 1 auto;min-width:0}
+/* строка экипировки и её кнопки: при сжатии рамки кнопки переносятся на новую
+   строку, а не скукоживаются до 6px (п.5: элемент остаётся нажимаемым) */
+[data-layout-id] .eqrow{flex-wrap:wrap;row-gap:6px}
+[data-layout-id] :is(button.ib,button.sb,button.wic){flex:0 0 auto;min-width:22px}
+/* кнопки-действия в строке экипировки: подпись не рвётся по буквам в столбик */
+[data-layout-id] .eqrow :is(button,.btn){flex:0 0 auto;min-width:56px}
+/* инлайновый style="" перебивается только !important — селектор узкий: срабатывает
+   лишь у элементов, где min-width реально прописан в разметке */
+[data-layout-id][style*="min-width"],
+[data-layout-id] [style*="min-width"]{min-width:0!important}
+
+
+/* (2) жёсткие треки: minmax(min(Npx,100%),Npx) — ровно Npx в широкой рамке,
+   ужимание до ширины блока в узкой. Брейкпоинты продублированы намеренно:
+   без них правило выше по каскаду перебило бы стек ≤1000px / ≤720px. */
+@media(min-width:1001px){
+  [data-layout-id] .ed{grid-template-columns:minmax(min(340px,100%),340px) minmax(0,1fr)}
+  [data-layout-id] .ref{grid-template-columns:minmax(min(242px,100%),242px) minmax(0,1fr)}
+  [data-layout-id] .nts{grid-template-columns:minmax(min(300px,100%),300px) minmax(0,1fr)}
+  [data-layout-id] .cmb{grid-template-columns:minmax(0,1fr) minmax(min(330px,100%),330px)}
+  [data-layout-id] .gbody{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(min(170px,100%),170px)}
+  /* .gmwrap — сам является блоком правки (data-layout-id="gm-wrap"), поэтому
+     сетку 230px + 1fr разбираем флексом: на широкой рамке колонки те же
+     (боковое меню 230px, контент — остаток), на узкой они переносятся друг
+     под друга вместо того, чтобы оставить контенту 0px и вывалить его наружу. */
+  [data-layout-id].gmwrap{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+  [data-layout-id].gmwrap>.gmnav{flex:0 1 230px;min-width:0}
+  [data-layout-id].gmwrap>*:not(.gmnav){flex:1 1 300px;min-width:0}
+}
+@media(min-width:721px){
+  [data-layout-id] .cmbgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(min(300px,100%),300px)}
+  /* 1fr == minmax(auto,1fr): min-content содержимого задавал колонкам пол и они
+     вылезали за рамку. Равные колонки без пола: 1fr 1fr → repeat(2,minmax(0,1fr)) */
+  :is([data-layout-id],[data-layout-id] *):is(.eqgrid,.invcols){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* .plq — пары «Парирование / Скорость» в плашке: тот же 1fr-пол, но медиаправил
+   на него нет, поэтому стек ≤720px не задевается */
+:is([data-layout-id],[data-layout-id] *).plq{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+
+/* (3) «полы» автосеток: колонка не может быть шире самого блока. Селектор
+   покрывает и корень блока (часто блок сам = сетка: res-consumables → .res,
+   rules-data → .setg), и его потомков. На широкой рамке вид прежний:
+   minmax(min(100%,Npx),1fr) == minmax(Npx,1fr) при контейнере ≥ Npx. */
+:is([data-layout-id],[data-layout-id] *).grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+:is([data-layout-id],[data-layout-id] *).cat{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+:is([data-layout-id],[data-layout-id] *).res{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+:is([data-layout-id],[data-layout-id] *).pwgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+:is([data-layout-id],[data-layout-id] *).ps{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+:is([data-layout-id],[data-layout-id] *).setg{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+:is([data-layout-id],[data-layout-id] *).arch{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+:is([data-layout-id],[data-layout-id] *).hands2{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+:is([data-layout-id],[data-layout-id] *).counters2{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+
+
+/* (4) текст переносится, а не выталкивает блок вбок; остаток за рамкой режется
+   (clip, в отличие от hidden, не делает бокс скролл-контейнером — sticky-полосы
+   фильтров и .tabs продолжают липнуть к скроллпорту окна) */
+[data-layout-id]{overflow-x:clip}
+[data-layout-id] :is(p,li,td,th,dt,dd,label,span,b,small,em,strong,h1,h2,h3,h4,h5,h6){overflow-wrap:anywhere}
+/* кнопка в узкой рамке переносит подпись, а не растягивает полосу действий */
+[data-layout-id] :is(button,.btn){white-space:normal}
+
+/* (5) верхние плашки-фильтры (Лавка, Снаряжение) на телефоне больше не занимают
+   пол-экрана: липкой остаётся только полоса вкладок .tabs, сами плашки скроллятся
+   вместе с содержимым, строки фильтров ужимаются, поиск делит строку с кнопками */
+@media(max-width:720px){
+  .shophead,.invhead{position:static;top:auto;padding:9px 10px;margin-bottom:10px}
+  .shophead .chs,.invhead .chs{gap:5px;margin-bottom:5px}
+  .shophead .sr,.invhead .sr{flex:1 1 140px}
+  .shophead .ph,.invhead .invtop{margin-bottom:6px}
+  .shophead h2,.invhead h2{font-size:15px}
+}
+
+
+/* ==========================================================================
+   R19a — компактные верхние плашки: «Рюкзак и носка» (Инвентарь),
+   поиск + строки фильтров (Лавка), заголовок и вкладки (Окно мастера).
+   Меняются только отступы/кегль самой шапки: .invcols, .eqgrid, #shop-list,
+   .gmwrap и всё, что ниже плашек, не затрагивается — блоки остаются
+   редактируемыми. Кнопки шапок — min-height 28–30px, чипы фильтров остаются
+   прежними (24px), поэтому строки фильтров не переносятся лишний раз.
+   Блок только для ≥721px: на узком экране работают прежние touch-правила
+   (style-add.css:177 — .btn{min-height:44px}), их не перебиваем.
+   ========================================================================== */
+/* Иконки в плашках: style-add.css:309 ([data-layout-id] :is(...svg...){height:auto})
+   перебивает svg.ic{width:18px;height:18px} из style.css:47, а сгенерированные
+   иконки (<svg class="ic"><use .../></svg>) без viewBox — height:auto даёт
+   150px. Отсюда «лишняя высота» строк: поиск, кнопки, вкладки. Возвращаем размер,
+   не трогая картинки/canvas (.img и т.п.) и остальные экраны. */
+.invhead :is(svg.ic),.shophead :is(svg.ic),.gmnav :is(svg.ic),
+.lh[data-layout-id="gm-screen"] :is(svg.ic){height:18px;max-height:18px;max-width:18px}
+@media(min-width:721px){
+  /* Инвентарь — шапка «Рюкзак и носка» */
+  .invhead{padding:7px 12px 8px;margin-bottom:10px;border-radius:12px}
+  .invhead .invtop{gap:8px;row-gap:4px;margin-bottom:6px}
+  .invhead .invtop h2{font-size:17px;line-height:1.15}
+  .invhead .invtop .money{font-size:18px;line-height:1.15}
+  .invhead .invtop .sub{font-size:11.5px;line-height:1.3}
+  .invhead .invtop .fr{gap:6px}
+  .invhead .invtop .btn{padding:5px 10px;font-size:12px;min-height:28px}
+
+  /* Лавка — заголовок, поле поиска, эпохи и категории */
+  .shophead{padding:7px 12px 8px;margin-bottom:10px;border-radius:12px}
+  .shophead .ph{gap:8px;margin-bottom:4px}
+  .shophead .ph h2{font-size:17px;line-height:1.15}
+  .shophead .ph .btn{padding:5px 10px;font-size:12px;min-height:28px}
+  .shophead .tl{gap:7px;margin-bottom:5px}
+  .shophead .sr{min-height:30px;padding:0 9px}
+  .shophead .sr input{padding:5px 0;font-size:13px}
+
+  /* Окно мастера — заголовок с вкладками-кнопками */
+  .lh[data-layout-id="gm-screen"]{align-items:center;gap:10px;margin-bottom:10px}
+  .lh[data-layout-id="gm-screen"] .big{font-size:20px;line-height:1.2}
+  .lh[data-layout-id="gm-screen"] .sub{font-size:11.5px;line-height:1.35;margin-top:2px}
+  .gmnav{padding:8px 9px;border-radius:12px}
+  .gmnav button{padding:6px 9px;font-size:12.5px;min-height:28px;margin-bottom:3px}
+  .gmnav button:last-child{margin-bottom:0}
+}
+
+/* --- R14: сворачивание шапки инвентаря (кнопка-шеврон в .invtop .fr) ---
+   Свёрнутое состояние (R14) гасило блоки, идущие ПОСЛЕ .invhead внутри .pn (экипировка,
+   переноски, вкладки рюкзака, список вещей) — ОТКЛЮЧЕНО в R20a, гасится только содержимое шапки. */
+/* R20a: ОТКЛЮЧЕНО (было R14) — .invhead.collapsed ~ *{display:none!important}
+   Правило-сосед гасило ВСЮ вкладку «Инвентарь» ниже шапки (экипировку, переноски,
+   быстрый доступ, список вещей). Свёртка шапки теперь гасит только .invttl и
+   .invbtns — см. правила R20 ниже. Не раскомментировать. */
+.invfold{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:28px;padding:0;margin:0;border:1px solid var(--l2);border-radius:8px;background:rgba(233,171,52,.07);color:var(--g2);font:13px/1 var(--mo);cursor:pointer;transition:background .15s,border-color .15s}
+.invfold:hover{background:rgba(233,171,52,.15);border-color:var(--lg)}
+.invfold:active{background:rgba(233,171,52,.22)}
+.invfold:focus-visible{outline:2px solid var(--lg);outline-offset:1px}
+.invfold .chev{display:block;line-height:1;transform-origin:50% 50%;transition:transform .18s ease}
+.invhead.collapsed .invfold .chev{transform:rotate(-90deg)}
+@media(max-width:720px){.invfold{width:30px;height:30px;min-height:30px}}
+
+/* --- R20: свёрнутая шапка «Рюкзак и носка» в мини-виде ---
+   Свёртка гасит ТОЛЬКО название (.invttl) и кнопки действий (.invbtns:
+   «В транспорт», «Принять», «Своя вещь»). Остаются вес (.sub) и блок слотов
+   (.invslots → Пояс, Спина, Грудь, Карманы, Бёдра, Вместимость) в компактной
+   форме: меньше отступы, кегль, зазоры и кубики слотов. Шеврон .invfold лежит
+   вне .invbtns и всегда виден. Блоки ниже шапки НЕ гасятся (R20a):
+   правило-сосед `.invhead.collapsed ~ *` (R14) отключено. */
+.invhead .invbtns{display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.invhead.collapsed{padding:5px 9px 6px;margin-bottom:8px}
+.invhead.collapsed .invtop{margin-bottom:3px;gap:7px;row-gap:1px;flex-wrap:wrap}
+.invhead.collapsed .invttl,
+.invhead.collapsed .invbtns{display:none!important}
+.invhead.collapsed .invtop .money{font-size:15px;line-height:1.15}
+.invhead.collapsed .invtop .sub{font-size:10px;line-height:1.25}
+.invhead.collapsed .invslots{grid-template-columns:minmax(0,1fr);gap:0}
+.invhead.collapsed .sumbox{display:none}
+.invhead.collapsed .slotbar{padding:4px 7px;border-radius:8px}
+.invhead.collapsed .slotline{font-size:9.5px;line-height:1.3;gap:5px;margin-top:1px!important}
+.invhead.collapsed .slotline b{font-size:9.5px}
+.invhead.collapsed .cells{gap:2px;margin:0 2px}
+.invhead.collapsed .cell{width:8px;height:8px;border-radius:2px}
+
+/* ==========================================================================
+   R21 · компактная боевая панель мастера (.gmbar.cmp) на мобильном, ≤720px.
+   ТОЛЬКО вид: кегль, отступы, перенос. Логика (app5.js:224-231) и механика
+   боя не тронуты, разметка та же. Липкость панели НЕ меняется:
+   position:sticky / top:calc(var(--top)+6px) / z-index:22 (style.css:566)
+   наследуются как есть — здесь эти свойства не переопределяются.
+
+   Порядок детей .gmbar.cmp: btn.bg → 3×btn.bo.sm → span.gbr (сводка боя) →
+   span.gbr (монеты, внутри .sb.mini ±). Монеты уводим вправо margin-left:auto,
+   сводка занимает остаток строки и обрезается многоточием.
+   Кнопки: было 44px (touch-цель R16a, style-add.css:177) — стало 40/38/36px.
+   ========================================================================== */
+@media(max-width:720px){
+  .gmbar.cmp{font-size:13px;line-height:1.2;padding:6px 8px;gap:5px;row-gap:5px;
+             margin-bottom:8px;border-radius:10px;align-items:center}
+
+  /* кнопки компактнее, но остаются пальце-доступными (≥38px) */
+  .gmbar.cmp .btn{height:40px;min-height:40px;padding:0 10px;font-size:12.5px;
+                  border-radius:8px;gap:5px}
+  .gmbar.cmp .btn.sm{height:38px;min-height:38px;padding:0 9px;font-size:12px;
+                     border-radius:8px}
+
+  /* сводка боя — слева, тянется по остатку строки */
+  .gmbar.cmp > .gbr{height:28px;padding:0 8px;font-size:11.5px;gap:4px}
+  .gmbar.cmp > .gbr:first-of-type{flex:1 1 auto;min-width:0;text-overflow:ellipsis}
+  /* монеты ведущего — справа */
+  .gmbar.cmp > .gbr:last-of-type{flex:0 0 auto;margin-left:auto;gap:5px}
+  /* ± у монет: в габаритах пилюли, кегль под палец */
+  .gmbar.cmp .gbr .sb.mini{width:24px;height:24px;font-size:12px}
+}
+
+@media(max-width:480px){
+  .gmbar.cmp{gap:4px;row-gap:4px;padding:5px 7px}
+  .gmbar.cmp .btn{height:38px;min-height:38px;padding:0 9px;font-size:12px}
+  .gmbar.cmp .btn.sm{height:36px;min-height:36px;padding:0 8px;font-size:11.5px}
+  .gmbar.cmp > .gbr{font-size:11px;padding:0 7px;gap:3px}
+}
+
+
+
+/* ==========================================================================
+   R22 · сворачивание карточек бойцов в «Порядке хода» (окно мастера).
+   ТОЛЬКО вид: клик по .ghead (app5.js, A.gfold) ставит .collapsed на .gcard,
+   тело .gbody — статы, атаки, способности, раны — скрывается. В шапке остаются
+   номер хода, иконка, имя, тип, БР, «ХОДИТ» и кнопки .gtools. Шеврон .gcar —
+   подсказка и индикатор (вниз = развёрнуто, вправо = свёрнуто).
+   Состояние живёт в localStorage 'sw.gm.cardCollapse'; механика боя, порядок
+   хода и расчёт урона не тронуты.
+   ========================================================================== */
+.gcard .ghead{cursor:pointer}
+.gcard.collapsed .gbody{display:none}
+.gcard .ghead .gcar{flex:none;display:flex;align-items:center;justify-content:center;
+  width:16px;height:16px;color:var(--fa);opacity:.7;transform:rotate(90deg);
+  transform-origin:50% 50%;transition:transform .18s ease,opacity .15s ease}
+.gcard.collapsed .ghead .gcar{transform:none;opacity:.5}
+.gcard .ghead:hover .gcar{opacity:1}
+/* размер шеврона: перебивает svg.ic{18px} (style.css:47) и правки [data-layout-id] */
+.gcard .ghead .gcar svg.ic{width:15px;height:15px}
+@media(max-width:720px){
+  /* R27: шапка плотнее — 28px вместо 34px (минимум под палец, R16a, сохранён),
+     gap 4 вместо 7px (style.css:573) и компактные боковые отступы —
+     имя бойца перестаёт «плавать» в пустой высоте шапки; шеврон крупнее */
+  .gcard .ghead{min-height:28px;gap:4px;padding:2px 6px}
+  .gcard .ghead .gcar{width:20px;height:20px}
+  .gcard .ghead .gcar svg.ic{width:17px;height:17px}
+}
+
+/* ==========================================================================
+   R23 · компактный блок «Порядок хода» в окне мастера (только вид).
+   Заголовок, описание боя и строка добавления бойца ужимаются по высоте;
+   описание сворачивается до двух строк (шеврон в заголовке или тап по тексту,
+   обработчик A.gcdesc в app5.js, состояние в localStorage 'sw.gm.hintOpen').
+
+   Откуда «растянутая» кнопка «В бой»: в секции [data-layout-id^="gm-"]
+   1) :is(...) *{min-width:0} (style-add.css:301) и button{white-space:normal}
+      (:311) — кнопка сжимается уже контента и текст ломается по буквам;
+   2) у селектов инлайновый flex:1 (basis 0), поэтому они не переносятся и
+      отжимают кнопку до пары пикселей. Лечим: кнопке flex:0 0 auto + nowrap,
+      полям — реальный flex-basis, чтобы строка переносилась по 2 элемента.
+   Механика боя, порядок хода, .gcard и обработчики data-a не тронуты.
+   ========================================================================== */
+
+/* --- заголовок с шевроном-переключателем описания --- */
+.gmsec h2.gch{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.gmsec h2.gch>svg.ic{flex:none}
+.gmsec h2.gch .gch-t{flex:0 0 auto;margin-left:auto;width:26px;height:26px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--ln);border-radius:8px;background:rgba(233,171,52,.06);
+  color:var(--fa);cursor:pointer;
+  transition:background .15s ease,color .15s ease,border-color .15s ease}
+.gmsec h2.gch .gch-t svg.ic{width:15px;height:15px;transform:rotate(90deg);
+  transition:transform .18s ease}
+.gmsec h2.gch .gch-t.fold svg.ic{transform:none}
+.gmsec h2.gch .gch-t:hover{color:var(--g2);background:rgba(233,171,52,.16);
+  border-color:var(--l2)}
+
+/* --- описание: тап по тексту сворачивает/разворачивает --- */
+.gmsec .cmpHint{cursor:pointer;-webkit-user-select:none;user-select:none}
+.gmsec .cmpHint.fold{display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;line-clamp:2;overflow:hidden;opacity:.85}
+
+@media(max-width:720px){
+  /* рамка раздела компактнее только на вкладке «Порядок хода» (:has) */
+  .gmsec:has(> h2.gch){padding:10px 11px}
+  .gmsec h2.gch{font-size:16px;gap:7px;margin-bottom:6px}
+  .gmsec h2.gch>svg.ic{width:16px;height:16px}
+  .gmsec h2.gch .gch-t{width:30px;height:30px;border-radius:9px}
+
+  /* (1)(5) описание: кегль 11.5px, плотный интерлиньяж, короткий отступ */
+  .gmsec .cmpHint{font-size:11.5px;line-height:1.45;margin:0 0 8px;max-width:none}
+
+  /* (2)(4)(5) строка добавления: поля по 2 в ряд, отступы 6px, высота 38px */
+  .gmsec .fr.cmp{gap:6px;row-gap:6px;margin-bottom:8px;align-items:center}
+  .gmsec .fr.cmp>select,
+  .gmsec .fr.cmp>input{height:38px;min-height:38px;max-height:38px;padding:0 9px;
+    font-size:12.5px;line-height:1.1;border-radius:9px}
+  /* инлайновый flex:1 (basis 0) перебивается только !important — селектор узкий:
+     срабатывает лишь у полей строки добавления бойца, где flex прописан в разметке.
+     Без этого все шесть элементов лезут в одну строку и сжимаются в нитку */
+  .gmsec .fr.cmp>select[style]{flex:1 1 132px!important}
+  .gmsec #gc-name[style]{flex:1 1 118px!important}
+  .gmsec #gc-player[style]{flex:0 0 84px!important}
+
+  /* (3) «В бой» — нормальная высота 40px, не тянется и не ломается по буквам */
+  .gmsec .fr.cmp>.btn{flex:0 0 auto;align-self:center;height:40px;min-height:40px;
+    max-height:40px;padding:0 14px;font-size:13px;line-height:1;border-radius:9px;
+    white-space:nowrap}
+  .gmsec .fr.cmp>.btn svg.ic{flex:none;width:15px;height:15px}
+
+  /* (4) чекбокс «дикий» в габаритах соседних полей */
+  .gmsec .fr.cmp>.tg{height:38px;min-height:38px;font-size:12px;gap:6px;padding:0 4px}
+  .gmsec .fr.cmp>.tg input{width:18px;height:18px;margin:0;flex:none}
+}
+
+@media(max-width:420px){
+  .gmsec:has(> h2.gch){padding:9px 10px}
+  .gmsec .cmpHint{font-size:11px;line-height:1.4}
+  .gmsec .fr.cmp>select,
+  .gmsec .fr.cmp>input{height:36px;min-height:36px;max-height:36px;font-size:12px}
+  .gmsec .fr.cmp>.btn{height:38px;min-height:38px;max-height:38px;padding:0 12px;
+    font-size:12.5px}
+  .gmsec .fr.cmp>.tg{height:36px;min-height:36px;font-size:11.5px}
+}
+
+/* ==========================================================================
+   R24 · компактные развёрнутые карточки бойцов .gcard на мобильном (только вид).
+   Тело .gbody (статы, атаки, способности, раны, счётчик урона, кнопки) ужимается
+   по высоте: padding карточки 8×9, gap тела 8, кубики статов 28px, подписи 9.5px,
+   строки атак/сил 11px, кнопки «Применить/Впитать/Сброс» 36px. Шапка .ghead и
+   сворачивание (.collapsed, обработчик A.gfold) НЕ тронуты; механика боя,
+   расчёт урона, data-* и инлайновые обработчики не менялись.
+   Инлайновые размеры в разметке счётчика урона (app5.js:90-102: margin/padding
+   .dmgbox, font-size h4/.out, padding input) перебиваются только !important —
+   селекторы узкие, живут лишь внутри .gcard.
+   ========================================================================== */
+
+@media(max-width:720px){
+  /* (1)(6) карточка и сетка тела: отступы 8–9px, gap 8 вместо 12 */
+  .gcard{padding:8px 9px;margin-bottom:7px;border-radius:11px}
+  .gcard .gbody{gap:8px;row-gap:8px;margin-top:7px}
+
+  /* (2)(3) статы ЛОВ/СМЕ/ХАР/СИЛ/ВЫН: кубик 28px, подпись 9.5px */
+  .gcard .gats{gap:5px;row-gap:4px}
+  .gcard .gat svg.die{width:28px;height:28px}
+  .gcard .gat i{font-size:9.5px;line-height:1.1;margin-top:1px}
+  .gcard .gder{font-size:11px;line-height:1.35;margin-top:5px}
+
+  /* навыки/черты/снаряжение — плотнее, кегль не ниже 11px у текста */
+  .gcard .gskills{gap:4px;row-gap:4px;margin-top:4px}
+  .gcard .gsk{font-size:11px;gap:2px;padding:1px 6px 1px 2px}
+  .gcard .gsk svg.die{width:14px;height:14px}
+  .gcard .ged{gap:3px;margin-top:4px}
+  .gcard .ged .b{font-size:10.5px}
+  .gcard .gmini{margin-top:6px;padding-top:5px}
+  .gcard .gmrow{font-size:11px;line-height:1.35;gap:5px;margin-bottom:3px}
+
+  /* (4) атаки и способности: строки без «воздуха» */
+  .gcard .gatk{gap:5px;padding:3px 0}
+  .gcard .gatk .nm{font-size:11.5px;line-height:1.3}
+  .gcard .gatk .nm i{font-size:10px}
+  .gcard .gatk em{font-size:9.5px}
+  .gcard .gatk b{font-size:11px}
+  .gcard .gpw,.gcard .gsp{font-size:11px;line-height:1.45;margin-top:5px}
+
+  /* правая колонка: раны, счётчик урона, действия */
+  .gcard .gw{gap:5px}
+  .gcard .gwcol>span{font-size:8px;margin-bottom:2px}
+  .gcard .gbtns{gap:4px;margin-top:5px}
+  .gcard .gbtns .ib{width:30px;height:30px;border-radius:9px}
+  .gcard .gbtns .ib svg.ic{width:15px;height:15px}
+  .gcard .gben{font-size:11px;gap:3px}
+  .gcard .gben .sb.mini{width:24px;height:24px;border-radius:7px}
+
+  .gcard .dmgbox{margin-top:6px!important;padding:7px 8px!important;border-radius:10px}
+  .gcard .dmgbox>h4{font-size:11.5px!important;margin-bottom:5px}
+  .gcard .dmgbox>h4 svg.ic{width:14px;height:14px}
+  .gcard .dmgbox .fr{margin:5px 0 0!important;gap:5px!important;row-gap:5px!important}
+  .gcard .dmgbox .fr>label{font-size:10.5px;line-height:1.2}
+  .gcard .dmgbox input[type=number]{height:30px;padding:4px 6px!important;font-size:12px}
+  .gcard .dmgbox .out{font-size:11px!important;line-height:1.4;margin-top:5px!important}
+
+  /* (5) «Применить/Впитать/Сброс» — высота 36px, текст не ломается по буквам
+     (в блоке [data-layout-id^="gm-"] есть button{white-space:normal}) */
+  .gcard .dmgbox .fr>.btn{flex:0 0 auto;height:36px;min-height:36px;max-height:36px;
+    padding:0 10px;font-size:11.5px;line-height:1;gap:4px;border-radius:8px;
+    white-space:nowrap}
+  .gcard .dmgbox .fr>.btn svg.ic{flex:none;width:14px;height:14px}
+}
+
+@media(max-width:420px){
+  .gcard{padding:7px 8px}
+  .gcard .gbody{gap:7px;row-gap:7px;margin-top:6px}
+  .gcard .gat svg.die{width:26px;height:26px}
+  .gcard .dmgbox{padding:6px 7px!important}
+  .gcard .dmgbox .fr>.btn{height:34px;min-height:34px;max-height:34px;
+    padding:0 8px;font-size:11px}
+}
+
+/* ==========================================================================
+   R25 · карточка бойца .gcard: строка состояния вынесена в .gstatus,
+   тело .gbody на мобильном — две колонки (статы | раны+урон), атаки снизу.
+   Только вид: механика боя, расчёт урона, data-*, A.gfold, .gcar и .collapsed
+   не тронуты — шапка по-прежнему сворачивает карточку.
+   ========================================================================== */
+
+/* строка состояния под шапкой: БР, тип боя, «ХОДИТ», мини-карта, иконки */
+.gcard .gstatus{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:3px 8px;margin-top:2px;border-top:1px solid var(--ln)}
+.gcard .gstatus .gtools{margin-left:auto;display:flex;align-items:center;
+  gap:4px;flex-wrap:wrap}
+.gcard .gstatus .ib{width:28px;height:28px;border-radius:8px}
+.gcard .gstatus .ib svg.ic{width:15px;height:15px}
+
+@media(max-width:720px){
+  /* (1) тело в две колонки: статы слева, раны/урон справа, атаки во всю ширину */
+  .gcard .gbody{display:grid;grid-template-columns:minmax(0,1fr) 140px;
+    gap:6px;row-gap:6px;margin-top:6px;align-items:start}
+  /* R25a: строки заданы явно. В разметке порядок gleft → gmid → gright, и авто-
+     раскладка ставила gmid в строку 2, а gright — в строку 3 колонки 2: слева под
+     статами оставалась пустая половина. Теперь gright идёт рядом с gleft. */
+  .gcard .gmid{grid-column:1/-1;grid-row:1;min-width:0}
+  .gcard .gleft{grid-column:1;grid-row:2;min-width:0}
+  .gcard .gright{grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:6px;
+    align-items:stretch;flex-wrap:nowrap;min-width:0}
+
+  /* (2) левая колонка — кубики 22px, подписи 9px */
+  .gcard .gats{gap:4px;row-gap:4px}
+  .gcard .gat svg.die{width:22px;height:22px}
+  .gcard .gat i{font-size:9px;line-height:1.1;margin-top:1px}
+  .gcard .gder{font-size:11px;line-height:1.3;margin-top:4px}
+  .gcard .gskills{gap:4px;row-gap:4px;margin-top:3px}
+  .gcard .gsk svg.die.t{width:16px;height:16px}
+
+  /* (3) атаки и способности — строки без «воздуха» */
+  .gcard .gatk{padding:4px 0;font-size:11px;gap:4px}
+  .gcard .gpw{font-size:11px;line-height:1.4;margin-top:4px}
+  .gcard .gsp{font-size:10px;line-height:1.4;margin:4px 0}
+
+  /* (4) правая колонка: раны — столбиком «подпись + счётчики» */
+  .gcard .gw{flex:0 0 auto;min-width:0;flex-direction:column;gap:4px;
+    align-items:stretch}
+  .gcard .gwcol{display:flex;flex-direction:row;align-items:center;gap:4px;
+    flex:0 1 auto;text-align:left;font-size:10px}
+  .gcard .gwcol>span{display:block;flex:0 0 auto;margin:0;font-size:9px;
+    line-height:1.2;white-space:nowrap}
+  .gcard .gwcol .wicons{display:flex;align-items:center;gap:3px}
+  .gcard .wpen2{font-size:10px;margin-top:3px}
+  .gcard .gbtns{flex-direction:row;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .gcard .gbtns .ib{width:28px;height:28px;border-radius:8px}
+
+  /* (5) счётчик урона: padding 6px, поля и кнопки в столбик по ширине колонки
+     (инлайновые flex/min-width/padding из app5.js:90-105 перебиваются !important) */
+  .gcard .dmgbox{margin-top:4px!important;padding:6px!important;border-radius:9px}
+  .gcard .dmgbox>h4{font-size:11px!important;margin-bottom:4px!important}
+  .gcard .dmgbox .fr{margin:4px 0 0!important;gap:4px!important;row-gap:4px!important}
+  .gcard .dmgbox .fr>label{flex:1 1 100%!important;min-width:0!important;
+    font-size:10px;line-height:1.2}
+  .gcard .dmgbox input[type=number]{width:100%;height:28px;
+    padding:3px 5px!important;font-size:11px}
+  .gcard .dmgbox .out{font-size:10.5px!important;line-height:1.35;
+    margin-top:4px!important}
+  .gcard .dmgbox .fr>.btn{flex:1 1 100%;height:28px;min-height:28px;max-height:28px;
+    padding:0 6px;font-size:10.5px;line-height:1;gap:4px;border-radius:7px;
+    white-space:nowrap}
+  .gcard .dmgbox .fr>.btn svg.ic{flex:none;width:13px;height:13px}
+  .gcard .dmgbox .bds{margin-top:4px!important}
+}
+
+/* ==========================================================================
+   R25a · свёрнутая карточка .gcard: убран «воздух», добавлены мини-статы.
+   Только вид: шапка .ghead, шеврон .gcar, data-a="gfold", aria-expanded и
+   обработчик A.gfold не тронуты — карточка сворачивается как раньше.
+   Механика боя, расчёт урона и data-* не менялись.
+   ========================================================================== */
+
+/* мини-статы: в разметке есть всегда, видимость решает класс .collapsed */
+.gcard .gcollapsed-stats{display:none}
+.gcard.collapsed .gcollapsed-stats{display:flex;flex-wrap:wrap;align-items:center;
+  gap:4px 6px;padding:4px 8px;border-top:1px solid var(--ln)}
+
+/* (1) габариты свёрнутой карточки: 4×6 вместо 8×9 (≤720) и 10×12 (десктоп) */
+.gcard.collapsed{padding:4px 6px;margin-bottom:4px;border-radius:10px}
+.gcard.collapsed .ghead{padding:0;min-height:30px;gap:6px}
+.gcard.collapsed .gstatus{padding:2px 4px;margin-top:2px;border-top:0;gap:4px}
+
+/* Главный источник пустоты: мини-карта 58px (style.css:607) внутри .gstatus —
+   строка статуса раздувалась до её высоты, а текст висел по центру. Ужимаем
+   только в свёрнутом виде, обработчик .minicard и data-a не тронуты. */
+.gcard.collapsed .gstatus .minicard{height:34px;min-width:28px;
+  border-width:1px;border-radius:6px}
+.gcard.collapsed .gstatus .minicard .r{font-size:11px}
+.gcard.collapsed .gstatus .minicard .s{font-size:12px}
+.gcard.collapsed .gstatus .ib{width:24px;height:24px;border-radius:7px}
+.gcard.collapsed .gstatus .ib svg.ic{width:13px;height:13px}
+.gcard.collapsed .gstatus .b{font-size:10px;padding:1px 5px}
+
+/* R27d · развёрнутая карточка: мини-карта была 15.89×58px (сплющена по ширине).
+   Причина — универсальное правило style-add.css:301 `...:is(...) *{min-width:0}`:
+   специфичность та же, что у `.minicard{min-width:42px}` (style.css:607) — 0,1,0, —
+   но style-add.css подключается позже, поэтому побеждает именно `min-width:0`.
+   Дальше срабатывает flex-shrink:1 по умолчанию: кнопка-флекс-элемент в
+   .gstatus .gtools сжималась ниже контента (button{white-space:normal} из :311
+   разрешал перенос по буквам). Возвращаем исходные 42×58 и запрещаем сжатие.
+   Только развёрнутый вид: свёрнутый (28×34) задан `.gcard.collapsed` выше и
+   `:not(.collapsed)` его не перебивает. Обработчик .minicard / data-a не тронуты. */
+.gcard:not(.collapsed) .gstatus .minicard{min-width:42px;width:42px;height:58px;
+  flex:0 0 auto;box-sizing:border-box}
+
+/* (3) мини-статы: кубики 18px, подписи 8px, производные 10px, навыки 9px */
+.gcard.collapsed .gcollapsed-stats .gats{gap:3px;row-gap:3px}
+.gcard.collapsed .gcollapsed-stats .gat svg.die{width:18px;height:18px}
+.gcard.collapsed .gcollapsed-stats .gat i{font-size:8px;line-height:1.1;margin-top:0}
+.gcard.collapsed .gcollapsed-stats .gder{font-size:10px;line-height:1.3;margin:0}
+.gcard.collapsed .gcollapsed-stats .gskills{gap:4px;row-gap:2px;margin:0;
+  flex:1 1 100%}
+.gcard.collapsed .gcollapsed-stats .gsk{font-size:9px;gap:2px}
+.gcard.collapsed .gcollapsed-stats .gsk svg.die.t{width:14px;height:14px}
+
+/* ==========================================================================
+   R26 · карточка бойца .gcard: счётчик урона .dmgbox-full вынесен из правой
+   колонки в отдельный ряд во всю ширину тела; справа остались только раны
+   .gw и кнопка «Шок» .gbtns. Только вид: шапка .ghead, шеврон .gcar,
+   data-a="gfold", aria-expanded, A.gfold, localStorage 'sw.gm.cardCollapse',
+   механика боя, расчёт урона и data-* не тронуты.
+   ========================================================================== */
+
+/* (0) счётчик вне .gright — во всю ширину тела на любой ширине экрана.
+   В .gbody это 4-й ребёнок (порядок gleft → dmgbox-full → gmid → gright),
+   поэтому на широких сетках размещение задаётся явно, иначе он занимал бы
+   колонку .gmid и разваливал раскладку. */
+.gcard .dmgbox-full{width:100%}
+@media(min-width:1121px){
+  /* >1120px: три колонки как раньше (gleft | gmid | gright), счётчик — ряд 2 */
+  .gcard .gbody>.dmgbox-full{grid-column:1/-1;grid-row:2}
+}
+@media(min-width:721px) and (max-width:1120px){
+  /* 721–1120px: две колонки, .gright во всю ширину (style.css:662) — счётчик под ним */
+  .gcard .gbody>.dmgbox-full{grid-column:1/-1;grid-row:3}
+}
+
+@media(max-width:720px){
+  /* (1) три ряда: статы+раны, счётчик урона, атаки */
+  .gcard .gbody{display:grid;grid-template-columns:minmax(0,1fr) 140px;
+    grid-template-rows:auto auto auto;gap:6px;row-gap:6px;margin-top:6px;
+    align-items:start}
+  .gcard .gleft{grid-column:1;grid-row:1;min-width:0}
+  .gcard .gright{grid-column:2;grid-row:1;display:flex;flex-direction:column;
+    gap:4px;align-items:stretch;flex-wrap:nowrap;min-width:0}
+  .gcard .dmgbox-full{grid-column:1/-1;grid-row:2;display:flex;
+    flex-direction:column;gap:4px;width:100%;margin-top:2px!important;
+    padding:6px!important;border:1px solid var(--ln);border-radius:8px}
+  .gcard .gmid{grid-column:1/-1;grid-row:3;min-width:0}
+
+  /* (2) счётчик урона «в строку»: Урон/ББ/Стойк — один ряд, кнопки — под ними
+     (инлайновые margin/flex/min-width/padding из app5.js перебиваются !important) */
+  .gcard .dmgbox-full>h4{font-size:11px!important;margin:0 0 2px!important}
+  .gcard .dmgbox-full .fr{display:flex;flex-direction:row!important;
+    flex-wrap:nowrap;gap:4px!important;row-gap:4px!important;margin:4px 0 0!important}
+  .gcard .dmgbox-full .fr>label{flex:1 1 0!important;min-width:0!important;
+    font-size:10px;line-height:1.2}
+  .gcard .dmgbox-full .fr>label input[type=number]{width:100%}
+  .gcard .dmgbox-full input[type=number]{height:28px;width:100%;
+    padding:3px 5px!important;font-size:11px}
+  .gcard .dmgbox-full .out{font-size:10.5px!important;line-height:1.35;
+    margin-top:4px!important}
+  .gcard .dmgbox-full .fr>.btn{flex:1 1 0!important;height:32px;
+    min-height:32px;max-height:32px;padding:0 6px;font-size:11px;line-height:1;
+    gap:4px;border-radius:7px;white-space:nowrap}
+  .gcard .dmgbox-full .fr>.btn svg.ic{flex:none;width:13px;height:13px}
+  .gcard .dmgbox-full .bds{margin-top:4px!important}
+
+  /* (3) правая колонка — только раны и кнопка «Шок» */
+  .gcard .gw{flex:0 0 auto;min-width:0;flex-direction:column;gap:4px;
+    align-items:stretch}
+  .gcard .gbtns{flex-direction:row;flex-wrap:wrap;gap:4px;margin-top:0}
+}
+
+/* (4) свёрнутая карточка: между шапкой, статусом и мини-статами нет «воздуха» */
+.gcard.collapsed .ghead{padding:2px 6px;min-height:28px}
+.gcard.collapsed .gstatus{padding:2px 6px;margin-top:0}
+.gcard.collapsed .gcollapsed-stats{padding:2px 6px;margin-top:2px}
+
+/* ==========================================================================
+   R27b · карточка бойца .gcard: пустая высота шапки .ghead из-за ручки .grip.
+   Причина: style-add.css:310 ([data-layout-id] :is(img,svg,canvas,video){height:auto})
+   перебивает svg.ic{18px} из style.css:47, а сгенерированная иконка
+   ic('grip') = <svg class="ic"><use href="#i-grip"/></svg> без viewBox — height:auto
+   даёт 150px. Внутри .grip svg.ic растягивался до 18×150 и тянул шапку до 172px
+   (min-height:28px из R27 не спасал: контент выше). Размер задан точечно, как у
+   шеврона .gcar (style-add.css:565) и в правиле .lh[data-layout-id="gm-screen"] (:442).
+   Только вид: ручка остаётся перетаскиваемой (data-gdrag + dragSetup в app7.js),
+   клик по .grip по-прежнему не сворачивает карточку (A.gfold, app5.js:146);
+   data-*, механика боя и style.css не тронуты.
+   ========================================================================== */
+.gcard .ghead .grip{display:flex;align-items:center;flex:0 0 auto;margin-top:0;
+  padding:4px 3px}
+.gcard .ghead .grip svg.ic{width:18px;height:18px;max-height:18px;flex:0 0 auto}
+
+/* ==========================================================================
+   R28 · «Мёртв / Оживить» в карточке бойца .gcard.
+   Кнопка data-a="gdead" (иконка черепа #i-skull) стоит в .gstatus рядом с
+   «Состояниями» и работает в свёрнутой и развёрнутой карточке.
+   Мёртвый боец: карточку сворачивает JS (класс .collapsed + запись в
+   localStorage 'sw.gm.cardCollapse'), здесь — гашение и блокировка.
+   pointer-events:none наследуется всеми потомками, поэтому отключены и
+   кнопки .gtools, и ручка перетаскивания .grip, и мини-карта; кнопка «Мёртв»
+   возвращает pointer-events:auto и остаётся кликабельной. Тело .gbody гасим
+   явно — на случай, если класс .collapsed не успел примениться.
+   Механика боя, расчёт урона и data-* не тронуты.
+   ========================================================================== */
+.gcard.dead{filter:grayscale(100%) opacity(.6);pointer-events:none}
+.gcard.dead .gbody{display:none}
+.gcard.dead .gstatus .ib[data-a="gdead"]{pointer-events:auto}
+.gcard.dead .gstatus .b.dd{background:rgba(224,69,44,.3);color:#ffe3dd;
+  border-color:rgba(224,69,44,.6)}
+
+/* ==========================================================================
+   R30 · карточка бойца .gcard: активные состояния — кликабельные чипы,
+   кнопка «Состояния» (data-a="gststate") перенесена в строку .gstatus сразу
+   после бейджа «ХОДИТ» и чуть увеличена.
+   Чипы переиспользуют базовые классы style.css (.stchips, .ch / .ch.on) без
+   правок самого style.css — только компактные переопределения внутри .gcard.
+   Тап по чипу снимает состояние (data-a="gmsttoggle"), полный список добавлений
+   остаётся в модалке за кнопкой «Состояния». Механика боя, модификаторы
+   состояний (R29) и «Мёртв» (R28) не тронуты.
+   ========================================================================== */
+
+/* (1) ряд чипов: узкая сетка, не рвёт ширину .gleft на мобильном */
+.gcard .gleft{min-width:0}
+.gcard .gchips{display:flex;flex-wrap:wrap;gap:3px;row-gap:4px;
+  justify-content:flex-start;margin-top:4px;margin-bottom:0;
+  min-width:0;max-width:100%}
+/* чип компактный по кеглю, но высотой 28px — палец попадает без промаха */
+.gcard .gchips .ch{display:inline-flex;align-items:center;justify-content:center;
+  font-size:9.5px;line-height:1.15;padding:0 7px;min-height:28px;
+  box-sizing:border-box;max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.gcard .gchips .ch.on{font-weight:600}
+@media(max-width:420px){
+  .gcard .gchips{gap:3px;margin-top:3px}
+  .gcard .gchips .ch{font-size:9px;padding:0 6px;min-height:26px}
+}
+
+/* (2) кнопка «Состояния» — в строке статуса, справа от «ХОДИТ», крупнее .ib */
+.gcard .gstatus .ib[data-a="gststate"]{width:32px;height:32px;
+  min-width:32px;min-height:32px;max-height:32px;flex:0 0 auto;padding:0}
+.gcard .gstatus .ib[data-a="gststate"] svg.ic{width:18px;height:18px;
+  max-height:18px;flex:0 0 auto}
+/* в свёрнутой карточке строка статуса плотная (R25a) — только чуть крупнее 24px */
+.gcard.collapsed .gstatus .ib[data-a="gststate"]{width:28px;height:28px;
+  min-width:28px;min-height:28px;max-height:28px}
+
+/* ==========================================================================
+   R31 · бейдж сборки в шапке — #bldg, последний элемент ряда #top.
+   Текст «сб. <BUILD>» ставит загрузчик index.html из var BUILD (window.SW_BUILD).
+   flex:0 0 auto + nowrap держат бейдж в один ряд: он не сжимается и не
+   переносится, поэтому заголовок и кнопки .tools остаются на своих местах.
+   ≤720px #net скрыт (style.css:688), и место под бейдж берётся из запаса
+   #nav (flex:1 1 auto) — заголовок не обрезается, кнопки не сдвигаются.
+   Разметку единиц редактора (data-layout-id, hdr-screen) правило не трогает.
+   ========================================================================== */
+#bldg{flex:0 0 auto;font-size:10px;line-height:1;color:var(--dim);opacity:.7;
+  white-space:nowrap;margin:0 0 0 2px;align-self:center;letter-spacing:.02em;
+  pointer-events:none;user-select:none;-webkit-user-select:none}
+#bldg:empty{display:none}
+@media(max-width:720px){
+  #bldg{font-size:10px;margin:0;opacity:.65}
+}
+
+/* ==========================================================================
+   R32 · нижняя полоса иконок и окошки блоков вкладки «Бой» (ui-dock.js).
+   Полоса и окошко — fixed у нижней кромки, видны только пока на <html> висит
+   класс .swdock-on: его ставит и снимает ui-dock.js (вкладка «Бой» активна и
+   ширина ≤720px). Слои: 78 (полоса) и 79 (окошко) — выше контента (#view,
+   z-index 2), но НИЖЕ модалки #md (z-index 100) и тостов #ts (z-index 110),
+   см. style.css:626/638. Окошко немодальное: ни затемнения, ни перехвата —
+   страница над ним остаётся прокручиваемой и кликабельной.
+   Цвета — только переменные темы, новых значений палитры нет.
+   Место под полосу резервирует padding-bottom у #view (скроллит страница),
+   высоту полосы ui-dock.js кладёт в --sw-dock-h.
+   ========================================================================== */
+
+/* маркер места перенесённого блока: не виден и не занимает места */
+#view i[data-dock-slot]{display:none!important}
+
+@media(max-width:720px){
+  /* ---- полоса ---- */
+  html.swdock-on .swdock{display:flex}
+  .swdock{position:fixed;left:0;right:0;bottom:0;z-index:78;display:none;
+    align-items:stretch;justify-content:center;gap:2px;
+    padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px));
+    background:linear-gradient(180deg,rgba(20,50,46,.94),rgba(6,20,20,.98));
+    border-top:1px solid var(--l2);box-shadow:0 -10px 26px rgba(0,0,0,.55);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    user-select:none;-webkit-user-select:none}
+
+  .swdock-b{flex:1 1 0;min-width:44px;max-width:110px;min-height:52px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:4px 3px;border:1px solid transparent;border-radius:11px;background:none;
+    color:var(--dim);font:inherit;cursor:pointer;
+    transition:background .15s,color .15s,border-color .15s}
+  .swdock-b svg.ic{width:21px;height:21px;max-width:21px;max-height:21px;
+    flex:0 0 auto;display:block}
+  .swdock-b .swdock-c{font:9.5px/1.1 var(--sn);letter-spacing:.02em;
+    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swdock-b.on{color:var(--g2);border-color:var(--l2);background:rgba(233,171,52,.13)}
+  .swdock-b.on svg.ic{color:var(--gold)}
+  .swdock-b:active{background:rgba(233,171,52,.2)}
+  .swdock-b:disabled{opacity:.34;cursor:default;background:none;
+    border-color:transparent;color:var(--fa)}
+
+  /* ---- окошко ---- */
+  html.swdock-on .swdock-panel.open{display:flex}
+  .swdock-panel{position:fixed;left:0;right:0;
+    bottom:calc(var(--sw-dock-h,58px) + env(safe-area-inset-bottom,0px));
+    z-index:79;display:none;flex-direction:column;max-height:66vh;
+    background:linear-gradient(180deg,#14322e,#0b1f1e);
+    border-top:1px solid var(--l2);border-radius:14px 14px 0 0;
+    box-shadow:0 -16px 44px rgba(0,0,0,.62);overflow:hidden;
+    animation:swdockUp .18s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes swdockUp{from{transform:translateY(16px);opacity:.35}}
+
+  .swdock-ph{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;
+    padding:8px 10px;background:linear-gradient(180deg,#173a35,#122c29);
+    border-bottom:1px solid var(--ln)}
+  .swdock-pt{flex:1 1 auto;min-width:0;font:14px var(--sf);color:var(--g2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swdock-x{flex:0 0 auto;width:38px;height:38px;min-height:38px;padding:0;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(224,69,44,.45);border-radius:10px;
+    background:rgba(224,69,44,.12);color:var(--r2);cursor:pointer}
+  .swdock-x svg.ic{width:16px;height:16px;max-width:16px;max-height:16px;display:block}
+
+  /* тело: своя прокрутка, показывается ровно один блок (.swdock-cur);
+     display у блока НЕ подменяется — :not(.swdock-cur) только гасит остальные,
+     поэтому сетка/флекс самого блока остаются его собственными */
+  .swdock-pb{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding:10px 10px calc(12px + env(safe-area-inset-bottom,0px));
+    scrollbar-width:thin;scrollbar-color:var(--l2) var(--bg)}
+  .swdock-pb > [data-layout-id]:not(.swdock-cur){display:none}
+
+  .swdock-pb::-webkit-scrollbar{width:9px;height:9px}
+  .swdock-pb::-webkit-scrollbar-track{background:var(--bg);border-radius:9px}
+  .swdock-pb::-webkit-scrollbar-thumb{border-radius:9px;border:2px solid var(--bg);
+    background:linear-gradient(180deg,var(--gold),var(--ln))}
+  .swdock-pb::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--g2),var(--gold))}
+
+  /* место под полосу: полоса не накрывает последний блок листа */
+  html.swdock-on #view{padding-bottom:calc(var(--sw-dock-h,58px) + env(safe-area-inset-bottom,0px) + 26px)}
+
+  /* R32a: плашка редактора раскладки (#ule-layer .ule-bar, inline bottom:16px)
+     сидела ровно в полосе иконок и пряталась за ней. Поднимаем её на высоту
+     полосы и держим выше окошка (.swdock-panel z-index:79). Селектор специфичнее
+     inline-правила ui-layout-editor.js (#ule-layer .ule-bar) — правка только здесь. */
+  html.swdock-on #ule-layer .ule-bar{
+    bottom:calc(16px + var(--sw-dock-h,58px) + env(safe-area-inset-bottom,0px));
+    z-index:9010;
+    max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+}
+
+/* на десктопе полосы и окошка нет ни при каких условиях */
+@media(min-width:721px){
+  .swdock,.swdock-panel{display:none!important}
+}
+
+/* --- R32c/R32d (ОТМЕНЕНО в R32e): три набора оружия в одну строку на мобиле
+   Правила flex-wrap:nowrap + flex:1 1 0 держали «Набор 1..3» в одной строке
+   при ≤720px, но на узких экранах (~586px) третий набор обрезался. Откат:
+   работают базовые `.presetbar{display:flex;gap:8px;flex-wrap:wrap}`
+   из style.css, наборы идут естественным потоком (2+1), пользователь
+   расставляет их вручную в редакторе раскладки (R32b). */
+/*@media(max-width:720px){
+  .presetbar{display:flex;flex-wrap:nowrap;gap:6px;min-width:0}
+  .presetbar .preset{flex:1 1 0;min-width:0}
+  .presetbar .preset > .btn{flex:1 1 0;min-width:0;overflow:hidden;padding:0 8px;gap:4px;white-space:normal;text-align:center}
+  .presetbar .preset > .ib{flex:0 0 auto}
+}*/
+
+/* --- R32f (ОТМЕНЕНО в R32g): компактные наборы оружия — все три «Набор N» в одну строку
+   на мобиле. При ≤720px (~586px) «Набор 2» и «Набор 3» всё равно пропадали. Откат:
+   работает базовая `.presetbar{display:flex;gap:8px;flex-wrap:wrap}` из style.css,
+   наборы идут естественным потоком (2+1), пустое место под третьим принимается. */
+/*@media(max-width:720px){
+  .presetbar{display:flex;flex-wrap:nowrap;gap:4px}
+  .presetbar .preset{flex:1 1 0;min-width:0}
+  .presetbar .preset > .btn{flex:1 1 auto;min-width:0;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;padding:4px 6px;font-size:12px;gap:3px}
+  .presetbar .preset > .btn svg.ic{width:14px;height:14px;flex:0 0 auto}
+  .presetbar .preset > .ib{flex:0 0 auto;width:28px;height:28px}
+}*/
+
+/* --- R33a (12.12.2026): мобильный компакт вкладки «Правила стола» (≤720px).
+   R33 НЕ СРАБОТАЛ по двум причинам, обе доказаны по коду:
+   (A) «Вертикальный» заголовок «С И Л А» — это НЕ writing-mode. В style*.css
+       слова «writing-mode» нет вообще (grep — 0 совпадений), поэтому правило
+       `writing-mode:horizontal-tb` из брифа чинить было нечего. Настоящая причина:
+       разметка `<div class="box"><h4>Силы для совместного использования</h4>
+       <div class="rc">…` (app6.js:614), а `.box` в style.css:143 — это ЧЕКБОКС:
+       `width:19px;height:19px;flex:none;margin-top:4px`. Обёртка сжималась до 19px,
+       и h4 переносился по одной букве: 34 символа × ~15.4px ≈ 522px высоты при
+       ширине 17px — ровно те «17×522px». Лечим обёртку: `div.box` (0,1,1)
+       перебивает `.box` (0,1,0). Настоящие чекбоксы — `<input class="box">`
+       (app2.js:433), их `div.box` НЕ задевает.
+   (B) Кнопки оставались крупными из-за style-add.css:177 —
+       `.btn,.htb,.sgb,.mode-btn{min-height:44px}` при ≤720px. R33 менял только
+       padding и font-size, высоту не трогал, поэтому кнопка оставалась 44px.
+       Теперь `min-height:0/30px` + `height:auto` и всё через !important.
+   Только мобилка: при >720px правил нет, десктоп не меняется. */
+@media(max-width:720px){
+  /* (A) обёртка div.box — обычный блок вместо геометрии чекбокса 19×19 */
+  div.box{
+    width:auto!important;height:auto!important;min-width:0!important;max-width:100%!important;
+    flex:1 1 auto!important;display:block!important;position:static!important;
+    border:0!important;border-radius:0!important;background:none!important;
+    padding:0!important;margin:8px 0 0!important;cursor:auto!important;appearance:auto!important}
+  div.box>h4{
+    writing-mode:horizontal-tb!important;white-space:normal!important;overflow-wrap:anywhere!important;
+    width:auto!important;height:auto!important;font-size:14px!important;line-height:1.3!important;
+    margin:0 0 8px!important}
+  /* (B) верхние кнопки «Пресет Deluxe / Домашний 15/15 / Поделиться правилами»
+       контейнер с inline display:flex;gap:9px (app6.js:585) */
+  div[style*="display:flex"][style*="gap:9px"]{gap:4px!important}
+  div[style*="display:flex"][style*="gap:9px"] .btn.sm{
+    padding:4px 8px!important;font-size:11px!important;line-height:1.25!important;
+    min-height:30px!important;height:auto!important;gap:4px!important;border-radius:8px!important}
+  div[style*="display:flex"][style*="gap:9px"] .btn.sm svg.ic{width:14px!important;height:14px!important}
+  /* (C) нижние кнопки «Скачать копию / Загрузить файл / Принять по коду /
+       Выгрузить каталог» — .setg[data-layout-id="rules-data"] > .setc > .btn.sm
+       (app6.js:629–640), плюс сама карточка .setc компактнее */
+  .setg .setc{padding:10px!important}
+  .setg .setc b{font-size:13px!important;margin-bottom:2px!important}
+  .setg .setc small{font-size:10.5px!important;margin-bottom:6px!important;line-height:1.4!important}
+  .setg .setc .btn.sm{
+    padding:5px 9px!important;font-size:11.5px!important;line-height:1.25!important;
+    min-height:30px!important;height:auto!important;gap:5px!important;border-radius:9px!important}
+  .setg .setc .btn.sm svg.ic{width:14px!important;height:14px!important}
+  /* (D) подпись в карточке — отдельной строкой, без наложения на заголовок */
+  .rc .sub{display:block!important;margin:4px 0 6px!important;line-height:1.35!important;white-space:normal!important}
+}
+
+/* --- R35 (12.12.2026): мобильный компакт вкладки-заголовка «Дрейк» (≤720px).
+   Причина раздутых элементов одна и та же — правило style-add.css:310
+   (:is(… [data-layout-id="char-sheet"]) :is(img,svg,canvas,video){max-width:100%;height:auto}):
+   ic() отдаёт <svg class="ic"> без viewBox, поэтому height:auto даёт дефолтные
+   150px. В бейдже папки (button.b.bl, app3.js:43) иконка тянула всю строку
+   .bds (align-items по умолчанию stretch) до 150px — отсюда «верхние карточки»
+   на полэкрана; в «Провести» (btn.bg.sm + ic('check'), app3.js:96) и в нижних
+   «Лист персонажа / Перо рассказчика / Код для мастера / Удалить»
+   (app3.js:117–120, :205–208) — по 150px на кнопку (4 шт ≈ полный экран).
+   Вторая причина высоты — touch-цель style-add.css:177 (.btn{min-height:44px}).
+   Десктоп (>720px) не задет: всё внутри медиа, а сама страница-заголовок
+   рендерится только в мобильном виде (D.hdrpage, mbOnly), aside#sum класса
+   .hdrpage не имеет. */
+@media(max-width:720px){
+  /* (1) иконки страницы — исходные 16px (0,2,1 > 0,1,1 у правила :310) */
+  .hdrpage svg.ic{width:16px;height:16px;max-height:16px;flex:0 0 auto}
+
+  /* (2) бейджи «Новичок / Человек / ★ Дикая карта / папка / ✦ Магия»:
+     плотнее и без растягивания по высоте соседа */
+  .hdrpage .bds{gap:4px;margin-bottom:8px;align-items:flex-start}
+  .hdrpage .bds .b{font-size:10px;padding:2px 7px;line-height:1.35;gap:3px}
+  .hdrpage .bds .b svg.ic{width:12px;height:12px;max-height:12px}
+
+  /* (3) «Провести» в блоке «Казна» — 32px вместо 44+ */
+  .hdrpage .cashrow{gap:5px;margin-top:6px}
+  .hdrpage .cashrow .btn{flex:0 0 auto;height:auto;min-height:32px;max-height:none;
+    padding:0 10px;font-size:12px;line-height:1.2;gap:4px;border-radius:8px}
+  .hdrpage .cashrow .btn svg.ic{width:13px;height:13px;max-height:13px}
+
+  /* (4) нижние кнопки «Лист персонажа / Перо / Код для мастера / Удалить»,
+     «Сбросить создание» и «± опыт» — высота по контенту, 34px */
+  .hdrpage .sec[data-layout-id="actions-block"] .btn,
+  .hdrpage .sec[data-sec="act"] .btn,
+  .hdrpage .sb2 .btn{height:auto;min-height:34px;max-height:none;
+    padding:6px 12px;font-size:12.5px;line-height:1.2;gap:5px;border-radius:9px;
+    white-space:nowrap}
+
+  /* (5) шеврон «свернуть» в шапке секции тоже не раздувается */
+  .hdrpage .sec .sech svg.ic{width:14px;height:14px;max-height:14px}
+}
+
+
+

@@ -1,0 +1,65 @@
+==== engine 390x844 boot={"ok":true,"chars":3,"tab":"main","view":"editor"}
+sheet tabs: 9
+[sheet/tab#0:Кайра Ветрова] blocks=14 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: hdrpage/block hdrid/block /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block sec/block sec/block sec/block
+[sheet/tab#1:Основное] blocks=5 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: ph/flex{wrap} /block /block /block /block
+[sheet/tab#2:Бой1] blocks=14 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=14
+    roots: ph/flex{wrap} fr/flex{wrap} cmbcol/flex bframe/block hand-mode-switch/flex hcard/block hcard/block bframe/block rc/block cmbcol/flex rc/block rc/block rc/block rc/block
+    narrow: combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13
+[sheet/tab#3:Инвентарь8] blocks=9 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: invhead/block gt/flex eqgrid/grid[336px] gt/flex cgrid4/grid[310px] cgrid4/grid[310px] chs/flex{wrap} /block chs/flex{wrap}
+[sheet/tab#4:Транспорт] blocks=1 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: ph/flex{wrap}
+[sheet/tab#5:Персонаж] blocks=0 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: 
+[sheet/tab#6:Ресурсы] blocks=3 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: ph/flex{wrap} res/grid[336px] /flex{wrap}
+[sheet/tab#7:Заметки1] blocks=2 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=1
+    roots: ph/flex{wrap} rows/flex
+    narrow: notes-head>input. 12x13
+[sheet/tab#8:Лавка] blocks=4 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: shophead/block chs/flex{wrap} chs/flex{wrap} /block
+[nav#0:Персонажи] blocks=0 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: 
+[nav#1:Справочник] blocks=0 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: 
+[nav#2:Правила стола] blocks=2 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: lh/flex{wrap} setg/grid[366px]
+[nav#3:Мастер] blocks=4 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=2
+    roots: lh/flex{wrap} gmwrap/grid[366px] gmnav/flex gmsec/block
+    narrow: gm-wrap>input. 13x13, gm-sec>input. 13x13
+==== engine 1440x900 boot={"ok":true,"chars":3,"tab":"main","view":"editor"}
+sheet tabs: 8
+[sheet/tab#0:Основное] blocks=17 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block ph/flex{wrap} /block /block /block /block
+[sheet/tab#1:Бой1] blocks=26 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=14
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block ph/flex{wrap} fr/flex{wrap} cmbcol/flex bframe/block hand-mode-switch/flex hcard/block hcard/block bframe/block rc/block cmbcol/flex rc/block rc/block rc/block rc/block
+    narrow: combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13, combat-col-main>input. 13x13
+[sheet/tab#2:Инвентарь8] blocks=21 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=1 narrow=6
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block invhead/block gt/flex eqgrid/grid[448px 448px] gt/flex cgrid4/grid[214.25px 214.25px 214.25px 214.25px] cgrid4/grid[214.25px 214.25px 214.25px 214.25px] chs/flex{wrap} /block chs/flex{wrap}
+    140: inventory-equipment-grid>button.ib w=22 +5px «»
+          ∈ div.acts:6 < div.bd:6 < div.eqcard:66
+          minW=22px flex=0 0 auto w=22px | p:flex cols=none wrap=wrap
+    narrow: inventory-equipment-grid>button.btn 14x75, inventory-equipment-grid>button.btn 14x116, inventory-equipment-grid>button.btn 14x75, inventory-equipment-grid>button.btn 14x116, inventory-pockets>button.btn 14x34, inventory-pockets>button.btn 14x34
+[sheet/tab#3:Транспорт] blocks=13 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block ph/flex{wrap}
+[sheet/tab#4:Персонаж] blocks=12 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block
+[sheet/tab#5:Ресурсы] blocks=15 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block ph/flex{wrap} res/grid[294px 294px 294px] /flex{wrap}
+[sheet/tab#6:Заметки1] blocks=14 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=1
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block ph/flex{wrap} rows/flex
+    narrow: notes-head>input. 12x13
+[sheet/tab#7:Лавка] blocks=16 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: /flex sec/block pl/block pl/block pl/block pl/block sec/block sec/block sec/block /block cashbox/block met/block shophead/block chs/flex{wrap} chs/flex{wrap} /block
+[nav#0:Персонажи] blocks=0 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: 
+[nav#1:Справочник] blocks=0 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: 
+[nav#2:Правила стола] blocks=2 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=0
+    roots: lh/flex{wrap} setg/grid[250.391px 250.406px 250.391px 250.406px 250.391px]
+[nav#3:Мастер] blocks=4 pageX=0 | 160px: pageX=0 spill=0 | 140px: pageX=0 spill=0 narrow=2
+    roots: lh/flex{wrap} gmwrap/flex[230px minmax(0px, 1fr)]{wrap} gmnav/block gmsec/block
+    narrow: gm-wrap>input. 13x13, gm-sec>input. 13x13
+errors: 0

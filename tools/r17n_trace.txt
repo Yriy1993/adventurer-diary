@@ -1,0 +1,418 @@
+2026-12-05T01:45:19.120Z start
+2026-12-05T01:45:19.123Z server on 55409
+2026-12-05T01:45:19.227Z browser up
+2026-12-05T01:45:19.300Z goto
+2026-12-05T01:45:19.363Z loaded http://127.0.0.1:55409/index.html
+2026-12-05T01:45:19.531Z app up
+2026-12-05T01:45:20.740Z note: boot: {"build":"сб. 48","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 48\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T01:45:21.709Z note: sheet: {"ok":true,"where":"open-existing","id":"mx9r35hsia8fq"}
+2026-12-05T01:45:21.712Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T01:45:21.779Z note: baseline: 30 rects
+2026-12-05T01:45:23.496Z note: edit-entry-1: {"ok":true}
+2026-12-05T01:45:23.923Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T01:45:24.331Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T01:45:24.744Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T01:45:25.668Z note: saved: {"ok":true}
+2026-12-05T01:45:25.671Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T01:45:25.672Z goto
+2026-12-05T01:45:25.698Z loaded http://127.0.0.1:55409/index.html
+2026-12-05T01:45:25.777Z app up
+2026-12-05T01:45:28.736Z note: saved_view: 30 rects
+2026-12-05T01:45:30.997Z note: clicked: {"ok":true}
+2026-12-05T01:45:30.999Z note: console during entry: 2 lines
+2026-12-05T16:59:06.426Z start
+2026-12-05T16:59:06.429Z server on 56911
+2026-12-05T16:59:06.537Z browser up
+2026-12-05T16:59:06.612Z goto
+2026-12-05T16:59:06.675Z loaded http://127.0.0.1:56911/index.html
+2026-12-05T16:59:06.806Z app up
+2026-12-05T16:59:08.023Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T16:59:08.992Z note: sheet: {"ok":true,"where":"open-existing","id":"mxanqaiydpkah"}
+2026-12-05T16:59:08.994Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T16:59:09.004Z note: baseline: 30 rects
+2026-12-05T16:59:10.752Z note: edit-entry-1: {"ok":true}
+2026-12-05T16:59:11.189Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T16:59:11.598Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T16:59:12.022Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T16:59:12.951Z note: saved: {"ok":true}
+2026-12-05T16:59:12.954Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T16:59:12.955Z goto
+2026-12-05T16:59:12.978Z loaded http://127.0.0.1:56911/index.html
+2026-12-05T16:59:13.052Z app up
+2026-12-05T16:59:16.003Z note: saved_view: 30 rects
+2026-12-05T16:59:18.329Z note: clicked: {"ok":true}
+2026-12-05T16:59:18.331Z note: console during entry: 3 lines
+2026-12-05T17:40:57.309Z start
+2026-12-05T17:40:57.313Z server on 56003
+2026-12-05T17:40:57.454Z browser up
+2026-12-05T17:40:57.541Z goto
+2026-12-05T17:40:57.581Z loaded http://127.0.0.1:56003/index.html
+2026-12-05T17:40:57.732Z app up
+2026-12-05T17:40:58.950Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:40:59.919Z note: sheet: {"ok":true,"where":"open-existing","id":"mxap83z8wf57s"}
+2026-12-05T17:40:59.922Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:40:59.930Z note: baseline: 30 rects
+2026-12-05T17:41:01.781Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:41:02.237Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:41:02.647Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:41:03.060Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:41:04.012Z note: saved: {"ok":true}
+2026-12-05T17:41:04.014Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:41:04.015Z goto
+2026-12-05T17:41:04.037Z loaded http://127.0.0.1:56003/index.html
+2026-12-05T17:41:04.116Z app up
+2026-12-05T17:41:07.077Z note: saved_view: 30 rects
+2026-12-05T17:41:09.381Z note: clicked: {"ok":true}
+2026-12-05T17:41:09.383Z note: console during entry: 3 lines
+2026-12-05T17:44:41.960Z start
+2026-12-05T17:44:41.963Z server on 57834
+2026-12-05T17:44:42.070Z browser up
+2026-12-05T17:44:42.138Z goto
+2026-12-05T17:44:42.179Z loaded http://127.0.0.1:57834/index.html
+2026-12-05T17:44:42.409Z app up
+2026-12-05T17:44:43.623Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:44:44.597Z note: sheet: {"ok":true,"where":"open-existing","id":"mxapcx9drmwza"}
+2026-12-05T17:44:44.600Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:44:44.608Z note: baseline: 30 rects
+2026-12-05T17:44:46.390Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:44:46.814Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:44:47.223Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:44:47.642Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:44:48.571Z note: saved: {"ok":true}
+2026-12-05T17:44:48.574Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:44:48.575Z goto
+2026-12-05T17:44:48.601Z loaded http://127.0.0.1:57834/index.html
+2026-12-05T17:44:48.675Z app up
+2026-12-05T17:44:51.628Z note: saved_view: 30 rects
+2026-12-05T17:44:53.925Z note: clicked: {"ok":true}
+2026-12-05T17:44:53.926Z note: console during entry: 3 lines
+2026-12-05T17:45:11.053Z start
+2026-12-05T17:45:11.056Z server on 58060
+2026-12-05T17:45:11.165Z browser up
+2026-12-05T17:45:11.239Z goto
+2026-12-05T17:45:11.286Z loaded http://127.0.0.1:58060/index.html
+2026-12-05T17:45:11.435Z app up
+2026-12-05T17:45:12.650Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:45:13.627Z note: sheet: {"ok":true,"where":"open-existing","id":"mxapdjpxa0agx"}
+2026-12-05T17:45:13.631Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:45:13.646Z note: baseline: 30 rects
+2026-12-05T17:45:15.363Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:45:15.800Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:45:16.208Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:45:16.630Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:45:17.561Z note: saved: {"ok":true}
+2026-12-05T17:45:17.563Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:45:17.565Z goto
+2026-12-05T17:45:17.587Z loaded http://127.0.0.1:58060/index.html
+2026-12-05T17:45:17.656Z app up
+2026-12-05T17:45:20.605Z note: saved_view: 30 rects
+2026-12-05T17:45:22.905Z note: clicked: {"ok":true}
+2026-12-05T17:45:22.907Z note: console during entry: 3 lines
+2026-12-05T17:47:17.567Z start
+2026-12-05T17:47:17.570Z server on 59077
+2026-12-05T17:47:17.676Z browser up
+2026-12-05T17:47:17.747Z goto
+2026-12-05T17:47:17.785Z loaded http://127.0.0.1:59077/index.html
+2026-12-05T17:47:18.009Z app up
+2026-12-05T17:47:19.223Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:47:20.191Z note: sheet: {"ok":true,"where":"open-existing","id":"mxapg9bo1obbu"}
+2026-12-05T17:47:20.194Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:47:20.202Z note: baseline: 30 rects
+2026-12-05T17:47:21.921Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:47:22.351Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:47:22.773Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:47:23.182Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:47:24.112Z note: saved: {"ok":true}
+2026-12-05T17:47:24.115Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:47:24.116Z goto
+2026-12-05T17:47:24.140Z loaded http://127.0.0.1:59077/index.html
+2026-12-05T17:47:24.219Z app up
+2026-12-05T17:47:27.176Z note: saved_view: 30 rects
+2026-12-05T17:47:29.438Z note: clicked: {"ok":true}
+2026-12-05T17:47:29.440Z note: console during entry: 3 lines
+2026-12-05T17:58:00.001Z start
+2026-12-05T17:58:00.009Z server on 64010
+2026-12-05T17:58:00.120Z browser up
+2026-12-05T17:58:00.191Z goto
+2026-12-05T17:58:00.229Z loaded http://127.0.0.1:64010/index.html
+2026-12-05T17:58:00.412Z app up
+2026-12-05T17:58:01.619Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:58:02.593Z note: sheet: {"ok":true,"where":"open-existing","id":"mxapu11dnrx7l"}
+2026-12-05T17:58:02.596Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:58:02.605Z note: baseline: 30 rects
+2026-12-05T17:58:04.326Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:58:04.751Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:58:05.159Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:58:05.576Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:58:06.499Z note: saved: {"ok":true}
+2026-12-05T17:58:06.502Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:58:06.503Z goto
+2026-12-05T17:58:06.527Z loaded http://127.0.0.1:64010/index.html
+2026-12-05T17:58:06.609Z app up
+2026-12-05T17:58:09.555Z note: saved_view: 30 rects
+2026-12-05T17:58:11.833Z note: clicked: {"ok":true}
+2026-12-05T17:58:11.834Z note: console during entry: 3 lines
+2026-12-05T17:58:16.274Z start
+2026-12-05T17:58:16.277Z server on 64128
+2026-12-05T17:58:16.382Z browser up
+2026-12-05T17:58:16.453Z goto
+2026-12-05T17:58:16.490Z loaded http://127.0.0.1:64128/index.html
+2026-12-05T17:58:16.641Z app up
+2026-12-05T17:58:17.851Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:58:18.821Z note: sheet: {"ok":true,"where":"open-existing","id":"mxapudlqmajz9"}
+2026-12-05T17:58:18.825Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:58:18.832Z note: baseline: 30 rects
+2026-12-05T17:58:20.537Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:58:20.966Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:58:21.377Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:58:21.788Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:58:22.723Z note: saved: {"ok":true}
+2026-12-05T17:58:22.728Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:58:22.730Z goto
+2026-12-05T17:58:22.764Z loaded http://127.0.0.1:64128/index.html
+2026-12-05T17:58:22.860Z app up
+2026-12-05T17:58:25.803Z note: saved_view: 30 rects
+2026-12-05T17:58:28.131Z note: clicked: {"ok":true}
+2026-12-05T17:58:28.132Z note: console during entry: 3 lines
+2026-12-05T17:59:38.340Z start
+2026-12-05T17:59:38.343Z server on 64778
+2026-12-05T17:59:38.449Z browser up
+2026-12-05T17:59:38.517Z goto
+2026-12-05T17:59:38.554Z loaded http://127.0.0.1:64778/index.html
+2026-12-05T17:59:38.705Z app up
+2026-12-05T17:59:39.923Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T17:59:40.900Z note: sheet: {"ok":true,"where":"open-existing","id":"mxapw4x9u6cw3"}
+2026-12-05T17:59:40.902Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T17:59:40.910Z note: baseline: 30 rects
+2026-12-05T17:59:42.691Z note: edit-entry-1: {"ok":true}
+2026-12-05T17:59:43.119Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T17:59:43.529Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T17:59:43.941Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T17:59:44.872Z note: saved: {"ok":true}
+2026-12-05T17:59:44.875Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T17:59:44.876Z goto
+2026-12-05T17:59:44.898Z loaded http://127.0.0.1:64778/index.html
+2026-12-05T17:59:44.972Z app up
+2026-12-05T17:59:47.928Z note: saved_view: 30 rects
+2026-12-05T17:59:50.224Z note: clicked: {"ok":true}
+2026-12-05T17:59:50.225Z note: console during entry: 3 lines
+2026-12-05T18:12:53.803Z start
+2026-12-05T18:12:53.807Z server on 54638
+2026-12-05T18:12:53.918Z browser up
+2026-12-05T18:12:53.995Z goto
+2026-12-05T18:12:54.066Z loaded http://127.0.0.1:54638/index.html
+2026-12-05T18:12:54.199Z app up
+2026-12-05T18:12:55.404Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:12:56.383Z note: sheet: {"ok":true,"where":"open-existing","id":"mxaqd6q2jhv5p"}
+2026-12-05T18:12:56.386Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:12:56.394Z note: baseline: 30 rects
+2026-12-05T18:12:58.202Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:12:58.642Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:12:59.051Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:12:59.465Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"cashbox edabs edcg-host","movedPx":0}
+2026-12-05T18:13:00.391Z note: saved: {"ok":true}
+2026-12-05T18:13:00.394Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:13:00.395Z goto
+2026-12-05T18:13:00.416Z loaded http://127.0.0.1:54638/index.html
+2026-12-05T18:13:00.491Z app up
+2026-12-05T18:13:03.450Z note: saved_view: 30 rects
+2026-12-05T18:13:05.749Z note: clicked: {"ok":true}
+2026-12-05T18:13:05.750Z note: console during entry: 3 lines
+2026-12-05T18:16:46.774Z start
+2026-12-05T18:16:46.777Z server on 56398
+2026-12-05T18:16:46.881Z browser up
+2026-12-05T18:16:46.948Z goto
+2026-12-05T18:16:46.989Z loaded http://127.0.0.1:56398/index.html
+2026-12-05T18:16:47.169Z app up
+2026-12-05T18:16:48.374Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:16:49.348Z note: sheet: {"ok":true,"where":"open-existing","id":"mxaqi6g7k9bl7"}
+2026-12-05T18:16:49.352Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:16:49.362Z note: baseline: 30 rects
+2026-12-05T18:16:51.126Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:16:51.566Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:16:51.978Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:16:52.402Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:16:53.330Z note: saved: {"ok":true}
+2026-12-05T18:16:53.333Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:16:53.334Z goto
+2026-12-05T18:16:53.364Z loaded http://127.0.0.1:56398/index.html
+2026-12-05T18:16:53.464Z app up
+2026-12-05T18:16:56.415Z note: saved_view: 30 rects
+2026-12-05T18:16:58.667Z note: clicked: {"ok":true}
+2026-12-05T18:16:58.668Z note: console during entry: 3 lines
+2026-12-05T18:25:34.958Z start
+2026-12-05T18:25:34.961Z server on 65528
+2026-12-05T18:25:35.068Z browser up
+2026-12-05T18:25:35.142Z goto
+2026-12-05T18:25:35.203Z loaded http://127.0.0.1:65528/index.html
+2026-12-05T18:25:35.413Z app up
+2026-12-05T18:25:36.622Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:25:37.596Z note: sheet: {"ok":true,"where":"open-existing","id":"mxaqti0d1pg0h"}
+2026-12-05T18:25:37.599Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:25:37.607Z note: baseline: 30 rects
+2026-12-05T18:25:39.341Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:25:39.764Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:25:40.189Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:25:40.596Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:25:41.524Z note: saved: {"ok":true}
+2026-12-05T18:25:41.528Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:25:41.529Z goto
+2026-12-05T18:25:41.552Z loaded http://127.0.0.1:65528/index.html
+2026-12-05T18:25:41.627Z app up
+2026-12-05T18:25:44.570Z note: saved_view: 30 rects
+2026-12-05T18:25:46.800Z note: clicked: {"ok":true}
+2026-12-05T18:25:46.801Z note: console during entry: 3 lines
+2026-12-05T18:26:21.783Z start
+2026-12-05T18:26:21.786Z server on 49515
+2026-12-05T18:26:21.891Z browser up
+2026-12-05T18:26:21.958Z goto
+2026-12-05T18:26:21.994Z loaded http://127.0.0.1:49515/index.html
+2026-12-05T18:26:22.180Z app up
+2026-12-05T18:26:23.387Z note: boot: {"build":"сб. 49","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 49\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:26:24.357Z note: sheet: {"ok":true,"where":"open-existing","id":"mxaqui4p40qet"}
+2026-12-05T18:26:24.361Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:26:24.369Z note: baseline: 30 rects
+2026-12-05T18:26:26.096Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:26:26.521Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:26:26.938Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:26:27.346Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:26:28.273Z note: saved: {"ok":true}
+2026-12-05T18:26:28.276Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:26:28.277Z goto
+2026-12-05T18:26:28.300Z loaded http://127.0.0.1:49515/index.html
+2026-12-05T18:26:28.375Z app up
+2026-12-05T18:26:31.322Z note: saved_view: 30 rects
+2026-12-05T18:26:33.579Z note: clicked: {"ok":true}
+2026-12-05T18:26:33.580Z note: console during entry: 3 lines
+2026-12-05T18:34:24.896Z start
+2026-12-05T18:34:24.899Z server on 58503
+2026-12-05T18:34:25.047Z browser up
+2026-12-05T18:34:25.140Z goto
+2026-12-05T18:34:25.246Z loaded http://127.0.0.1:58503/index.html?fresh=1796495665224
+2026-12-05T18:34:25.340Z app up
+2026-12-05T18:34:26.550Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:34:27.527Z note: sheet: {"ok":true,"where":"open-existing","id":"mxar4uza98bc3"}
+2026-12-05T18:34:27.530Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:34:27.538Z note: baseline: 30 rects
+2026-12-05T18:34:29.263Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:34:29.687Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:34:30.098Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:34:30.507Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:34:31.441Z note: saved: {"ok":true}
+2026-12-05T18:34:31.444Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:34:31.445Z goto
+2026-12-05T18:34:31.468Z loaded http://127.0.0.1:58503/index.html
+2026-12-05T18:34:31.539Z app up
+2026-12-05T18:34:34.495Z note: saved_view: 30 rects
+2026-12-05T18:34:36.783Z note: clicked: {"ok":true}
+2026-12-05T18:34:36.784Z note: console during entry: 4 lines
+2026-12-05T18:34:41.582Z start
+2026-12-05T18:34:41.585Z server on 58638
+2026-12-05T18:34:41.734Z browser up
+2026-12-05T18:34:41.826Z goto
+2026-12-05T18:34:41.932Z loaded http://127.0.0.1:58638/index.html?fresh=1796495681911
+2026-12-05T18:34:42.022Z app up
+2026-12-05T18:34:43.227Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:34:44.201Z note: sheet: {"ok":true,"where":"open-existing","id":"mxar57us4ep2a"}
+2026-12-05T18:34:44.205Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:34:44.217Z note: baseline: 30 rects
+2026-12-05T18:34:46.019Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:34:46.444Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:34:46.852Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:34:47.273Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:34:48.194Z note: saved: {"ok":true}
+2026-12-05T18:34:48.197Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:34:48.198Z goto
+2026-12-05T18:34:48.221Z loaded http://127.0.0.1:58638/index.html
+2026-12-05T18:34:48.304Z app up
+2026-12-05T18:34:51.277Z note: saved_view: 30 rects
+2026-12-05T18:34:53.644Z note: clicked: {"ok":true}
+2026-12-05T18:34:53.645Z note: console during entry: 4 lines
+2026-12-05T18:35:10.289Z start
+2026-12-05T18:35:10.292Z server on 58900
+2026-12-05T18:35:10.401Z browser up
+2026-12-05T18:35:10.475Z goto
+2026-12-05T18:35:10.513Z loaded http://127.0.0.1:58900/index.html
+2026-12-05T18:35:10.696Z app up
+2026-12-05T18:35:11.909Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:35:12.883Z note: sheet: {"ok":true,"where":"open-existing","id":"mxar5txp54rhx"}
+2026-12-05T18:35:12.886Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:35:12.894Z note: baseline: 30 rects
+2026-12-05T18:35:14.612Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:35:15.039Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:35:15.447Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:35:15.855Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:35:16.779Z note: saved: {"ok":true}
+2026-12-05T18:35:16.781Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:35:16.782Z goto
+2026-12-05T18:35:16.804Z loaded http://127.0.0.1:58900/index.html
+2026-12-05T18:35:16.887Z app up
+2026-12-05T18:35:19.847Z note: saved_view: 30 rects
+2026-12-05T18:35:22.114Z note: clicked: {"ok":true}
+2026-12-05T18:35:22.115Z note: console during entry: 4 lines
+2026-12-05T18:36:57.823Z start
+2026-12-05T18:36:57.826Z server on 58447
+2026-12-05T18:36:57.935Z browser up
+2026-12-05T18:36:58.008Z goto
+2026-12-05T18:36:58.047Z loaded http://127.0.0.1:58447/index.html
+2026-12-05T18:36:58.195Z app up
+2026-12-05T18:36:59.406Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:37:00.379Z note: sheet: {"ok":true,"where":"open-existing","id":"mxar84x32rvj0"}
+2026-12-05T18:37:00.383Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:37:00.393Z note: baseline: 30 rects
+2026-12-05T18:37:02.110Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:37:02.537Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:37:02.953Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:37:03.362Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:37:04.288Z note: saved: {"ok":true}
+2026-12-05T18:37:04.291Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:37:04.292Z goto
+2026-12-05T18:37:04.324Z loaded http://127.0.0.1:58447/index.html
+2026-12-05T18:37:04.400Z app up
+2026-12-05T18:37:07.360Z note: saved_view: 30 rects
+2026-12-05T18:37:09.628Z note: clicked: {"ok":true}
+2026-12-05T18:37:09.630Z note: console during entry: 4 lines
+2026-12-05T18:37:31.953Z start
+2026-12-05T18:37:31.956Z server on 58728
+2026-12-05T18:37:32.064Z browser up
+2026-12-05T18:37:32.136Z goto
+2026-12-05T18:37:32.198Z loaded http://127.0.0.1:58728/index.html
+2026-12-05T18:37:32.330Z app up
+2026-12-05T18:37:33.544Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-05T18:37:34.509Z note: sheet: {"ok":true,"where":"open-existing","id":"mxar8v9i6i2gf"}
+2026-12-05T18:37:34.513Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-05T18:37:34.522Z note: baseline: 30 rects
+2026-12-05T18:37:36.269Z note: edit-entry-1: {"ok":true}
+2026-12-05T18:37:36.696Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-05T18:37:37.118Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-05T18:37:37.528Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-05T18:37:38.457Z note: saved: {"ok":true}
+2026-12-05T18:37:38.459Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-05T18:37:38.460Z goto
+2026-12-05T18:37:38.484Z loaded http://127.0.0.1:58728/index.html
+2026-12-05T18:37:38.565Z app up
+2026-12-05T18:37:41.516Z note: saved_view: 30 rects
+2026-12-05T18:37:43.771Z note: clicked: {"ok":true}
+2026-12-05T18:37:43.772Z note: console during entry: 4 lines
+2026-12-06T03:03:25.217Z start
+2026-12-06T03:03:25.220Z server on 65387
+2026-12-06T03:03:25.399Z browser up
+2026-12-06T03:03:25.483Z goto
+2026-12-06T03:03:25.518Z loaded http://127.0.0.1:65387/index.html
+2026-12-06T03:03:25.856Z app up
+2026-12-06T03:03:27.073Z note: boot: {"build":"сб. 50","hasEdBtn":true,"edBtnHidden":true,"view":"list","tab":"main","chars":3,"bodyStart":"Дневник Авантюриста\nсб. 50\nМои персонажи\n\n3 персонажа · папок: 1 · данные хранятся на этом устройстве\n\nЗаметки\nПринять по коду\nПапки\nИмпорт\nНовый персонаж\nВручную — перетаскиванием\nСначала изменённые\nПо имени\nПо опыту\nВсе\nЧерновики\nВ игре\nЗаклинатели\nВоины\nПролог: Тени порта\n🏹\nКайра Ветрова\n\nСледоп"}
+2026-12-06T03:03:28.064Z note: sheet: {"ok":true,"where":"open-existing","id":"mxb9bg44uuc2a"}
+2026-12-06T03:03:28.067Z note: tabs: [{"id":null,"units":13,"h":1411}]
+2026-12-06T03:03:28.074Z note: baseline: 30 rects
+2026-12-06T03:03:29.821Z note: edit-entry-1: {"ok":true}
+2026-12-06T03:03:30.259Z note: drag gt-1: {"ok":true,"id":"gt-1","at":"gt edabs edcg-host","movedPx":0}
+2026-12-06T03:03:30.678Z note: drag sum-cashbox-1: {"ok":true,"id":"sum-cashbox-1","at":"cashbox edabs edcg-host","movedPx":8}
+2026-12-06T03:03:31.092Z note: drag sum-sec-st-1: {"ok":true,"id":"sum-sec-st-1","at":"sec edabs edcg-host","movedPx":14}
+2026-12-06T03:03:32.021Z note: saved: {"ok":true}
+2026-12-06T03:03:32.024Z note: storage keys: sw.edit.plate.mb, sw.edit.hint, sw.edit.mb.main
+2026-12-06T03:03:32.025Z goto
+2026-12-06T03:03:32.048Z loaded http://127.0.0.1:65387/index.html
+2026-12-06T03:03:32.140Z app up
+2026-12-06T03:03:35.101Z note: saved_view: 30 rects
+2026-12-06T03:03:37.364Z note: clicked: {"ok":true}
+2026-12-06T03:03:37.365Z note: console during entry: 4 lines

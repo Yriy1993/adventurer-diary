@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+<title>Сброс кэша · Дневник Авантюриста</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230b1f1e'/%3E%3Cpolygon points='24,5 43,18 36,41 12,41 5,18' fill='%23e9ab34'/%3E%3C/svg%3E">
+<style>
+:root{--ln:#26443d;--l2:rgba(238,176,60,.44);--tx:#f2ead4;--dim:#a6bcb2;--fa:#75908a;--g2:#ffd67e;--grn:#6fc95f;--r2:#ff7a55;
+--sf:'Palatino Linotype',Georgia,serif;--sn:system-ui,'Segoe UI',Arial,sans-serif;--mo:Consolas,'Courier New',monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scrollbar-color:#c79b45 #0b201f}
+::-webkit-scrollbar{width:11px;height:9px}
+::-webkit-scrollbar-track{background:#0b201f}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#d8ab52,#8a5f1e);border-radius:8px;border:2px solid #0b201f}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:26px;
+background:radial-gradient(900px 620px at 12% -8%,rgba(233,171,52,.16),transparent 62%),
+radial-gradient(760px 560px at 96% 104%,rgba(60,168,128,.16),transparent 60%),linear-gradient(180deg,#0a1f1e,#061414);
+color:var(--tx);font:15px/1.6 var(--sn)}
+.card{width:min(680px,96vw);border:1px solid var(--l2);border-radius:16px;padding:24px 26px;
+background:linear-gradient(165deg,rgba(21,49,45,.94),rgba(14,37,35,.94));box-shadow:0 24px 60px rgba(0,0,0,.6)}
+h1{font:24px var(--sf);color:var(--g2);margin-bottom:6px}
+.path{font:11.5px var(--mo);color:#4fb3e8;word-break:break-all;margin-bottom:14px}
+ol{padding-left:20px;margin:10px 0}
+li{margin-bottom:6px;color:var(--dim);font-size:13.5px}
+li.ok{color:#b9e8ae}li.bad{color:#ffb1a3}
+code{font:12px var(--mo);background:rgba(0,0,0,.4);padding:2px 7px;border-radius:5px;color:var(--g2)}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:11px;font:600 14px var(--sn);
+border:1px solid transparent;cursor:pointer;text-decoration:none;transition:.15s}
+.btn:active{transform:scale(.97)}
+.gold{background:linear-gradient(160deg,#ffd67e,#d5951f);color:#3a2708;border-color:#ffe3a5}
+.ghost{border-color:var(--l2);color:var(--g2);background:rgba(233,171,52,.08)}
+.dim{border-color:var(--ln);color:var(--dim)}
+.note{font-size:12.5px;color:var(--fa);margin-top:14px;border-top:1px dashed rgba(238,176,60,.28);padding-top:12px}
+.note b{color:var(--g2)}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Сброс кэша дневника</h1>
+  <div class="path" id="path"></div>
+  <ol id="steps">
+    <li id="s1">Снимаю service worker…</li>
+    <li id="s2">Удаляю кэши браузера…</li>
+    <li id="s3">Сбрасываю отметку сборки…</li>
+    <li id="s4">Открываю дневник заново…</li>
+  </ol>
+  <div class="btns">
+    <a class="btn gold" href="index.html">Открыть дневник</a>
+    <button class="btn dim" id="again">Повторить сброс</button>
+  </div>
+  <div class="note"><b>Данные персонажей не удаляются.</b> Сбрасывается только кэш файлов приложения.
+  Если после этого на экране загрузки всё ещё написано «сборка 15» — значит открыт другой
+  <code>index.html</code>; путь папки показан сверху, сохраните новый файл именно туда.</div>
+</div>
+<script>
+(function () {
+  var path = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  document.getElementById('path').textContent = 'Папка: ' + path;
+  function mark(id, ok, text) {
+    var el = document.getElementById(id);
+    el.className = ok ? 'ok' : 'bad';
+    el.textContent = (ok ? '✓ ' : '✗ ') + text;
+  }
+  function run() {
+    var p1 = navigator.serviceWorker
+      ? navigator.serviceWorker.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { return r.unregister(); })).then(function () { return rs.length; });
+        }).catch(function () { return 0; })
+      : Promise.resolve(0);
+    p1.then(function (n) {
+      mark('s1', true, 'Service worker снят (' + n + ')');
+      var p2 = window.caches
+        ? caches.keys().then(function (ks) {
+            return Promise.all(ks.map(function (k) { return caches.delete(k); })).then(function () { return ks.length; });
+          }).catch(function () { return 0; })
+        : Promise.resolve(0);
+      p2.then(function (n2) {
+        mark('s2', true, 'Кэши удалены (' + n2 + ')');
+        try {
+          localStorage.removeItem('sw_html_build');
+          Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf('sw_purged_') === 0) sessionStorage.removeItem(k); });
+        } catch (e) {}
+        mark('s3', true, 'Отметка сборки сброшена');
+        mark('s4', true, 'Открываю дневник…');
+        setTimeout(function () { location.replace(path + 'index.html?fresh=' + Date.now()); }, 900);
+      });
+    });
+  }
+  document.getElementById('again').onclick = function () { location.reload(); };
+  run();
+})();
+</script>
+</body>
+</html>

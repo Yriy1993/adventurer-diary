@@ -1,0 +1,10 @@
+Project "Дневник Авантюриста". Vanilla JS, state in window.SW. Files app1-7.js, data1-5.js (data — READ-ONLY). Only the LAST definition of a function is live.
+
+RULES:
+- read_file only (max 60 lines) + apply_diff. No terminal. Verify by re-reading edited ranges.
+- Total read_file budget per run: max 200 lines unless explicitly allowed.
+- apply_diff: unique old_text; "multiple occurrences" -> 3-5 line anchor; second failure -> STOP + report.
+- Anchor by CONTENT. Dead copies NEVER edited.
+- Report: RECON -> EDITS (BEFORE/AFTER) -> VERIFY + untouched list. Max ~40 lines, no context recaps.
+- Do not touch data1-5.js. Do not touch dead copies.
+- Follow the run brief exactly; deviations must be reported.
