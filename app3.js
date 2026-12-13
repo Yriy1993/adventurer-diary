@@ -200,8 +200,14 @@
       '<button class="btn bo sm" style="flex:1" data-a="xpq" data-n="1">+ опыт</button>' +
       '<button class="btn bo sm" style="flex:1" data-a="xpq" data-n="5">+5</button></div>' + status, 'xp-block');
   };
-  D.hdrAct = function (c, secs) {
-    return secBox(secs, 'act', 'Действия', '<div style="display:flex;flex-direction:column;gap:7px">' +
+  D.hdrAct = function (c, secs, d) {
+    /* R36e: кнопка запекания черновика (обработчик A.lock, data-a="lock") — та же
+       разметка, что в D.sumH, но первой в блоке «Действия», над «Лист персонажа» */
+    var lockBtn = !c.locked
+      ? '<button class="btn bg" data-a="lock"' + (d && !d.ready ? ' disabled title="Распределите очки и уберите перерасходы"' : '') + '>' +
+        ic('lock') + ' Готов к игре</button>'
+      : '';
+    return secBox(secs, 'act', 'Действия', '<div style="display:flex;flex-direction:column;gap:7px">' + lockBtn +
       '<button class="btn bg" data-a="sheet" data-id="' + c.id + '">' + ic('book') + ' Лист персонажа</button>' +
       '<button class="btn bv sm" data-a="quill">' + ic('spark') + ' Перо рассказчика</button>' +
       '<button class="btn bo sm" data-a="qrshare" data-id="' + c.id + '">' + ic('share') + ' Код для мастера</button>' +
@@ -216,7 +222,7 @@
          этих фишек нет вовсе. lid — свой ключ раскладки 'hdr-screen' */
       secBox(secs, 'wnd', 'Раны и усталость', D.woundBlock(c), 'wounds-block') +
       D.sumStates(c, secs, 'states-block') +
-      D.hdrCash(c, secs) + D.hdrXp(c, d, secs) + D.hdrAct(c, secs);
+      D.hdrCash(c, secs) + D.hdrXp(c, d, secs) + D.hdrAct(c, secs, d);
   };
   D.tabs.hdr = {
     n: function (c) { return String(c.name || '').trim() || 'Заголовок'; },

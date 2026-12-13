@@ -629,7 +629,8 @@
   }
   function gmTables() {
     return '<h2>' + ic('book') + ' Таблицы боя</h2>' +
-      '<div class="chs tblnav">' + D.TBL.map(function (t, i) {
+      '<button class="btn sm filttog" data-a="tblfilt">Показать фильтры</button>' +
+      '<div class="chs tblnav collapsed">' + D.TBL.map(function (t, i) {
         return '<button class="ch" data-a="gtblgo" data-id="' + i + '">' + esc(t.t) + '</button>';
       }).join('') + '</div>' +
       D.TBL.map(function (t, i) {
@@ -829,7 +830,11 @@
   };
 
   /* ---------- действия мастера ---------- */
-  A.gmtab = function (id) { D.ui.gmTab = id; D.SND.play('tab'); D.render(true); };
+  A.gmtab = function (id) {
+    /* R36g: уходим из «Таблиц боя» — снимаем возможную заморозку страницы */
+    if (document.body.classList.contains('filters-open')) A.tblfilt('tblfilt', document.querySelector('.gmsec > .filttog'));
+    D.ui.gmTab = id; D.SND.play('tab'); D.render(true);
+  };
   A.gentab = function (id, el) { D.ui.genTab = el.dataset.v; D.render(true); };
   A.bestcust = function () { D.ui.bestCust = !D.ui.bestCust; D.render(true); };
   A.gnext = function () {
@@ -1152,7 +1157,33 @@
     D.toast('Монстр сохранён и в бою', 'ok');
   };
   A.gtblgo = function (id) {
+    /* R36g: перед переходом к таблице снимаем заморозку и сворачиваем фильтры,
+       иначе зафиксированное body не даст прокрутить к якорю */
+    if (document.body.classList.contains('filters-open')) A.tblfilt('tblfilt', document.querySelector('.gmsec > .filttog'));
     var el = document.getElementById('gtbl-' + id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  /* R36b: «Показать фильтры» — сворачивает/разворачивает строку чипов.
+     Состояние не сохраняется: при открытии вкладки блок всегда свёрнут. */
+  A.tblfilt = function (id, el) {
+    var box = document.querySelector('.gmsec .chs.tblnav');
+    if (!box) return;
+    var hidden = box.classList.toggle('collapsed');
+    /* R36g: фильтры открыты → тело страницы заморожено (body.filters-open),
+       скроллится только сам блок фильтров (max-height:50vh; overflow-y:auto).
+       body становится position:fixed, поэтому текущий скролл страницы
+       переносим в top, а при закрытии возвращаем плавно на место. */
+    if (!hidden) {
+      box.dataset.fy = String(window.pageYOffset || 0);
+      document.body.style.top = '-' + box.dataset.fy + 'px';
+      document.body.classList.add('filters-open');
+    } else {
+      var fy = parseInt(box.dataset.fy, 10) || 0;
+      document.body.classList.remove('filters-open');
+      document.body.style.top = '';
+      window.scrollTo(0, fy);
+    }
+    if (el) el.textContent = hidden ? 'Показать фильтры' : 'Скрыть фильтры';
+    D.SND.play('tab');
   };
 })();

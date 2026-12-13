@@ -536,7 +536,10 @@
   A.go = function (id, el) {
     D.ui.v = el.dataset.v;
     if (D.ui.v !== 'editor' && D.ui.v !== 'sheet') D.ui.id = null;
-    D.SND.play('tab'); D.render(); window.scrollTo(0, 0);
+    D.SND.play('tab'); D.render();
+    /* R36b: на телефоне переход на «Заметки»/«Мастер»/«Справочник» больше
+       не прыгает в начало страницы — D.render уже вернул прежний offset */
+    if (window.innerWidth > 720) window.scrollTo(0, 0);
   };
   A.open = function (id) {
     D.ui.v = 'editor'; D.ui.id = id;
@@ -545,7 +548,12 @@
     D.SND.play('tab'); D.render(); window.scrollTo(0, 0);
   };
   A.sheet = function (id) { D.ui.v = 'sheet'; D.ui.id = id; D.SND.play('tab'); D.render(); window.scrollTo(0, 0); };
-  A.tab = function (id, el) { D.ui.tab = el.dataset.t; D.SND.play('tab'); D.render(true); };
+  A.tab = function (id, el) {
+    var y0 = window.scrollY || window.pageYOffset || 0;
+    D.ui.tab = el.dataset.t; D.SND.play('tab'); D.render(true);
+    /* R36b: возвращаем offset после перекладки — вкладка не «улетает» вверх */
+    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { window.scrollTo(0, y0); });
+  };
   A.new = function () { D.archModal(); };
   A.archpick = function (id) {
     var ix = parseInt(id, 10);

@@ -1,10 +1,10 @@
-var CACHE = 'swdeluxe54';
+var CACHE = 'swdeluxe56';
 var SHELL = [
   './index.html', './reset.html', './manifest.webmanifest',
   './style.css', './style-add.css', './icon.svg', './icon-192.png', './icon-512.png',
   './data1.js','./data2.js','./data3.js','./data4.js','./data5.js',
   './app1.js','./app2.js','./app3.js','./app4.js','./app5.js','./app6.js','./app7.js',
-  './ui-dock.js'
+  './ui-layout-editor.js', './ui-dock.js'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(
