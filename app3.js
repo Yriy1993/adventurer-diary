@@ -132,6 +132,10 @@
   /* ---------- каркас редактора ---------- */
   D.views.editor = function () {
     var c = D.cur(), d = D.dv(c);
+    /* R38: на ≤720px создание героя — отдельный полноэкранный экран (ui-create.js).
+       Запертый герой и широкий экран идут прежним путём. */
+    if (c && !c.locked && window.innerWidth <= 720 && window.SW && window.SW.create) return window.SW.create.render(c, d);
+
     var mb = D.isMb();
     /* 'hdr' мог остаться в ui.tab с телефона — на широком экране его нет */
     if (!mb && D.ui.tab === 'hdr') D.ui.tab = 'main';
@@ -347,20 +351,9 @@
     return '<div class="ph"><h2>Атрибуты и навыки</h2>' +
       '<span class="lft' + ((d.al < 0 || d.sl < 0) ? ' bad' : '') + '">атр ' + d.al + ' · нав ' + d.sl + '</span></div>' +
       '<p class="hint">Ступень атрибута — 1 очко. Навык до кости своего атрибута — 1 очко за ступень, выше — 2. ' +
-      'Кнопки «−/+» справа задают гарантированную прибавку: Сила d6+1 участвует во всех бросках, уроне и нагрузке.</p>' +
-      '<div class="rows">' + D.AT.map(function (a) {
-        var v = c.at[a.id], s = d.st[a.id];
-        /* TASK B: кость в «Персонаже»/«Создании» идёт тем же каналом, что и «Основное»:
-           эффективное значение D.atBase + бейдж «−N» + подсказка с названием увечья */
-        var tip = D.injAtTip(c, a.id), abase = D.atBase(c, a.id);
-        return '<div class="row"' + (tip ? ' title="' + esc(tip) + '" style="cursor:help"' : '') + '><div class="rm"><b>' + a.n + '</b>' +
-          (tip ? ' <span class="sev major" title="' + esc(tip) + '">−' + D.injAtApplied(c, a.id) + '</span>' : '') +
-          '<small>' + a.d + (s > 4 ? ' · расовый старт ' + dl(s) : '') + (tip ? ' · увечье: ' + dl(abase) : '') + '</small></div>' +
-          D.step('at', a.id, abase, c.locked || v <= s, c.locked || v >= d.am[a.id] || d.al < 1, '1 оч.', 'a' + a.id, c.atB[a.id]) +
-          D.bonusCtl('at', a.id, c.atB[a.id] || 0) + '</div>';
-      }).join('') + '</div>' +
-      (c.locked ? '' : '<div style="margin:10px 0 4px"><button class="btn bh sm" data-a="resetat">Сбросить атрибуты</button></div>') +
-      '<div class="gt">Навыки по атрибутам · изученные видны и в свёрнутом виде</div>' +
+      'Кнопки «−/+» справа задают гарантированную прибавку: Сила d6+1 участвует во всех бросках, уроне и нагрузке. ' +
+      'Нажмите на атрибут, чтобы раскрыть его навыки — как в листе персонажа.</p>' +
+      (c.locked ? '' : '<div style="margin:0 0 10px"><button class="btn bh sm" data-a="resetat">Сбросить атрибуты</button></div>') +
       D.AT.map(function (a) { return skGroup(c, d, a); }).join('') +
       '<div class="gt">Знания · конкретные специализации' +
       (c.locked ? '' : '<button class="btn bo sm" data-a="ksquick" style="margin-left:auto">' + ic('plus') + ' Своё знание</button>') + '</div>' +
@@ -375,12 +368,15 @@
           (c.locked ? '' : '<button class="ib" data-a="ksdel" data-id="' + k.id + '">' + ic('x') + '</button>') + '</div>';
       }).join('') + '</div>' : '<p class="sub">Специализаций пока нет. Нажмите «Своё знание» и впишите предмет: Оккультизм, Механика, Военное дело.</p>');
   }
+  /* R38a: атрибут и его навыки — одна раскрывающаяся группа (как attrBlock в листе).
+     Шапка: кость, название, бейдж увечья, изученные навыки пилюлями, «−/+» атрибута
+     и бонус; под шапкой — описание, в раскрытом виде — навыки этого атрибута. */
   function skGroup(c, d, a) {
     var open = !!D.ui.openA[a.id];
     var ids = D.allSkillIds(c).filter(function (id) { return D.skAttr(c, id) === a.id; });
     var trained = ids.filter(function (id) { return D.sv(c, id) > 0; });
     var mini = trained.map(function (id) {
-      return '<span>' + D.die(D.sv(c, id), 't', 22, D.sb(c, id)) + esc(D.skName(c, id)) + '</span>';
+      return '<span>' + D.die(D.sv(c, id), 't', 20, D.sb(c, id)) + esc(D.skName(c, id)) + '</span>';
     }).join('');
     var body = '';
     if (open) {
@@ -398,12 +394,20 @@
         (c.locked ? '' : '<div style="margin-top:9px"><button class="btn bo sm" data-a="cskadd" data-id="' + a.id + '">' +
           ic('plus') + ' Свой навык (' + a.n + ')</button></div>') + '</div>';
     }
+    var v = c.at[a.id], s = d.st[a.id];
     var gtip = D.injAtTip(c, a.id), gbase = D.atBase(c, a.id);
-    return '<div class="grp' + (open ? ' open' : '') + '">' +
-      '<button class="grph" data-a="skgrp" data-id="' + a.id + '"' + (gtip ? ' title="' + esc(gtip) + '"' : '') + '>' + D.die(gbase, '', 30, c.atB[a.id]) +
+    return '<div class="grp atg' + (open ? ' open' : '') + '">' +
+      '<div class="grph"' + (gtip ? ' title="' + esc(gtip) + '"' : '') + '>' +
+      '<button type="button" class="grpf" data-a="skgrp" data-id="' + a.id + '"' +
+      ' aria-expanded="' + (open ? 'true' : 'false') + '">' + D.die(gbase, '', 30, c.atB[a.id]) +
       '<b>' + a.n + '</b>' + (gtip ? ' <span class="sev major">−' + D.injAtApplied(c, a.id) + '</span>' : '') +
       '<span class="sub">' + trained.length + ' изучено</span>' +
-      '<span class="mini">' + mini + '</span><span class="car">' + ic('chev') + '</span></button>' + body + '</div>';
+      '<span class="mini">' + mini + '</span><span class="car">' + ic('chev') + '</span></button>' +
+      '<div class="grpc">' +
+      D.step('at', a.id, gbase, c.locked || v <= s, c.locked || v >= d.am[a.id] || d.al < 1, '1 оч.', 'a' + a.id, c.atB[a.id]) +
+      D.bonusCtl('at', a.id, c.atB[a.id] || 0) + '</div>' +
+      '<small class="atd">' + a.d + (s > 4 ? ' · расовый старт ' + dl(s) : '') + (gtip ? ' · увечье: ' + dl(gbase) : '') + '</small>' +
+      '</div>' + body + '</div>';
   }
 
   /* ---------- изъяны ---------- */
@@ -518,13 +522,15 @@
       (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + esc(D.skName(c, d.arc.sk)) +
         ' ' + D.skTxt(c, d.arc.sk) + ' · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
       (taken ? '<div class="rows" style="margin-bottom:13px">' + taken + '</div>' : '') +
+      /* R38a: категории — второй строкой того же липкого блока, отдельного
+         .chs.sticky больше нет (он наезжал на поле поиска при прокрутке) */
       '<div class="fr sticky">' + D.searchBox('eq', 'Найти черту…', D.ui.eq) +
       '<button class="ch' + (D.ui.eOnly ? ' on' : '') + '" data-a="eonly">Доступные</button>' +
-      '<button class="ch' + (D.ui.eCust ? ' on' : '') + '" data-a="ecust">Своё</button></div>' +
-      '<div class="chs sticky">' + cats.map(function (v) {
+      '<button class="ch' + (D.ui.eCust ? ' on' : '') + '" data-a="ecust">Своё</button>' +
+      '<div class="chs wchs">' + cats.map(function (v) {
         return '<button class="ch' + (D.ui.ec === v ? ' on' : '') + '" data-a="edcat" data-v="' + esc(v) + '">' +
           (v === 'all' ? 'Все категории' : esc(v)) + '</button>';
-      }).join('') + '</div>' +
+      }).join('') + '</div></div>' +
       '<div class="cat" id="edl">' + edCat(c, d) + '</div>';
   }
   function edAvail(c, d, e) {
@@ -638,6 +644,10 @@
   }
 
   /* ---------- вкладка «Создание» / «Персонаж» ---------- */
+  /* R38: чистые рендеры разделов отдаются наружу — из них ui-create.js собирает
+     шаги полноэкранного создания. Внутренности разделов не меняются, только ссылки. */
+  D.secs = { at: atSection, hi: hiSection, ed: edSection, pw: pwSection };
+
   D.tabs.build = {
     n: function (c) { return c.locked ? 'Персонаж' : 'Создание'; },
     i: 'spark',

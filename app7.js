@@ -333,6 +333,56 @@
           onDrop(id, state.over.getAttribute(itemAttr));
         }
       }
+      /* R36j: на тач-устройствах перенос вкладки включается только долгим
+         нажатием (~500 мс). Палец, ушедший больше 10px до срабатывания
+         таймера, — это обычный горизонтальный скролл полосы, drag не стартует.
+         Мышь идёт прежним путём: e.preventDefault() + слушатели сразу. */
+      if (e.pointerType === 'touch') {
+        var gx = e.clientX, gy = e.clientY, grabbed = false, timer = null;
+        var strip = h.closest ? h.closest('nav.tabs') : null;
+        var stopScroll = function (ev) { if (ev.cancelable) ev.preventDefault(); };
+        function grab() {
+          timer = null; grabbed = true;
+          h.classList.add('tab-grabbed');
+          if (strip) strip.classList.add('tab-grabbing');
+          document.addEventListener('touchmove', stopScroll, { passive: false });
+        }
+        function watch(ev) {
+          if (!grabbed) {
+            if (Math.abs(ev.clientX - gx) + Math.abs(ev.clientY - gy) > 10) {
+              if (timer) { clearTimeout(timer); timer = null; }
+              document.removeEventListener('pointermove', watch);
+            }
+            return;
+          }
+          move(ev);
+        }
+        function finish() {
+          document.removeEventListener('pointermove', watch);
+          document.removeEventListener('pointerup', finish);
+          document.removeEventListener('pointercancel', finish);
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (!grabbed) return;              /* тап без переноса — работает A.tab */
+          grabbed = false;
+          h.classList.remove('tab-grabbed');
+          if (strip) strip.classList.remove('tab-grabbing');
+          document.removeEventListener('touchmove', stopScroll);
+          up();
+          /* клик, оставшийся после переноса, не должен переключать вкладку */
+          var kill = function (ce) {
+            document.removeEventListener('click', kill, true);
+            ce.stopPropagation(); ce.preventDefault();
+          };
+          document.addEventListener('click', kill, true);
+          setTimeout(function () { document.removeEventListener('click', kill, true); }, 350);
+        }
+        timer = setTimeout(grab, 500);
+        document.addEventListener('pointermove', watch);
+        document.addEventListener('pointerup', finish);
+        document.addEventListener('pointercancel', finish);
+        return true;
+      }
+      e.preventDefault();
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
       document.addEventListener('pointercancel', up);

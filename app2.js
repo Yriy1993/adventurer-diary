@@ -550,9 +550,32 @@
   A.sheet = function (id) { D.ui.v = 'sheet'; D.ui.id = id; D.SND.play('tab'); D.render(); window.scrollTo(0, 0); };
   A.tab = function (id, el) {
     var y0 = window.scrollY || window.pageYOffset || 0;
+    /* R36i: полоса вкладок живёт в общем innerHTML вида (D.views.editor,
+       app3.js:159 — '<nav class="tabs in">'), поэтому после тапа на крайней
+       вкладке её горизонтальный скролл слетал в начало. Запоминаем offset
+       до перерисовки; вернём его ниже, в rAF, только на телефоне. */
+    var mobX = window.innerWidth <= 720;
+    var nav0 = mobX ? document.querySelector('#view nav.tabs') : null;
+    var x0 = nav0 ? nav0.scrollLeft : 0;
     D.ui.tab = el.dataset.t; D.SND.play('tab'); D.render(true);
-    /* R36b: возвращаем offset после перекладки — вкладка не «улетает» вверх */
-    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { window.scrollTo(0, y0); });
+    /* R36b: возвращаем offset после перекладки — вкладка не «улетает» вверх.
+       На ≤720px одного кадра мало: липкая полоса .tabs (style.css:253) и слой
+       дока/раскладки двигают макет уже после первого rAF, поэтому сверяем
+       позицию ещё раз во втором кадре. scrollTo(0,0) здесь НЕ вызывается. */
+    var back = function () { window.scrollTo(0, y0); };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { back(); window.requestAnimationFrame(back); });
+    else setTimeout(back, 16);
+    /* R36i: возвращаем горизонтальный offset полосы (≤720px). Узел после
+       перерисовки другой, поэтому ищем nav.tabs заново; кадров два — в первом
+       раскладка ещё не готова, и scrollLeft сбросился бы в 0. */
+    if (mobX && x0 > 0) {
+      var backX = function () {
+        var nav = document.querySelector('#view nav.tabs');
+        if (nav) nav.scrollLeft = x0;
+      };
+      if (window.requestAnimationFrame) window.requestAnimationFrame(function () { backX(); window.requestAnimationFrame(backX); });
+      else setTimeout(backX, 16);
+    }
   };
   A.new = function () { D.archModal(); };
   A.archpick = function (id) {

@@ -255,6 +255,21 @@
 }
 
 /* ==========================================================================
+   R36j · вкладка «взята» долгим нажатием (только тач, ≤768px).
+   Классы ставит dragSetup (app7.js:336–384): .tab-grabbed на кнопку вкладки,
+   .tab-grabbing на nav.tabs на время переноса. Раскладку не трогаем: подсветка
+   сделана box-shadow, а не border, чтобы ширина кнопки не дёргалась.
+   >768px (мышь) правила не действуют — вид и поведение прежние.
+   ========================================================================== */
+@media(max-width:768px){
+  .tab.tab-grabbed{transform:translateY(-3px) scale(1.05);color:var(--gold);z-index:3;
+    box-shadow:0 0 0 1px var(--gold),0 8px 18px rgba(0,0,0,.55);
+    transition:transform .12s ease,box-shadow .12s ease,color .12s ease}
+  nav.tabs.tab-grabbing{overflow-x:hidden}
+}
+
+
+/* ==========================================================================
    data-layout-id · пропорциональное масштабирование блоков (Основное / Бой).
    Режим правки ставит блоку inline width/height/left/top (ui-layout-editor.js),
    поэтому содержимое обязано сжиматься и переноситься, а не вылезать за рамку.
@@ -1354,4 +1369,106 @@
     margin:8px auto}
 }
 
+
+/* ==========================================================================
+   R38 (13.12.2026) · полноэкранное создание героя (ui-create.js, ≤720px).
+   Окно #swCreate/.swcr — position:fixed inset:0, собственная прокрутка тела;
+   снизу полоса шагов в визуальном языке R32 (.swdock → .swcr-bar/.swcr-sb),
+   сверху тонкая шапка с именем и ✕ (выход без запекания).
+   Слой 60: выше #view, ниже модалки #md (100) и тостов #ts (110).
+   Разметку шагов дают прежние рендеры, поэтому иконки внутри получают
+   жёсткий размер — правило :310 (svg.ic{height:auto}) иначе раздувает их,
+   как в R35/R36e.
+   ========================================================================== */
+@media(max-width:720px){
+  /* ---- окно ---- */
+  #swCreate.swcr{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,#0b1f1e,#08201d 55%,#061514);
+    overflow:hidden;overscroll-behavior:contain}
+
+  /* ---- шапка ---- */
+  .swcr-hd{flex:0 0 auto;display:flex;align-items:center;gap:8px;
+    padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;
+    background:linear-gradient(180deg,#173a35,#122c29);border-bottom:1px solid var(--ln)}
+  .swcr-nm{flex:1 1 auto;min-width:0;font:15px var(--sf);color:var(--g2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swcr-x{flex:0 0 auto;width:38px;height:38px;min-height:38px;padding:0;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(224,69,44,.45);border-radius:10px;
+    background:rgba(224,69,44,.12);color:var(--r2);cursor:pointer}
+  .swcr-x svg.ic{width:16px;height:16px;max-width:16px;max-height:16px;display:block}
+
+  /* ---- тело шага: своя прокрутка ---- */
+  .swcr-b{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:10px 12px 14px}
+  .swcr-b svg.ic{flex:0 0 auto}
+
+  /* ---- полоса шагов ---- */
+  .swcr-bar{flex:0 0 auto;display:flex;align-items:stretch;justify-content:center;gap:2px;
+    padding:5px 6px calc(5px + env(safe-area-inset-bottom,0px));
+    background:linear-gradient(180deg,rgba(20,50,46,.96),rgba(6,20,20,.99));
+    border-top:1px solid var(--l2);box-shadow:0 -10px 26px rgba(0,0,0,.55);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    user-select:none;-webkit-user-select:none}
+  .swcr-sb{flex:1 1 0;min-width:44px;max-width:92px;min-height:52px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:4px 3px;border:1px solid transparent;border-radius:11px;background:none;
+    color:var(--dim);font:inherit;cursor:pointer;
+    transition:background .15s,color .15s,border-color .15s}
+  .swcr-sb svg.ic{width:21px;height:21px;max-width:21px;max-height:21px;display:block}
+  .swcr-sb .swcr-c{font:9.5px/1.1 var(--sn);letter-spacing:.02em;
+    max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .swcr-sb.on{color:var(--g2);border-color:var(--l2);background:rgba(233,171,52,.13)}
+  .swcr-sb.on svg.ic{color:var(--gold)}
+  .swcr-sb:active{background:rgba(233,171,52,.2)}
+  .swcr-sb:disabled,.swcr-sb[aria-disabled="true"]{opacity:.34;cursor:default;
+    background:none;border-color:transparent;color:var(--fa)}
+}
+
+
+
+/* ============================================================
+   R38a (13.12.2026) · «Атрибуты и навыки»: атрибут — раскрывающаяся
+   группа со своими навыками (app3.js, skGroup). Классы .atg/.grpf/
+   .grpc/.atd встречаются только в этой разметке, поэтому правила общие:
+   экран создания героя (≤720px) и вкладка «Создание» выглядят одинаково.
+   ============================================================ */
+.grp.atg > .grph{flex-wrap:wrap;gap:4px 8px;padding:8px 10px;align-items:center}
+.grp.atg > .grph > .grpf{display:flex;align-items:center;gap:8px;flex:1 1 140px;
+  min-width:0;background:none;border:0;padding:0;margin:0;color:inherit;
+  font:inherit;text-align:left;cursor:pointer}
+.grp.atg > .grph > .grpf .mini{flex:1 1 100%;justify-content:flex-start;gap:4px}
+.grp.atg > .grph > .grpf .mini span{font-size:10.5px;padding:1px 7px 1px 2px}
+.grp.atg > .grph > .grpf .car{display:inline-flex;margin-left:auto;flex:0 0 auto;
+  color:var(--fa);transition:transform .18s}
+.grp.atg.open > .grph > .grpf .car{transform:rotate(90deg)}
+.grp.atg > .grph > .grpc{display:flex;align-items:center;gap:6px;flex:0 0 auto;
+  margin-left:auto}
+.grp.atg > .grph > .atd{flex:1 1 100%;margin-top:1px;font-size:11.5px;
+  line-height:1.45;color:var(--dim)}
+.grp.atg > .grpb{padding:9px 10px}
+
+/* ---- фильтры окна создания (ui-create.js, ≤720px) ----
+   компактные и липкие к верху прокрутки .swcr-b: базовый .sticky брал
+   top:calc(var(--top)+6px) и внутри собственного скролла окна вставал
+   на одну высоту с рядом чипов — отсюда наезд друг на друга. */
+@media(max-width:720px){
+  /* ---- 2. компактные липкие фильтры ---- */
+  .swcr-b .fr.sticky{position:sticky;top:0;z-index:2;gap:6px;padding:4px 6px;
+    margin-bottom:10px;border-radius:10px}
+  .swcr-b .fr.sticky .sr{flex:1 1 100%;min-width:0;height:36px;min-height:36px;
+    padding:0 9px;border-radius:9px;gap:6px}
+  .swcr-b .fr.sticky .sr svg.ic{width:15px;height:15px;max-width:15px;
+    max-height:15px;flex:0 0 15px}
+  .swcr-b .fr.sticky .sr input{height:34px;padding:0;font-size:12px;
+    line-height:normal}
+  .swcr-b .fr.sticky .ch{height:26px;min-height:0;padding:0 9px;font-size:11px;
+    line-height:26px;white-space:nowrap;flex:0 0 auto}
+  .swcr-b .fr.sticky select{height:26px;min-height:0;padding:0 4px;
+    font-size:11.5px;flex:1 1 92px;min-width:0}
+  /* категории «Черт» — второй строкой того же липкого блока, не отдельным слоем */
+  .swcr-b .fr.sticky .chs{flex:1 1 100%;flex-wrap:wrap;gap:5px;margin:0;padding:0;
+    border:0;background:none;position:static;top:auto;z-index:auto;
+    border-radius:0;box-shadow:none;backdrop-filter:none}
+}
 
