@@ -1472,3 +1472,77 @@
     border-radius:0;box-shadow:none;backdrop-filter:none}
 }
 
+/* ==========================================================================
+   R46: сворачивание блоков «Переноски и быстрый доступ» и «Быстрый доступ»
+   на вкладке «Инвентарь» (только вид, механика и data-* не тронуты).
+   Класс collapsed ставит JS (A.bagfold, app7.js) на ЗАГОЛОВОК блока —
+   .gt.gtfold у внешнего блока, .contsec.q у внутреннего; заголовок всегда
+   остаётся, содержимое гасится соседними селекторами:
+     .gtfold.collapsed + .contone   — весь внешний блок (переноски + зоны)
+     .contsec.collapsed + .cgrid4   — только сетка зон быстрого доступа
+   Свёрнутое состояние показывает сводку .bagsum в заголовке.
+   Хранилище — localStorage 'sw.bag.blockCollapse', читается при рендере.
+   ========================================================================== */
+.bagfold{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;min-height:24px;padding:0;margin:0 0 0 auto;
+  border:1px solid var(--l2);border-radius:7px;background:rgba(233,171,52,.07);
+  color:var(--g2);cursor:pointer;transition:background .15s,border-color .15s}
+.bagfold:hover{background:rgba(233,171,52,.15);border-color:var(--lg)}
+.bagfold:active{background:rgba(233,171,52,.22)}
+.bagfold:focus-visible{outline:2px solid var(--lg);outline-offset:1px}
+/* размер шеврона: перебивает svg.ic{18px} (style.css:47) и height:auto из :325.
+   Развёрнуто — вниз (rotate 90deg), свёрнуто — вправо (как .gcar/.gch-t у карточек) */
+.bagfold svg.ic{display:block;width:13px;height:13px;max-width:13px;max-height:13px;
+  transform:rotate(90deg);transition:transform .18s ease}
+.gtfold.collapsed .bagfold svg.ic,.contsec.collapsed .bagfold svg.ic{
+  transform:none}
+/* сводка блока: видна только в свёрнутом виде */
+.bagsum{display:none;flex:0 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;font:10.5px var(--sf);
+  letter-spacing:0;text-transform:none;color:var(--fa)}
+.gtfold.collapsed .bagsum,.contsec.collapsed .bagsum{display:inline}
+/* внутренний блок живёт в .contsec (flex + линия ::after): шеврон сразу за сводкой */
+.contsec .bagfold{margin-left:8px}
+.contsec .bagsum{margin-left:8px}
+/* свёртка: заголовок остаётся, содержимое прячется */
+.gtfold.collapsed + .contone{display:none}
+.contsec.collapsed + .cgrid4{display:none}
+@media(max-width:720px){
+  .bagfold{width:28px;height:28px;min-height:28px}
+}
+
+
+/* ==========================================================================
+   R47: компактные индикаторы состояния в шапке вкладки «Бой» — ряд иконок
+   справа от «Освободить руки» (разметку даёт D.statusIcons, app7.js).
+   Иконка 18px, шаг 4px; размер строкой перебивает svg.ic{18px} (style.css:47)
+   и height:auto из универсального [data-layout-id] :is(...) (выше в файле).
+   Счётчик ран — надстрочная цифра у капли (в flex vertical-align не работает,
+   поэтому подъём задан align-self + отрицательным отступом).
+   ========================================================================== */
+.sticons{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0}
+.sticons svg.ic{display:block;width:18px;height:18px;max-width:18px;max-height:18px;
+  flex:0 0 18px}
+.sticons .wcount{font-size:9px;line-height:1;align-self:flex-start;
+  margin:1px 0 0 -3px;color:var(--r2);font-family:var(--sf)}
+.sticons .pill{font-size:9px;line-height:1.3;padding:1px 4px;border-radius:4px;
+  background:var(--ln);color:var(--dim);white-space:nowrap;max-width:76px;
+  overflow:hidden;text-overflow:ellipsis;font-family:var(--sf)}
+
+
+/* ==========================================================================
+   R48 · нижняя полоса иконок (R32): перенос кнопок долгим нажатием.
+   Классы ставит ui-dock.js (barDown): .swdock-grabbed — кнопка «взята»,
+   .swdock-grabbing — полоса на время переноса, .swdock-over — кнопка-цель.
+   Подсветка сделана box-shadow, а не border: ширина кнопки не дёргается
+   (тот же приём, что в R36j для nav.tabs). Только мобильная медиа — на >720px
+   самой полосы нет (R32: html.swdock-on .swdock виден лишь при max-width:720px).
+   ========================================================================== */
+@media(max-width:720px){
+  .swdock-b.swdock-grabbed{transform:translateY(-3px) scale(1.05);color:var(--gold);
+    z-index:3;box-shadow:0 0 0 1px var(--gold),0 8px 18px rgba(0,0,0,.55);
+    transition:transform .12s ease,box-shadow .12s ease,color .12s ease}
+  .swdock-b.swdock-over{box-shadow:0 0 0 2px var(--gold)}
+  .swdock.swdock-grabbing{overflow:hidden}
+  .swdock.swdock-grabbing .swdock-b:not(.swdock-grabbed):not(.swdock-over){opacity:.55}
+}

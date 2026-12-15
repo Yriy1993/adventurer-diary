@@ -13,11 +13,14 @@
   var MQ = '(max-width:720px)';
   var PANEL_ID = 'swDockPanel';
 
-  /* единицы вкладки «Бой» — реальные data-layout-id из D.tabs.cmb.f (app7.js:4834+) */
+  /* единицы вкладки «Бой» — реальные data-layout-id из D.tabs.cmb.f (app7.js:5054+).
+     R48: шестая единица «combat-memo» — блок «Памятка раунда» (h4 + .initcard,
+     app7.js:5167); кнопка A.memo внутри блока по-прежнему открывает модалку #md */
   var UNITS = [
     { id: 'combat-powers', icon: 'flask', cap: 'Силы', title: 'Силы · Магия' },
     { id: 'combat-counters', icon: 'target', cap: 'Счётчики', title: 'Счётчики' },
     { id: 'combat-maneuvers', icon: 'sword', cap: 'Манёвры', title: 'Манёвры' },
+    { id: 'combat-memo', icon: 'book', cap: 'Памятка', title: 'Памятка раунда' },
     { id: 'combat-quick', icon: 'bag', cap: 'Доступ', title: 'Быстрый доступ' },
     { id: 'combat-ammo', icon: 'drop', cap: 'Боезапас', title: 'Боезапас' }
   ];
@@ -60,6 +63,11 @@
       if (obj && typeof obj === 'object' && validList(obj[SCREEN])) {
         store = obj;
         docked = obj[SCREEN].filter(function (id) { return !!BY_ID[id]; });
+        /* R48: единицы, появившиеся позже сохранённого порядка («combat-memo»),
+           дописываются в конец — уже выбранный порядок пользователя не трогаем */
+        var extra = [];
+        UNITS.forEach(function (u) { if (docked.indexOf(u.id) < 0) extra.push(u.id); });
+        if (extra.length) { docked = docked.concat(extra); persistOrder(); }
         return;
       }
     }
@@ -87,12 +95,7 @@
     strip.className = 'swdock';
     strip.setAttribute('role', 'toolbar');
     strip.setAttribute('aria-label', 'Блоки вкладки «Бой»');
-    strip.innerHTML = docked.map(function (id) {
-      var u = BY_ID[id];
-      return '<button type="button" class="swdock-b" data-dock-btn="' + id + '"' +
-        ' aria-controls="' + PANEL_ID + '" aria-expanded="false" title="' + escHtml(u.title) + '">' +
-        svgIcon(u.icon) + '<span class="swdock-c">' + escHtml(u.cap) + '</span></button>';
-    }).join('');
+    renderStrip();
 
     panel = document.createElement('div');
     panel.id = PANEL_ID;
@@ -108,6 +111,8 @@
 
     document.body.appendChild(panel);
     document.body.appendChild(strip);
+
+    strip.addEventListener('pointerdown', barDown, false);
 
     strip.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-dock-btn]') : null;
@@ -138,6 +143,9 @@
           var tag = n.tagName.toLowerCase();
           if (tag === 'svg' || tag === 'small' || tag === 'input') continue;
           if (n.style && n.style.marginLeft === 'auto') continue;
+          /* R48: свёрнутая строка эффектов (.effstrip) в заголовке «Памятки
+             раунда» — не часть названия, в шапку окошка её текст не идёт */
+          if (n.classList && n.classList.contains('effstrip')) continue;
           walk(n);
         }
       })(head);
@@ -145,6 +153,112 @@
       if (out) return out;
     }
     return (BY_ID[id] && BY_ID[id].title) || id;
+  }
+
+  /* ---------- порядок полосы: долгое нажатие + перенос (R48, шаблон R36j) ----------
+     Тач: ~500 мс удержания без сдвига больше 10px — кнопка «взята» (.swdock-grabbed),
+     полоса получает .swdock-grabbing, скролл гасится touchmove/preventDefault.
+     Палец, ушедший больше 10px до срока, — обычный жест: перенос не стартует.
+     Мышь — перенос начинается со сдвигом; щелчок без сдвига открывает окошко.
+     Отпускание: кнопка встаёт на место кнопки-цели (.swdock-over), новый порядок
+     пишется в sw.ui.dock.v1 (та же схема, меняется только порядок), полоса
+     перерисовывается из сохранённого списка. */
+
+  var GRAB_MS = 500, TOL = 10;
+  var dragOver = null;
+
+  function renderStrip() {
+    if (!strip) return;
+    strip.innerHTML = docked.map(function (id) {
+      var u = BY_ID[id];
+      return '<button type="button" class="swdock-b" data-dock-btn="' + id + '"' +
+        ' aria-controls="' + PANEL_ID + '" aria-expanded="false" title="' + escHtml(u.title) + '">' +
+        svgIcon(u.icon) + '<span class="swdock-c">' + escHtml(u.cap) + '</span></button>';
+    }).join('');
+    setStripState();
+  }
+
+  function persistOrder() {
+    if (!store) store = {};
+    store[SCREEN] = docked.slice();
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  function reorder(from, to) {
+    var f = docked.indexOf(from), t = docked.indexOf(to);
+    if (f < 0 || t < 0 || f === t) return false;
+    docked.splice(f, 1);
+    docked.splice(t, 0, from);
+    persistOrder();
+    renderStrip();
+    return true;
+  }
+
+  function barDown(e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-dock-btn]') : null;
+    if (!b || (e.button != null && e.button > 0)) return;
+    var from = b.getAttribute('data-dock-btn');
+    var touch = e.pointerType === 'touch';
+    var gx = e.clientX, gy = e.clientY, grabbed = false, timer = null;
+
+    function mark(el) {
+      if (dragOver === el) return;
+      if (dragOver) dragOver.classList.remove('swdock-over');
+      dragOver = el;
+      if (dragOver) dragOver.classList.add('swdock-over');
+    }
+    function move(ev) {
+      var u = document.elementFromPoint(ev.clientX, ev.clientY);
+      var el = u && u.closest ? u.closest('[data-dock-btn]') : null;
+      if (el && el.getAttribute('data-dock-btn') === from) el = null;
+      mark(el);
+    }
+    function stopScroll(ev) { if (ev.cancelable) ev.preventDefault(); }
+    function grab() {
+      timer = null; grabbed = true;
+      b.classList.add('swdock-grabbed');
+      if (strip) strip.classList.add('swdock-grabbing');
+      if (touch) document.addEventListener('touchmove', stopScroll, { passive: false });
+    }
+    function off() {
+      document.removeEventListener('pointermove', watch);
+      document.removeEventListener('pointerup', finish);
+      document.removeEventListener('pointercancel', finish);
+      document.removeEventListener('touchmove', stopScroll);
+      if (timer) { clearTimeout(timer); timer = null; }
+      b.classList.remove('swdock-grabbed');
+      if (strip) strip.classList.remove('swdock-grabbing');
+      mark(null);
+      grabbed = false;
+    }
+    function watch(ev) {
+      if (!grabbed) {
+        if (Math.abs(ev.clientX - gx) + Math.abs(ev.clientY - gy) <= TOL) return;
+        if (touch) { off(); return; }     /* палец ушёл до срока — обычный жест */
+        grab();                           /* мышь: перенос начинается со сдвигом */
+      }
+      move(ev);
+    }
+    function finish() {
+      var was = grabbed;
+      var to = dragOver ? dragOver.getAttribute('data-dock-btn') : '';
+      off();
+      if (!was) return;                   /* тап — обычный клик откроет окошко */
+      var did = to ? reorder(from, to) : false;
+      if (!touch && !did) return;         /* мышь без переноса — клик проходит */
+      /* клик, оставшийся после переноса, не должен открывать окошко */
+      var kill = function (ce) {
+        document.removeEventListener('click', kill, true);
+        ce.stopPropagation(); ce.preventDefault();
+      };
+      document.addEventListener('click', kill, true);
+      setTimeout(function () { document.removeEventListener('click', kill, true); }, 350);
+    }
+
+    if (touch) timer = setTimeout(grab, GRAB_MS);
+    document.addEventListener('pointermove', watch);
+    document.addEventListener('pointerup', finish);
+    document.addEventListener('pointercancel', finish);
   }
 
   /* ---------- окошко ---------- */

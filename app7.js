@@ -1139,16 +1139,24 @@
   function ext() { return D.setOn('carryRules'); }
   function zoneCap(c, z) {
     /* FIX 4 (корр.): базовый пояс 3 живёт только при carryRules OFF; при ON — 0, если не надето разгрузки/переноски с beltMax */
-    var n = (z.id === 'belt' && ext()) ? 0 : z.base;
+    var n = (z.id === 'belt' && ext()) ? 0 : z.base, extra = 0;
     c.ge.forEach(function (g) {
       var it = D.gd(g.id);
       if (!it || g.slot !== 'worn') return;
+      /* R44: колчан (quiverOnly) висит на выбранной зоне g.qz и поднимает ТОЛЬКО её на одну ячейку —
+         без двойного счёта с backMax/beltMax; запись без g.qz живёт по старой схеме R43 */
+      if (it.quiverOnly) {
+        if (g.qz) { if (g.qz === z.id) extra += 1; return; }
+        if (z.id === 'belt' && it.beltMax) n = Math.max(n, it.beltMax);
+        if (z.id === 'back' && it.backMax) n = Math.max(n, it.backMax);
+        return;
+      }
       var caps = it.zoneCaps || {};
-      if (caps[z.id]) n += caps[z.id];
+      if (caps[z.id]) extra += caps[z.id];
       if (z.id === 'belt' && it.beltMax) n = Math.max(n, it.beltMax);
       if (z.id === 'back' && it.backMax) n = Math.max(n, it.backMax);
     });
-    return n;
+    return n + extra;
   }
   function zoneAccept(c, z, it) {
     if (!z.accept) return true;
@@ -1163,6 +1171,13 @@
   }
   D.zoneCap = zoneCap;
   D.zoneCount = zoneCount;
+  /* R44: ёмкости надетой разгрузки с учётом места крепления колчана (g.qz) —
+     колчан отдаёт ячейку только выбранной зоне, остальные зоны не задеты */
+  D.rigCaps = function (g, it) {
+    if (!it) return {};
+    if (!it.quiverOnly || !g || !g.qz) return it.zoneCaps || {};
+    var out = {}; out[g.qz] = 1; return out;
+  };
 
   var oldSlot = D.oSlot;
   D.oSlot = function (c, uid, slot) {
@@ -2532,8 +2547,9 @@
     var it = D.gd(g.id); if (!it) return 0;
     if (it.c === 'ammo') return unitW(it) * (g.left != null ? g.left : (it.uses || 1) * g.qty);
     var w = it.w || 0;
-    /* R12b: броня/щит внутри переноски не «носятся на себе» — двойной вес только для слота вне переноски (carryRules ON) */
-    if ((it.c === 'armor' || it.c === 'shield') && g.slot !== 'worn' && !(g.car && D.setOn('carryRules'))) w *= 2;
+    /* R12b: броня внутри переноски не «носится на себе» — двойной вес только для слота вне переноски (carryRules ON).
+       R41: щит всегда весит ровно it.w — вне слота worn двойного веса у щитов нет */
+    if (it.c === 'armor' && g.slot !== 'worn' && !(g.car && D.setOn('carryRules'))) w *= 2;
     if (it.c === 'ranged' && it.sh && g.mag) {
       var am = D.gd(it.ammo);
       w += unitW(am) * g.mag;
@@ -2703,6 +2719,8 @@
     c.ge.forEach(function (g) { if (!D.carExcluded(c, g) || inWornCar(c, g)) wt += itemOwnWeight(c, g); });
     d.wt = Math.round(wt * 100) / 100;
     d.loadPen = d.lim > 0 ? Math.min(4, Math.floor(d.wt / d.lim)) : 0;
+    /* R42: предупреждение о перегрузе — здесь же, где живой вес (из базового D.dv в app1.js удалено) */
+    if (d.loadPen > 0 && d.w) d.w.push({ t: 'Перегруз ' + d.wt.toFixed(1) + ' кг при лимите ' + d.lim.toFixed(1) + ' кг: −' + d.loadPen + ' к Ловкости, Силе и их навыкам', bad: false });
     var b = { ar: 0, parry: 0, tough: 0, pace: 0, atk: 0 };
     /* patch: манёвр ОСНОВНОЙ руки меняет Защиту глобально (Яростная/Безрассудная: −2) */
     var manId = (c.cmb && c.cmb.mn) ? c.cmb.mn : ((c.cmb && c.cmb.manPhase === 'lingering' && c.cmb.lingeringMn) ? c.cmb.lingeringMn : '');
@@ -3866,7 +3884,7 @@ if (!g && slot === 'hand2') {
 
   A.dcapply = function () {
     var c = D.cur(), d = D.dv(c);
-    var res = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (c.res.card && c.res.card.j ? 2 : 0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, c.res.sh);
+    var res = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (c.res.card && c.res.card.j ? 2 : 0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
     D.applyDamage(c, res); D.SND.play(res.hit ? 'thud' : 'down'); D.render(true);
     D.toast(res.hit ? 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') : 'Не пробил', res.hit ? 'ok' : 'i');
   };
@@ -4265,6 +4283,20 @@ if (!g && slot === 'hand2') {
   D.oSlot = function (c, uid, slot) {
     var g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
     if (!g || !it) return { ok: false, why: 'нет предмета' };
+    /* R44: колчан — при надевании спросить место крепления: любая зона, которая принимает средний
+       размер и имеет свободную ячейку (пояс, спина, бёдра, грудь). Одна зона — без вопроса.
+       Колчан занимает ячейку выбранной зоны пассажиром и не снимает надетую разгрузку/переноску */
+    if (slot === 'worn' && it.quiverOnly && !D.ui.qGo) {
+      var qzs = D.quiverZones(c, it);
+      if (!qzs.length) return { ok: false, why: 'нет свободной зоны под колчан' };
+      if (qzs.length > 1) {
+        D.quiverAsk(uid, it, qzs);
+        /* селект строки вернулся в «Надеть» — перерисовываем список, окно #md живёт вне #view */
+        setTimeout(function () { D.render(true); }, 0);
+        return { ok: true, pending: true };
+      }
+      g.qz = qzs[0].id;
+    }
     /* R15b: конская броня (mountOnly) — на персонажа не надевается никогда; флаг в данных вещи,
        поэтому любая будущая «только для животного» вещь получает отказ автоматически */
     if (it.mountOnly && slot === 'worn') return { ok: false, why: 'это броня для верхового животного' };
@@ -4294,12 +4326,14 @@ if (!g && slot === 'hand2') {
         });
         if (other) return { ok: false, why: 'переноска уже надета: ' + other.n };
       }
-      if (it.c === 'rig' && it.zoneCaps) {
+      /* R44: колчан (quiverOnly) — пассажир зоны, а не разгрузка: чужого места не занимает
+         и сам его не занимает, поэтому живёт вместе с поясом, бронёй и переноской */
+      if (it.c === 'rig' && it.zoneCaps && !it.quiverOnly) {
         var conflict = null;
         c.ge.forEach(function (x) {
           if (x.uid === uid || x.slot !== 'worn') return;
           var o = D.gd(x.id);
-          if (!o || !o.zoneCaps) return;
+          if (!o || !o.zoneCaps || o.quiverOnly) return;
           Object.keys(it.zoneCaps).forEach(function (z) { if (o.zoneCaps[z]) conflict = o.n; });
         });
         if (conflict) return { ok: false, why: 'место занято: ' + conflict };
@@ -4880,6 +4914,38 @@ if (!g && slot === 'hand2') {
     return w.length > 5 ? w.slice(0, 5) : w;
   }
 
+  /* ---------- R47: компактные индикаторы состояния в шапке вкладки «Бой» ----------
+     Ряд иконок в пустой зоне справа от «Освободить руки»: только активные состояния,
+     чтобы статус читался, не открывая памятку раунда. Раны и усталость берём числами
+     res.wo/res.fa — стейтов 'wounds'/'fatigued' в D.STATES нет. Незнакомое состояние
+     выводится плашкой с именем (не длиннее 10 знаков). Пустой ряд не выводится вовсе. */
+  var RI_ICO = { shaken: 'bolt', dying: 'skull', stunned: 'stars', grappled: 'chains', bound: 'chains', immobil: 'chains', prone: 'down' };
+  var RI_COL = { shaken: 'var(--gold)', dying: 'var(--r2)', stunned: 'var(--gold)', grappled: 'var(--fa)', bound: 'var(--fa)', immobil: 'var(--fa)', prone: 'var(--dim)' };
+  var RI_SKIP = { shaken: 1, dying: 1, stunned: 1, grappled: 1, bound: 1, immobil: 1, immobilized: 1, prone: 1, fatigued: 1, wounds: 1 };
+  D.statusIcons = function (c) {
+    if (!c) return '';
+    var st = c.states || [], res = c.res || {}, out = [];
+    function has(id) { return st.indexOf(id) >= 0; }
+    function sv(n, lbl, col) {
+      return '<svg class="ic" role="img" aria-label="' + esc(lbl) + '" style="color:' + col + '"><use href="#i-' + n + '"/></svg>';
+    }
+    var wo = res.wo || 0, fa = res.fa || 0;
+    if (res.sh || has('shaken')) out.push(sv('bolt', 'Потрясён', RI_COL.shaken));
+    if (wo > 0) out.push(sv('drop', 'Ран: ' + wo, 'var(--r2)') + '<span class="wcount">' + wo + '</span>');
+    if (has('fatigued') || fa > 0) out.push(sv('spiral', 'Усталость: ' + fa, 'var(--fa)'));
+    ['dying', 'stunned', 'grappled', 'bound', 'immobil', 'prone'].forEach(function (id) {
+      if (!has(id) && !(id === 'immobil' && has('immobilized'))) return;
+      out.push(sv(RI_ICO[id], D.stateDef(id).n, RI_COL[id]));
+    });
+    st.forEach(function (id) {
+      if (RI_SKIP[id]) return;
+      var sd = D.stateDef(id), full = String(sd.n || id), nm = full;
+      if (nm.length > 10) nm = nm.slice(0, 9) + '…';
+      out.push('<span class="pill" title="' + esc(full) + '">' + esc(nm) + '</span>');
+    });
+    return out.length ? '<span class="sticons">' + out.join('') + '</span>' : '';
+  };
+
   /* ---------- вкладка ---------- */
   D.tabs.cmb.f = function (c, d) {
     var cb = c.combat;
@@ -4935,7 +5001,7 @@ if (!g && slot === 'hand2') {
       '<button class="btn ' + (cb.active ? 'bh' : 'bp') + ' sm" data-a="combatstart"' + (cb.active ? ' disabled' : '') + '>К бою!</button>' +
       '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
       '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>' +
-      '<button class="btn bh sm" data-a="freehands">Освободить руки</button></div></div>' +
+      '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>' +
       '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (D.stateNoActs(c) ? 0 : ((c.combat && c.combat.active && c.cmb.plan) ? c.cmb.plan.left : (c.cmb.atks || 1))) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
       '<div class="qty"><span class="sub">Доп</span><button class="sb" data-a="extraact" data-n="-1">' + ic('minus') + '</button><b>' + c.cmb.extraActions + '</b><button class="sb" data-a="extraact" data-n="1">' + ic('plus') + '</button></div>' +
@@ -4984,7 +5050,7 @@ if (!g && slot === 'hand2') {
       '<div class="tnraise"><span>+1 <b>' + (tnA + 4) + '</b></span><span>+2 <b>' + (tnA + 8) + '</b></span><span>+3 <b>' + (tnA + 12) + '</b></span></div>' +
       modSegs + '</div>';
 
-    var dmgRes = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (c.res.card && c.res.card.j ? 2 : 0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, c.res.sh);
+    var dmgRes = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (c.res.card && c.res.card.j ? 2 : 0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
     /* TASK 2: в счётчике урона не показываем строки состояний и эффектов сил —
        они уже выведены плитками в памятке раунда. Журнал, расчёт и бонусы не меняются. */
     var dmgLog = cb.log.filter(function (l) {
@@ -5005,7 +5071,9 @@ if (!g && slot === 'hand2') {
 
     var countersFrame = '<div class="bframe cmbspan" data-layout-id="combat-counters"><div class="ftitle">' + ic('target') + ' Счётчики</div><div class="counters2">' + tnBox + dmgBox + '</div></div>';
 
-    var noAct = !(plan.left > 0) || D.stateNoActs(c);
+    /* R45: вне боя счётчика действий не существует — силы применяются в любой момент.
+       В бою прежнее правило: нет действий или состояние «Потрясён»/«При смерти» — кнопка гаснет. */
+    var noAct = !!(c.combat && c.combat.active) && (!(plan.left > 0) || D.stateNoActs(c));
     /* RUN 41: правая половина «Наложенные Силы» — поиск + список сил с эффектом (du задан); звёзды — c.cmb.starred (нет у старых сохранений → пусто) */
     function nsRows(c) {
       var q = (D.ui.cq || '').trim().toLowerCase();
@@ -5301,8 +5369,15 @@ A.mn = function (id) {
   };
   function add(o) { if (!D.gd(o.id)) D.GE.push(o); }
   add({ id: 'quiverCombat', c: 'rig', n: 'Боевой колчан', era: 'ancient', p: 35, w: 1, sz: 'm', zoneCaps: { chest: 1 }, quiverOnly: 1, origin: 'ai', fantasy: 1, d: 'Ячейка под стрелы и болты' });
-  add({ id: 'quiverBack', c: 'rig', n: 'Наплечный колчан', era: 'ancient', p: 45, w: 1.5, sz: 'm', zoneCaps: { back: 1 }, quiverOnly: 1, origin: 'ai', fantasy: 1, d: 'Крупный запас стрел на спине' });
-  var q = D.gd('quiver'); if (q) { q.c = 'rig'; q.zoneCaps = { back: 1 }; q.quiverOnly = 1; q.origin = 'edited'; q.d = 'Колчан на 20 стрел, крепится на спину'; }
+  add({ id: 'quiverBack', c: 'rig', n: 'Наплечный колчан', era: 'ancient', p: 45, w: 1.5, sz: 'm', zoneCaps: { back: 1 }, backMax: 2, quiverOnly: 1, origin: 'ai', fantasy: 1, d: 'Крупный запас стрел на спине' });
+  /* R43: колчан — контейнер боезапаса по механике патронташа: надетым он поднимает ёмкость зоны
+     «Спина», стрелы и болты лежат в этой зоне стаками и считаются через zoneCount/zoneCap.
+     backMax держим равным эффективной ёмкости (base 1 + zoneCaps.back), чтобы редактор предмета
+     («Предел спины») и игра показывали одно число: zoneCap = max(base + caps, backMax) */
+  var q = D.gd('quiver'); if (q) {
+    q.c = 'rig'; q.sz = 'm'; q.zoneCaps = { back: 1 }; q.backMax = 2; q.quiverOnly = 1;
+    q.origin = 'edited'; q.d = 'Колчан на 20 стрел: спина +1 ячейка, только стрелы и болты';
+  }
   ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts'].forEach(function (id) { var i = D.gd(id); if (i) { i.quiverOnly = 1; i.sz = 'm'; } });
   ['stones', 'small', 'medium', 'large', 'shells', 'battery', 'powder'].forEach(function (id) { var i = D.gd(id); if (i) i.sz = 's'; });
   D.GE.forEach(function (g) {
@@ -5447,7 +5522,7 @@ A.mn = function (id) {
       c.ge.forEach(function (g) {
         if (g.slot !== 'worn' || host) return;
         var b = D.gd(g.id);
-        if (b && b.zoneCaps && b.zoneCaps[z.id]) host = g;
+        if (b && D.rigCaps(g, b)[z.id]) host = g;
       });
       quickContainers.push({ z: z, host: host });
     });
@@ -6036,16 +6111,27 @@ A.mn = function (id) {
   /* ================= зоны с учётом снаряжения ================= */
   function zoneInfo(c, zid) {
     var z = D.ZONES.filter(function (x) { return x.id === zid; })[0];
-    var info = { z: z, cap: z ? D.zoneCap(c, z) : 0, ammoOnly: false, weaponOnly: false, quiverOnly: false, host: '' };
+    var info = { z: z, cap: z ? D.zoneCap(c, z) : 0, ammoOnly: false, weaponOnly: false, quiverOnly: false, qLock: false, host: '' };
+    var qHost = false, plainHost = false;
     c.ge.forEach(function (g) {
       if (g.slot !== 'worn') return;
       var b = D.gd(g.id);
-      if (!b || !b.zoneCaps || !b.zoneCaps[zid]) return;
+      /* R43: хостом зоны считается и «предел» разгрузки (beltMax/backMax) — ровно те поля,
+         что правит редактор предмета; иначе ёмкость в игре и в редакторе расходятся */
+      if (!b) return;
+      /* R44: колчан — хозяин только той зоны, на которой висит (g.qz); без g.qz — старая схема «Спина» */
+      var host;
+      if (b.quiverOnly) host = g.qz ? (g.qz === zid) : (zid === 'back');
+      else host = !!(b.zoneCaps && b.zoneCaps[zid]) || (zid === 'belt' && !!b.beltMax) || (zid === 'back' && !!b.backMax);
+      if (!host) return;
       info.host = b.n;
+      if (b.quiverOnly) qHost = true; else plainHost = true;
       if (b.ammoOnly) info.ammoOnly = true;
       if (b.weaponOnly) info.weaponOnly = true;
-      if (b.quiverOnly) info.quiverOnly = true;
     });
+    /* колчан поднимает зону под боезапас, но не запирает её, если там же есть обычная разгрузка/пояс */
+    info.quiverOnly = qHost;
+    info.qLock = qHost && !plainHost;
     return info;
   }
   D.zoneInfo = zoneInfo;
@@ -6055,9 +6141,14 @@ A.mn = function (id) {
     var info = zoneInfo(c, z.id);
     if (info.cap <= 0) return false;
     if (['rig', 'carrier', 'armor'].indexOf(it.c) >= 0) return false;
-    if ((ZSIZE[z.id] || ['s', 'm', 'l', 'xl']).indexOf(it.sz || 'm') < 0) return false;
+    /* R41: пояс принимает любое оружие и щит независимо от размера — как колчан под боеприпасы.
+       Остальные вещи и остальные зоны сохраняют свои габариты (ZSIZE) без изменений */
+    var beltWpn = (z.id === 'belt') && (it.c === 'melee' || it.c === 'ranged' || it.c === 'shield');
+    /* R44: боезапас колчана лежит в той зоне, где висит сам колчан, без оглядки на габарит зоны */
+    var qAmmo = !!it.quiverOnly && !!info.quiverOnly;
+    if (!beltWpn && !qAmmo && (ZSIZE[z.id] || ['s', 'm', 'l', 'xl']).indexOf(it.sz || 'm') < 0) return false;
     if (it.quiverOnly && !info.quiverOnly) return false;
-    if (info.quiverOnly && !it.quiverOnly) return false;
+    if (info.qLock && !it.quiverOnly) return false;
     if (info.ammoOnly && it.c !== 'ammo') return false;
     if (info.weaponOnly && it.c !== 'melee' && it.c !== 'ranged') return false;
     return true;
@@ -6253,6 +6344,98 @@ A.mn = function (id) {
     c.ge.push({ uid: D.uid(), id: ammoId, qty: 1, slot: 'pocket', free: false, left: n, cap: D.pocketCount(), ov: null, ench: null, instance: true });
     D.touch(c); D.SND.play('tick'); D.render(true);
     D.toast('В карман: ' + n, 'ok');
+  };
+  /* R43: колчан как контейнер боезапаса (механика патронташа) — стрелы/болты из рюкзака переезжают
+     стаком в зону «Спина», которую поднимает надетый колчан (host-флаг quiverOnly в zoneInfo);
+     загруженный запас занимает ячейки зоны и считается в zoneCount/zoneCap */
+  /* R44: зоны, куда можно повесить колчан — те, что принимают средний размер (ZSIZE) и имеют
+     свободную ячейку. Пояс добавлен явно: R41 сделал его универсальной зоной быстрого доступа. */
+  D.quiverZones = function (c, it) {
+    var sz = (it && it.sz) || 'm', out = [];
+    /* габариты зон — копия ZSIZE (живая версия в патче зон), пояс разрешён явно по R41 */
+    var ZQ = { pocket: ['xs', 's'], thighL: ['s', 'm'], thighR: ['s', 'm'], chest: ['s', 'm'], belt: ['xs', 's', 'm'], back: ['m', 'l', 'xl'] };
+    D.ZONES.forEach(function (z) {
+      if (!z.always && !D.setOn('carryRules')) return;
+      var ok = ZQ[z.id] || ['s', 'm', 'l', 'xl'];
+      if (ok.indexOf(sz) < 0 && z.id !== 'belt') return;
+      if (D.zoneCount(c, z.id) >= D.zoneCap(c, z)) return;
+      out.push({ id: z.id, n: z.n });
+    });
+    return out;
+  };
+  /* окно выбора места крепления колчана (та же инфраструктура #md, что у прочих окон) */
+  D.quiverAsk = function (uid, it, zones) {
+    var body = '<p class="sub" style="margin:0 0 8px">Куда повесить «' + esc(it.n) + '»? Колчан займёт ячейку выбранной зоны и не снимет надетую разгрузку.</p>' +
+      zones.map(function (z) {
+        return '<button class="btn bo" style="width:100%;margin-bottom:6px" data-a="qmount" data-id="' + uid + '" data-n="' + z.id + '">' + esc(z.n) + '</button>';
+      }).join('') +
+      '<button class="btn bh" style="width:100%" data-a="mclose">Отмена</button>';
+    D.modal(D.mh('Колчан · место крепления', body, ''));
+  };
+  /* подтверждение выбора: зона пишется в экземпляр (g.qz), дальше — обычная носка (slot 'worn') */
+  A.qmount = function (uid, el) {
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var zid = (el && el.dataset) ? (el.dataset.n || '') : '';
+    var z = D.ZONES.filter(function (x) { return x.id === zid; })[0];
+    A.mclose();
+    if (!g || !it || !z) return;
+    g.qz = z.id;
+    D.ui.qGo = 1;
+    var r = null;
+    try { r = D.oSlot(c, uid, 'worn'); } finally { D.ui.qGo = 0; }
+    if (!r || !r.ok) { D.SND.play('err'); D.toast((r && r.why) || 'повесить колчан не удалось', 'err'); return; }
+    D.touch(c); D.SND.play('down'); D.render(true);
+    D.toast(it.n + ' → ' + z.n, 'ok');
+  };
+  /* R45: сколько колчанов надето — нужно и для тоста загрузки, и для метки «в колчане» */
+  D.quiverCount = function (c) {
+    c = c || D.cur();
+    var n = 0;
+    ((c && c.ge) || []).forEach(function (x) {
+      if (x.slot !== 'worn') return;
+      var b = D.gd(x.id);
+      if (b && b.quiverOnly) n++;
+    });
+    return n;
+  };
+  /* R45: экземпляр лежит в зоне надетого колчана (а не в рюкзаке и не на земле) */
+  D.inQuiver = function (c, g) {
+    if (!c || !g || !g.slot) return false;
+    var on = false;
+    (c.ge || []).forEach(function (x) {
+      if (on || x.slot !== 'worn') return;
+      var b = D.gd(x.id);
+      if (b && b.quiverOnly && (x.qz || 'back') === g.slot) on = true;
+    });
+    return on;
+  };
+  A.pourquiver = function (ammoId) {
+    var c = D.cur(), it = D.gd(ammoId);
+    if (!it || !it.quiverOnly) { D.SND.play('err'); D.toast('В колчан кладутся только стрелы и болты', 'err'); return; }
+    /* R44: зона — та, на которой висит надетый колчан (g.qz); запись без g.qz — старая «Спина» */
+    var zid = '', z = null, full = false;
+    c.ge.forEach(function (x) {
+      if (zid || x.slot !== 'worn') return;
+      var b = D.gd(x.id);
+      if (!b || !b.quiverOnly) return;
+      var qid = x.qz || 'back';
+      var zz = D.ZONES.filter(function (y) { return y.id === qid; })[0];
+      if (!zz) return;
+      if (D.zoneFits(c, zz, it) && D.zoneCount(c, qid) < D.zoneCap(c, zz)) { zid = qid; z = zz; }
+      else full = true;
+    });
+    if (!z) {
+      D.SND.play('err'); D.toast(full ? 'Колчан уже полон' : 'Колчан не надет', 'err'); return;
+    }
+    var src = null;
+    c.ge.forEach(function (g) { if (g.id === ammoId && !g.slot && (g.left || 0) > 0 && !src) src = g; });
+    if (!src) { D.SND.play('err'); D.toast('Нет запаса в рюкзаке', 'err'); return; }
+    var n = Math.min(it.uses || 20, src.left);
+    src.left -= n; if (src.left <= 0) D.oGeDel(c, src.uid);
+    c.ge.push({ uid: D.uid(), id: ammoId, qty: 1, slot: zid, free: false, left: n, cap: it.uses || 20, ov: null, ench: null, instance: true });
+    D.touch(c); D.SND.play('tick'); D.render(true);
+    /* R45: зону называем только если колчанов надето больше одного — иначе она лишняя */
+    D.toast('В колчан: ' + n + (D.quiverCount(c) > 1 ? ' · ' + z.n : ''), 'ok');
   };
 
   /* ================= описание предмета ================= */
@@ -6552,6 +6735,33 @@ A.mn = function (id) {
       '<div class="acts">' + a + '</div></div></div>';
   }
 
+  /* ---------- R46: сворачивание блоков «Переноски и быстрый доступ» и «Быстрый доступ» ----------
+     Только вид. Состояние в localStorage 'sw.bag.blockCollapse' = {"carriers":true,"quick":true};
+     мусор/невалидный JSON → {} (всё развёрнуто). Класс collapsed ставится на заголовок
+     (.gt.gtfold — внешний блок, .contsec.q — внутренний), содержимое гасит CSS (style-add.css):
+     у внешнего — соседний .contone, у внутреннего — соседний .cgrid4. */
+  var BGC_KEY = 'sw.bag.blockCollapse';
+  function bgcRead() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(BGC_KEY) || '{}'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') o = {};
+    return o;
+  }
+  function bgcHas(k) { return !!bgcRead()[k]; }
+  function bgcWrite(o) { try { localStorage.setItem(BGC_KEY, JSON.stringify(o)); } catch (e) { } }
+  /* тап по шеврону: класс на заголовке, без перерисовки — позиция скролла и вкладки рюкзака живы */
+  A.bagfold = function (k, el) {
+    if (k !== 'carriers' && k !== 'quick') return;
+    var hdr = (el && el.closest) ? el.closest('.gt, .contsec') : null;
+    if (!hdr) return;
+    var o = bgcRead();
+    o[k] = !o[k];
+    bgcWrite(o);
+    hdr.classList.toggle('collapsed', !!o[k]);
+    if (el.setAttribute) el.setAttribute('aria-expanded', o[k] ? 'false' : 'true');
+    if (D.SND && D.SND.play) D.SND.play('tab');
+  };
+
   D.tabs.bag.f = function (c, d) {
     var worn = c.ge.filter(function (g) { return g.slot === 'worn'; });
     var carriers = worn.filter(function (g) { return (D.gd(g.id) || {}).c === 'carrier'; });
@@ -6583,13 +6793,16 @@ A.mn = function (id) {
     var fold = '<button class="invfold" data-a="invfold" type="button" aria-expanded="' + (folded ? 'false' : 'true') +
       '" aria-label="' + (folded ? 'Развернуть содержимое инвентаря' : 'Свернуть содержимое инвентаря') +
       '" title="' + (folded ? 'Развернуть' : 'Свернуть') + '"><span class="chev">▾</span></button>';
+    /* R43: ёмкость пояса и спины в шапке — тот же живой D.zoneCap, что в шапке зон и карточках
+       (зона ищется по id, а не по индексу массива; ёмкость спины учитывает колчан/разгрузку) */
+    function qcap(id) { var z = D.ZONES.filter(function (x) { return x.id === id; })[0]; return z ? D.zoneCap(c, z) : 0; }
     var head = '<div class="invhead' + (folded ? ' collapsed' : '') + '" data-layout-id="inventory-head"><div class="invtop"><h2 class="invttl">Рюкзак и носка</h2><span class="money">' + D.mn(c.locked ? c.money : d.fl) + '</span>' +
       '<span class="sub">вес ' + d.wt + '/' + d.lim + ' кг' + (d.loadPen ? ' · ⚠ штраф −' + d.loadPen : '') + '</span>' +
       /* R20: кнопки действий — внутри .invbtns; при свёртке гасится только эта обёртка, шеврон остаётся снаружи */
       '<div class="fr" style="margin:0 0 0 auto"><span class="invbtns"><button class="btn bo sm" data-a="invtoveh"' + (c.vehicles.length ? '' : ' disabled') + '>' + ic('gear') + ' В транспорт</button>' +
       '<button class="btn bo sm" data-a="itemreceive">' + ic('up') + ' Принять</button><button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></span>' + fold + '</div></div>' +
-      '<div class="invcols invslots"><div class="slotbar" style="margin:0"><div class="slotline"><b>Пояс</b>' + D.cells(D.zoneCount(c, 'belt'), D.zoneCap(c, D.ZONES[0])) + ' ' + D.zoneCount(c, 'belt') + '/' + D.zoneCap(c, D.ZONES[0]) +
-      ' · <b>Спина</b>' + D.cells(D.zoneCount(c, 'back'), D.zoneCap(c, D.ZONES[1])) + ' ' + D.zoneCount(c, 'back') + '/' + D.zoneCap(c, D.ZONES[1]) + ' (Сила ' + D.dl(D.atBase(c, 'strength')) + ')</div>' +
+      '<div class="invcols invslots"><div class="slotbar" style="margin:0"><div class="slotline"><b>Пояс</b>' + D.cells(D.zoneCount(c, 'belt'), qcap('belt')) + ' ' + D.zoneCount(c, 'belt') + '/' + qcap('belt') +
+      ' · <b>Спина</b>' + D.cells(D.zoneCount(c, 'back'), qcap('back')) + ' ' + D.zoneCount(c, 'back') + '/' + qcap('back') + ' (Сила ' + D.dl(D.atBase(c, 'strength')) + ')</div>' +
       (D.setOn('carryRules') ? '<div class="slotline" style="margin-top:5px">' + d.zones.filter(function (z) { return ['chest', 'pocket', 'thighL', 'thighR'].indexOf(z.id) >= 0 && z.on; }).map(function (z) {
         return '<b>' + z.n + '</b>' + D.cells(z.count, z.cap) + ' ' + z.count + '/' + z.cap;
       }).join(' · ') + '</div>' : '') +
@@ -6606,7 +6819,9 @@ A.mn = function (id) {
     function contCard(g, acts) {
       var b = D.gd(g.id), it = D.itemOf(c, g);
       if (!b || !it) return '';
-      var caps = b.zoneCaps ? Object.keys(b.zoneCaps).map(function (z) { var zz = D.ZONES.filter(function (x) { return x.id === z; })[0]; return (zz ? zz.n : z) + '+' + b.zoneCaps[z]; }).join(' ') : ('ср ' + D.carrierStat(g.id, 'capM') + ' кр ' + D.carrierStat(g.id, 'capL') + ' огр ' + D.carrierStat(g.id, 'capO'));
+      /* R44: подпись ёмкостей берёт место крепления колчана (g.qz), а не общий zoneCaps */
+      var rc = D.rigCaps(g, b);
+      var caps = Object.keys(rc).length ? Object.keys(rc).map(function (z) { var zz = D.ZONES.filter(function (x) { return x.id === z; })[0]; return (zz ? zz.n : z) + '+' + rc[z]; }).join(' ') : ('ср ' + D.carrierStat(g.id, 'capM') + ' кр ' + D.carrierStat(g.id, 'capL') + ' огр ' + D.carrierStat(g.id, 'capO'));
       return '<div class="cont"><div class="ch">' + icoHtml(b, 'ci') + '<b>' + esc(it.n) + '</b></div><div class="cmeta">' + esc(caps) + '</div>' +
         '<div class="cacts">' + acts + '</div></div>';
     }
@@ -6627,9 +6842,11 @@ A.mn = function (id) {
           '<button class="ib xs" data-a="gedel" data-id="' + g.uid + '">' + ic('trash') + '</button>' : ''));
     }).join('') : '';
 
-    var zoneCards = D.ZONES.filter(function (z) {
+    /* R46: список зон быстрого доступа считается заранее — нужен и для карточек, и для сводки */
+    var zoneList = D.ZONES.filter(function (z) {
       return (z.always || D.setOn('carryRules')) && D.zoneCap(c, z) > 0;
-    }).map(function (z) {
+    });
+    var zoneCards = zoneList.map(function (z) {
       var info = zoneInfo(c, z.id);
       var items = c.ge.filter(function (g) { return g.slot === z.id; });
       var open = !!D.ui.openCont['z_' + z.id];
@@ -6642,10 +6859,23 @@ A.mn = function (id) {
         (open ? innerList(c, items) : '') + '</div>';
     }).join('');
 
-    var containers = '<div class="gt" data-layout-id="inventory-containers">Переноски и быстрый доступ</div><div class="contone">' +
+    /* R46: свёрнутые блоки читаются из localStorage при рендере; класс collapsed — на заголовке,
+       содержимое гасит CSS. В свёрнутом виде в заголовке остаётся сводка .bagsum. */
+    var foldC = bgcHas('carriers'), foldQ = bgcHas('quick');
+    var zUse = 0, zCapS = 0;
+    zoneList.forEach(function (z) { zUse += D.zoneCount(c, z.id); zCapS += D.zoneCap(c, z); });
+    function foldBtn(k, on) {
+      return '<button class="bagfold" data-a="bagfold" data-id="' + k + '" type="button" aria-expanded="' + (on ? 'false' : 'true') +
+        '" aria-label="' + (on ? 'Развернуть блок' : 'Свернуть блок') + '" title="' + (on ? 'Развернуть' : 'Свернуть') + '">' + ic('chev') + '</button>';
+    }
+    var containers = '<div class="gt gtfold' + (foldC ? ' collapsed' : '') + '" data-layout-id="inventory-containers">Переноски и быстрый доступ' +
+      '<span class="bagsum">' + (contSrc.length + (rOn ? rigs.length : 0)) + ' перен. · ' + zoneList.length + ' зон</span>' + foldBtn('carriers', foldC) + '</div>' +
+      '<div class="contone">' +
       '<div class="contsec">' + ic('bag') + ' Переноски</div><div class="cgrid4" data-layout-id="inventory-carriers-grid">' + ((contCards + rigCards) || '<span class="sub">Нет переносок.</span>') + '</div>' +
       '<div class="contdiv"></div>' +
-      '<div class="contsec q">' + ic('shield') + ' Быстрый доступ</div><div class="cgrid4" data-layout-id="inventory-pockets">' + zoneCards + '</div></div>';
+      '<div class="contsec q' + (foldQ ? ' collapsed' : '') + '">' + ic('shield') + ' Быстрый доступ' +
+      '<span class="bagsum">занято ' + zUse + '/' + zCapS + '</span>' + foldBtn('quick', foldQ) + '</div>' +
+      '<div class="cgrid4" data-layout-id="inventory-pockets">' + zoneCards + '</div></div>';
 
     /* R9: вкладки переносок (только carryRules ON). Спинная переноска → вкладка «Рюкзак» переименована по ней (её содержимое — остальной рюкзак).
        Поясная переноска → своя вкладка: её вещи (g.car === uid). Без надетых переносок — только «Рюкзак» и «На земле». */
@@ -6679,12 +6909,16 @@ A.mn = function (id) {
       var it = D.itemOf(c, g), b = D.gd(g.id);
       if (!it) return '';
       var opts = D.validSlots(c, g, b), a = '';
+      /* R45: боезапас, лежащий в колчане, помечается прямо в карточке — он не в рюкзаке */
+      if (b.quiverOnly && D.inQuiver(c, g)) a += '<span class="b" style="font-size:9px" title="Лежит в колчане, а не в рюкзаке">в колчане</span>';
       if (b.c === 'ammo' && b.useItem) {
         a += '<button class="btn bv xs" data-a="useammo" data-id="' + g.uid + '">Применить</button>';
       } else if (b.c === 'ammo') {
         if (!b.quiverOnly) a += '<button class="btn bo xs" data-a="chargeall" data-id="' + g.id + '">Зарядить</button>';
         a += '<button class="btn bo xs" data-a="ammotop" data-id="' + g.uid + '">Пополнить</button>';
-        if (D.setOn('carryRules') && !b.quiverOnly) a += '<button class="btn bh xs" data-a="pourpocket" data-id="' + g.id + '">В карман</button>';
+        /* R43: стрелы и болты грузятся в надетый колчан (зона «Спина»); прочий боезапас — в карман */
+        if (b.quiverOnly) a += '<button class="btn bh xs" data-a="pourquiver" data-id="' + g.id + '">В колчан</button>';
+        else if (D.setOn('carryRules')) a += '<button class="btn bh xs" data-a="pourpocket" data-id="' + g.id + '">В карман</button>';
       } else if (b.cons) a += '<button class="btn bv xs" data-a="quickuse" data-id="' + g.uid + '">Использовать</button>';
       if (D.canLoad(b)) a += '<button class="btn bo xs" data-a="reload" data-id="' + g.uid + '">Зарядить</button><button class="btn bh xs" data-a="unload" data-id="' + g.uid + '">Разрядить</button>';
       /* R11: переноска в рюкзаке (ON) — контейнер: «Открыть» (только чтение, содержимое видно через окно) */
@@ -7372,6 +7606,19 @@ A.mn = function (id) {
   };
   A.shopbuy = function (id) { shopBuy(id, false); };
   A.shopfree = function (id) { shopBuy(id, true); };
+  /* R39e: код предмета из каталога лавки. D.itemShare (app6) берёт экземпляр по uid из c.ge —
+     у вещи на витрине экземпляра нет, поэтому тот же формат `t:'item'` собирается здесь из D.gd,
+     а упаковка/окно — прежние D.codePack/D.shareModal. На приёме код попадает в D.applyItem. */
+  A.shopshare = function (id) {
+    var g = D.gd(id);
+    if (!g) { D.toast('Предмет не найден', 'err'); return; }
+    var o = { id: g.id, n: g.n, c: g.c, era: g.era, qty: 1, free: true };
+    ['p', 'w', 'sz', 'dmg', 'rg', 'rof', 'sh', 'ap', 'ms', 'par', 'reach', 'covArmor', 'ar', 'arBullet',
+     'apCancel', 'two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'reload', 'positional', 'tpl',
+     'capM', 'capL', 'beltMax', 'backMax', 'loadPlus', 'cons', 'uses', 'eff', 'effv', 'effpw', 'note', 'ammo', 'd']
+      .forEach(function (k) { if (g[k] != null) o[k] = g[k]; });
+    D.shareModal('Код предмета · ' + g.n, D.codePack(JSON.stringify({ t: 'item', d: o })));
+  };
 
   var ERAS = [['all', 'Все эпохи'], ['ancient', 'Доиндустриальная'], ['firearms', 'Пороховая'], ['modern', 'Модерн'], ['sci', 'Научная']];
   var ERA_NAME = { ancient: 'Доиндустриальная', firearms: 'Пороховая', modern: 'Модерн', sci: 'Научная' };
@@ -7407,6 +7654,8 @@ A.mn = function (id) {
       '<button class="btn bo sm" data-a="shopbuy" data-id="' + g.id + '">Купить</button>' +
       '<button class="btn bh sm" data-a="shopfree" data-id="' + g.id + '">Нашёл</button>' +
       '<button class="btn bh sm" data-a="shopinfo" data-id="' + g.id + '">Описание</button>' +
+      /* R39e: код предмета прямо из лавки — экземпляра в инвентаре ещё нет, поэтому A.shopshare, а не A.itemshare */
+      '<button class="ib" data-a="shopshare" data-id="' + g.id + '" title="Поделиться кодом предмета">' + ic('share') + '</button>' +
       '<button class="ib" data-a="editshop" data-id="' + g.id + '">' + ic('edit') + '</button>' +
       '<button class="ib" data-a="delshop" data-id="' + g.id + '" title="Удалить вещь из каталога">' + ic('trash') + '</button></div>';
   }
@@ -7427,7 +7676,10 @@ A.mn = function (id) {
     var cats = [['all', 'Всё']].concat(D.GEAR_CATS).concat([['thrown', 'Метательное'], ['fantasy', 'Фентези']]);
     var veh = c && c.vehicles.length ? '<select id="shop-veh" style="max-width:190px;font-size:11px;padding:5px 8px"><option value="">в рюкзак</option>' +
       c.vehicles.map(function (v, i) { var def = D.veh(v.vid); return '<option value="' + i + '">в отсек: ' + esc(v.name || (def ? def.n : 'транспорт')) + '</option>'; }).join('') + '</select>' : '';
-    return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>Лавка и трофеи</h2><button class="btn bo sm" data-a="newgear" style="margin-left:auto">' + ic('plus') + ' Своя вещь</button></div>' +
+    /* R39e: «Принять» — тот же приём по коду, что в шапке листа (A.qrscan → D.qrReceive) */
+    return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>Лавка и трофеи</h2>' +
+      '<button class="btn bo sm" data-a="qrscan" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' Принять</button>' +
+      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></div>' +
       '<div class="tl"><label class="sr">' + ic('search') + '<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="' + esc(D.ui.shopQ) + '"></label>' + veh + '</div>' +
       '<div class="chs" data-layout-id="shop-filters">' + ERAS.map(function (x) { return '<button class="ch' + (D.ui.shopEra === x[0] ? ' on' : '') + '" data-a="shopera" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="chs" data-layout-id="shop-cats">' + cats.map(function (x) { return '<button class="ch' + (D.ui.shopCat === x[0] ? ' on' : '') + '" data-a="shopcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +

@@ -31,13 +31,22 @@
       }
       return res;
     }
-    /* версия: [ecc на блок, блоков1, данных1, блоков2, данных2] */
+    /* Версии 1–20, уровень коррекции L (ISO/IEC 18004):
+       [ecc на блок, блоков1, данных1, блоков2, данных2] */
     var SPEC = {
       1: [7, 1, 19, 0, 0], 2: [10, 1, 34, 0, 0], 3: [15, 1, 55, 0, 0], 4: [20, 1, 80, 0, 0],
       5: [26, 1, 108, 0, 0], 6: [18, 2, 68, 0, 0], 7: [20, 2, 78, 0, 0], 8: [24, 2, 97, 0, 0],
-      9: [30, 2, 116, 0, 0], 10: [18, 2, 68, 2, 69]
+      9: [30, 2, 116, 0, 0], 10: [18, 2, 68, 2, 69], 11: [20, 4, 81, 0, 0], 12: [24, 2, 92, 2, 93],
+      13: [26, 4, 107, 0, 0], 14: [30, 3, 115, 1, 116], 15: [22, 5, 87, 1, 88], 16: [24, 5, 98, 1, 99],
+      17: [28, 1, 107, 5, 108], 18: [30, 5, 120, 1, 121], 19: [28, 3, 113, 4, 114], 20: [28, 3, 107, 5, 108]
     };
-    var ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50] };
+    /* Координаты центров выравнивающих узоров (декартово произведение минус три угла) */
+    var ALIGN = {
+      1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42],
+      9: [6, 26, 46], 10: [6, 28, 50], 11: [6, 30, 54], 12: [6, 32, 58], 13: [6, 34, 62], 14: [6, 26, 46, 66],
+      15: [6, 26, 48, 70], 16: [6, 26, 50, 74], 17: [6, 30, 54, 78], 18: [6, 30, 56, 82],
+      19: [6, 30, 58, 86], 20: [6, 34, 62, 90]
+    };
     function fmtBits(mask) {
       var d = (1 << 3) | mask, v = d << 10, k;
       for (k = 4; k >= 0; k--) if ((v >> (k + 10)) & 1) v ^= 0x537 << k;
@@ -68,7 +77,7 @@
     }
     function make(text) {
       var data = bytes(text), ver = 0, v, spec, dcap;
-      for (v = 1; v <= 10; v++) {
+      for (v = 1; v <= 20; v++) {
         spec = SPEC[v];
         dcap = spec[1] * spec[2] + spec[3] * spec[4];
         var need = 4 + (v < 10 ? 8 : 16) + data.length * 8;
@@ -168,8 +177,8 @@
           else if (k === 7) cand[8][8] = fb;
           else if (k === 8) cand[7][8] = fb;
           else cand[14 - k][8] = fb;
-          if (k < 8) cand[n - 1 - k][8] = fb;
-          else cand[8][n - 15 + k] = fb;
+          if (k < 8) cand[8][n - 1 - k] = fb;
+          else cand[n - 15 + k][8] = fb;
         }
         var dark = 0, runPen = 0, r3, c3;
         for (k = 0; k < n; k++) for (j = 0; j < n; j++) dark += cand[k][j];
@@ -213,6 +222,249 @@
     while (t.length % 4) t += '=';
     return decodeURIComponent(escape(atob(t)));
   }
+  /* Код обмена сжимается. Открытый base64 раздувал персонажа до ~2.8 КБ: в QR такой
+     объём не влезает, а в мессенджере строка рвётся на несколько сообщений. Теперь
+     JSON → pako.deflate → base64url, а к результату приписан префикс 'z' (метка
+     формата). Коды без префикса читаются по-старому: JSON всегда начинается с «{»,
+     его base64 — всегда с «eyJ», так что 'z' с прежним форматом не пересекается. */
+  function b64uBytes(u8) {
+    var s = '', i, CH = 0x8000;
+    for (i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function bytesOfB64u(t) {
+    t = String(t).replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    var s = atob(t), u = new Uint8Array(s.length), i;
+    for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
+  function pack(s) {
+    try { if (window.pako) return 'z' + b64uBytes(pako.deflate(String(s))); } catch (e) { }
+    return b64u(s); /* без pako — прежний длинный код, приём совместим */
+  }
+  function unpack(t) {
+    t = String(t || '');
+    if (t.charAt(0) !== 'z') return unb64u(t);
+    if (!window.pako) throw new Error('нет модуля сжатия pako.min.js');
+    return pako.inflate(bytesOfB64u(t.slice(1)), { to: 'string' });
+  }
+  /* --- R39b: компактный код ----------------------------------------------------
+     Прежний 'z' выдавал на персонажа ~1388 символов. Причины: в JSON ехали полные
+     имена полей, значения, совпадающие с шаблоном D.mk() (их всё равно добирает
+     D.norm), и по 13 случайных символов uid на каждый предмет — случайные строки
+     deflate не сжимает вовсе. Теперь объект «сушится» ДО сжатия: ключи → коды PK
+     (порядок задаёт PK_LONG), null/false/''/пустые объекты/значения шаблона
+     выбрасываются, uid заменяются ссылками '~n' и на приёме рождаются заново —
+     внутри кода они нужны только для связей (наборы, эффекты, wpn, car).
+     Сжатие — deflateRaw level 9 (без заголовка zlib и adler, −6 байт), кодирование
+     — прежний base64url: 64 знака = 6 бит, плотнее в строке '#p=' не позволяет
+     алфавит приёма (payloadOf). Метки: 'b' — сушёный deflate, 'j' — сушёный JSON
+     без сжатия (на мелких кодах короче deflate), 'z' — прежний deflate, без метки
+     — прежний открытый base64. Приём понимает все четыре, старые коды не тронуты. */
+  var PK_LONG = ['name', 'concept', 'race', 'emb', 'hue', 'wild', 'desc', 'notes', 'folder',
+    'atB', 'skB', 'csk', 'injuries', 'states', 'quill', 'injPicks', 'advSpent', 'attrUpRanks',
+    'locked', 'money', 'chaMod', 'ground', 'presets', 'vehicles', 'vehActive', 'res', 'cmb',
+    'rules', 'combat', 'uid', 'vid', 'tag', 'items', 'speed', 'wounds', 'crits', 'price',
+    'free', 'qty', 'slot', 'left', 'mag', 'magMax', 'ench', 'instance', 'homeSlot', 'focusMode',
+    'car', 'carActive', 'cap', 'landedAt', 'note', 'narr', 'temp', 'trap', 'hind', 'perm',
+    'src', 'count', 'row', 'ben', 'card', 'extra', 'effects', 'log', 'cur', 'max', 'raises',
+    'shots', 'wpn', 'bonuses', 'dmg', 'actFree', 'actCap', 'gang', 'atks', 'other', 'mode',
+    'tpar', 'range', 'cover', 'light', 'size', 'starred', 'bleedShown', 'dyingShown', 'adren',
+    'adrenLeft', 'handPower', 'handMode', 'handUsed', 'power1', 'power2'];
+  var PK = {}, RPK = {}, PKN = 0, PKBASE = null, PKDROP = false;
+  var PKTX = { char: 'c', item: 'i', veh: 'v', rules: 'r' };
+  var PKXT = { c: 'char', i: 'item', v: 'veh', r: 'rules' };
+  (function () {
+    /* коды только из заглавных: в данных нет ключей с заглавной буквы, поэтому
+       обратное развёртывание не может столкнуться с настоящим именем поля */
+    var A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', i, c;
+    for (i = 0; i < PK_LONG.length; i++) {
+      c = A.charAt(i % 26) + (i >= 26 ? String(Math.floor(i / 26)) : '');
+      PK[PK_LONG[i]] = c; RPK[c] = PK_LONG[i];
+    }
+  })();
+  /* --- R39c: каталожные индексы ------------------------------------------------
+     Каталоги (D.GE, D.SS, D.EG, D.HN, D.PW) одинаковы на всех устройствах этой
+     сборки, поэтому имя записи можно не передавать — достаточно её номера.
+     Ссылка: '#<tag><base36>': '#g3' — четвёртый предмет D.GE, '#sa' — навык,
+     '#e2' — черта, '#h7' — изъян, '#p0' — сила. Именно СТРОКА, а не число:
+     числовое значение в данных (кость, запас, цена) неотличимо от номера, и
+     обратное развёртывание испортило бы настоящие числа; строки с '#' в данных
+     не встречаются, кроме этих ссылок.
+     Новый формат помечен меткой 'i' (сушёный deflate с индексами). Приём:
+     'i' — ссылки разворачиваются по текущему каталогу; номер вне каталога
+     (каталог разошёлся между сборками) остаётся строкой '#g3' — данные не
+     теряются и не подменяются чужой записью, предмет просто не узнан.
+     Старые метки 'b', 'j', 'z' и код без метки читаются прежним путём. */
+  var IXM = null, IXR = null;
+  function ixBuild() {
+    if (IXM) return IXM;
+    IXM = {}; IXR = {};
+    var tags = [['g', D.GE], ['s', D.SS], ['e', D.EG], ['h', D.HN], ['p', D.PW]], t, list, i, id, ref;
+    for (t = 0; t < tags.length; t++) {
+      list = tags[t][1] || [];
+      for (i = 0; i < list.length; i++) {
+        id = list[i] && list[i].id;
+        /* первый каталог выигрывает: свои записи (u_…) в индекс не попадают */
+        if (typeof id !== 'string' || !id || IXM[id] !== undefined) continue;
+        ref = '#' + tags[t][0] + i.toString(36);
+        IXM[id] = ref; IXR[ref] = id;
+      }
+    }
+    return IXM;
+  }
+  /* Object-карта отвечает на чужие имена ('constructor' и т.п.) функцией — берём только строки */
+  function ixGet(m, s) { var v = m[s]; return typeof v === 'string' ? v : s; }
+  function pkIx(o) {
+    var r, k;
+    if (typeof o === 'string') { ixBuild(); return ixGet(IXM, o); }
+    if (!o || typeof o !== 'object') return o;
+    ixBuild();
+    if (Array.isArray(o)) {
+      r = [];
+      for (k = 0; k < o.length; k++) r.push(pkIx(o[k]));
+      return r;
+    }
+    r = {};
+    for (k in o) r[ixGet(IXM, k)] = pkIx(o[k]);
+    return r;
+  }
+  function pkUnIx(o) {
+    var r, k;
+    if (typeof o === 'string') { ixBuild(); return ixGet(IXR, o); }
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) {
+      r = [];
+      for (k = 0; k < o.length; k++) r.push(pkUnIx(o[k]));
+      return r;
+    }
+    r = {};
+    for (k in o) r[ixGet(IXR, k)] = pkUnIx(o[k]);
+    return r;
+  }
+
+  function pkEq(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    var ka = Object.keys(a), i;
+    if (ka.length !== Object.keys(b).length) return false;
+    for (i = 0; i < ka.length; i++) if (!pkEq(a[ka[i]], b[ka[i]])) return false;
+    return true;
+  }
+  function pkBase() {
+    if (!PKBASE) {
+      PKBASE = {};
+      try { var b = D.mk(); for (var k in b) PKBASE[k] = b[k]; } catch (e) { }
+      delete PKBASE.id; delete PKBASE.ct; delete PKBASE.ut;
+    }
+    return PKBASE;
+  }
+  /* первая проходка: какие uid вообще встречаются (uid предметов и id транспорта) */
+  function pkUids(o, map) {
+    var k, v;
+    if (Array.isArray(o)) { for (k = 0; k < o.length; k++) pkUids(o[k], map); return; }
+    if (!o || typeof o !== 'object') return;
+    for (k in o) {
+      v = o[k];
+      if (typeof v === 'string') {
+        if ((k === 'uid' || (k === 'id' && o.vid !== undefined)) && v && !map[v]) map[v] = '~' + (++PKN);
+      } else pkUids(v, map);
+    }
+  }
+  function pkSlim(o, map, base) {
+    var r, k, v;
+    if (typeof o === 'string') return map[o] || o;
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) {
+      r = [];
+      for (k = 0; k < o.length; k++) r.push(pkSlim(o[k], map, null));
+      return r;
+    }
+    r = {};
+    for (k in o) {
+      v = o[k];
+      if (v === null || v === undefined || v === false || v === '') continue;
+      if (PKDROP && typeof v === 'object' && !Object.keys(v).length) continue; /* {} и [] — шаблон */
+      if (base && base[k] !== undefined && pkEq(v, base[k])) continue;  /* равно D.mk() */
+      r[PK[k] || k] = pkSlim(v, map, null);
+    }
+    return r;
+  }
+  function pkFat(o, ids) {
+    var r, k, i;
+    if (typeof o === 'string') {
+      if (/^~\d+$/.test(o)) { i = o.slice(1); if (!ids[i]) ids[i] = D.uid(); return ids[i]; }
+      return o;
+    }
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) {
+      r = [];
+      for (k = 0; k < o.length; k++) r.push(pkFat(o[k], ids));
+      return r;
+    }
+    r = {};
+    for (k in o) r[RPK[k] || k] = pkFat(o[k], ids);
+    return r;
+  }
+  function pkObj(o, ix) {
+    var t = o && o.t, d, map = {};
+    try { d = o && o.d ? JSON.parse(JSON.stringify(o.d)) : {}; } catch (e) { d = {}; }
+    /* вычисляемое и служебное: id и время выдаются заново, журнал боя не передаём */
+    if (t === 'char') { delete d.id; delete d.ct; delete d.ut; if (d.res) delete d.res.log; }
+    if (Array.isArray(d.ground)) d.ground.forEach(function (g) { delete g.landedAt; });
+    PKN = 0;
+    PKDROP = (t === 'char');   /* пустые контейнеры выбрасываем только там, где приём идёт через D.norm */
+    pkUids(d, map);
+    if (ix) d = pkIx(d);       /* R39c: имена каталога → ссылки '#g3' (uid ссылки '~1' это не трогает) */
+    return [PKTX[t] || '', pkSlim(d, map, t === 'char' ? pkBase() : null)];
+  }
+  function pkOpen(s, ix) {
+    var o = JSON.parse(s), d;
+    if (!Array.isArray(o)) return s;
+    d = pkFat(o[1], {});
+    if (ix) d = pkUnIx(d);     /* R39c: ссылки '#g3' → имена каталога */
+    return JSON.stringify({ t: PKXT[o[0]] || 'char', d: d });
+  }
+  /* последнее определение pack/unpack в файле — работает оно; call-sites не тронуты */
+  pack = function (s) {
+    var txt = String(s);
+    try {
+      if (window.pako) {
+        var o = JSON.parse(txt), best = null, c, z;
+        /* R39c: три варианта, побеждает короткий — индексы выигрывают на крупных
+           кодах, на мелких разница нулевая и остаётся прежний 'j'/'b' */
+        try {
+          c = JSON.stringify(pkObj(o, true));
+          best = 'i' + b64uBytes(pako.deflateRaw(c, { level: 9 }));
+        } catch (e) { best = null; }
+        c = JSON.stringify(pkObj(o, false));
+        z = 'b' + b64uBytes(pako.deflateRaw(c, { level: 9 }));
+        if (!best || z.length < best.length) best = z;
+        z = 'j' + b64u(c);
+        if (z.length < best.length) best = z;
+        return best;
+      }
+    } catch (e) { }
+    return b64u(txt); /* без pako — прежний длинный код, приём совместим */
+  };
+  unpack = function (t) {
+    t = String(t || '').trim();
+    var f = t.charAt(0), s;
+    if (f === 'z' || f === 'b' || f === 'i') {
+      if (!window.pako) throw new Error('нет модуля сжатия pako.min.js');
+      s = (f === 'z' ? pako.inflate : pako.inflateRaw)(bytesOfB64u(t.slice(1)), { to: 'string' });
+      if (f === 'z') return s;
+      return pkOpen(s, f === 'i');
+    }
+    if (f === 'j') return pkOpen(unb64u(t.slice(1)));
+    return unb64u(t); /* прежний открытый base64: JSON начинается с '{' → 'eyJ' */
+  };
+  /* R39c: точки входа формата для стенда tools/r39c.js (в приложении не используются) */
+  D.codePack = pack; D.codeUnpack = unpack;
+
+
   function payloadOf(text) {
     var t = String(text || '').trim();
     var m = /[#&]p=([A-Za-z0-9\-_]+)/.exec(t);
@@ -237,18 +489,18 @@
     if (!c) return;
     var o = cp(c);
     delete o.id;
-    D.shareModal('Код персонажа · ' + (c.name || 'герой'), b64u(JSON.stringify({ t: 'char', d: o })),
+    D.shareModal('Код персонажа · ' + (c.name || 'герой'), pack(JSON.stringify({ t: 'char', d: o })),
       '<button class="btn bo" data-a="exp" data-id="' + id + '">' + ic('down') + ' JSON</button>');
   };
   D.rulesShare = function () {
-    D.shareModal('Код правил стола', b64u(JSON.stringify({ t: 'rules', d: { rules: D.S.rules, states: D.S.states } })));
+    D.shareModal('Код правил стола', pack(JSON.stringify({ t: 'rules', d: { rules: D.S.rules, states: D.S.states } })));
   };
   D.vehShare = function () {
     var c = D.cur();
     if (!c || !c.vehicles.length) { D.toast('Нет транспорта для передачи', 'err'); return; }
     var v = c.vehicles[c.vehActive];
     D.shareModal('Код транспорта · ' + (v.name || (D.veh(v.vid) || {}).n || 'машина'),
-      b64u(JSON.stringify({ t: 'veh', d: v })));
+      pack(JSON.stringify({ t: 'veh', d: v })));
   };
   D.itemShare = function (uid) {
     var c = D.cur();
@@ -260,7 +512,7 @@
      'apCancel', 'two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'reload', 'positional', 'tpl',
      'capM', 'capL', 'beltMax', 'backMax', 'loadPlus', 'cons', 'uses', 'eff', 'effv', 'effpw', 'note', 'ammo', 'd']
       .forEach(function (k) { if (i[k] != null) o[k] = i[k]; });
-    D.shareModal('Код предмета · ' + i.n, b64u(JSON.stringify({ t: 'item', d: o })),
+    D.shareModal('Код предмета · ' + i.n, pack(JSON.stringify({ t: 'item', d: o })),
       '<button class="btn bd" data-a="itemgive" data-id="' + uid + '">' + ic('share') + ' Передать и убрать у себя</button>');
   };
   D.itemReceive = function () {
@@ -273,7 +525,7 @@
   };
   D.applyItem = function (text, removeUid) {
     try {
-      var o = JSON.parse(unb64u(payloadOf(text)));
+      var o = JSON.parse(unpack(payloadOf(text)));
       if (o.t !== 'item') throw new Error('это код не предмета');
       var c = D.cur();
       if (!c) throw new Error('сначала откройте персонажа-получателя');
@@ -297,17 +549,126 @@
       D.toast('Принят предмет: ' + (d.n || 'без названия'), 'ok');
     } catch (e) { D.SND.play('err'); D.toast('Код не читается: ' + e.message, 'err'); }
   };
+  /* --- R39d: приём QR-кода камерой ----------------------------------------------
+     jsQR.min.js (UMD, window.jsQR) грузится в CORE последним; кнопка «Сканировать»
+     ставится только если библиотека уже на месте и браузер умеет
+     navigator.mediaDevices.getUserMedia — на телефоне (≤720px) это всегда, на
+     десктопе — если есть камера и страница в защищённом контексте. Иначе
+     остаётся ручной ввод, а при отказе в доступе или отсутствии библиотеки
+     модалка пишет «Камера недоступна. Введите код вручную.».
+     Поток живёт только пока открыта модалка: останавливается на успешном
+     декоде и на любом закрытии (scrim, ✕ и «Отмена» несут data-a="mclose" —
+     клик перехватывается в фазе захвата на #md, то есть раньше обработчика
+     app2, который закроет окно). */
+  var SCAN = { stream: null, raf: 0, gen: 0, ts: 0, video: null, canvas: null, ctx: null, hooked: 0 };
+  function scanReady() {
+    var md = navigator.mediaDevices;
+    return !!(window.jsQR && md && md.getUserMedia);
+  }
+  function scanMsg(t) {
+    var m = document.getElementById('qr-scan-msg');
+    if (!m) return;
+    m.textContent = t || '';
+    m.style.display = t ? '' : 'none';
+  }
+  function scanFail(v) {
+    if (v) v.style.display = 'none';
+    scanMsg('Камера недоступна. Введите код вручную.');
+  }
+  D.qrScanStop = function () {
+    SCAN.gen++;
+    if (SCAN.raf) { cancelAnimationFrame(SCAN.raf); SCAN.raf = 0; }
+    if (SCAN.stream) {
+      try { SCAN.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+      SCAN.stream = null;
+    }
+    if (SCAN.video) {
+      try { SCAN.video.pause(); } catch (e) { }
+      SCAN.video.srcObject = null;
+    }
+    var w = document.getElementById('qr-scan');
+    if (w) w.style.display = 'none';
+    SCAN.video = null; SCAN.canvas = null; SCAN.ctx = null;
+  };
+  /* ~10 кадров в секунду: декоду хватает, телефон не греется */
+  function scanTick() {
+    var v = SCAN.video;
+    if (!SCAN.stream || !v || !SCAN.ctx) return;
+    var now = Date.now();
+    if (now - SCAN.ts >= 100) {
+      SCAN.ts = now;
+      if (v.readyState >= 2 && v.videoWidth) {
+        var w = Math.min(640, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth), cv = SCAN.canvas, img = null;
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        SCAN.ctx.drawImage(v, 0, 0, w, h);
+        try { img = SCAN.ctx.getImageData(0, 0, w, h); } catch (e) { img = null; }
+        if (img && window.jsQR) {
+          var r = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+          if (r && r.data) { D.qrScanStop(); D.qrApply(r.data); D.mc(); return; }
+        }
+      }
+    }
+    SCAN.raf = requestAnimationFrame(scanTick);
+  }
+  D.qrScanStart = function () {
+    var w = document.getElementById('qr-scan'), v = document.getElementById('qr-video');
+    if (!scanReady()) { scanFail(v); return; }
+    if (!w || !v) return;
+    scanMsg('');
+    w.style.display = ''; v.style.display = '';
+    SCAN.video = v;
+    if (!SCAN.canvas) {
+      SCAN.canvas = document.createElement('canvas');
+      SCAN.canvas.style.display = 'none';
+      w.appendChild(SCAN.canvas);
+    }
+    SCAN.ctx = SCAN.canvas.getContext('2d', { willReadFrequently: true }) || SCAN.canvas.getContext('2d');
+    if (SCAN.stream) return;                    /* уже сканируем */
+    var g = ++SCAN.gen;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(function (s) {
+        /* модалку закрыли, пока браузер спрашивал доступ — поток сразу гасим */
+        if (g !== SCAN.gen) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } return; }
+        SCAN.stream = s; SCAN.ts = 0;
+        v.srcObject = s;
+        v.muted = true;
+        v.setAttribute('playsinline', '');
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { });
+        scanTick();
+      }, function () { if (g === SCAN.gen) scanFail(v); });
+  };
+  function scanHook() {
+    var md = document.getElementById('md');
+    if (!md || SCAN.hooked) return;
+    SCAN.hooked = 1;
+    md.addEventListener('click', function (e) {
+      var t = e.target;
+      while (t && t !== md) {
+        if (t.getAttribute && t.getAttribute('data-a') === 'mclose') { D.qrScanStop(); return; }
+        t = t.parentNode;
+      }
+    }, true);
+  }
   D.qrReceive = function () {
+    var can = scanReady();
     D.modal('<div class="mh"><h3>Принять по коду</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
-      '<div class="mb"><p>Вставьте строку или ссылку: персонаж, правила стола, транспорт или предмет. ' +
+      '<div class="mb"><p>Вставьте строку или ссылку' + (can ? ' или наведите камеру на QR-код' : '') +
+      ': персонаж, правила стола, транспорт или предмет. ' +
       'Персонаж с совпадающим именем обновится, остальные добавятся новыми.</p>' +
-      '<textarea id="qr-in" style="min-height:112px;font:11px var(--mo)" placeholder="http://…#p=eyJ0… или eyJ0…"></textarea></div>' +
+      '<textarea id="qr-in" style="min-height:112px;font:11px var(--mo)" placeholder="http://…#p=eyJ0… или eyJ0…"></textarea>' +
+      (can ? '<div class="fr" style="margin-top:8px"><button class="btn bo sm" data-a="qrscanstart">' + ic('search') + ' Сканировать</button></div>' +
+        '<div id="qr-scan" style="display:none;margin-top:8px">' +
+        '<video id="qr-video" playsinline muted style="display:block;width:100%;max-width:320px;background:#000;border-radius:8px"></video>' +
+        '<p id="qr-scan-msg" class="sub" style="display:none;margin-top:6px"></p></div>' : '') +
+      '</div>' +
       '<div class="mf"><button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bg" data-a="qraply">' + ic('up') + ' Принять</button></div>');
+    scanHook();
   };
   D.qrApply = function (text) {
     try {
-      var o = JSON.parse(unb64u(payloadOf(text)));
+      var o = JSON.parse(unpack(payloadOf(text)));
       if (o.t === 'item') { D.applyItem(text); return; }
       if (o.t === 'char') {
         var c = D.norm(o.d);
@@ -733,7 +1094,8 @@
   };
   A.qrshare = function (id) { D.qrShare(id || D.ui.id); };
   A.qrscan = function () { D.qrReceive(); };
-  A.qraply = function () { D.qrApply(D.val('qr-in')); };
+  A.qrscanstart = function () { D.qrScanStart(); };
+  A.qraply = function () { D.qrScanStop(); D.qrApply(D.val('qr-in')); };
   A.qrcopy = function () {
     var ta = document.querySelector('#md textarea');
     if (!ta) return;

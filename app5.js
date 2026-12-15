@@ -85,7 +85,7 @@
   /* ---------- индивидуальный счётчик урона бойца ---------- */
   function gmDmgBox(e) {
     var res = D.calcDamage(e.dmg && e.dmg.u != null ? e.dmg.u : 12, e.tgh || 4,
-      (e.dmg && e.dmg.ap) || 0, e.arm || 0, e.sh);
+      (e.dmg && e.dmg.ap) || 0, e.arm || 0, D.isShaken(e));
     var log = (e.log || []).slice(0, 3);
     return '<div class="dmgbox dmgbox-full" style="margin-top:8px;padding:9px"><h4 style="font-size:12px">' +
       ic('target') + ' Счётчик урона</h4>' +
@@ -972,7 +972,10 @@
     var e = D.find(D.S.gm.combat, id);
     if (!e) return;
     e.dmg = e.dmg || { u: 12, ap: 0 };
-    var res = D.calcDamage(e.dmg.u || 0, e.tgh || 4, e.dmg.ap || 0, e.arm || 0, e.sh);
+    /* R45: если «Потрясён» стоит чипом/галочкой, а флаг отстал — подтягиваем флаг,
+       иначе счётчик отмечает на одну рану меньше (повторное попадание по потрясённой цели) */
+    if (D.isShaken(e) && !e.sh) e.sh = true;
+    var res = D.calcDamage(e.dmg.u || 0, e.tgh || 4, e.dmg.ap || 0, e.arm || 0, D.isShaken(e));
     e.log = e.log || [];
     if (!res.hit) e.log.unshift('Урон не пробил');
     else {

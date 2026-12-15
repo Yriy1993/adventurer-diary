@@ -26,6 +26,16 @@
     }
     return { hit: hit, wounds: wounds, raises: raises, effT: effT, pierce: pierce, text: text };
   };
+  /* R45: «цель уже в шоке» — единый источник для счётчика урона.
+     Флаг res.sh/sh держат не все пути (чипы состояний, окна, копия бойца у мастера),
+     поэтому читаем и состояние 'shaken': иначе уже потрясённая цель недополучает одну рану.
+     Принимает либо героя (c.res.sh + c.states), либо бойца мастера (e.sh + e.states). */
+  D.isShaken = function (x) {
+    if (!x) return false;
+    var st = x.states || [];
+    var flag = x.sh || (x.res && x.res.sh);
+    return !!(flag || (st.indexOf && st.indexOf('shaken') >= 0));
+  };
   D.applyDamage = function (c, res) {
     if (!res.hit) { c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость' }); }
     else {
@@ -293,6 +303,9 @@
     cnt: function (c) { return c.ge.reduce(function (n, g) { return n + g.qty; }, 0) || null; },
     f: function (c, d) {
       var n = D.slotCounts(c), lim = d.rig, sz = d.sz;
+      /* R42: вместимость пояса — тот же живой расчёт, что в шапке зон (D.zoneCap), а не lim.belt = max(beltMax) */
+      var beltZone = D.ZONES ? D.ZONES.filter(function (z) { return z.id === 'belt'; })[0] : null;
+      var beltCap = (beltZone && D.zoneCap) ? D.zoneCap(c, beltZone) : lim.belt;
       var eq = c.ge.filter(D.isEq);
       var pack = c.ge.filter(function (g) {
         if (g.slot) return false;
@@ -346,7 +359,7 @@
         '<div class="fh"><span class="fb' + (d.fl < 0 && !c.locked ? ' bad' : '') + '">' + D.mn(c.locked ? c.money : d.fl) + '</span>' +
         '<span class="sub">' + (c.locked ? 'казна' : 'остаток из ' + D.mn(d.ft) + ' на создание') +
         ' · вес ' + d.wt + '/' + d.lim + ' кг' + (d.loadPen ? ' · штраф −' + d.loadPen : '') + '</span></div>' +
-        '<div class="ban v">' + ic('shield') + ' Пояс <b>' + n.belt + '/' + lim.belt + '</b> · Спина <b>' + n.back + '/' + lim.back +
+        '<div class="ban v">' + ic('shield') + ' Пояс <b>' + n.belt + '/' + beltCap + '</b> · Спина <b>' + n.back + '/' + lim.back +
         '</b> (Сила ' + dl(D.atBase(c, 'strength')) + ') · Руки <b>' +
         (n.hands ? 'двуручное' : (n.hand1 && n.hand2 ? 'две' : n.hand1 ? 'основная' : n.hand2 ? 'вторая' : 'свободны')) + '</b>' +
         (lim.ext ? '<br>Вместимость переноски: средние <b>' + sz.m + '/' + lim.capM + '</b>, крупные <b>' + sz.l + '/' + lim.capL +
@@ -417,7 +430,9 @@
          поэтому лишней пустоты между заголовком и фильтрами не остаётся. */
       var headOpen = '<div class="shophead"><div class="ph" data-layout-id="veh-head">' +
         '<h2>Транспорт</h2>' +
-        '<button class="btn bo sm" data-a="vehadd" style="margin-left:auto">' + ic('plus') + ' Добавить транспорт</button></div>' +
+        /* R39e: «Принять» — приём по коду (A.qrscan → D.qrReceive); код транспорта уходит в гараж, предмет — в инвентарь */
+        '<button class="btn bo sm" data-a="qrscan" style="margin-left:auto" title="Принять по коду: транспорт, предмет, персонаж">' + ic('up') + ' Принять</button>' +
+        '<button class="btn bo sm" data-a="vehadd">' + ic('plus') + ' Добавить транспорт</button></div>' +
         '<p class="hint cmp" style="margin:0 0 6px">Несколько машин у героя: личный или групповой транспорт, грузовой отсек, боевые повреждения, ' +
         'критические попадания и обмен кодом с другими игроками.</p>';
       if (!c.vehicles.length) {

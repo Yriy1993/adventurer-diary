@@ -683,17 +683,13 @@
     c.ed.forEach(function (e) { var d = D.ed(e.id); if (d && d.fx && d.fx.funds) fmul = Math.max(fmul, d.fx.funds); });
     D.allHindIds(c).forEach(function (id) { var d = D.hd(id); if (d && d.fx && d.fx.funds) fmul = Math.min(fmul, d.fx.funds); });
     var ftot = Math.round(ru.funds * fmul * Math.pow(2, c.sp.fu));
-    var cost = 0, wt = 0, armors = [], shields = [], weapons = [];
+    var cost = 0, armors = [], shields = [], weapons = [];
     var rig = D.rigLimits(c);
     c.ge.forEach(function (g) {
       var i = D.itemOf(c, g);
       if (!i) return;
       if (!g.free) cost += (i.p || 0) * g.qty;
-      var w = i.w || 0;
-      /* R12b: двойной вес брони/щита — только вне переноски (как в app7 itemOwnWeight, carryRules ON) */
-      if ((i.c === 'armor' || i.c === 'shield') && g.slot !== 'worn' && !(g.car && D.setOn('carryRules'))) w *= 2;
-      /* R12b: содержимое надетой переноски, в т.ч. вложенной, остаётся в пуле веса */
-      if (!D.carExcluded(c, g) || (D.inWornCar && D.inWornCar(c, g))) wt += w * g.qty;
+      /* R42: локальная сумма веса удалена — единственный источник d.wt/d.loadPen — обёртка D.dv (app7.js) */
       if (g.slot === 'worn') {
         /* R15b: конская броня, даже оставшаяся в слоте «надето» (старый сейв), брони персонажу не даёт */
         if (i.c === 'armor' && !i.mountOnly) armors.push(i); else if (i.c === 'shield') shields.push(i);
@@ -732,7 +728,7 @@
     var mult = D.setOn('carryRules') ? Number(D.spv('carryRules', 'mult', ru.loadMult)) : ru.loadMult;
     var pockets = D.pocketCount();
     var lim = Math.max(10, ld * mult + rig.loadPlus);
-    var loadPen = lim > 0 ? Math.min(4, Math.floor(wt / lim)) : 0;
+    /* R42: loadPen считает только живая обёртка D.dv (app7.js) — дубль удалён */
     var free = !!(R.free && ru.humanEdge) && !c.ed.some(function (e) { return e.src === 'free'; });
     var bo = {};
     function addB(s, n, src) { if (!bo[s]) bo[s] = []; bo[s].push({ n: n, s: src }); }
@@ -762,7 +758,7 @@
         if (!r.ok) w.push({ t: '«' + d.n + '»: ' + r.m.join(', '), bad: true });
       });
     }
-    if (loadPen > 0) w.push({ t: 'Перегруз ' + wt.toFixed(1) + ' кг при лимите ' + lim.toFixed(1) + ' кг: −' + loadPen + ' к Ловкости, Силе и их навыкам', bad: false });
+    /* R42: предупреждение о перегрузе перенесено в обёртку D.dv (app7.js) — к живому d.wt */
     if (rig.ext) {
       if (sz.m > rig.capM) w.push({ t: 'Средних предметов больше вместимости переноски (' + sz.m + '/' + rig.capM + ')', bad: false });
       if (sz.l > rig.capL) w.push({ t: 'Крупных предметов больше вместимости переноски (' + sz.l + '/' + rig.capL + ')', bad: false });
@@ -779,7 +775,7 @@
       ssp: ssp, sbud: sbud, sl: sbud - ssp,
       earn: earn, spent: spent, hl: earn - spent, paid: paid,
       arc: arc, ppM: ppM, slots: slots, ft: ftot, fl: ftot - cost, cost: cost,
-      wt: Math.round(wt * 10) / 10, lim: Math.round(lim * 10) / 10, loadPen: loadPen, pockets: pockets,
+      lim: Math.round(lim * 10) / 10, pockets: pockets,
       arm: arm, armB: armB, sld: sld, covA: covA, rig: rig, sz: sz,
       pen: pen, wpen: wpen, fpen: fpen,
       pace: pace, run: run, size: size, parry: parry, tough: tough, cha: cha, ben: ben,
