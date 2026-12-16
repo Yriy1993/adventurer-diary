@@ -16,13 +16,17 @@
   /* единицы вкладки «Бой» — реальные data-layout-id из D.tabs.cmb.f (app7.js:5054+).
      R48: шестая единица «combat-memo» — блок «Памятка раунда» (h4 + .initcard,
      app7.js:5167); кнопка A.memo внутри блока по-прежнему открывает модалку #md */
+  /* R53: седьмая единица «combat-summons» — блок «Призывы» (app7.js:5183+,
+     статблок каждого призванного существа). Блока в листе нет, пока у героя
+     нет призывов, поэтому кнопка до первого призыва disabled (present[id]) */
   var UNITS = [
     { id: 'combat-powers', icon: 'flask', cap: 'Силы', title: 'Силы · Магия' },
     { id: 'combat-counters', icon: 'target', cap: 'Счётчики', title: 'Счётчики' },
     { id: 'combat-maneuvers', icon: 'sword', cap: 'Манёвры', title: 'Манёвры' },
     { id: 'combat-memo', icon: 'book', cap: 'Памятка', title: 'Памятка раунда' },
     { id: 'combat-quick', icon: 'bag', cap: 'Доступ', title: 'Быстрый доступ' },
-    { id: 'combat-ammo', icon: 'drop', cap: 'Боезапас', title: 'Боезапас' }
+    { id: 'combat-ammo', icon: 'drop', cap: 'Боезапас', title: 'Боезапас' },
+    { id: 'combat-summons', icon: 'skull', cap: 'Призывы', title: 'Призванные существа' }
   ];
   var BY_ID = {};
   UNITS.forEach(function (u) { BY_ID[u.id] = u; });

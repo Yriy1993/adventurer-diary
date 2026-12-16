@@ -54,7 +54,9 @@
         return;
       }
       if (k === 'hq' || k === 'eq' || k === 'pq' || k === 'cq' || k === 'rq' || k === 'nq' || k === 'shopq' || k === 'bestq') {
-        D.ui[k] = t.value;
+        /* R63: у бестиария ключ ввода bestq, а поле состояния — camelCase bestQ */
+        var fld = k === 'bestq' ? 'bestQ' : k;
+        D.ui[fld] = t.value;
         var pos = t.selectionStart;
         D.render(true);
         refocus(k, pos);
@@ -1245,6 +1247,80 @@
     if (s.indexOf('crouch') >= 0) m.crouch = true;
     return m;
   };
+  /* R56b: активная форма превращения — запись c.summoned с isTransform:true и живым таймером (A.transformDo).
+     Чистая функция: ничего не пишет и не копирует; нет формы → null. */
+  D.formOf = function (c) {
+    if (!c || !c.summoned) return null;
+    for (var i = 0; i < c.summoned.length; i++) {
+      if (c.summoned[i].isTransform && c.summoned[i].remain > 0) return c.summoned[i];
+    }
+    return null;
+  };
+  /* R56c: возврат оружия из формы. Слоты c.ge в облике НЕ менялись (оружие заморожено в руках),
+     поэтому возврат — страховка: восстанавливаем только то, что реально выпало из рук
+     (slot пуст), и только в те слоты, что записаны в снимке frozenWeapons. */
+  D.formRestoreWeapons = function (c, f) {
+    if (!c || !f || !f.frozenWeapons) return false;
+    var back = false;
+    f.frozenWeapons.forEach(function (w) {
+      var g = D.findU(c.ge || [], w.uid);
+      if (g && !g.slot && w.slot) { g.slot = w.slot; back = true; }
+    });
+    return back;
+  };
+  /* R56c: снять форму по любой причине (истёк таймер, зверь повержен, «Отпустить»).
+     Убирает запись из c.summoned, возвращает оружие, сохраняет. Возвращает true, если сняли. */
+  D.formDrop = function (c, f) {
+    if (!c || !f) return false;
+    var had = (c.summoned || []).some(function (s) { return s.id === f.id; });
+    c.summoned = (c.summoned || []).filter(function (s) { return s.id !== f.id; });
+    D.formRestoreWeapons(c, f);
+    if (!had) return false;
+    D.touch(c);
+    if (D.save) D.save();
+    return true;
+  };
+  /* R56c: урон по ФОРМЕ. Раны зверя — отдельный счётчик form.wounds;
+     раны/усталость/шок героя (c.res.wo/fa/sh) в облике не меняются вовсе.
+     R56b-2d: у формы ДИКОЙ КАРТЫ 3 раны (не Стойкость!): stats.tgh —
+     лишь порог урона. Набрали 3 раны — зверь повержен, форма снимается,
+     герой возвращается чистым (без штрафов за раны зверя). */
+  D.FORM_W = 3; /* ран у формы — фиксировано 3 (wild card), не от Стойкости */
+  D.formHit = function (c, fm, res) {
+    var fmax = D.FORM_W;
+    if (!res.hit) {
+      c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость формы' });
+      c.res.log = c.res.log.slice(0, 4);
+      D.touch(c);
+      return res;
+    }
+    fm.wounds = Math.max(0, (+fm.wounds || 0) + (res.wounds || 0));
+    c.res.log.unshift({ t: Date.now(), txt: 'Форма: +' + (res.wounds || 0) + ' ран (' + fm.wounds + '/' + fmax + ')' });
+    c.res.log = c.res.log.slice(0, 4);
+    if (fm.wounds >= fmax) {
+      var nm = fm.name;
+      D.formDrop(c, fm);
+      D.SND.play('err'); D.render(true);
+      D.toast('Форма повержена: ' + nm, 'err');
+    } else D.touch(c);
+    return res;
+  };
+  /* R56b: атрибут формы по ДЛИННОМУ id листа (D.AT) из коротких ключей бестиария (D.SHM);
+     форма не активна или ключа нет → null (значит — человеческое значение из c.at) */
+  D.formAt = function (c, id) {
+    var f = D.formOf(c);
+    if (!f || !f.stats || !f.stats.at) return null;
+    var sk = (D.SHM && D.SHM[id]) || id, v = f.stats.at[sk];
+    /* R60: по правилам силы Смекалка и Характер ВСЕГДА человеческие — null = значение из c.at */
+    if (sk === 'sm' || sk === 'sp') return null;
+    /* R60: Выносливость — большая из двух: зверя, только если она выше человеческой */
+    if (sk === 'vg') {
+      var hv = (D.atBase ? D.atBase(c, id) : null);
+      return (v != null && (hv == null || v > hv)) ? v : null;
+    }
+    /* Ловкость и Сила (и остальные ключи бестиария) — от зверя */
+    return v != null ? v : null;
+  };
   /* тонкая обёртка для существующих вызовов stateMods(c) */
   function stateMods(c) { return D.stateModsOf(c && c.states); }
   /* T2: «встал» в бою до своего «Конец хода» — флаг c.cmb.standUpFlag (−2 Шага до конца хода) */
@@ -1325,6 +1401,30 @@
   D.dv = function (c) {
     migrate(c);
     var d = oldDv(c);
+    /* R56b: активная форма (A.transformDo) подменяет ЧИСЛА листа — правится только возвращаемый d,
+       c.res/c.at/c.sk остаются человеческими (представление, а не смена записи).
+       Место — ДО эффектов и состояний: их прибавки и штрафы (Лежит −2 Защиты, Пригнувшись,
+       манёвр, щит в руке, «Беззащитен») лягут ПОВЕРХ звериных чисел, в порядке R29. */
+    var form = D.formOf(c);
+    if (form && form.stats) {
+      var fs = form.stats;
+      if (fs.par != null) d.parry = fs.par;
+      if (fs.tgh != null) d.tough = fs.tgh;
+      if (fs.pace != null) d.pace = fs.pace;
+      if (fs.arm != null) d.arm = fs.arm;
+      if (fs.size != null) d.size = fs.size;
+      /* R56c: штраф к проверкам в облике считается от РАН ЗВЕРА (form.wounds), а не героя:
+         усталость форма не ведёт (fpen = 0). Формула та же, что в app1.js: wpen + fpen. */
+      var fwo = Math.min(Math.max(0, +form.wounds || 0), 3);
+      d.wpen = fwo; d.fpen = 0; d.pen = fwo;
+      /* d.at в расчёте нет (лист читает атрибуты из c.at через D.atBase) — для вида отдаём копию
+         атрибутов и навыков бестиария + подпись формы; запись формы не мутируется */
+      var fat = {};
+      if (fs.at) for (var fk in fs.at) fat[fk] = fs.at[fk];
+      var fsk = {};
+      if (fs.sk) for (var sk2 in fs.sk) fsk[sk2] = fs.sk[sk2];
+      d.form = { id: form.id, n: form.name || '', at: fat, sk: fsk, atk: fs.atk || null };
+    }
     var b = effectBonuses(c);
     /* T2/T3: состояния (c.states): Лежит — Шаг SET 2 и Защита −2; Пригнувшись — ½ Шага */
     var sm = stateMods(c);
@@ -2909,6 +3009,24 @@
       if (si >= 0) { c.states.splice(si, 1); log(c, 'Состояние «' + D.stateDef(sid).n + '» прошло'); D.toast('«' + D.stateDef(sid).n + '» прошло', 'i'); }
     });
     c.stTimers = stT;
+    /* R52: призывы героя (c.summoned) тикают по «Конец хода»; «особая» длительность не тикает,
+       снимается вручную кнопкой «Снять» в блоке «Призывы» */
+    if (c.summoned && c.summoned.length) {
+      var smKeep = [], smGone = false, smDrop = [];
+      c.summoned.forEach(function (s) {
+        if (s.durationType === 'особая' || !(s.remain > 0)) { smKeep.push(s); return; }
+        s.remain--;
+        /* R55: «Форма» (isTransform) тикает тем же счётчиком, но говорит о себе иначе */
+        var F = !!s.isTransform;
+        if (s.remain > 0) { smKeep.push(s); if (s.remain === 1) D.toast((F ? 'Форма «' + s.name + '» спадает — последний раунд' : 'Призыв «' + s.name + '» исчезает — последний раунд'), 'i'); return; }
+        smGone = true; log(c, (F ? 'Форма спала: ' : 'Призыв исчез: ') + s.name); D.toast((F ? 'Форма спала: ' : 'Призыв исчез: ') + s.name, 'i');
+        /* R56c: истёкшая форма возвращает замороженное в руках оружие — герой как до облика */
+        if (F) smDrop.push(s);
+      });
+      c.summoned = smKeep;
+      if (smDrop.length && D.formRestoreWeapons) smDrop.forEach(function (s) { D.formRestoreWeapons(c, s); });
+      if (smGone) D.save();
+    }
     var mnWas = c.cmb.mn;
     c.combat.actions = 0; c.cmb.extraActions = 0; c.cmb.mn = ''; c.cmb.sw = false; c.combat.round++;
     /* манёвр снят → заморозка «Обороны» больше не действует */
@@ -3411,10 +3529,43 @@
     var counts = w.c === 'ranged' && !w.sh && w.sk !== 'throwing';
     return { wpn: uid, hand: hand, shots: counts ? 0 : undefined };
   };
+  /* FIX-72: призыв и «Превращение» идут своими механизмами (app4.js: A.summon / A.transform).
+     Раньше развилка жила в A.castpw и была снята: без неё «Применить» давало «Наложено на себя»
+     либо плашку «механика не реализована». Маркеры читаются те же, что и в A.castpw:
+     призыв — cat==='summon' (data3.js + чекбокс «Призыв» из R54), форма — D.isTransformPw (R55). */
+  D.isSummonPw = function (p) { return !!p && p.cat === 'summon'; };
+  D.pwRouteable = function (p) { return D.isSummonPw(p) || !!(D.isTransformPw && D.isTransformPw(p)); };
+  /* R59: особенность силы на подъёме берётся из её собственного описания (data3.js), а не из кода:
+     возвращаем ту фразу, где сказано «подъём» (summonAlly → «при подъёме он получает особенность Крепкий»).
+     Нужна карточке призыва/формы как пометка к исходу ace; нет такой фразы — пустая строка. */
+  D.pwAceNote = function (p) {
+    if (!p) return '';
+    var txt = String(p.full || p.d || ''), out = '';
+    txt.split(/([.!?])\s+/).forEach(function (s) {
+      if (out || !s || s.toLowerCase().indexOf('подъём') < 0) return;
+      var hit = '';
+      s.split(/;\s*/).forEach(function (q) { if (!hit && q.toLowerCase().indexOf('подъём') >= 0) hit = q; });
+      out = hit || s;
+    });
+    return out.replace(/[.;\s]+$/, '');
+  };
+  /* true — сила уже обработана своим путём, общий каст/наложение запускать нельзя.
+     R59: ro — исход броска из окна каста ({mode,val,outcome}) — уходит в A.summon / A.transform */
+  D.pwRoute = function (id, ro) {
+    var p = D.pwr(id);
+    if (!D.pwRouteable(p)) return false;
+    if (D.isSummonPw(p)) { if (A.summon) { A.summon(p.id, ro); return true; } return false; }
+    if (A.transform) { A.transform(p.id, ro); return true; }
+    return false;
+  };
   D.castModal = function (pid, hand) {
     var c = D.cur(), p = D.pwr(pid), arc = D.arcane(c);
     if (!p || !arc) return;
-    var selfable = p.cat !== 'attack';
+    /* R60: в облике силы недоступны — окно применения не открывается вовсе */
+    if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
+       (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
+    var selfable = p.cat !== 'attack' && !D.pwRouteable(p);
     var wpnBox = pid === 'smite' ? smiteWpnField(c) : '';
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
@@ -3452,6 +3603,18 @@
 
   A.castapply = function (pid, el) {
     var c = D.cur(), p = D.pwr(pid), hand = el.dataset.n || '';
+    /* R60: в облике силы недоступны (окно каста тоже не откроется — дубль-страховка) */
+    if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    /* R59: призыв/форма — исход броска из окна каста решает, что дальше.
+       Провал (< 4): окно закрывается, ОС и действия не тратятся, выбор существа не открывается.
+       Успех (4+) и подъём (8+, ace): уходим в свой механизм, исход едет в запись существа. */
+    if (D.pwRouteable(p)) {
+      var prow = D.numv('cp-roll'), pout = prow >= 8 ? 'ace' : (prow >= 4 ? 'success' : 'fail');
+      D.mc();
+      if (pout === 'fail') { D.SND.play('err'); D.toast('Провал · эффекта нет', 'err'); return; }
+      D.pwRoute(pid, { mode: 'cast', val: prow, outcome: pout });
+      return;
+    }
     /* RUN 57: Сокрушение без выбранного оружия не накладывается */
     var bind = null;
     if (pid === 'smite') { var wu = (document.getElementById('cp-wpn') || {}).value || ''; bind = wu ? D.smiteBind(c, wu) : null; if (!bind) { D.SND.play('err'); D.toast('Выберите оружие для Сокрушения', 'err'); return; } hand = bind.hand; }
@@ -3475,7 +3638,7 @@
     } else if (self) {
       var dur = parseDur(p.du);
       var lng = durLong(p.du); /* RUN 54: долгая длительность — без тика, текст в dtxt */
-      if (dur > 0 || lng) { c.res.effects = c.res.effects.filter(function (x) { return !(x.powerId === pid && (x.remain !== 0 || x.dtxt)); }); c.res.effects.push({ id: D.uid(), powerId: pid, name: p.n, remain: lng ? 0 : dur, maintain: parseMaint(p.du), bonuses: bonuses(pid, r), hand: hand, wpn: bind ? bind.wpn : undefined, shots: bind ? bind.shots : undefined, desc: p.d || '', raises: r, dtxt: lng ? durText(p.du) : '' }); out = 'Наложено на себя · ' + (lng ? durText(p.du) : dur + ' рнд'); }
+      if (dur > 0 || lng) { c.res.effects = c.res.effects.filter(function (x) { return !(x.powerId === pid && (x.remain !== 0 || x.dtxt)); }); c.res.effects.push({ id: D.uid(), powerId: pid, by: 'self', name: p.n, remain: lng ? 0 : dur, maintain: parseMaint(p.du), bonuses: bonuses(pid, r), hand: hand, wpn: bind ? bind.wpn : undefined, shots: bind ? bind.shots : undefined, desc: p.d || '', raises: r, dtxt: lng ? durText(p.du) : '' }); out = 'Наложено на себя · ' + (lng ? durText(p.du) : dur + ' рнд'); }
       else if (pid === 'healing' || pid === 'greaterHealing') { c.res.wo = Math.max(0, c.res.wo - (r ? 2 : 1)); out = 'Исцелено ' + (r ? 2 : 1) + ' ран'; }
       else if (pid === 'succor') { c.res.fa = Math.max(0, c.res.fa - (r ? 2 : 1)); c.res.sh = false; c.states = c.states.filter(function (s) { return s !== 'shaken'; }); out = 'Усталость и шок сняты'; }
       else out = 'Эффект применён';
@@ -3499,7 +3662,7 @@
     if (!c.res.effects) c.res.effects = [];
     /* RUN 51b: та же сила с таймером → старый эффект заменяется; remain 0 (без таймера) не трогаем */
     if (dur > 0 || lng) c.res.effects = c.res.effects.filter(function (x) { return !(x.powerId === pid && (x.remain !== 0 || x.dtxt)); });
-    var e = { id: D.uid(), powerId: pid, name: p.n, remain: dur, maintain: parseMaint(p.du), bonuses: bonuses(pid, r), hand: bind ? bind.hand : '', wpn: bind ? bind.wpn : undefined, shots: bind ? bind.shots : undefined, desc: p.d || '', raises: r, dtxt: lng ? durText(p.du) : '' };
+    var e = { id: D.uid(), powerId: pid, by: 'self', name: p.n, remain: dur, maintain: parseMaint(p.du), bonuses: bonuses(pid, r), hand: bind ? bind.hand : '', wpn: bind ? bind.wpn : undefined, shots: bind ? bind.shots : undefined, desc: p.d || '', raises: r, dtxt: lng ? durText(p.du) : '' };
     c.res.effects.push(e);
     return e;
   }
@@ -3521,8 +3684,10 @@
   /* RUN 63: силы без живой механики. Критерий STRICT: нет ветки в A.buffapply,
      нет ненулевого ключа в bonuses() и нет потребителя powerId в коде.
      Список литеральный — выведен из кода, а не считается в рантайме.
+     R58: призыв и формы (beastFriend, summonAlly, zombie, shapeChange) из списка убраны —
+     у них своя механика (D.pwRoute → A.summon / A.transform), она идёт до проверки пустой силы.
      Свои силы (D.isCust) не помечаются никогда: они заведомо ведутся за столом. */
-  var EMPTY_POWERS = ['blast', 'wave', 'beastFriend', 'envProtection', 'zombie', 'farsight', 'banish', 'puppet', 'disguise', 'intangibility', 'darksight', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'shapeChange', 'summonAlly', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'growthShrink', 'detectArcana', 'fear', 'elemental', 'mindReading'];
+  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'farsight', 'banish', 'puppet', 'disguise', 'intangibility', 'darksight', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'growthShrink', 'detectArcana', 'fear', 'elemental', 'mindReading'];
   D.isEmptyPower = function (p) {
     return !!p && !D.isCust(p.id) && EMPTY_POWERS.indexOf(p.id) >= 0;
   };
@@ -3540,7 +3705,13 @@
   A.buffcast = function (pid) {
     var c = D.cur(); if (!c || !c.res) return;
     var p = D.pwr(pid);
-    if (!p || !p.du) return;
+    if (!p) return;
+    /* R60: в облике силы недоступны — блок «Наложено на себя» тоже не накладывает */
+    if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    /* R59: призыв и «Превращение» из блока «Наложено на себя» — тем же окном каста, что и рука;
+       общее наложение и плашка «механика не реализована» для них не запускаются */
+    if (D.pwRouteable(p)) { D.castModal(pid, ''); return; }
+    if (!p.du) return;
     /* RUN 63 + TASK: пустая сила — кнопка на месте, модал наложения не открывается;
        вместо тоста — информационная плашка с описанием (D.powerEmptyModal) */
     if (D.isEmptyPower(p)) { D.SND.play('err'); D.powerEmptyModal(pid); return; }
@@ -3668,6 +3839,11 @@
   /* TASK: пустая сила из быстрого доступа — та же информационная плашка, модал каста не открывается */
   A.quickcast = function (pid) {
     var p = D.pwr(pid);
+    /* R60: в облике силы недоступны */
+    var qc = D.cur();
+    if (D.formOf && D.formOf(qc)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    /* R59: призыв и «Превращение» — до проверки пустой силы открывается то же окно каста, что и у руки */
+    if (D.pwRouteable(p)) { D.castModal(pid, ''); return; }
     if (D.isEmptyPower(p)) { D.SND.play('err'); D.powerEmptyModal(pid); return; }
     D.castModal(pid, '');
   };
@@ -4701,7 +4877,41 @@ if (!g && slot === 'hand2') {
         '<button class="btn bh sm" data-a="effstop" data-id="' + e.id + '">Стоп</button></div></div>';
     }).join('');
   }
+  /* R56c: карточка руки в ОБЛИКЕ. Оружие заморожено в руках и не показывается — вместо него
+     атаки зверя из записи формы (stats.atk[] = {n, sk, dmg}); умение берётся из stats.sk
+     (там ЗНАЧЕНИЕ кости), Сила — из stats.at (короткий ключ разворачивает D.mAtv).
+     Основная рука — атаки, вторая — раны формы (свой счётчик) и пометка о заморозке. */
+  function formHandCard(c, d, slot, title, fm) {
+    var st = fm.stats || {}, tgh = +st.tgh || 0, wo = +fm.wounds || 0,
+      dead = !!(tgh && wo >= tgh);
+    var head = '<div class="hcard" data-layout-id="combat-hand-' + slot + '"><h5>' + title +
+      '<small>' + (fm.ico ? fm.ico + ' ' : '') + esc(fm.name) +
+      ' <span style="color:var(--gold);font-size:9px;margin-left:4px">ФОРМА</span></small></h5>';
+    var woRow = '<div class="hrow"><span>Раны формы</span><b' + (dead ? ' style="color:var(--r2)"' : '') + '>' +
+      wo + '/' + (tgh || '—') + '</b></div>';
+    if (slot === 'hand2') {
+      return head + woRow +
+        '<div class="hrow"><span>Оружие</span><b>заморожено в руках</b></div>' +
+        '<div class="hrow"><span>Стойкость</span><b>' + (tgh || '—') +
+        (st.par != null ? ' · Защита ' + st.par : '') + '</b></div></div>';
+    }
+    var atk = (st.atk || []), rows = '';
+    if (!atk.length) rows = '<div class="hrow"><span>Атаки</span><b>Нет атак</b></div>';
+    else rows = atk.map(function (a) {
+      var kn = a.sk ? ((D.SK && D.SK[a.sk]) ? D.SK[a.sk].n : a.sk) : '';
+      var dv = (a.sk && st.sk) ? st.sk[a.sk] : null;
+      return '<div class="hrow"><span>' + esc(a.n || 'Атака') + '</span><b>' +
+        (kn ? esc(kn) + (dv ? ' ' + esc(D.dl(dv)) : '') + ' · ' : '') + esc(a.dmg || '—') + '</b></div>';
+    }).join('');
+    var str = (st.at && D.mAtv) ? D.dl(D.mAtv(st, 'strength')) : '';
+    return head + rows + (str ? '<div class="hrow"><span>Сила формы</span><b>' + esc(str) + '</b></div>' : '') +
+      woRow + '</div>';
+  }
   function handCard(c, d, slot, title) {
+    /* R56c: в облике руки показывают атаки ЗВЕРА, а не оружие (оружие при этом остаётся в руках,
+       просто заморожено и не выводится) */
+    var fm = (typeof D.formOf === 'function') ? D.formOf(c) : null;
+    if (fm) return formHandCard(c, d, slot, title, fm);
     var g = handG(c, slot), mirror = false;
     /* двуручное в основной руке занимает и вторую: показываем тот же предмет, но рука неактивна */
     if (slot === 'hand2' && !g) { var g1 = handG(c, 'hand1'); if (g1 && g1.slot === 'hands') { g = g1; mirror = true; } }
@@ -4949,6 +5159,8 @@ if (!g && slot === 'hand2') {
   /* ---------- вкладка ---------- */
   D.tabs.cmb.f = function (c, d) {
     var cb = c.combat;
+    /* R58: набор «Выбрать силы» возвращается из localStorage при открытии вкладки */
+    pwfLoad(c);
     /* GROUP-ACTIONS: actFree (+действие без штрафа) и actCap (потолок действий) из эффектов сил */
     var fxA = D.effectBonuses(c);
     var actTot = (c.cmb.atks || 1) + cb.actions + (c.cmb.extraActions || 0) + (c.cmb.sw ? 1 : 0) + fxA.actFree;
@@ -5164,6 +5376,104 @@ if (!g && slot === 'hand2') {
     /* RUN 58: Замедление — одна строка на силу (max-per-power): если есть подъём — текст перетягивания карты, иначе база */
     var slowEffs = (c.res.effects || []).filter(function (e) { return e.powerId === 'slow'; });
     if (slowEffs.length) tgtLine += '<br>' + (slowEffs.some(function (e) { return e.raises > 0; }) ? 'Замедление (подъём): перетягивать карту действия, пока не выпадет младше 10 (джокер — исключение)' : 'Замедление: движение — обычное действие; за движение + действие в раунде — штраф за несколько действий');
+    /* R52: призывы героя — карточки существ с остатком длительности и ручным снятием (нужно для «особой») */
+    /* R53: карточка призыва — полный статблок существа. Данные те же, что у
+       карточки бестиария (app6.js bestTable): D.mAtv/D.dl для атрибутов, D.SK
+       для навыков, D.MTRAITS для особенностей, D.gd для снаряжения.
+       Сил в копии stats нет (A.summonDo их не переносит) — берём из бестиария. */
+    function summonCard(s) {
+      /* R61: длительность призыва показываем как в самой силе — «3 (1/раунд)», а не «3 рнд».
+         Плату за раунд берём из текста длительности (s.du); у формы s.du = «1 мин», там платы нет
+         и остаётся «10 рнд». */
+      var perRnd = (function () {
+        var mm2 = String(s.du || '').match(/\(([^)]*\/\s*раунд[^)]*)\)/i);
+        return mm2 ? ' (' + mm2[1] + ')' : '';
+      })();
+      var st = s.stats || {},
+        mt = (st.t && D.mtype) ? (D.mtype(st.t) || {}) : {},
+        rem = s.durationType === 'особая'
+          ? (s.du || 'особая')
+          : (s.remain > 0 ? s.remain + (perRnd || ' рнд') : 'исчезает'),
+        der = [['Тип', mt.n || ''], ['Защита', st.par], ['Стойкость', st.tgh], ['Шаг', st.pace],
+          ['Броня', st.arm], ['Размер', st.size ? D.sgn(st.size) : '']]
+          .filter(function (x) { return x[1] !== '' && x[1] != null; })
+          .map(function (x) {
+            return '<span><i>' + esc(x[0]) + '</i><b>' + esc(String(x[1])) + '</b></span>';
+          }).join(''),
+        attrs = D.AT.map(function (a) {
+          return '<span class="smma"><i>' + esc(a.n.slice(0, 3)) + '</i><b>' +
+            esc(D.dl(D.mAtv(st, a.id))) + '</b></span>';
+        }).join(''),
+        sk = Object.keys(st.sk || {}).filter(function (k) { return st.sk[k] > 0; }).map(function (k) {
+          return esc(D.SK[k] ? D.SK[k].n : k) + ' ' + esc(D.dl(st.sk[k]));
+        }).join(' · '),
+        atk = (st.atk || []).map(function (a) {
+          /* R61: строка атаки — имя, урон, навык и последствие атаки (поле эффекта/пометка), если оно есть */
+          var fx2 = a.ef || a.eff || a.sp || '';
+          return '<div class="smmt"><span class="n">' + esc(a.n || 'Атака') + '</span>' +
+            '<span class="v">' + esc(a.dmg || '') + (a.sk && D.SK[a.sk] ? ' · ' + esc(D.SK[a.sk].n) : '') +
+            (fx2 ? ' · ' + esc(fx2) : '') + '</span></div>';
+        }).join(''),
+        tr = (st.tr || []).map(function (k) {
+          var f = D.MTRAITS ? D.MTRAITS[k] : null;
+          return '<span class="b" title="' + esc(f ? f.d : '') + '">' + esc(f ? f.n : k) + '</span>';
+        }).join(''),
+        ge = (st.ge || []).map(function (k) { var g = D.gd ? D.gd(k) : null; return esc(g ? g.n : k); }).join(', '),
+        src = (s.mid && D.mon) ? D.mon(s.mid) : null,
+        pw = ((src && src.pw) || []).map(function (k) {
+          var p = D.pwr ? D.pwr(k) : null; return esc(p ? p.n : k);
+        }).join(', ');
+      /* R64: черты Бывалого солдата (s.feats) — строка «Черты» под особенностями */
+      var feats = (s.feats || []).map(function (k) { var f = D.ed ? D.ed(k) : null; return esc(f ? f.n : k); }).join(' · ');
+      /* R59: строка броска — только у записей, созданных через окно каста (у старых сейвов поля нет).
+         Для ace к строке добавляется особенность силы с подъёма, взятая из её описания (D.pwAceNote). */
+      var rollLine = '';
+      if (s.roll && s.roll.outcome) {
+        var OUTC = { fail: 'провал', success: 'успех', ace: 'подъём' };
+        var aceN = (s.roll.outcome === 'ace' && D.pwAceNote) ? D.pwAceNote(D.pwr ? D.pwr(s.powerId) : null) : '';
+        rollLine = '<div class="smms"><i>Бросок</i> ' +
+          esc((s.roll.mode === 'cast' ? 'каст' : (s.roll.mode || '—')) + ' ' + s.roll.val +
+            ' (' + (OUTC[s.roll.outcome] || s.roll.outcome) + ')') +
+          (aceN ? ' · ' + esc(aceN) : '') + '</div>';
+      }
+      /* R61: подъём даёт союзнику ДВЕ особенности — вынослив (нет штрафов за раны) и Крепкий
+         (прицельные атаки не вводят в шок повторно). Флаг ace ставит A.summonDo. */
+      var aceLine = s.ace ? '<div class="smms"><i>Подъём</i> вынослив (нет штрафов за раны) · Крепкий (прицельные атаки не вводят в шок повторно)</div>' : '';
+      return '<div class="smmc">' +
+        '<div class="smmh"><b>' + (s.isTransform ? 'Форма: ' : '') + (s.ico ? s.ico + ' ' : '') + esc(s.name) + '</b>' +
+        '<span class="r' + (s.durationType === 'особая' ? ' lg' : (s.remain === 1 ? ' warn' : '')) + '">' + esc(rem) + '</span></div>' +
+        rollLine + aceLine +
+        (der ? '<div class="smmp">' + der + '</div>' : '') +
+        '<div class="smmattrs">' + attrs + '</div>' +
+        (sk ? '<div class="smms"><i>Навыки</i> ' + sk + '</div>' : '') +
+        (atk ? '<div class="smmk">' + atk + '</div>' : '') +
+        (tr ? '<div class="smmtr">' + tr + '</div>' : '') +
+        (feats ? '<div class="smms"><i>Черты</i> ' + feats + '</div>' : '') +
+        (ge ? '<div class="smms"><i>Снаряжение</i> ' + ge + '</div>' : '') +
+        (pw ? '<div class="smms"><i>Силы</i> ' + pw + '</div>' : '') +
+        (st.sp ? '<div class="smmsp">' + esc(st.sp) + '</div>' : '') +
+        /* R56c: у ФОРМЫ свой счётчик ран (s.wounds) — отдельно от ран героя, которые в облике
+           заморожены. R56b-2d: раны формы = ДИКАЯ КАРТА, 3 шт. (не Стойкость): stats.tgh — только
+           порог урона. Набрали 3 → форма повержена (D.formHit), счётчик краснеет. */
+        (s.isTransform ? '<div class="smms"><i>Раны</i> <b' + ((+s.wounds || 0) >= (D.FORM_W || 3) ? ' style="color:var(--r2)"' : ' style="color:var(--gold)"') + '>' +
+          (+s.wounds || 0) + '/' + (D.FORM_W || 3) + '</b></div>'
+          /* R61: у призванного союзника свой счётчик ран — 3 у дикой карты, 1 у статиста (s.wmax).
+             Кнопки «−»/«+» (data-a="sumw", data-d) правят s.wounds; обработчик — A.sumw в app4.js. */
+          : '<div class="smms"><i>Раны</i> <b' + ((+s.wounds || 0) >= (+s.wmax || 1) ? ' style="color:var(--r2)"' : ' style="color:var(--gold)"') + '>' +
+            (+s.wounds || 0) + '/' + (+s.wmax || 1) + '</b>' +
+            '<button class="btn bh sm" data-a="sumw" data-id="' + esc(s.id) + '" data-d="-1" title="Снять рану" style="margin-left:6px">−</button>' +
+            '<button class="btn bh sm" data-a="sumw" data-id="' + esc(s.id) + '" data-d="1" title="Рана">+</button>' +
+            '</div>') +
+        '<button class="btn bh sm" data-a="summondel" data-id="' + esc(s.id) + '">Отпустить</button></div>';
+    }
+    /* R53: призывы героя — статблок каждого существа и ручное снятие «Отпустить»
+       (для «особой» длительности обязательно: она не тикает в A.summondel) */
+    var summons = '';
+    if (c.summoned && c.summoned.length) {
+      summons = '<div class="rc" style="margin-top:8px" data-layout-id="combat-summons"><h4>Призывы<small>' +
+        c.summoned.length + '</small></h4><div class="rows smmlist">' +
+        c.summoned.map(summonCard).join('') + '</div></div>';
+    }
     var memo = '<div class="rc" data-layout-id="combat-memo"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button>' +
       (!cb.memoOpen && fxStrip ? '<span class="effstrip" title="' + esc(fxFull) + '">' + fxStrip + '</span>' : '') + '</h4>' +
       '<div class="initcard">' + cardHtml + '<div style="flex:1;min-width:0;font-size:11px;color:var(--dim)">' +
@@ -5187,7 +5497,7 @@ if (!g && slot === 'hand2') {
     var maneuvers = '<div class="rc" style="margin-top:8px" data-layout-id="combat-maneuvers"><h4><button class="btn bh sm" data-a="mnfold">' + (cb.mnOpen ? '▾' : '▸') + ' Манёвры</button><small>' + mnAvail + ' из ' + mans.length + '</small></h4><div class="mnlist">' + mnRows + '</div></div>';
 
     return top + '<div class="cmbgrid">' +
-      '<div class="cmbcol" data-layout-id="combat-col-main" style="grid-column:1 / span 2">' + handsFrame + D.blPanel(c) + countersFrame + magic + allies + '</div>' +
+      '<div class="cmbcol" data-layout-id="combat-col-main" style="grid-column:1 / span 2">' + handsFrame + D.blPanel(c) + countersFrame + magic + allies + summons + '</div>' +
       '<div class="cmbcol right" data-layout-id="combat-col-side">' + memo + maneuvers + quickBlock(c, d) + ammoBlock(c) + '</div>' +
       '</div>';
   };
@@ -5307,9 +5617,33 @@ A.mn = function (id) {
     if (k === 'cmbmod') { var arm = D.armOf(c); arm.mods = arm.mods || {}; arm.mods[t.dataset.k] = parseFloat(t.dataset.n != null ? t.dataset.n : t.value) || 0; D.touch(c); D.render(true); return; }
     if (k === 'gangpw') { D.armOf(c).gangpw = t.value; D.touch(c); D.render(true); return; }
   });
+  /* R58: выбор «Выбрать силы» (c.cmb.quickPowers) зеркалим в localStorage.
+     Поле живёт в c.cmb, а D.norm переносит только ключи шаблона D.mk (app1.js:186),
+     поэтому после перезагрузки набор терялся и подставлялись первые четыре силы. */
+  var PWF_KEY = 'sw.powersFilter.v1';
+  function pwfAll() {
+    try {
+      var o = JSON.parse(localStorage.getItem(PWF_KEY) || 'null');
+      return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function pwfSave(c) {
+    if (!c || !c.cmb || !Array.isArray(c.cmb.quickPowers)) return;
+    var o = pwfAll();
+    o[c.id] = c.cmb.quickPowers.slice();
+    try { localStorage.setItem(PWF_KEY, JSON.stringify(o)); } catch (e) { }
+  }
+  function pwfLoad(c) {
+    if (!c || !c.cmb) return;
+    var v = pwfAll()[c.id];
+    if (Array.isArray(v)) c.cmb.quickPowers = v.filter(function (id) { return !!D.pwr(id); });
+    /* старый сейв без поля и без записи в хранилище — прежний дефолт */
+    if (!Array.isArray(c.cmb.quickPowers)) c.cmb.quickPowers = (c.pw || []).slice(0, 4).map(function (p) { return p.id; });
+  }
   document.addEventListener('change', function (e) {
     var t = e.target, c = D.cur();
     if (!c || t.dataset.c !== 'qpick') return;
+    pwfSave(c);
     setTimeout(function () { D.render(true); }, 0);
   });
 
@@ -5731,6 +6065,8 @@ A.mn = function (id) {
     return base;
   };
 
+  /* R63: базовый редактор (app3.js) сохраняется до подмены — иначе «Свой монстр» уходил в заглушку */
+  D._oldCustomForm = D._oldCustomForm || D.customForm;
   D.customForm = function (kind, id, addInv) {
     if (kind !== 'gear') return D._oldCustomForm(kind, id, addInv);
     var found = id ? D.gd(id) : null, o = found ? D.cp(found) : (D.ui.draft || {});
@@ -6065,11 +6401,15 @@ A.mn = function (id) {
     var cut = rest.indexOf('<div class="gt">Изъяны</div>');
     return quill + attrs + (cut >= 0 ? rest.slice(cut) : '');
   };
-  A.quillopen = function () {
-    var c = D.cur();
+  A.quillopen = function (id) {
+    var c = (id && D.get(id)) || D.cur();
+    if (!c) return;
     D.conf('Разблокировать персонажа?', 'Вкладка создания откроется для свободной правки без очковых ограничений. После завершения персонаж снова запечётся.', 'Разблокировать', function () {
       D.push('перо рассказчика');
       c.quillMode = true; c.locked = false;
+      /* перо ведёт прямо на страницу создания: замок снят флагом c.quillMode,
+         c.locked только показывает статус «в игре» */
+      D.ui.id = c.id; D.ui.v = 'editor'; D.ui.tab = 'build';
       D.touch(c); D.render(true);
       D.toast('Вкладка разблокирована пером', 'ok');
     });
@@ -6082,7 +6422,7 @@ A.mn = function (id) {
     D.touch(c); D.SND.play('ok'); D.ui.tab = 'main'; D.render(true);
     D.toast('Персонаж снова запечатан', 'ok');
   };
-  A.quill = function () { A.quillopen(); };
+  A.quill = function (id) { A.quillopen(id); };
 
   var oldDv = D.dv;
   D.dv = function (c) {
@@ -6477,24 +6817,33 @@ A.mn = function (id) {
 
   function attrBlock(c, d, a) {
     var open = !!D.ui.openAttr[a.id];
-    var ids = D.allSkillIds(c).filter(function (id) { return D.skAttr(c, id) === a.id; });
-    var trained = ids.filter(function (id) { return D.sv(c, id) > 0; });
+    /* R56b-2b: активная форма (A.transformDo) — на листе ЧИСЛА ЗВЕРЯ. Источник — копия d.form
+       (app7.js:1359-1363), c.at/c.sk не трогаются: это представление, а не смена записи.
+       Формы нет → d.form нет → всё работает по-старому через c.sk/c.at. */
+    var FE = d.form || null;
+    function fsv(id) { return (FE && FE.sk && FE.sk[id] != null) ? FE.sk[id] : D.sv(c, id); }
+    /* у зверя свой набор навыков (stats.sk: fighting/notice/stealth…), поэтому при форме список
+       ids берётся из него, иначе — людской D.allSkillIds(c) */
+    var ids = (FE && FE.sk ? Object.keys(FE.sk) : D.allSkillIds(c))
+      .filter(function (id) { return D.skAttr(c, id) === a.id; });
+    var trained = ids.filter(function (id) { return fsv(id) > 0; });
     var v = c.at[a.id], s = d.st[a.id];
-    var mini = trained.map(function (id) { return '<span>' + D.die(D.sv(c, id), 't', 20, D.sb(c, id)) + esc(D.skName(c, id)) + '</span>'; }).join('');
+    var mini = trained.map(function (id) { return '<span>' + D.die(fsv(id), 't', 20, FE ? 0 : D.sb(c, id)) + esc(D.skName(c, id)) + '</span>'; }).join('');
     var body = '';
     if (open) {
       body = '<div class="attrbody"><div class="rows">' + ids.map(function (id) {
-        var sv = D.sv(c, id), cost = sv >= 12 ? null : D.cost1(c, a.id, sv);
-        var dis = c.locked || sv >= 12 || (cost != null && d.sl < cost && !c.quillMode);
+        var sv = fsv(id), cost = sv >= 12 ? null : D.cost1(c, a.id, sv);
+        /* при форме траты очков запрещены: ступени зверя — не опыт героя */
+        var dis = !!FE || c.locked || sv >= 12 || (cost != null && d.sl < cost && !c.quillMode);
         var sk = D.SK[id];
         return '<div class="row' + (sv === 0 ? ' dim' : '') + '"><div class="rm"><b>' + esc(D.skName(c, id)) + '</b>' +
           (sk && sk.arc ? ' <span class="sev racial">арканный</span>' : '') +
-          '<small>' + (sv === 0 ? 'не обучен d4−2 ' : '') + D.bons(d.bo[id]) + '</small></div>' +
-          D.step('sk', id, sv, c.locked || sv <= 0, dis, cost != null ? '<b>+' + cost + '</b>' : 'макс', 's' + id, D.sb(c, id)) +
-          D.bonusCtl('sk', id, D.sb(c, id)) +
-          (D.isCust(id) && !c.locked ? '<button class="ib" data-a="cskdel" data-id="' + id + '">' + ic('x') + '</button>' : '') + '</div>';
+          '<small>' + (sv === 0 ? 'не обучен d4−2 ' : '') + (FE ? '' : D.bons(d.bo[id])) + '</small></div>' +
+          D.step('sk', id, sv, !!FE || c.locked || sv <= 0, dis, cost != null ? '<b>+' + cost + '</b>' : 'макс', 's' + id, FE ? 0 : D.sb(c, id)) +
+          (FE ? '' : D.bonusCtl('sk', id, D.sb(c, id))) +
+          (D.isCust(id) && !c.locked && !FE ? '<button class="ib" data-a="cskdel" data-id="' + id + '">' + ic('x') + '</button>' : '') + '</div>';
       }).join('') + '</div>' +
-        (a.id === 'smarts' && c.ks.length ? '<div class="gt" style="font-size:13px">Знания</div><div class="rows">' + c.ks.map(function (k) {
+        (!FE && a.id === 'smarts' && c.ks.length ? '<div class="gt" style="font-size:13px">Знания</div><div class="rows">' + c.ks.map(function (k) {
           var kv = k.v || 0, cost = kv >= 12 ? null : (kv === 0 ? 1 : (D.nd(kv) <= c.at.smarts ? 1 : 2));
           var dis = c.locked || kv >= 12 || (cost != null && d.sl < cost && !c.quillMode);
           return '<div class="row"><div class="rm"><b>Знания (' + esc(k.name) + ')</b>' +
@@ -6503,17 +6852,20 @@ A.mn = function (id) {
             D.bonusCtl('ks', k.id, k.b || 0) +
             (c.locked ? '' : '<button class="ib" data-a="ksdel" data-id="' + k.id + '">' + ic('x') + '</button>') + '</div>';
         }).join('') + '</div>' : '') +
-        (c.locked ? '' : '<div class="fr" style="margin-top:8px"><button class="btn bo sm" data-a="cskadd" data-id="' + a.id + '">' + ic('plus') + ' Свой навык</button>' +
+        (c.locked || FE ? '' : '<div class="fr" style="margin-top:8px"><button class="btn bo sm" data-a="cskadd" data-id="' + a.id + '">' + ic('plus') + ' Свой навык</button>' +
           (a.id === 'smarts' ? '<button class="btn bo sm" data-a="ksquick">' + ic('plus') + ' Своё знание</button>' : '') + '</div>') + '</div>';
     }
     /* TASK B: кость атрибута в «Создании»/«Персонаже» — тот же канал (c.injuries[].at → D.atEff):
        бейдж «−N» и подсказка с названием увечья рядом с эффективной костью */
-    var atip = D.injAtTip(c, a.id), abase = D.atBase(c, a.id);
+    /* R56b-2b: при активной форме кость берётся у зверя (D.formAt: длинный id → ключ бестиария),
+       увечья и прибавки героя не показываются, ступень менять нельзя */
+    var fv = FE ? D.formAt(c, a.id) : null;
+    var atip = FE ? '' : D.injAtTip(c, a.id), abase = fv != null ? fv : D.atBase(c, a.id);
     return '<div class="attrblock' + (open ? ' open' : '') + '"><div class="attrhead" title="' + esc(atip) + '">' +
       '<button class="ib" data-a="attrfold" data-id="' + a.id + '" style="width:26px;height:26px"><span class="car">' + ic('chev') + '</span></button>' +
       '<span class="an">' + a.n + (atip ? ' <span class="sev major" title="' + esc(atip) + '">−' + D.injAtApplied(c, a.id) + '</span>' : '') + '</span>' +
-      D.step('at', a.id, abase, c.locked || (!c.quillMode && v <= s), c.locked || (!c.quillMode && (v >= d.am[a.id] || d.al < 1)), '1 оч.', 'a' + a.id, c.atB[a.id]) +
-      D.bonusCtl('at', a.id, c.atB[a.id] || 0) +
+      D.step('at', a.id, abase, !!FE || c.locked || (!c.quillMode && v <= s), !!FE || c.locked || (!c.quillMode && (v >= d.am[a.id] || d.al < 1)), '1 оч.', 'a' + a.id, FE ? 0 : c.atB[a.id]) +
+      (FE ? '' : D.bonusCtl('at', a.id, c.atB[a.id] || 0)) +
       '<span class="sk-mini">' + mini + '<span style="border:none;color:var(--fa)">' + trained.length + ' изучено</span></span></div>' + body + '</div>';
   }
 
@@ -6647,6 +6999,7 @@ A.mn = function (id) {
         : '<div class="ban v">' + ic('spark') + '<span style="flex:1">Создание по правилам Deluxe.</span><button class="btn bv sm" data-a="quillopen">' + ic('edit') + ' Перо рассказчика</button></div>');
     return bar +
       '<div class="ph"><h2>Атрибуты и навыки</h2><span class="lft' + ((d.al < 0 || d.sl < 0) ? ' bad' : '') + '">атр ' + d.al + ' · нав ' + d.sl + '</span></div>' +
+      (d.form ? '<p class="hint" style="color:var(--gold)">Форма: <b>' + esc(d.form.n || '') + '</b> — на листе атрибуты и навыки зверя, людские остаются в записи героя.</p>' : '') +
       '<p class="hint">Ступень атрибута — 1 очко. Навык до кости атрибута — 1 очко, выше — 2. Изученные видны в свёрнутом виде.</p>' +
       D.AT.map(function (a) { return attrBlock(c, d, a); }).join('') +
       '<div class="gt">Изъяны</div>' + hindSection(c, d) +
@@ -7485,6 +7838,66 @@ A.mn = function (id) {
     A.groundtake(sg.uid);
   };
 
+  /* ---------- R49: место стартовых вещей при создании героя ----------
+     Раньше стартовый набор оставался в «Общих» (slot '' без тега car): при включённых
+     переносках это ни рюкзак, ни земля — вещи не входят ни в чью вместимость.
+     Правило: (1) стартовая переноска (c:'carrier', крепление спина/пояс) надевается сама,
+     при нескольких берём самую вместительную, уже надетая остаётся главной;
+     (2) вещи без своего места (slot '' и без тега car, кроме самой переноски) уходят В неё
+     тегом car, перелив сверх её мест снимает D.recheckCarry (свой тост и земля);
+     (3) переноски нет — эти же вещи падают на землю с landedAt, как при снятии «на землю».
+     Вещи с явным местом (руки, «надето», зоны) и транспорт не трогаем — их разложил набор.
+     carryRules OFF — прежний путь: «Рюкзак» там законный отсек (правила книги).
+     Возвращает число переставленных вещей (A.lock по нему решает, есть ли что сохранять). */
+  D.startPlace = function (c) {
+    if (!c || !c.ge || !D.setOn('carryRules')) return 0;
+    var k, g, it, m, capv, best = null, capBest = -1;
+    for (k = 0; k < c.ge.length; k++) {
+      g = c.ge[k]; it = D.gd(g.id);
+      if (!it || it.c !== 'carrier') continue;
+      m = D.mountOf(it);
+      if (m !== 'back' && m !== 'belt') continue;   /* стационарная/мобильная не надевается (R8) */
+      capv = (it.capM || 0) * 2 + (it.capL || 0) * 3 + (it.loadPlus || 0) * 0.1 + (g.slot === 'worn' ? 1000 : 0);
+      if (capv > capBest) { capBest = capv; best = g; }
+    }
+    if (best && best.slot !== 'worn') {
+      var rw = D.oSlot(c, best.uid, 'worn');
+      /* не надевается (крепление занято чужой переноской, запись правлена) — считаем, что её нет */
+      if (!rw || !rw.ok) best = null;
+      else D.toast('Стартовая переноска надета: ' + D.gd(best.id).n, 'ok');
+    }
+    var loose = c.ge.filter(function (x) {
+      return x !== best && !x.slot && !x.car && !!D.gd(x.id);
+    });
+    if (!loose.length) return 0;
+    if (best) {
+      loose.forEach(function (x) { x.car = best.uid; });
+      D.recheckCarry(c);
+      D.toast('Стартовые вещи в «' + D.gd(best.id).n + '»: ' + loose.length, 'ok');
+      return loose.length;
+    }
+    var names = [];
+    c.ground = c.ground || [];
+    loose.forEach(function (x) {
+      var xi = D.gd(x.id);
+      names.push(xi.n + ((x.qty || 1) > 1 ? ' ×' + x.qty : ''));
+      x.slot = ''; x.car = ''; x.homeSlot = ''; x.landedAt = Date.now();
+      c.ground.push(x);
+    });
+    c.ge = c.ge.filter(function (x) { return loose.indexOf(x) < 0; });
+    D.toast('Нет переноски: на земле ' + names.slice(0, 4).join(', ') +
+      (names.length > 4 ? ' и ещё ' + (names.length - 4) : ''), 'err');
+    return loose.length;
+  };
+  /* R49: запечённый типаж получает то же размещение, что и запертый в игре герой.
+     app2 зовёт D.buildArch через объект SW, поэтому жива обёртка из последнего файла. */
+  var archPrev = D.buildArch;
+  D.buildArch = function (i) {
+    var c = archPrev.apply(this, arguments);
+    D.startPlace(c);
+    return c;
+  };
+
   /* ================= Лавка ================= */
   /* R13a: канон покупки при ON — (a) переноска и своё крепление (back/belt) свободно → надеть сразу;
      (b) иначе штатное размещение (D.oGe — авто, без выбора; вместимость надетых переносок считает sizeFits);
@@ -7902,10 +8315,13 @@ A.mn = function (id) {
     var c = D.cur(), was = c ? !!c.locked : true;
     lockPrev.apply(this, arguments);
     if (was || !c || !c.locked) return;
+    /* R49: при запекании стартовые вещи получают место — переноска надевается сама,
+       остальное уходит внутрь неё, а без переноски падает на землю (D.startPlace) */
+    var placed = D.startPlace ? D.startPlace(c) : 0;
     var sum = 0;
     (c.vehicles || []).forEach(function (v) { if (v && !v.free && +v.price > 0) sum += +v.price; });
-    if (!sum) return;
-    c.money = Math.max(0, c.money - sum);
+    if (!sum && !placed) return;
+    if (sum) c.money = Math.max(0, c.money - sum);
     D.touch(c);
     if (D.save) D.save();
     D.render(true);
@@ -8169,6 +8585,11 @@ A.mn = function (id) {
       '<div class="fld full"><label>Максимум целей (пусто или 0 — ограничения нет)</label>' +
         D.inp('f-pmax', e && e.maxT ? e.maxT : '', 'number') +
         '<div class="hint" style="font-size:11px;line-height:1.45;margin-top:4px">Как у «Стрелы» (1–3 цели): при применении игрок сам распределяет силу по 1…N целям. Не задано — ограничение не показывается.</div></div>' +
+      /* R54: призыв — чекбокс и существо бестиария; отмечено — на сохранении пишется cat:'summon' и mid */
+      '<div class="fld full"><label class="tg"><input type="checkbox" id="f-psummon"' + (e && e.cat === 'summon' ? ' checked' : '') + '> Призыв — сила зовёт существо</label></div>' +
+      '<div class="fld full" id="f-psumw" style="display:' + (e && e.cat === 'summon' ? '' : 'none') + '"><label>Существо призыва (бестиарий)</label>' +
+        D.sel('f-psum', [['', '— пусто: игрок выбирает сам —']].concat(D.MONS().map(function (m) { return [m.id, m.n]; })), e && e.cat === 'summon' ? (e.mid || '') : '') +
+        '<div class="hint" style="font-size:11px;line-height:1.45;margin-top:4px">В каталоге у силы появится кнопка «Призвать»: она создаёт это существо в листе героя (статы из бестиария, длительность — из поля «Длительность» силы). Пусто — при призыве игрок выбирает из зверей бестиария.</div></div>' +
       D.fld('Аспект', D.sel('f-pasp', aspOpts, aspDraft) +
         '<div class="hint" style="font-size:11px;line-height:1.45;margin-top:4px">Аспект применяется по правилам игры — приложение показывает его правила, не считает их.</div>', true) +
       '<div class="fld full"><label>Описание (аспекты тоже сюда)</label><textarea id="f-pd">' + D.esc(e ? (e.d || '') : '') + '</textarea></div>' +
@@ -8187,6 +8608,12 @@ A.mn = function (id) {
     if (e.target.id === 'f-parea') {
       var w = document.getElementById('f-ptplw');
       if (w) w.style.display = e.target.checked ? '' : 'none';
+      return;
+    }
+    /* R54: список существ виден только при отмеченном «Призыве» */
+    if (e.target.id === 'f-psummon') {
+      var pw = document.getElementById('f-psumw');
+      if (pw) pw.style.display = e.target.checked ? '' : 'none';
       return;
     }
     if (e.target.id === 'f-prt') {
@@ -8322,6 +8749,8 @@ A.mn = function (id) {
       d: v.d, maxT: Math.max(0, Math.floor(+v.maxT || 0)),
       /* аспект: только имя из D.ASPECTS; неизвестное или сброшенное — '' (поле в записи не нужно) */
       aspect: D.aspectOf(v.aspect) ? v.aspect : '',
+      /* R54: призыв — cat:'summon' + выбранное существо mid; без призыва оба пустые и на сохранении удаляются */
+      cat: v.summon ? 'summon' : '', mid: v.summon ? (v.mid || '') : '',
       effects: v.eff.map(function (e) { return { tgt: e.tgt, st: e.st, mid: e.mid, attr: e.attr, skill: e.skill, n: e.n, dur: e.dur, dn: e.dn, du: e.du, dc: e.dc, dd: e.dd, db: e.db }; })
     };
   }
@@ -8335,7 +8764,9 @@ A.mn = function (id) {
       dur: D.val('f-pdur'), durN: D.numv('f-pdurn'), rt: D.val('f-prt'),
       rng: { n: D.numv('f-prng-n'), m: D.numv('f-prng-m'), f: D.numv('f-prng-f') },
       area: D.chk('f-parea'), tpl: D.val('f-ptpl'), d: D.val('f-pd'), eff: effDraft,
-      maxT: D.numv('f-pmax'), aspect: D.val('f-pasp')
+      maxT: D.numv('f-pmax'), aspect: D.val('f-pasp'),
+      /* R54: призыв — чекбокс и существо бестиария (обязательны только при отмеченном чекбоксе) */
+      summon: D.chk('f-psummon'), mid: D.val('f-psum')
     };
     var fields = pwDerive(raw);
     if (powEditId && !D.isCust(powEditId)) {
@@ -8347,7 +8778,9 @@ A.mn = function (id) {
         dur: canon.dur || 'instant', durN: canon.dn || 1, rt: canon.rt || 'touch',
         rng: canon.rng || null,
         area: !!canon.area, tpl: canon.tpl || '', d: canon.d || '', eff: canon.effects || [],
-        maxT: canon.maxT || 0, aspect: canon.aspect || ''
+        maxT: canon.maxT || 0, aspect: canon.aspect || '',
+        /* R54: diff-база призывной силы — её собственные cat/mid, иначе снятый чекбокс не даёт отличия */
+        summon: canon.cat === 'summon', mid: canon.mid || ''
       });
       var sameVal = function (a, b) {
         if (a == null && b == null) return true;
@@ -8380,6 +8813,9 @@ A.mn = function (id) {
     for (var k in fields) if (Object.prototype.hasOwnProperty.call(fields, k)) o[k] = fields[k];
     if (!o.maxT) delete o.maxT;
     if (!o.aspect) delete o.aspect;
+    /* R54: снятый «Призыв» очищает оба поля записи */
+    if (!o.cat) delete o.cat;
+    if (!o.mid) delete o.mid;
     powEditId = null;
     D.save(); D.mc(); D.render(true);
     D.SND.play('ok'); D.toast(target ? 'Сила обновлена' : 'Сила сохранена', 'ok');

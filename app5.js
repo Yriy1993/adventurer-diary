@@ -382,10 +382,28 @@
 
   /* ---------- бестиарий ---------- */
   function gmBest() {
-    var q = D.ui.bestQ.trim().toLowerCase();
-    var list = D.MONS().filter(function (m) {
+    var q = D.ui.bestQ.trim().toLowerCase(), cur = D.ui.bestT || '';
+    var all = D.MONS();
+    /* R63: чипы типов строятся из того, что реально есть в бестиарии (встроенное + своё) */
+    var present = {}, order = [];
+    all.forEach(function (m) {
+      var k = m.t || '__other';
+      if (!present[k]) { present[k] = 1; order.push(k); }
+    });
+    var types = D.MTYPES.map(function (t) { return t.id; }).filter(function (id) { return present[id]; })
+      .concat(order.filter(function (id) { return !D.mtype(id) && id !== '__other'; }));
+    if (present.__other) types.push('__other');
+    function tName(id) { var t = D.mtype(id); return t ? t.n : (id === '__other' ? 'Прочее' : id); }
+    var list = all.filter(function (m) {
       if (D.ui.bestCust && !D.isCust(m.id)) return false;
-      if (q && m.n.toLowerCase().indexOf(q) < 0 && (m.sp || '').toLowerCase().indexOf(q) < 0) return false;
+      if (cur && (m.t || '__other') !== cur) return false;
+      if (q) {
+        var hay = m.n + ' ' + (m.sp || '') + ' ' + (m.tr || []).map(function (t) {
+          var f = D.MTRAITS[t];
+          return f ? f.n + ' ' + (f.d || '') : t;
+        }).join(' ');
+        if (hay.toLowerCase().indexOf(q) < 0) return false;
+      }
       return true;
     });
     return '<h2>' + ic('skull') + ' Бестиарий</h2>' +
@@ -394,6 +412,11 @@
       '<div class="fr sticky">' + D.searchBox('bestq', 'Поиск по имени и особенностям…', D.ui.bestQ) +
       '<button class="ch' + (D.ui.bestCust ? ' on' : '') + '" data-a="bestcust">Своё</button>' +
       '<button class="btn bv sm" data-a="newcust" data-kind="monsters">' + ic('plus') + ' Свой монстр</button></div>' +
+      '<div class="fr" style="flex-wrap:wrap">' +
+      '<button class="ch' + (cur ? '' : ' on') + '" data-a="besttype" data-v="">Все</button>' +
+      types.map(function (id) {
+        return '<button class="ch' + (cur === id ? ' on' : '') + '" data-a="besttype" data-v="' + id + '">' + esc(tName(id)) + '</button>';
+      }).join('') + '</div>' +
       '<div class="pwgrid">' + (list.map(function (m) {
         var stat = { at: m.at, tgh: m.tgh, atk: m.atk, sp: m.sp, tr: m.tr, wild: false, edges: [] };
         var wild = Object.assign({}, stat, { wild: true });
@@ -837,6 +860,7 @@
   };
   A.gentab = function (id, el) { D.ui.genTab = el.dataset.v; D.render(true); };
   A.bestcust = function () { D.ui.bestCust = !D.ui.bestCust; D.render(true); };
+  A.besttype = function (id, el) { D.ui.bestT = el.dataset.v || ''; D.render(true); };
   A.gnext = function () {
     var list = D.S.gm.combat, n = list.length;
     if (!n) { D.SND.play('err'); return; }

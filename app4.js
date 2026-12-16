@@ -37,6 +37,10 @@
     return !!(flag || (st.indexOf && st.indexOf('shaken') >= 0));
   };
   D.applyDamage = function (c, res) {
+    /* R56c: активная форма — урон идёт в счётчик ЗВЕРЯ (form.wounds). Раны, усталость и шок
+       героя в форме заморожены: D.formHit ниже не трогает c.res.wo/c.res.fa/c.res.sh. */
+    var fm = (typeof D.formOf === 'function') ? D.formOf(c) : null;
+    if (fm && typeof D.formHit === 'function') return D.formHit(c, fm, res);
     if (!res.hit) { c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость' }); }
     else {
       c.res.sh = true;
@@ -1138,6 +1142,12 @@
   A.castpw = function (id) {
     var c = D.cur(), d = D.dv(c), p = D.pwr(id);
     if (!p) return;
+    /* R60: в облике силы недоступны; форма снимается своей карточкой, таймером или гибелью зверя */
+    if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    /* R52/R55/R59: призыв и «Превращение» — не наложение, а свой механизм; кнопка ✦ в списке сил
+       открывает то же окно каста, что и рука: исход броска решает, открывать ли выбор существа.
+       ОС списывают A.summonDo / A.transformDo — до выбора существа ничто не тратится. */
+    if (D.pwRouteable && D.pwRouteable(p) && D.castModal) { D.castModal(id, ''); return; }
     var cost = p.ppN || 1;
     if (D.setOn('noPP')) {
       D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
@@ -1146,34 +1156,438 @@
       c.res.pp -= cost;
       D.toast('Применено: ' + (c.pw.filter(function (x) { return x.id === id; })[0] || {}).trap || p.n, 'ok');
     }
-    if (p.cat === 'summon') {
-      var mid = id === 'summonAlly' ? 'bodyguard' : '';
-      if (D.gmAdd) D.gmAdd('Призыв: ' + (c.name || 'герой'), '', mid, false, '');
-    }
+    /* R52: прежний путь призыва через D.gmAdd снят — силы cat==='summon' уходят в A.summon выше */
     D.touch(c); D.SND.play('ok'); D.render(true);
   };
-  A.summon = function (id) {
+  /* R52: призыв существ пишется в состояние героя (c.summoned), а не в порядок хода мастера.
+     Длительность силы → раунды: «мин» ×10, «час/ч» ×600, «по числу раундов», «особая»/пусто → без таймера (0). */
+  D.summonRounds = function (du) {
+    var s = String(du == null ? '' : du).toLowerCase().replace(/ё/g, 'е');
+    if (!s || s.indexOf('особ') >= 0) return 0;
+    var n = +((s.match(/(\d+)/) || [])[1] || 0);
+    if (s.indexOf('мин') >= 0) return (n || 10) * 10;
+    if (s.indexOf('час') >= 0 || /(^|[^а-я])ч([^а-я]|$)/.test(s)) return (n || 1) * 600;
+    if (s.indexOf('раунд') >= 0) return n || 3;
+    return n;
+  };
+  /* R52: кого зовёт сила — id существ бестиария: effects[].mid → встроенная карта (zombie/summonAlly) →
+     животные бестиария («Друг зверей»: типы «Зверь» и «Стая / рой»). */
+  /* R61: «Призыв союзника» ограничен рангом персонажа — жёстко и кумулятивно, по таблице data4.js:431.
+     Ранг — D.rankOf(c.xp) (0-4). Союзника выше ранга в списке НЕТ вовсе, без предупреждений.
+     Id бестиария: bodyguard — Телохранитель, veteran — «Бывалый солдат» (это и есть опытный вояка
+     из таблицы), direwolf — Матёрый волк, warden — Страж.
+     R62: вместо Орла (`eagle`) на Закалённом стоит Огр — `ogre` (data4.js:138, тип humanoid, размер +3):
+     в книге призыв Закалённого — огр, а не орёл. Остальные id таблицы не тронуты.
+     Элементаля в бестиарии нет как отдельного союзника — в списке он не появится, пока его не заведут.
+     Двойник (Легенда) бестиария не требует: он собирается копией героя в `A.summonDoppel`. */
+  var TSUMMON_RANK = { bodyguard: 0, veteran: 0, direwolf: 1, ogre: 1, warden: 3 };
+  D.summonOpts = function (p, id) {
+    var out = [], seen = {}, fromBuilt = false;
+    /* R62: встроенный список «Призыва союзника» — все существа таблицы подряд, ранг режет фильтр
+       ниже. Без `veteran` здесь «Бывалый солдат» Новичку не показывался, а без `ogre` Закалённому
+       не появлялся Огр — оба id в бестиарии есть (data4.js:164 «Бывалый солдат», :138 «Огр»). */
+    var built = { summonAlly: ['bodyguard', 'veteran', 'direwolf', 'ogre', 'warden'], zombie: ['zombieM', 'skeleton'] };
+    function put(mid) {
+      if (!mid || seen[mid]) return;
+      seen[mid] = 1;
+      var m = D.mon ? D.mon(mid) : null;
+      out.push({ id: mid, n: m ? m.n : mid, m: m });
+    }
+    ((p && p.effects) || []).forEach(function (e) { if (e && e.tgt === 'summon') put(e.mid); });
+    /* R54: сила, отмеченная в редакторе как призыв (cat:'summon' + mid), зовёт выбранное существо */
+    if (p && p.mid) put(p.mid);
+    if (!out.length) { (built[id] || []).forEach(put); fromBuilt = true; }
+    if (!out.length) (D.MONS ? D.MONS() : []).forEach(function (m) { if (m && ['beast', 'swarm'].indexOf(m.t) >= 0) put(m.id); });
+    /* R61: фильтр по рангу — только для встроенного списка «Призыва союзника».
+       Выбор мастера (effects[].mid / p.mid) не фильтруем: его задаёт он сам. */
+    if (fromBuilt && id === 'summonAlly') {
+      var c0 = D.cur(), rk = (c0 && D.rankOf) ? D.rankOf(c0.xp) : 0;
+      out = out.filter(function (o) {
+        var k = TSUMMON_RANK[o.id];
+        return k != null && k <= rk && !!o.m;
+      });
+    }
+    return out;
+  };
+  /* R59: исход броска каста (fail/success/ace) идёт от окна каста к записи существа.
+     Резерв на случай окна выбора существа: кнопка «Призвать»/«Принять» его не переживёт. */
+  var PEND_ROLL = {};
+  D.pwRollSet = function (id, ro) { if (id) PEND_ROLL[id] = ro || null; };
+  D.pwRollTake = function (id) { var r = PEND_ROLL[id] || null; delete PEND_ROLL[id]; return r; };
+  A.summon = function (id, ro) {
     var c = D.cur(), p = D.pwr(id);
     if (!p) return;
+    /* R55: «Превращение» — не призыв существа, а смена облика: у этой силы свой путь (A.transform) */
+    if (D.isTransformPw && D.isTransformPw(p) && A.transform) { A.transform(id, ro); return; }
+    /* R59: провал проверки силы — ни выбора существа, ни трат (ОС списывает только A.summonDo) */
+    if (ro && ro.outcome === 'fail') return;
+    /* ОС списываются только при фактическом призыве (A.summonDo): отмена окна выбора ничего не стоит */
     var cost = p.ppN || 3;
-    if (!D.setOn('noPP')) {
+    if (!D.setOn('noPP') && c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает пунктов силы', 'err'); return; }
+    /* R62: Легенда (ранг 4) — «Призыв союзника» зовёт Двойника: копию самого героя на шаг слабее.
+       Окно выбора существа в этом случае НЕ открывается вовсе (по заданию волны), зверя не выбираем. */
+    if (id === 'summonAlly' && D.rankOf && (+D.rankOf(c.xp) || 0) >= 4) { A.summonDoppel(id, ro); return; }
+    var opts = D.summonOpts(p, id);
+    if (!opts.length) { D.SND.play('err'); D.toast('В бестиарии нет существ для призыва', 'err'); return; }
+    if (opts.length === 1) { A.summonDo(id, opts[0].id, ro); return; }
+    D.pwRollSet(id, ro); /* R59: исход переживёт окно выбора существа */
+    A.summonModal(id, opts);
+  };
+  /* R52: окно выбора существа (та же инфраструктура #md; клики разбирает общий делегат data-a) */
+  A.summonModal = function (id, opts) {
+    var p = D.pwr(id);
+    if (!p) return;
+    opts = opts && opts.length ? opts : D.summonOpts(p, id);
+    var rows = opts.map(function (o) {
+      var m = o.m || {}, mt = (m.t && D.mtype) ? (D.mtype(m.t) || {}) : {};
+      var sub = [mt.n || '', (m.tgh != null ? 'Стойкость ' + m.tgh : ''), (m.par != null ? 'Защита ' + m.par : '')]
+        .filter(function (x) { return !!x; }).join(' · ');
+      return '<div class="sl"><span class="nm">' + (m.ico ? m.ico + ' ' : '') + esc(o.n) +
+        (sub ? '<small style="display:block;color:var(--fa);font-size:10px">' + esc(sub) + '</small>' : '') +
+        (m.sp ? '<small style="display:block;color:var(--dim);font-size:10px">' + esc(m.sp) + '</small>' : '') + '</span>' +
+        '<button class="btn bv sm" data-a="summonadd" data-id="' + esc(id) + '" data-mid="' + esc(o.id) + '">Призвать</button></div>';
+    }).join('');
+    D.modal(D.mh('Призыв: ' + p.n,
+      '<p class="sub">Кого призвать? Длительность силы: ' + esc(p.du || '—') + '</p>' +
+      '<div class="rows" style="max-height:52vh;overflow:auto">' + rows + '</div>',
+      '<button class="btn bh" data-a="mclose">Отмена</button>'));
+  };
+  /* R52: кнопка существа в окне выбора → создание записи призыва */
+  A.summonadd = function (id, el) {
+    var mid = el && el.dataset ? el.dataset.mid : '';
+    D.mc();
+    A.summonDo(id, mid);
+  };
+  /* R52: запись призыва в состоянии героя: {id, mid, name, stats, remain, maxRemain, durationType} */
+  A.summonDo = function (id, mid, ro) {
+    var c = D.cur(), p = D.pwr(id);
+    if (!p) return;
+    /* R59: исход броска из окна каста (из закрытого окна выбора его добираем из резерва) */
+    ro = ro || D.pwRollTake(id);
+    if (ro && ro.outcome === 'fail') return;
+    var m = D.mon ? D.mon(mid) : null;
+    if (!m) { D.SND.play('err'); D.toast('Существо не найдено в бестиарии', 'err'); return; }
+    var cost = p.ppN || 3;
+    if (D.setOn('noPP')) {
+      D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
+    } else {
       if (c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает пунктов силы', 'err'); return; }
       c.res.pp -= cost;
     }
+    var du = p.du || '', rnd = D.summonRounds(du);
+    (p.effects || []).forEach(function (e) {
+      if (e && e.tgt === 'summon' && e.mid === mid && e.du) { du = e.du; rnd = D.summonRounds(e.du); }
+    });
+    var lng = rnd <= 0;
+    c.summoned = c.summoned || [];
+    /* R61: подъём даёт СОЗДАННОМУ союзнику ДВЕ особенности — «вынослив» (нет штрафов за раны)
+       и «Крепкий» (прицельные атаки не вводят в шок повторно). У «Крепкого» есть ключ в D.MTRAITS
+       (hardy) — он идёт в список особенностей записи; «вынослив» своего ключа не имеет,
+       поэтому карточка пишет его строкой от флага ace. */
+    var ace = !!(ro && ro.outcome === 'ace'), trL = (m.tr || []).slice();
+    if (ace && trL.indexOf('hardy') < 0) trL.push('hardy');
+    c.summoned.push({
+      id: D.uid(), mid: mid, name: m.n, ico: m.ico || '', powerId: id, du: du,
+      /* R59: исход броска окна каста — карточка призыва покажет «Бросок: каст N (успех/подъём)» */
+      roll: ro || null,
+      /* R61: флаг подъёма — карточка пишет обе особенности (вынослив + Крепкий) */
+      ace: ace,
+      durationType: lng ? 'особая' : 'раунды',
+      remain: lng ? 0 : rnd, maxRemain: lng ? 0 : rnd,
+      /* R61: счётчик ран существа: 3 у дикой карты, 1 у статиста; стартует с нуля */
+      wounds: 0, wmax: m.wild ? 3 : 1,
+      stats: {
+        t: m.t || '', size: m.size || 0, at: m.at || null, sk: m.sk || null,
+        par: m.par, tgh: m.tgh, pace: m.pace, arm: m.arm || 0, wild: m.wild ? 1 : 0,
+        tr: trL, ge: (m.ge || []).slice(),
+        atk: (m.atk || []).slice(), sp: m.sp || ''
+      }
+    });
     D.touch(c);
-    if (D.gmAdd) {
-      /* сила с эффектом призыва (tgt:'summon', mid): существо берётся из D.mon(mid) внутри gmAdd.
-         Встроенные силы cat==='summon' без эффектов идут прежним путём. */
-      var mid = '';
-      (p.effects || []).forEach(function (e) { if (!mid && e && e.tgt === 'summon' && e.mid) mid = e.mid; });
-      if (!mid) mid = id === 'summonAlly' ? 'bodyguard' : (p.cat === 'summon' ? 'warden' : '');
-      D.gmAdd('Призыв: ' + (c.name || 'герой'), '', mid, false, '');
-      var last = D.S.gm.combat[D.S.gm.combat.length - 1];
-      if (last) { last.side = 'hero'; last.sp = p.full || p.d; }
-      D.save();
-    }
     D.SND.play('ok'); D.render(true);
-    D.toast('Союзник добавлен в порядок хода мастера', 'ok');
+    var srec = c.summoned[c.summoned.length - 1];
+    D.toast('Призван: ' + m.n + (lng ? ' · длительность особая' : ' · ' + (du || rnd + ' рнд')), 'ok');
+    /* R64: Бывалый солдат — «2 черты на выбор мастера»: второе окно сразу после выбора существа */
+    if (mid === 'veteran' && A.sumfeat) A.sumfeat(srec.id);
+  };
+  /* R64: Бывалый солдат по книге получает «2 черты на выбор мастера». Категория черты — поле c
+     в data1.js русской строкой: 'Боевые', 'Силы', 'Социальные', 'Странные', 'Предыстория'.
+     R65: в выбор идут ТОЛЬКО боевые черты (`D.sumFeatCats = ['Боевые']`) — решение пользователя;
+     «физических» и «лидерских» категорий в data1.js нет вовсе.
+     Выбор живёт в записи призыва полем feats; карточка summonCard пишет его строкой «Черты». */
+  var SUMPICK = { sid: null, sel: [] };
+  D.sumFeatCats = ['Боевые'];
+  A.sumfeat = function (sid) {
+    var c = D.cur(), s = null;
+    ((c && c.summoned) || []).forEach(function (x) { if (x.id === sid) s = x; });
+    if (!s) return;
+    SUMPICK = { sid: sid, sel: (s.feats || []).slice(0, 2) };
+    A.sumfeatModal();
+  };
+  A.sumfeatModal = function () {
+    var cats = D.sumFeatCats, sel = SUMPICK.sel;
+    var list = (D.EDGES ? D.EDGES() : []).filter(function (e) { return e && cats.indexOf(e.c) >= 0; });
+    var rows = list.map(function (e) {
+      var on = sel.indexOf(e.id) >= 0, full = !on && sel.length >= 2;
+      return '<div class="sl"><span class="nm">' + esc(e.n) +
+        (e.d ? '<small style="display:block;color:var(--dim);font-size:10px">' + esc(e.c) + ' · ' + esc(e.d) + '</small>' : '') +
+        '</span><button class="btn ' + (on ? 'bo' : 'bv') + ' sm"' + (full ? ' disabled' : '') +
+        ' data-a="sumfeatpick" data-id="' + esc(e.id) + '">' + (on ? 'Убрать' : 'Взять') + '</button></div>';
+    }).join('');
+    D.modal(D.mh('Бывалый солдат: черты',
+      '<p class="sub">Две черты на выбор мастера (только боевые). Взято: ' + sel.length + ' из 2.</p>' +
+      '<div class="rows" style="max-height:52vh;overflow:auto">' + (rows || '<p class="sub">Подходящих черт в каталоге нет.</p>') + '</div>',
+      '<button class="btn bh" data-a="mclose">Пропустить</button>' +
+      '<button class="btn bv" data-a="sumfeatok">Готово</button>'));
+  };
+  A.sumfeatpick = function (id) {
+    var i = SUMPICK.sel.indexOf(id);
+    if (i >= 0) SUMPICK.sel.splice(i, 1);
+    else if (SUMPICK.sel.length < 2) SUMPICK.sel.push(id);
+    A.sumfeatModal();
+  };
+  A.sumfeatok = function () {
+    var c = D.cur(), s = null;
+    ((c && c.summoned) || []).forEach(function (x) { if (x.id === SUMPICK.sid) s = x; });
+    D.mc();
+    if (!s) return;
+    s.feats = SUMPICK.sel.slice(0, 2);
+    D.touch(c); D.render(true);
+    D.SND.play('ok');
+    D.toast(s.feats.length ? 'Черты: ' + s.feats.length + ' из 2' : 'Черты не выбраны', 'ok');
+  };
+  /* R62: Двойник — копия призвавшего для «Призыва союзника» на ранге Легенда (rank 4).
+     Атрибуты на шаг ниже (не ниже d4), пункты силы вдвое меньше, снаряжение копируется ОСНОВОЙ —
+     только id предмета: свойства экземпляра (магия, наложение, заточка) не переносятся, поэтому
+     «магические» id отбрасываются ещё и по каталогу (D.gd: mag/magic/ench).
+     Запись живёт в c.summoned с флагом isDoppelganger:true и ходит общим путём призыва
+     (счётчик ран, таймер, «Отпустить»). */
+  D.dopStep = function (v) {
+    var d = +v || 4;
+    if (d >= 12) return 10;
+    if (d >= 10) return 8;
+    if (d >= 8) return 6;
+    if (d >= 6) return 4;
+    return 4;
+  };
+  A.summonDoppel = function (id, ro) {
+    var c = D.cur(), p = D.pwr(id || 'summonAlly');
+    if (!c || !p) return;
+    ro = ro || D.pwRollTake(id || 'summonAlly');
+    if (ro && ro.outcome === 'fail') return;
+    var cost = p.ppN || 3;
+    if (D.setOn('noPP')) {
+      D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
+    } else {
+      if (c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает пунктов силы', 'err'); return; }
+      c.res.pp -= cost;
+    }
+    var at = c.at || {}, at2 = {};
+    ['ag', 'sm', 'sp', 'st', 'vg'].forEach(function (k) { at2[k] = D.dopStep(at[k]); });
+    var pp2 = Math.floor((+c.res.pp || 0) / 2);
+    var gear = (c.ge || []).filter(function (x) {
+      var g = (D.gd && x && x.id) ? D.gd(x.id) : null;
+      return !(g && (g.mag || g.magic || g.ench));
+    }).map(function (x) { return x.id; });
+    var dv = (D.dv ? D.dv(c) : null) || {};
+    var du = p.du || '', rnd = D.summonRounds(du), lng = rnd <= 0;
+    var ace = !!(ro && ro.outcome === 'ace'), trL = ['construct', 'fearless'];
+    if (ace && trL.indexOf('hardy') < 0) trL.push('hardy');
+    c.summoned = c.summoned || [];
+    c.summoned.push({
+      id: D.uid(), mid: 'doppelganger', name: 'Двойник', ico: '🪞', powerId: id, du: du,
+      roll: ro || null, ace: ace, isDoppelganger: true,
+      durationType: lng ? 'особая' : 'раунды',
+      remain: lng ? 0 : rnd, maxRemain: lng ? 0 : rnd,
+      wounds: 0, wmax: 1, pp: pp2,
+      stats: {
+        t: 'summon', size: 0, at: at2, sk: c.sk || null,
+        par: +dv.par || 5, tgh: +dv.tgh || 6, pace: +dv.pace || 6, arm: +dv.arm || 0,
+        tr: trL, ge: gear, atk: [],
+        sp: 'Копия призвавшего: атрибуты на шаг ниже, ОС вдвое меньше, магии нет.'
+      }
+    });
+    D.touch(c); D.SND.play('ok'); D.render(true);
+    D.toast('Призван: Двойник · ' + (lng ? 'длительность особая' : (du || rnd + ' рнд')), 'ok');
+  };
+  /* R52: снять призыв вручную (нужно для «особой» длительности — она не тикает) */
+  A.summondel = function (uid) {
+    var c = D.cur();
+    if (!c || !c.summoned || !c.summoned.length) return;
+    var gone = null;
+    c.summoned = c.summoned.filter(function (s) { if (s.id === uid) { gone = s; return false; } return true; });
+    if (!gone) return;
+    /* R56c: снятая ФОРМА возвращает замороженное в руках оружие (герой — как до облика) */
+    if (gone.isTransform && D.formRestoreWeapons) D.formRestoreWeapons(c, gone);
+    D.touch(c); D.render(true);
+    if (gone.isTransform) D.save();
+    D.toast((gone.isTransform ? 'Форма снята: ' : 'Призыв снят: ') + gone.name, 'i');
+  };
+  /* R61: счётчик ран призванного существа — 3 у дикой карты, 1 у статиста (s.wmax).
+     Кнопки карточки: data-d="1" — рана, data-d="-1" — снять; за предел не выводим.
+     Форма (isTransform) сюда не ходит: у неё свой счётчик form.wounds (D.formHit). */
+  A.sumw = function (uid, el) {
+    var c = D.cur(), d = (el && el.dataset) ? (+el.dataset.d || 0) : 0;
+    if (!c || !c.summoned || !c.summoned.length || !d) return;
+    var s = null;
+    c.summoned.forEach(function (x) { if (x.id === uid) s = x; });
+    if (!s) return;
+    var mx = +s.wmax || 1, old = +s.wounds || 0, w = old + d;
+    if (w < 0) w = 0;
+    if (w > mx) w = mx;
+    if (w === old) return;
+    s.wounds = w;
+    D.touch(c); D.render(true);
+  };
+  /* R55: «Превращение» (data3.js, shapeChange, cat:'utility') — сила-оборот: выбранный зверь бестиария
+     становится «Формой» в блоке призывов (та же запись c.summoned с флагом isTransform:true), поэтому
+     статблок, тик таймера в A.combatendturn и кнопка «Отпустить» работают без второго механизма.
+     Время жизни — TFORM_RND раундов: R60 — по правилам сила держится 1 минуту = 10 раундов
+     (раньше стояло 100 «по ошибке 10 мин»). У самой силы du:'1 мин (1/мин)' — длительность
+     меняется здесь, одной константой. */
+  var TFORM_RND = 10;
+  /* R62: цена «Превращения» растёт с рангом — 3/4/5/6/7 ОС (Новичок, Закалённый, Ветеран, Герой,
+     Легенда). Раньше была одна на всех — ppN:3 из data3.js. Данные (data3.js) READ-ONLY, поэтому
+     цена живёт здесь: по ней A.transform решает, пускать ли к выбору зверя, и её же списывает
+     A.transformDo — второй, «настоящей» оплаты не бывает. */
+  var TFORM_COST = [3, 4, 5, 6, 7];
+  D.transformCost = function (c0) {
+    var c = c0 || D.cur();
+    var rk = (c && D.rankOf) ? (+D.rankOf(c.xp) || 0) : 0;
+    if (rk < 0) rk = 0;
+    if (rk > 4) rk = 4;
+    return TFORM_COST[rk];
+  };
+  D.isTransformPw = function (p) { return !!p && (p.id === 'shapeChange' || p.cat === 'transform'); };
+  A.isTransformPw = D.isTransformPw;
+  /* R64: облики выбираются по БОЕВОМУ РЕЙТИНГУ ДИКОЙ КАРТЫ, а не по таблице id.
+     Порог по рангу D.rankOf(c.xp): Новичок 8, Закалённый 10, Ветеран 12, Герой 14, Легенда — без предела.
+     Отдельного поля БР в data4.js НЕТ: рейтинг считается D.battleRating (app1.js:1271) по той же записи,
+     что видит карточка бестиария: { at, tgh, atk, sp, tr, wild: true }. Нет at/atk → БР 0 (проходит).
+     R65: облик принимает типы из TFORM_TYPES при ЛЮБОМ ранге (Зверь, Водный, Летающий);
+     на Легенде дополнительно мифический тип TFORM_MYTH (Дракон) — и уже без предела по БР.
+     «Стая / рой» и остальные типы обликами не являются. */
+  var TFORM_BR = [8, 10, 12, 14, Infinity];
+  var TFORM_TYPES = ['beast', 'aquatic', 'flying']; /* R65: Зверь, Водный, Летающий — id из D.MTYPES (data4.js) */
+  var TFORM_MYTH = 'dragon'; /* мифические существа на Легенде — тип «Дракон» (D.MTYPES, data4.js:76) */
+  D.formBR = function (m) {
+    if (!m || !D.battleRating) return 0;
+    var br = +D.battleRating({ at: m.at, tgh: m.tgh, atk: m.atk, sp: m.sp, tr: m.tr, wild: true, edges: [] });
+    return br || 0;
+  };
+  /* порог и мифический допуск по рангу — один источник для списка и текста окна выбора */
+  D.formCap = function () {
+    var c = D.cur();
+    var rk = (c && D.rankOf) ? (+D.rankOf(c.xp) || 0) : 4;
+    if (rk < 0) rk = 0;
+    if (rk > 4) rk = 4;
+    /* Легенда: TFORM_BR[4] === Infinity — БР не режет, myth добавляет в список «Дракона» */
+    return { rk: rk, cap: TFORM_BR[rk], myth: rk >= 4 };
+  };
+  /* облики: типы TFORM_TYPES с БР дикой карты не выше порога; на Легенде + тип TFORM_MYTH без предела */
+  D.transformOpts = function () {
+    var out = [], seen = {}, fk = D.formCap();
+    var cap = fk.cap, myth = fk.myth;
+    function put(m) {
+      if (!m || !m.id || seen[m.id]) return;
+      if (TFORM_TYPES.indexOf(m.t) < 0 && !(myth && m.t === TFORM_MYTH)) return;
+      var br = D.formBR(m);
+      if (br > cap) return;
+      seen[m.id] = 1;
+      out.push({ id: m.id, n: (m.n || m.id) + ' · БР ' + br, br: br, m: m });
+    }
+    (D.MONS ? D.MONS() : []).forEach(put);
+    return out;
+  };
+  A.transform = function (id, ro) {
+    var c = D.cur(), p = D.pwr(id || 'shapeChange');
+    if (!p) return;
+    /* R59: провал проверки силы — выбор зверя не открывается, трат нет */
+    if (ro && ro.outcome === 'fail') return;
+    /* ОС списываются только при фактическом превращении (A.transformDo).
+       R62: цена по рангу — 3/4/5/6/7 ОС (Новичок … Легенда), ровно та же, что спишет A.transformDo. */
+    var cost = D.transformCost(c);
+    if (!D.setOn('noPP') && c.res.pp < cost) { D.SND.play('err'); D.toast('Недостаточно очков силы', 'err'); return; }
+    var opts = D.transformOpts();
+    if (!opts.length) { D.SND.play('err'); D.toast('В бестиарии нет зверей для формы', 'err'); return; }
+    if (opts.length === 1) { A.transformDo(p.id, opts[0].id, ro); return; }
+    D.pwRollSet(p.id, ro); /* R59: исход переживёт окно выбора зверя */
+    A.transformModal(p.id, opts);
+  };
+  /* окно выбора зверя — та же инфраструктура #md, клики разбирает общий делегат data-a */
+  A.transformModal = function (id, opts) {
+    var p = D.pwr(id);
+    if (!p) return;
+    opts = opts && opts.length ? opts : D.transformOpts();
+    var rows = opts.map(function (o) {
+      var m = o.m || {}, mt = (m.t && D.mtype) ? (D.mtype(m.t) || {}) : {};
+      var sub = [mt.n || '', (m.tgh != null ? 'Стойкость ' + m.tgh : ''), (m.par != null ? 'Защита ' + m.par : '')]
+        .filter(function (x) { return !!x; }).join(' · ');
+      return '<div class="sl"><span class="nm">' + (m.ico ? m.ico + ' ' : '') + esc(o.n) +
+        (sub ? '<small style="display:block;color:var(--fa);font-size:10px">' + esc(sub) + '</small>' : '') +
+        (m.sp ? '<small style="display:block;color:var(--dim);font-size:10px">' + esc(m.sp) + '</small>' : '') + '</span>' +
+        '<button class="btn bv sm" data-a="transformadd" data-id="' + esc(id) + '" data-mid="' + esc(o.id) + '">Принять</button></div>';
+    }).join('');
+    D.modal(D.mh('Форма: ' + p.n,
+      '<p class="sub">Облик какого зверя принять? Форма держится ' + (TFORM_RND / 10) + ' мин (' + TFORM_RND + ' раундов). Цена: ' + D.transformCost() + ' ОС. Порог БР дикой карты: ' + (D.formCap().cap === Infinity ? 'без предела' : 'до ' + D.formCap().cap) + '.</p>' +
+      '<div class="rows" style="max-height:52vh;overflow:auto">' + rows + '</div>',
+      '<button class="btn bh" data-a="mclose">Отмена</button>'));
+  };
+  /* R55: кнопка зверя в окне выбора → создание записи «Формы» */
+  A.transformadd = function (id, el) {
+    var mid = el && el.dataset ? el.dataset.mid : '';
+    D.mc();
+    A.transformDo(id, mid);
+  };
+  /* R55: запись формы: те же поля, что у призыва, плюс isTransform:true и du:'10 мин' */
+  A.transformDo = function (id, mid, ro) {
+    var c = D.cur(), p = D.pwr(id || 'shapeChange');
+    if (!p) return;
+    /* R59: исход броска из окна каста (из закрытого окна выбора его добираем из резерва) */
+    ro = ro || D.pwRollTake(p.id);
+    if (ro && ro.outcome === 'fail') return;
+    var m = D.mon ? D.mon(mid) : null;
+    if (!m) { D.SND.play('err'); D.toast('Существо не найдено в бестиарии', 'err'); return; }
+    var cost = D.transformCost(c); /* R62: цена по рангу, не фиксированные 3 ОС */
+    if (D.setOn('noPP')) {
+      D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
+    } else {
+      if (c.res.pp < cost) { D.SND.play('err'); D.toast('Недостаточно очков силы', 'err'); return; }
+      c.res.pp -= cost;
+    }
+    var rnd = TFORM_RND;
+    c.summoned = c.summoned || [];
+    /* новая форма той же силы заменяет прежнюю: вторая шкура не надевается */
+    c.summoned = c.summoned.filter(function (s) { return !(s.isTransform && s.powerId === p.id); });
+    c.summoned.push({
+      id: D.uid(), mid: mid, name: m.n, ico: m.ico || '', powerId: p.id, du: '1 мин',
+      /* R59: исход броска окна каста — карточка формы покажет «Бросок: каст N (…)» */
+      roll: ro || null,
+      durationType: 'раунды', remain: rnd, maxRemain: rnd, isTransform: true,
+      /* R56c: раны формы — СВОЙ счётчик. c.res.wo/c.res.fa/c.res.sh героя в форме заморожены
+         (D.formHit, app7.js): герой возвращается с теми же ранами, с какими ушёл в облик. */
+      wounds: 0,
+      /* R56c: оружие ЗАМОРАЖИВАЕТСЯ В РУКАХ — слоты c.ge не трогаем (не в рюкзак, не на землю),
+         только снимаем снимок «что было в руках», чтобы вернуть ровно то же при снятии формы. */
+      frozenWeapons: (c.ge || []).filter(function (x) {
+        return x.slot === 'hand1' || x.slot === 'hand2' || x.slot === 'hands';
+      }).map(function (x) { return { uid: x.uid, slot: x.slot }; }),
+      stats: {
+        t: m.t || '', size: m.size || 0, at: m.at || null, sk: m.sk || null,
+        par: m.par, tgh: m.tgh, pace: m.pace, arm: m.arm || 0,
+        tr: (m.tr || []).slice(), ge: (m.ge || []).slice(),
+        atk: (m.atk || []).slice(), sp: m.sp || ''
+      }
+    });
+    /* R60: входя в облик, герой теряет СВОИ ранее наложенные силы — записи «Наложено на себя»
+       с меткой by:'self'. Эффекты, наложенные извне, остаются; старые записи без метки
+       считаются внешними и не снимаются. */
+    if (c.res && c.res.effects) {
+      c.res.effects = c.res.effects.filter(function (e) { return !(e && e.by === 'self'); });
+    }
+    D.touch(c);
+    D.SND.play('ok'); D.render(true);
+    D.toast('Форма: ' + m.n + ' · ' + rnd + ' рнд', 'ok');
   };
   A.shoot = function (uid) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;

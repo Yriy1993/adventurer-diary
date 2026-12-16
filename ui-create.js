@@ -77,10 +77,12 @@
 
   /* ---------- шаги ---------- */
 
-  /* «Силы» живут только при мистическом даре: d.arc приходит из D.dv */
+  /* «Силы» живут только при мистическом даре: d.arc приходит из D.dv.
+     Перо рассказчика (c.quillMode, app7.js A.quillopen) снимает и этот замок:
+     вкладка «Создание» тогда правит силы свободно, как на широком экране. */
   function usable(c, d, id) {
     if (!BY[id]) return false;
-    if (id === 'powers' && !(d && d.arc)) return false;
+    if (id === 'powers' && !(d && d.arc) && !(c && c.quillMode)) return false;
     return true;
   }
 

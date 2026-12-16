@@ -65,6 +65,9 @@
       at: { agility: 4, smarts: 4, spirit: 4, strength: 4, vigor: 4 }, atB: {},
       sk: {}, skB: {}, ks: [], csk: [],
       hi: [], ed: [], pw: [], injuries: [], states: [], quill: [], injPicks: [],
+      /* R56b: призывы (A.summonDo) и формы (A.transformDo) пишутся в саму запись героя (c.summoned).
+         Поле обязано быть в шаблоне: D.norm собирает героя по ключам D.mk и иначе теряет его при загрузке. */
+      summoned: [],
       sp: { at: 0, sk: 0, fu: 0 },
       xp: 0, advSpent: 0, attrUpRanks: [], locked: false, money: 0, chaMod: 0,
       ge: [], presets: [null, null, null], vehicles: [], vehActive: 0,
@@ -98,6 +101,10 @@
     m.injuries = arr(c.injuries).map(function (x) { return { id: x.id || D.uid(), n: x.n || 'Увечье', hind: x.hind || '', at: x.at || '', temp: !!x.temp, ut: x.ut || Date.now(), note: x.note || '' }; });
     m.states = arr(c.states).slice();
     m.quill = arr(c.quill).slice();
+    /* R56b: записи призывов и форм переносим как есть — stats/atk это вложенный статблок бестиария,
+       глубокое копирование ему не нужно (и потеряло бы поля записи). У старого сейва поля нет → шаблонный [].
+       Без id запись нельзя снять в A.summondel, поэтому битый id добираем. */
+    m.summoned = arr(c.summoned).filter(obj).map(function (s) { if (!s.id) s.id = D.uid(); return s; });
     /* увечья от проверки «При смерти»: запись выбора {row, perm, ts}; D.load срабатывает до патча app7 */
     m.injPicks = arr(c.injPicks).map(function (p) { return { row: p && p.row ? p.row : 'Увечье', perm: !!(p && p.perm), ts: (p && p.ts) || Date.now() }; });
     m.sp = { at: 0, sk: 0, fu: 0 };

@@ -275,15 +275,21 @@
     f: function (c, d) {
       var R = D.RC[c.race];
       if (c.locked) {
+        /* R56b-2b: активная форма — на листе ЧИСЛА ЗВЕРЯ из d.form (копия в D.dv, app7.js:1359-1363);
+           c.at/c.sk только читаются, людская запись героя не меняется */
+        var fo = d.form || null;
         var attrs = D.AT.map(function (a) {
-          var ids = D.allSkillIds(c).filter(function (id) { return D.skAttr(c, id) === a.id && D.sv(c, id) > 0; });
-          var ks = a.id === 'smarts' ? c.ks.filter(function (k) { return (k.v || 0) > 0; }) : [];
-          var tip = D.injAtTip(c, a.id), injured = !!tip, abase = D.atBase(c, a.id);
+          var fv = fo ? D.formAt(c, a.id) : null;
+          var ids = (fo && fo.sk ? Object.keys(fo.sk) : D.allSkillIds(c)).filter(function (id) {
+            return D.skAttr(c, id) === a.id && (fo ? fo.sk[id] > 0 : D.sv(c, id) > 0);
+          });
+          var ks = (!fo && a.id === 'smarts') ? c.ks.filter(function (k) { return (k.v || 0) > 0; }) : [];
+          var tip = fo ? '' : D.injAtTip(c, a.id), injured = !!tip, abase = fv != null ? fv : D.atBase(c, a.id);
           return '<div class="row"' + (injured ? ' title="' + esc(tip) + '" style="cursor:help"' : '') + '><div class="rm"><b>' + a.n + '</b>' +
             (injured ? ' <span class="sev major" title="' + esc(tip) + '">−' + D.injAtApplied(c, a.id) + '</span>' : '') + ' ' +
-            D.die(abase, '', 30, c.atB[a.id]) +
+            D.die(abase, '', 30, fo ? 0 : c.atB[a.id]) +
             (injured ? ' <span class="sev major">увечье: ' + dl(abase) + '</span>' : '') +
-            '<small>' + (ids.map(function (id) { return esc(D.skName(c, id)) + ' ' + D.skTxt(c, id); }).join(', ') || 'нет изученных навыков') +
+            '<small>' + (ids.map(function (id) { return esc(D.skName(c, id)) + ' ' + (fo ? D.traitTxt(fo.sk[id], 0) : D.skTxt(c, id)); }).join(', ') || 'нет изученных навыков') +
             (ks.length ? ' · Знания: ' + ks.map(function (k) { return esc(k.name) + ' ' + D.traitTxt(k.v, k.b); }).join(', ') : '') +
             '</small></div></div>';
         }).join('');
@@ -314,7 +320,8 @@
         var quill = c.quill.length ? '<div class="ban v">' + ic('spark') + ' Перо рассказчика: ' +
           c.quill.map(function (q) { return esc(q); }).join('; ') + '</div>' : '';
         return '<div class="ph" data-layout-id="main-dossier"><h2>Досье героя</h2><span class="lft">' + D.RK[d.rk] + ' · опыт ' + c.xp + '</span></div>' +
-          D.lockBanner() + quill +
+          D.lockBanner() +
+          (fo ? '<div class="ban v">' + ic('spark') + ' Форма: <b>' + esc(fo.n || '') + '</b> — атрибуты и навыки зверя</div>' : '') + quill +
           '<div data-layout-id="main-attrs"><div class="gt">Атрибуты и навыки</div><div class="rows">' + attrs + '</div></div>' +
           '<div data-layout-id="main-edges"><div class="gt">Черты</div><div class="rows">' + (edges || '<p class="sub">Черты не взяты.</p>') + '</div></div>' +
           '<div data-layout-id="main-hinds"><div class="gt">Изъяны</div><div class="rows">' + (hinds || '<p class="sub">Изъянов нет.</p>') + '</div></div>' +
@@ -359,7 +366,8 @@
       (c.locked ? '' : '<button class="btn bo sm" data-a="ksquick" style="margin-left:auto">' + ic('plus') + ' Своё знание</button>') + '</div>' +
       (c.ks.length ? '<div class="rows">' + c.ks.map(function (k) {
         var v = k.v || 0, cost = v >= 12 ? null : (v === 0 ? 1 : (D.nd(v) <= c.at.smarts ? 1 : 2));
-        var dis = c.locked || v >= 12 || (cost != null && d.sl < cost);
+        /* перо рассказчика: очки навыков не мешают */
+        var dis = c.locked || v >= 12 || (cost != null && d.sl < cost && !c.quillMode);
         return '<div class="row' + (v === 0 ? ' dim' : '') + '"><div class="rm"><b>Знания (' + esc(k.name) + ')</b>' +
           '<small>Смекалка · отдельный навык' + (c.locked ? '' : ' · название можно править') + '</small>' +
           (c.locked ? '' : '<input class="mi" data-i="ksname" data-id="' + k.id + '" value="' + esc(k.name) + '">') + '</div>' +
@@ -382,7 +390,8 @@
     if (open) {
       body = '<div class="grpb"><div class="rows">' + ids.map(function (id) {
         var v = D.sv(c, id), cost = v >= 12 ? null : D.cost1(c, a.id, v);
-        var dis = c.locked || v >= 12 || (cost != null && d.sl < cost);
+        /* перо рассказчика: очки навыков не мешают */
+        var dis = c.locked || v >= 12 || (cost != null && d.sl < cost && !c.quillMode);
         var s = D.SK[id];
         return '<div class="row' + (v === 0 ? ' dim' : '') + '"><div class="rm"><b>' + esc(D.skName(c, id)) + '</b>' +
           (s && s.arc ? ' <span class="sev racial">арканный</span>' : '') +
@@ -404,7 +413,7 @@
       '<span class="sub">' + trained.length + ' изучено</span>' +
       '<span class="mini">' + mini + '</span><span class="car">' + ic('chev') + '</span></button>' +
       '<div class="grpc">' +
-      D.step('at', a.id, gbase, c.locked || v <= s, c.locked || v >= d.am[a.id] || d.al < 1, '1 оч.', 'a' + a.id, c.atB[a.id]) +
+      D.step('at', a.id, gbase, c.locked || (!c.quillMode && v <= s), c.locked || (!c.quillMode && (v >= d.am[a.id] || d.al < 1)), '1 оч.', 'a' + a.id, c.atB[a.id]) +
       D.bonusCtl('at', a.id, c.atB[a.id] || 0) + '</div>' +
       '<small class="atd">' + a.d + (s > 4 ? ' · расовый старт ' + dl(s) : '') + (gtip ? ' · увечье: ' + dl(gbase) : '') + '</small>' +
       '</div>' + body + '</div>';
@@ -452,8 +461,10 @@
       '<div class="cat" id="hil">' + hiCat(c, d) + '</div>';
   }
   function hiAvail(c, d, h) {
-    if (c.locked) return { ok: false, why: 'персонаж в игре' };
+    if (c.locked && !c.quillMode) return { ok: false, why: 'персонаж в игре' };
     if (D.hh(c, h.id)) return { ok: false, why: 'уже есть' };
+    /* перо рассказчика: расовые изъяны и лимиты малых/больших не мешают */
+    if (c.quillMode) return { ok: true, why: 'перо рассказчика · без лимитов' };
     if ((D.RC[c.race].rh || []).indexOf(h.id) >= 0) return { ok: false, why: 'расовый' };
     if (h.narr) return { ok: true, why: 'сюжетный · 0 очков' };
     var M = 0, m = 0, ru = D.S.rules;
@@ -508,7 +519,7 @@
         (f.multi && e.src === 'paid' && !c.locked ? '<div class="qty">' +
           '<button class="sb" data-a="edcnt" data-id="' + e.id + '" data-dir="-1">' + ic('minus') + '</button>' +
           '<b>' + (e.count || 1) + '</b>' +
-          '<button class="sb" data-a="edcnt" data-id="' + e.id + '" data-dir="1"' + (d.hl < 2 ? ' disabled' : '') + '>' + ic('plus') + '</button></div>' : '') +
+          '<button class="sb" data-a="edcnt" data-id="' + e.id + '" data-dir="1"' + (d.hl < 2 && !c.quillMode ? ' disabled' : '') + '>' + ic('plus') + '</button></div>' : '') +
         '<button class="btn bh sm" data-a="edinfo" data-id="' + f.id + '">' + ic('book') + ' Описание</button>' +
         (e.src !== 'racial' && !c.locked ? '<button class="ib" data-a="eddel" data-id="' + e.id + '">' + ic('x') + '</button>' : '') + '</div>';
     }).join('');
@@ -534,10 +545,12 @@
       '<div class="cat" id="edl">' + edCat(c, d) + '</div>';
   }
   function edAvail(c, d, e) {
-    if (c.locked) return { ok: false, why: 'персонаж в игре', have: D.hs(c, e.id) };
+    if (c.locked && !c.quillMode) return { ok: false, why: 'персонаж в игре', have: D.hs(c, e.id) };
     var have = D.hs(c, e.id);
-    if (e.ab && d.arc && d.arc.id !== e.id) return { ok: false, why: 'дар уже есть', have: have };
     if (!e.multi && have) return { ok: false, why: 'уже взята', have: have };
+    /* перо рассказчика: требования, единственность дара и 2 очка изъянов не мешают */
+    if (c.quillMode) return { ok: true, why: 'перо рассказчика · без ограничений', have: have };
+    if (e.ab && d.arc && d.arc.id !== e.id) return { ok: false, why: 'дар уже есть', have: have };
     var r = D.req(e, c);
     if (!r.ok) return { ok: false, why: 'требования не выполнены', have: have };
     var free = d.free && (e.r || 0) === 0;
@@ -583,7 +596,8 @@
       if (D.ui.pwRank !== 'all' && (p.r || 0) !== +D.ui.pwRank) return false;
       if (D.ui.pwCat !== 'all' && p.cat !== D.ui.pwCat) return false;
       if (D.ui.pCust && !D.isCust(p.id)) return false;
-      if (D.ui.pOnly && ((p.r || 0) > d.rk || !d.arc || c.pw.length >= d.slots)) return false;
+      /* перо рассказчика (c.quillMode): фильтр «Доступные» ничего не отсекает */
+      if (D.ui.pOnly && !c.quillMode && ((p.r || 0) > d.rk || !d.arc || c.pw.length >= d.slots)) return false;
       return true;
     });
     var filters = '<div class="fr sticky">' + D.searchBox('pq', 'Найти силу…', D.ui.pq) +
@@ -596,8 +610,9 @@
       '<button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>';
     if (!list.length) return filters + '<p class="sub">Ничего не найдено. Снимите фильтры или измените поиск.</p>';
     return filters + '<div class="cat">' + list.map(function (p) {
-      var rankLock = c.locked || (p.r || 0) > d.rk;
-      var full = d.arc && c.pw.length >= d.slots;
+      /* перо рассказчика: ранг силы, мистический дар и полнота слотов не мешают */
+      var rankLock = c.locked || (!c.quillMode && (p.r || 0) > d.rk);
+      var full = !c.quillMode && d.arc && c.pw.length >= d.slots;
       return '<div class="cc' + (rankLock || full ? ' lock' : '') + (D.isCust(p.id) ? ' cust' : '') + '" style="border-color:rgba(169,127,255,.28)">' +
         '<h4>' + esc(p.n) + (D.isEmptyPower(p) ? ' <span style="font-size:9.5px;color:var(--dim);margin-left:6px">механика не реализована</span>' : '') + ' <span class="pp">' + esc(p.pp) + ' ОС</span>' +
         (D.isCust(p.id) ? ' <span class="sev cust">своё</span>' : '') + '</h4>' +
@@ -605,7 +620,7 @@
         '<span style="border-color:rgba(169,127,255,.4);color:var(--v2)">' + esc(p.rg || '') + '</span>' +
         '<span style="border-color:var(--l2);color:var(--g2)">' + esc(D.pwCatName(p.cat)) + '</span></div>' +
         '<p>' + esc(p.d || '') + '</p>' +
-        '<div class="cf2">' + (d.arc ? '<button class="btn bv sm" data-a="pw" data-id="' + p.id + '"' +
+        '<div class="cf2">' + ((d.arc || c.quillMode) ? '<button class="btn bv sm" data-a="pw" data-id="' + p.id + '"' +
           (rankLock || full ? ' disabled' : '') + '>' + ic('plus') + ' Изучить</button>' : '') +
         '<button class="btn bh sm" data-a="pwinfo" data-id="' + p.id + '">' + ic('book') + ' Описание</button>' +
         '<button class="ib" data-a="editpow" data-id="' + p.id + '">' + ic('edit') + '</button>' +
@@ -947,7 +962,8 @@
     } else if (kind === 'monsters') {
       title = 'монстр';
       body = '<div class="fg">' + D.fld('Имя *', D.inp('f-n', o.n || ''), true) +
-        D.fld('Тип', D.sel('f-t', D.MTYPES.map(function (t) { return [t.id, t.n]; }), o.t || 'beast')) +
+        D.fld('Тип', D.sel('f-t', D.MTYPES.map(function (t) { return [t.id, t.n]; }), D.mtype(o.t) ? o.t : 'beast')) +
+        D.fld('Свой тип свободным текстом', D.inp('f-tfree', D.mtype(o.t) ? '' : (o.t || ''))) +
         D.AT.map(function (a) {
           return D.fld(a.n, D.sel('f-' + a.id, [[4, 'd4'], [6, 'd6'], [8, 'd8'], [10, 'd10'], [12, 'd12'], [13, 'd12+1'], [14, 'd12+2']], D.mAtv(o, a.id)));
         }).join('') +
@@ -1026,7 +1042,10 @@
       o.cat = D.val('f-cat'); o.asp = D.val('f-asp'); o.d = D.val('f-d');
       o.full = D.val('f-full'); o.mod = D.val('f-mod'); o.lore = D.val('f-lore');
     } else if (kind === 'monsters') {
-      o.t = D.val('f-t'); o.ico = D.val('f-ico') || '👾';
+      var tFree = (D.val('f-tfree') || '').trim(), tHit = null;
+      if (tFree) D.MTYPES.forEach(function (x) { if (x.id === tFree.toLowerCase() || x.n.toLowerCase() === tFree.toLowerCase()) tHit = x; });
+      o.t = tFree ? (tHit ? tHit.id : tFree) : (D.val('f-t') || 'beast');
+      o.ico = D.val('f-ico') || '👾';
       o.at = {};
       D.AT.forEach(function (a) { o.at[D.SHM[a.id]] = parseInt(D.val('f-' + a.id), 10) || 4; });
       o.par = D.numv('f-par') || 5; o.tgh = D.numv('f-tgh') || 5;
