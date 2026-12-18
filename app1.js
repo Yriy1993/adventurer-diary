@@ -399,10 +399,12 @@
     if (i.positional) p.push('позиционное');
     if (i.heavy) p.push('тяжёлое');
     if (i.tpl) p.push(i.tpl);
-    if (D.setOn('carryRules') && (i.capM || i.capL)) p.push('вмещает сред. ' + (i.capM || 0) + ', круп. ' + (i.capL || 0));
+    if (D.setOn('carryRules') && D.isGrav(i)) p.push('вмещает: мелких без лимита, сред. ' + D.GRAV_CAPS.m + ', круп. ' + D.GRAV_CAPS.l + ', огромн. ' + D.GRAV_CAPS.xl);
+    else if (D.setOn('carryRules') && (i.capM || i.capL)) p.push('вмещает сред. ' + (i.capM || 0) + ', круп. ' + (i.capL || 0));
     if (i.beltMax) p.push('пояс до ' + i.beltMax);
     if (i.backMax) p.push('спина +' + (i.backMax - 1));
-    if (i.loadPlus) p.push('+' + i.loadPlus + ' кг нагрузки');
+    /* R75-W1: у гравиконтейнера loadPlus — заглушка, бонус к нагрузке не показываем */
+    if (i.loadPlus && !D.isGrav(i) && i.id !== 'gravPack') p.push('+' + i.loadPlus + ' кг нагрузки');
     if (i.uses) p.push('запас ' + i.uses);
     if (i.note) p.push(i.note);
     if (i.w) p.push(i.w + ' кг');
@@ -736,15 +738,36 @@
      Надетая переноска (slot 'worn') — содержимое учитывается через свои записи c.ge. Осиротевший тег
      (переноски нет в c.ge) — считается как обычный предмет. Ветка мобильного типа зарезервирована (R2: отчёт, не реализована). */
   D.carExcluded = function (c, g) {
+    /* R75-W1 (b112): гравиконтейнер сам никогда не в пуле и не в весе (в обоих режимах) */
+    if (D.isGrav(g)) return true;
     if (!g.car || g.slot !== '') return false;
     /* R5: переноска ищется и в c.ge, и на земле — содержимое упавшей переноски тоже вне пула */
     var h = D.findU(c.ge, g.car) || D.findU(c.ground || [], g.car), hb = h ? D.gd(h.id) : null;
     if (!hb || hb.c !== 'carrier') return false;
     return h.slot !== 'worn';
   };
+  /* R75-W1 (b112): гравиконтейнер — переноска-предмет, экземпляров может быть несколько (каждый — своя запись c.ge,
+     slot '', без тега car). Содержимое: записи c.ge с slot '' и car === uid контейнера. Вне пула и веса в обоих режимах.
+     Лимиты D.GRAV_CAPS действуют только при carryRules ON (используются во второй части волны). */
+  D.GRAV_CAPS = { m: 10, l: 6, xl: 2 };
+  D.isGrav = function (g) { return !!g && g.id === 'gravPack'; };
+  D.gravList = function (c) { return (c && c.ge ? c.ge : []).filter(function (g) { return D.isGrav(g); }); };
+  D.gravLabel = function (c, uid) {
+    var list = D.gravList(c);
+    if (list.length <= 1) return 'Гравиконтейнер';
+    for (var k = 0; k < list.length; k++) if (list[k].uid === uid) return 'Гравиконтейнер ' + (k + 1);
+    return 'Гравиконтейнер';
+  };
+  D.inGrav = function (c, g) {
+    if (!g || !g.car) return false;
+    var h = D.findU(c.ge, g.car);
+    return !!h && D.isGrav(h);
+  };
+  D.gravHidden = function (c, g) { return D.isGrav(g) || D.inGrav(c, g); };
   D.sizeCounts = function (c) {
     var n = { s: 0, m: 0, l: 0, xl: 0 };
     c.ge.forEach(function (g) {
+      if (D.gravHidden(c, g)) return;
       var i = D.gd(g.id);
       if (!i || g.slot === 'worn') return;
       var q = g.qty || 1, sz = i.sz || 'm';
@@ -1170,8 +1193,32 @@
   /* перелив за вместимость: один ground-record (форма как у D.oSlot 'ground'), landedAt, тост */
   D.dropOverflow = function (c, it, id, over, free) {
     c.ground = c.ground || [];
-    c.ground.push({ uid: D.uid(), id: id, qty: over, slot: '', free: !!free, left: it.cons ? (it.uses || 1) * over : null, ov: null, ench: null, instance: false, landedAt: Date.now() });
-    D.toast('Не влезло в переноску: ' + it.n + ' ×' + over + ' · упало на землю', 'err');
+    var rec = { uid: D.uid(), id: id, qty: over, slot: '', free: !!free, left: it.cons ? (it.uses || 1) * over : null, ov: null, ench: null, instance: false, landedAt: Date.now() };
+    var gu = D.groundAdd(c, rec);
+    if (gu) D.toast(it.n + ' - в ' + D.gravLabel(c, gu), 'ok');
+    else D.toast('Не влезло в переноску: ' + it.n + ' ×' + over + ' · упало на землю', 'err');
+  };
+  /* R75-W3: что должно упасть на землю, в расширенном режиме попадает в первый подходящий гравиконтейнер
+     (запись c.ge: slot '', car = uid гравиконтейнера, landedAt снят). Переноски, колчаны, контейнеры, сам
+     гравиконтейнер и записи со своим содержимым (rec.contents) падают на землю как раньше. Возвращает uid или ''. */
+  D.groundAdd = function (c, rec) {
+    c.ground = c.ground || [];
+    var it = D.gd(rec.id);
+    var noGrav = !it || D.isGrav(it) || it.id === 'gravPack' || it.c === 'carrier' || !!it.quiverOnly || !!it.isContainer ||
+      (Array.isArray(rec.contents) && rec.contents.length > 0);
+    if (!noGrav && D.setOn('carryRules')) {
+      var list = D.gravList(c);
+      for (var k = 0; k < list.length; k++) {
+        if (D.gravWhy(c, list[k].uid, rec, rec.qty || 1) === '') {
+          delete rec.landedAt;
+          rec.slot = ''; rec.car = list[k].uid;
+          c.ge.push(rec);
+          return list[k].uid;
+        }
+      }
+    }
+    c.ground.push(rec);
+    return '';
   };
   /* FIX 1: вместимость переносок уменьшилась — перепроверка рюкзака (slot:'').
      Один проход с конца (последние добавленные вылетают первыми), все излишки — на землю одним тостом.
@@ -1191,9 +1238,11 @@
           var xq = x.qty || 1, part = Math.min(xq, over);
           over -= part; total += part;
           var xl = x.left != null ? (part >= xq ? x.left : Math.round(x.left * part / xq)) : null;
-          c.ground.push({ uid: D.uid(), id: x.id, qty: part, slot: '', free: !!x.free, left: xl, ov: x.ov, ench: x.ench, instance: !!x.instance, landedAt: Date.now() });
+          var recC = { uid: D.uid(), id: x.id, qty: part, slot: '', free: !!x.free, left: xl, ov: x.ov, ench: x.ench, instance: !!x.instance, landedAt: Date.now() };
+          var guC = D.groundAdd(c, recC);
+          if (guC) D.toast(xi2.n + ' - в ' + D.gravLabel(c, guC), 'ok');
           if (part >= xq) c.ge.splice(k, 1); else { x.qty = xq - part; if (x.left != null) x.left -= xl; }
-          dropped[xi2.n] = (dropped[xi2.n] || 0) + part;
+          if (!guC) dropped[xi2.n] = (dropped[xi2.n] || 0) + part;
         }
       });
     });
@@ -1210,21 +1259,26 @@
       if (over <= 0) continue;
       used[sz] -= over;
       var leftOver = g.left != null ? (over >= q ? g.left : Math.round(g.left * over / q)) : null;
-      c.ground.push({ uid: D.uid(), id: g.id, qty: over, slot: '', free: !!g.free, left: leftOver, ov: g.ov, ench: g.ench, instance: !!g.instance, landedAt: Date.now() });
+      var recP = { uid: D.uid(), id: g.id, qty: over, slot: '', free: !!g.free, left: leftOver, ov: g.ov, ench: g.ench, instance: !!g.instance, landedAt: Date.now() };
+      var guP = D.groundAdd(c, recP);
+      if (guP) D.toast(i.n + ' - в ' + D.gravLabel(c, guP), 'ok');
       if (over >= q) c.ge.splice(k, 1);
       else { g.qty = q - over; if (g.left != null) g.left -= leftOver; }
-      dropped[i.n] = (dropped[i.n] || 0) + over; total += over;
+      if (!guP) dropped[i.n] = (dropped[i.n] || 0) + over;
+      total += over;
     }
     if (!total) return 0;
     var names = Object.keys(dropped).map(function (n) { return n + ' ×' + dropped[n]; }).join(', ');
-    D.toast('Переноска переполнена: ' + names + ' · упало на землю', 'err');
+    /* R75-W3: перенаправленное в гравиконтейнер уже озвучено тостом выше; агрегатный тост — только для земли */
+    if (names) D.toast('Переноска переполнена: ' + names + ' · упало на землю', 'err');
     return total;
   };
   D.oGe = function (c, id, qty, slot, free) {
     var it = D.gd(id);
     if (!it) return false;
     qty = Math.max(1, qty || 1);
-    var fit = D.sizeFits(c, it, qty, slot);
+    /* R75-W1: гравиконтейнер не занимает пул и вес — всегда «влезает», перелив не считается */
+    var fit = id === 'gravPack' ? qty : D.sizeFits(c, it, qty, slot);
     if (fit < qty) { D.dropOverflow(c, it, id, qty - fit, free); qty = fit; if (qty <= 0) return true; }
     if (slot) {
       for (var k = 0; k < qty; k++) {
@@ -1237,7 +1291,8 @@
     }
     var ex = null;
     c.ge.forEach(function (x) {
-      if (x.id === id && !x.slot && !x.instance && !!x.free === !!free && !x.ov && !x.ench) ex = x;
+      /* R75-W1: гравиконтейнер не сливается в стак — каждая покупка отдельной записью со своим uid */
+      if (id !== 'gravPack' && x.id === id && !x.slot && !x.instance && !!x.free === !!free && !x.ov && !x.ench) ex = x;
     });
     if (ex) {
       ex.qty += qty;

@@ -903,7 +903,8 @@
     var avail = c.ge.filter(function (g) {
       if (['hand1', 'hand2', 'hands', 'belt', 'back'].indexOf(g.slot) < 0) return false;
       var it = D.itemOf(c, g);
-      return !!(it && handable[it.c]);
+      /* R75-W2: содержимое гравиконтейнера в боевые наборы не попадает */
+      return !!(it && handable[it.c]) && !D.inGrav(c, g);
     });
     var rows = avail.map(function (g) {
       var i = D.itemOf(c, g);
@@ -1737,7 +1738,7 @@
   A.gcust = function () { D.ui.gCust = !D.ui.gCust; D.render(true); };
   A.newgear = function () { D.ui.draft = null; D.customForm('gear', '', true); };
   A.geq = function (uid, el) { var c = D.cur(); D.oGeQty(c, uid, +el.dataset.dir); D.touch(c); D.SND.play('down'); D.render(true); };
-  A.gedel = function (uid) { var c = D.cur(); D.oGeDel(c, uid); D.touch(c); D.SND.play('down'); D.render(true); };
+  A.gedel = function (uid) { var c = D.cur(); var g0 = D.findU(c.ge, uid); if (g0 && D.isGrav(g0)) { if (A.gravdel) A.gravdel(uid); return; } D.oGeDel(c, uid); D.touch(c); D.SND.play('down'); D.render(true); };
   A.slotback = function (uid) {
     var c = D.cur();
     if (!D.findU(c.ge, uid) && D.contPull) D.contPull(c, uid);

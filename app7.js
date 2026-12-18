@@ -281,6 +281,22 @@
         /* R69-W8: выбор надетого контейнера в селекторе места — «cont:<uid>» → A.contplace (R69-W6);
            build 91: в этом IIFE нет алиаса A (var A = D.act объявлен в patch-IIFE) — зовём через D.act */
         if (String(t.value).indexOf('cont:') === 0) { D.act.contplace(t.dataset.id, String(t.value).slice(5)); return; }
+        /* R75-W2: «grav:<uid>» — в гравиконтейнер (отказ D.gravWhy — тост внутри D.gravPut) */
+        if (String(t.value).indexOf('grav:') === 0) {
+          if (D.gravPut(c, t.dataset.id, String(t.value).slice(5))) D.SND.play('tick'); else D.SND.play('err');
+          D.touch(c); D.render(true); return;
+        }
+        /* R75-W2: предмет ИЗ гравиконтейнера в «Рюкзак» (value ''): снять тег car, при ON проверить общий предел, затем D.oSlot '' */
+        var vRec = D.findU(c.ge, t.dataset.id);
+        if (vRec && D.inGrav(c, vRec) && t.value === '') {
+          var vOld = vRec.car, vQty = vRec.qty || 1, vR = null;
+          vRec.car = '';
+          if (D.setOn('carryRules') && D.sizeFits(c, D.gd(vRec.id), vQty, '', vRec) < vQty) vR = { ok: false, why: 'общий предел носки исчерпан' };
+          else vR = D.oSlot(c, t.dataset.id, '');
+          if (!vR || !vR.ok) { vRec.car = vOld; D.SND.play('err'); D.toast('Не помещается в рюкзак: ' + ((vR && vR.why) || 'место занято'), 'err'); }
+          else D.SND.play('tick');
+          D.touch(c); D.render(true); return;
+        }
         var r = D.oSlot(c, t.dataset.id, t.value);
         if (!r.ok) { D.SND.play('err'); D.toast(r.why, 'err'); }
         else D.SND.play('tick');
@@ -4595,7 +4611,7 @@ if (!g && slot === 'hand2') {
       if (!rb || !rb.ok) return { ok: false, why: why };
       if (r && r.ok) {
         D.touch(c);
-        D.toast((oldIt ? oldIt.n : 'Предмет') + ' → ' + (rb.ground ? 'на землю' : 'в рюкзак'), 'ok');
+        D.toast((oldIt ? oldIt.n : 'Предмет') + ' → ' + (rb.grav ? ('в ' + D.gravLabel(c, rb.grav)) : rb.ground ? 'на землю' : 'в рюкзак'), 'ok');
         D.render(true);
       }
       return r || { ok: false, why: why };
@@ -4642,12 +4658,13 @@ if (!g && slot === 'hand2') {
     if (slot === 'ground') {
       c.ground = c.ground || [];
       g.slot = ''; g.car = ''; g.landedAt = Date.now();
-      c.ground.push(g);
       c.ge = c.ge.filter(function (x) { return x !== g; });
+      /* R75-W3: в расширенном режиме вещь уходит в подходящий гравиконтейнер (g возвращается в c.ge с car = uid) */
+      var gvU = D.groundAdd(c, g);
       if (c.cmb && c.cmb.wpn === uid) c.cmb.wpn = 'none';
       /* R14d: вызывающий может сам озвучить снятие — второй тост не дублируем */
-      if (!D.ui.gSilent) D.toast(it.n + ' — на земле (исчезнет через 20 минут)', 'ok');
-      return { ok: true, ground: true };
+      if (!D.ui.gSilent) D.toast(gvU ? (it.n + ' - в ' + D.gravLabel(c, gvU)) : (it.n + ' — на земле (исчезнет через 20 минут)'), 'ok');
+      return gvU ? { ok: true, ground: true, grav: gvU } : { ok: true, ground: true };
     }
     if (slot === 'worn') {
       if (it.c === 'carrier') {
@@ -6850,6 +6867,29 @@ A.mn = function (id) {
     if (used + qty > cap) return 'мест размера ' + sz + ' нет (свободно ' + Math.max(0, cap - used) + ' из ' + cap + ')';
     return '';
   };
+  /* R75-W2: причина (или ''), почему предмет g (запись c.ge или определение) нельзя положить в гравиконтейнер gravUid.
+     Всегда нельзя: сам гравиконтейнер и переноску (carrier). Лимиты размеров — только при carryRules ON:
+     xs/s без лимита; m <= GRAV_CAPS.m (10), l <= .l (6), xl <= .xl (2). Считается так же, как D.carUsed/D.carCapOf:
+     записи c.ge с car === gravUid и slot '' (кроме самого себя), с учётом qty. */
+  D.gravWhy = function (c, gravUid, g, qty) {
+    var rec = (g && g.uid) ? g : null;
+    var it = g ? D.gd(g.id) : null;
+    if (!it) return 'нет предмета';
+    if (D.isGrav(it)) return 'Гравиконтейнер нельзя положить в гравиконтейнер';
+    if (it.c === 'carrier') return 'Переноску нельзя положить в гравиконтейнер';
+    if (!D.setOn('carryRules')) return '';
+    var sz = it.sz || 'm';
+    if (['m', 'l', 'xl'].indexOf(sz) < 0) return '';
+    var cap = D.GRAV_CAPS[sz], used = 0;
+    (c.ge || []).forEach(function (x) {
+      if (x === rec || x.car !== gravUid || x.slot !== '') return;
+      var i = D.gd(x.id);
+      if (i && (i.sz || 'm') === sz) used += x.qty || 1;
+    });
+    var q = qty || (rec && rec.qty) || 1;
+    if (used + q > cap) return 'мест размера ' + sz + ' нет (свободно ' + Math.max(0, cap - used) + ' из ' + cap + ')';
+    return '';
+  };
   /* подпись переноски с остатком по размерам (как на карточке: ср / кр / огр) */
   D.carLabel = function (c, cr) {
     var ci = D.gd(cr.id), left = function (sz) { return Math.max(0, D.carCapOf(cr, sz) - D.carUsed(c, cr, sz, null)); };
@@ -6857,10 +6897,20 @@ A.mn = function (id) {
   };
   D.validSlots = function (c, g, it) {
     /* R13b: при ON рюкзак-хранилища нет — цель «Рюкзак» (значение '') не предлагается ни в одном селекторе */
-    var out = D.setOn('carryRules') ? [] : [['', 'Рюкзак']];
+    /* R75-W2: предмет из гравиконтейнера — только '' («Рюкзак», в обоих режимах), надетые переноски (car:) и другие
+       гравиконтейнеры; цели worn/руки/зоны ему недоступны */
+    var inG = !!(g && D.inGrav(c, g));
+    var out = (D.setOn('carryRules') && !inG) ? [] : [['', 'Рюкзак']];
+    var addGrav = function () {
+      (c.ge || []).forEach(function (x) {
+        if (!D.isGrav(x) || (g && g.car === x.uid)) return;
+        if (D.gravWhy(c, x.uid, g || it)) return;
+        out.push(['grav:' + x.uid, D.gravLabel(c, x)]);
+      });
+    };
     /* P6a: флаг редактора «можно брать в руку» (it.handable); нет свойства — предмет старый, разрешаем; 0/false — в руки не берётся */
     var handOff = it.handable !== undefined && it.handable !== null && !it.handable;
-    if (['armor', 'rig', 'carrier'].indexOf(it.c) >= 0) {
+    if (!inG && ['armor', 'rig', 'carrier'].indexOf(it.c) >= 0) {
       out.push(['worn', 'Надеть']);
       /* R14: надетую переноску можно уложить надетую же броню/разгрузку/переноску — те же габариты
          (capM/capL/capO) и общий предел веса; offcarryRules → цели car: нет */
@@ -6870,17 +6920,21 @@ A.mn = function (id) {
         if (D.carWhy(c, x, it, q, g) || D.sizeFits(c, it, q, '', g, true) < q) return;
         out.push(['car:' + x.uid, D.carLabel(c, x)]);
       });
+      /* R75-W2: броня/разгрузка/контейнеры могут лечь в гравиконтейнер (сам гравиконтейнер и переноски — нет, см. D.gravWhy) */
+      addGrav();
       return out;
     }
-    if (it.c === 'melee' || it.c === 'ranged' || it.c === 'shield') {
-      if (it.two) out.push(['hands', 'В две руки']);
-      else { out.push(['hand1', 'Основная рука']); out.push(['hand2', 'Вторая рука']); }
-    } else if (it.c !== 'ammo' && !handOff) {
-      /* P6: xs/s/m — одна рука, l/xl — две руки */
-      if ((it.sz || 'm') === 'l' || (it.sz || 'm') === 'xl') out.push(['hands', 'В две руки']);
-      else { out.push(['hand1', 'Основная рука']); out.push(['hand2', 'Вторая рука']); }
+    if (!inG) {
+      if (it.c === 'melee' || it.c === 'ranged' || it.c === 'shield') {
+        if (it.two) out.push(['hands', 'В две руки']);
+        else { out.push(['hand1', 'Основная рука']); out.push(['hand2', 'Вторая рука']); }
+      } else if (it.c !== 'ammo' && !handOff) {
+        /* P6: xs/s/m — одна рука, l/xl — две руки */
+        if ((it.sz || 'm') === 'l' || (it.sz || 'm') === 'xl') out.push(['hands', 'В две руки']);
+        else { out.push(['hand1', 'Основная рука']); out.push(['hand2', 'Вторая рука']); }
+      }
+      D.ZONES.forEach(function (z) { if (D.zoneFits(c, z, it)) out.push([z.id, z.n]); });
     }
-    D.ZONES.forEach(function (z) { if (D.zoneFits(c, z, it)) out.push([z.id, z.n]); });
     /* R4: надетые переноски — цель «Куда положить», только если предмет в неё помещается и проходит общий предел */
     /* R14: под carryRules цель «переноска» доступна любому предмету, включая броню и разгрузку
        (вес проверяется с force — льгота carryExempt для них здесь не действует) */
@@ -6892,6 +6946,8 @@ A.mn = function (id) {
         out.push(['car:' + x.uid, D.carLabel(c, x)]);
       });
     }
+    /* R75-W2: гравиконтейнеры — в обоих режимах; свой (где предмет уже лежит) не предлагается, при отказе D.gravWhy — не предлагается */
+    addGrav();
     return out;
   };
   D.freeSlot = function (c, it) {
@@ -7656,18 +7712,24 @@ A.mn = function (id) {
     var anyCar = carriers.length > 0;
     var showBack = !rOn;
     if (!rOn) D.ui.bagAll = false;
+    /* R75-W1: выбранная вкладка гравиконтейнера; если запись исчезла — падаем на вкладку по умолчанию */
+    if (D.ui.bagGrav == null) D.ui.bagGrav = '';
+    var gravUid = D.ui.bagGrav || '';
+    if (gravUid && !D.gravList(c).some(function (g) { return g.uid === gravUid; })) { D.ui.bagGrav = ''; gravUid = ''; }
     /* смена набора надетых переносок: выбор вкладки, которой больше нет, сбрасывается на «Общие» */
     var namedCar = (rOn && D.ui.bagCar) ? carriers.filter(function (g) { return g.uid === D.ui.bagCar; })[0] || null : null;
     if (!namedCar) D.ui.bagCar = null;
     function holds(g) { var b = D.gd(g.id); return !!b.zoneCaps || (D.carrierStat(g.id, 'capM') + D.carrierStat(g.id, 'capL') + D.carrierStat(g.id, 'capO')) > 0; }
     var others = (rOn && anyCar) ? carriers.filter(function (g) { return g !== backCar && g !== beltCar && holds(g); }) : [];
     function ownOther(g) { return !!g.car && others.some(function (o) { return o.uid === g.car; }); }
-    var activeAll = !!(rOn && !namedCar && !D.ui.bagGround);
+    var activeAll = !!(rOn && !namedCar && !D.ui.bagGround && !gravUid);
     var activeBelt = !!(namedCar && beltCar && namedCar.uid === beltCar.uid);
-    var activeGround = !namedCar && !!D.ui.bagGround;
+    var activeGround = !namedCar && !gravUid && !!D.ui.bagGround;
     var viewGround = activeGround;
     var beltTag = beltCar ? beltCar.uid : null;
     var packSrc = activeBelt ? pack.filter(function (g) { return g.car === beltTag; }) : (beltTag ? pack.filter(function (g) { return g.car !== beltTag; }) : pack);
+    /* R75-W1: гравиконтейнер и его содержимое скрыты из обычного списка рюкзака/переносок */
+    packSrc = packSrc.filter(function (g) { return !D.gravHidden(c, g); });
     function packRow(g) {
       var it = D.itemOf(c, g), b = D.gd(g.id);
       if (!it) return '';
@@ -7739,8 +7801,8 @@ A.mn = function (id) {
         if (_box) D.toast('Контейнер исчез вместе с содержимым', 'err');
       }
     }
-    /* земля фильтруется тем же предикатом категорий, что и рюкзак */
-    var groundRows = (c.ground || []).filter(function (g) { return catPass(g); }).map(function (g) {
+    /* земля фильтруется тем же предикатом категорий, что и рюкзак; R75-W1: гравиконтейнер скрыт и на земле */
+    var groundRows = (c.ground || []).filter(function (g) { return catPass(g) && !D.gravHidden(c, g); }).map(function (g) {
       var b = D.gd(g.id), it = D.itemOf(c, g) || b;
       var mins = Math.floor((20 * 60 * 1000 - (Date.now() - (g.landedAt || Date.now()))) / 60000);
       return '<div class="eqrow"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
@@ -7759,10 +7821,14 @@ A.mn = function (id) {
         return '<button class="ch' + (namedCar === g ? ' on' : '') + '" data-a="bagview" data-v="car:' + g.uid + '">' + esc(D.itemOf(c, g).n) + '</button>';
       }).join('') : '') +
       (rOn ? '<button class="ch' + (activeAll ? ' on' : '') + '" data-a="bagview" data-v="all">Общие</button>' : '') +
-      (!rOn ? '<button class="ch' + (viewGround ? '' : ' on') + '" data-a="bagview" data-v="bag">Рюкзак</button>' : '') +
+      (!rOn ? '<button class="ch' + ((viewGround || gravUid) ? '' : ' on') + '" data-a="bagview" data-v="bag">Рюкзак</button>' : '') +
       (rOn ? '<button class="ch' + (viewGround ? ' on' : '') + '" data-a="bagview" data-v="ground">На земле</button>' : '') +
       /* R14d: уже существующие одинаковые стаки — сливаются вручную, а не молча при загрузке */
-      (rOn ? '<button class="ch" data-a="mergestacks" title="Слить одинаковые стаки рюкзака в один">Слить стаки</button>' : '') + '</div>';
+      (rOn ? '<button class="ch" data-a="mergestacks" title="Слить одинаковые стаки рюкзака в один">Слить стаки</button>' : '') +
+      /* R75-W1: по вкладке на каждый гравиконтейнер (в обоих режимах) */
+      D.gravList(c).map(function (gg) {
+        return '<button class="ch' + (gravUid === gg.uid ? ' on' : '') + '" data-a="bagview" data-v="grav:' + gg.uid + '">' + esc(D.gravLabel(c, gg.uid)) + '</button>';
+      }).join('') + '</div>';
     /* чипы категорий общие для обоих видов — одно состояние D.ui.gc / D.ui.gCust */
     var catChips = '<div class="chs sticky" data-layout-id="inventory-catchips">' + cats.map(function (x) { return '<button class="ch' + (D.ui.gc.indexOf(x[0]) >= 0 ? ' on' : '') + '" data-a="bagcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
       '<button class="ch' + (D.ui.gCust ? ' on' : '') + '" data-a="gcust">Своё</button>' +
@@ -7794,6 +7860,8 @@ A.mn = function (id) {
       var bdU = (D.backPackDest ? D.backPackDest(c) : '').slice(4);
       return c.ge.filter(function (g) {
         if (g.slot || sealedTag(g)) return false;
+        /* R75-W1: гравиконтейнер и его содержимое в группах переносок не показываются */
+        if (D.gravHidden(c, g)) return false;
         var top = nestedTop(g);
         if (!top && !g.car && uid === bdU) return true;
         return top === uid;
@@ -7806,7 +7874,8 @@ A.mn = function (id) {
       var bdU = (D.backPackDest ? D.backPackDest(c) : '').slice(4);
       var hasBack = bdU && carriers.some(function (g) { return g.uid === bdU; });
       if (!hasBack) {
-        var legacyRows = c.ge.filter(function (g) { return !g.slot && !g.car && !sealedTag(g); });
+        /* R75-W1: гравиконтейнер и его содержимое в легаси-группу не попадают */
+        var legacyRows = c.ge.filter(function (g) { return !g.slot && !g.car && !sealedTag(g) && !D.gravHidden(c, g); });
         if (legacyRows.length) allGroups.push({ n: 'Рюкзак', items: legacyRows });
       }
     }
@@ -7833,8 +7902,36 @@ A.mn = function (id) {
     /* именованная вкладка — содержимое только этой переноски (её заголовок тоже виден) */
     var namedView = namedCar ? groupHtml({ n: esc(D.itemOf(c, namedCar).n), items: groupItems(namedCar.uid) }) :
       '<p class="sub">Переноска не найдена.</p>';
+    /* R75-W3: кнопка удаления гравиконтейнера (с подтверждением, вместе со всем содержимым) */
+    var gravItems = gravUid ? c.ge.filter(function (g) { return g.car === gravUid && g.slot === ''; }) : [];
+    var gravView = '<div data-layout-id="inventory-grav"><div class="gt" style="margin:10px 0 4px;font-size:12px">' + esc(D.gravLabel(c, gravUid)) + ' · ' + gravItems.length +
+      ' <button class="btn bh" style="padding:2px 8px;font-size:11px;margin-left:6px" data-a="gravdel" data-id="' + esc(gravUid) + '">Удалить гравиконтейнер</button></div>' +
+      (gravItems.length ? gravItems.map(function (g) { return packRow(g); }).join('') : '<p class="sub">Гравиконтейнер пуст.</p>') + '</div>';
     return head + eq + containers + bagHead +
-      ((viewGround && rOn) ? groundView : namedCar ? namedView : activeAll ? allView : packView);
+      (gravUid ? gravView : (viewGround && rOn) ? groundView : namedCar ? namedView : activeAll ? allView : packView);
+  };
+  /* R75-W3: удаление гравиконтейнера с подтверждением — вместе со всем содержимым (включая вложенные контейнеры) */
+  A.gravdel = function (uid) {
+    var c = D.cur();
+    if (!c || !c.ge) return;
+    var rec = D.findU(c.ge, uid);
+    if (!rec || !D.isGrav(rec)) return;
+    D.confirmBox('Удаление гравиконтейнера', 'Вы действительно хотите удалить гравиконтейнер? Всё его содержимое будет удалено.', function () {
+      var c2 = D.cur();
+      if (!c2 || !c2.ge) return;
+      var kill = {};
+      kill[uid] = true;
+      var changed = true;
+      while (changed) {
+        changed = false;
+        c2.ge.forEach(function (g) {
+          if (g && g.car && kill[g.car] && !kill[g.uid]) { kill[g.uid] = true; changed = true; }
+        });
+      }
+      c2.ge = c2.ge.filter(function (g) { return !(g && kill[g.uid]); });
+      D.ui.bagGrav = '';
+      D.touch(c2); D.SND.play('down'); D.render(true);
+    }, function () { });
   };
   A.zonefold = function (id) { D.ui.openCont['z_' + id] = !D.ui.openCont['z_' + id]; D.render(true); };
   A.contfold = function (uid) { D.ui.openCont[uid] = !D.ui.openCont[uid]; D.render(true); };
@@ -7982,9 +8079,27 @@ A.mn = function (id) {
     var cn = cr && D.gd(cr.id) ? D.gd(cr.id).n : 'переноска', qty = g.qty || 1, want = gDestPick(uid);
     /* R69-W6: целью может быть надетый контейнер ('cont:<uid>') */
     if (want && want.indexOf('cont:') === 0) { A.contplace(uid, want.slice(5)); return; }
+    /* R75-W2: целью может быть гравиконтейнер ('grav:<uid>'); отказ D.gravWhy — тост внутри D.gravPut */
+    if (want && want.indexOf('grav:') === 0) {
+      var gvU = want.slice(5);
+      if (!D.gravPut(c, uid, gvU)) { D.SND.play('err'); return; }
+      D.touch(c); D.SND.play('ok'); D.mc(); D.render(true); D.toast(it.n + ' → ' + D.gravLabel(c, gvU), 'ok');
+      if (cr) A.carview(carUid);
+      return;
+    }
+    /* R75-W2: предмет из гравиконтейнера в «Рюкзак» (value '', в обоих режимах): снять тег car; при ON — общий предел (как ниже) */
+    if (g && D.inGrav(c, g) && !want) {
+      g.car = '';
+      if (D.setOn('carryRules') && D.sizeFits(c, it, qty, '', g) < qty) { g.car = carUid; D.SND.play('err'); D.toast('Не помещается в рюкзак: общий предел носки исчерпан', 'err'); return; }
+      var rgv = D.oSlot(c, uid, '');
+      if (!rgv || !rgv.ok) { g.car = carUid; D.SND.play('err'); D.toast('Не помещается в рюкзак: ' + ((rgv && rgv.why) || 'место занято'), 'err'); return; }
+      D.touch(c); D.SND.play('ok'); D.mc(); D.render(true); D.toast(it.n + ' — из «' + cn + '»', 'ok');
+      if (cr) A.carview(carUid);
+      return;
+    }
     /* R13b: при ON рюкзака-цели нет — при единственном свободном месте берём его, иначе просим выбрать */
     if (!want && D.setOn('carryRules')) {
-      var ad = gDestSlots(c, it).filter(function (s) { return s.free; });
+      var ad = gDestSlots(c, it, g).filter(function (s) { return s.free; });
       if (ad.length === 1) want = ad[0].id;
       if (!want) {
         /* build 91: колчан/патронташ (rig) не ложится ни в зоны, ни в руки — вместо тупика «Рюкзака нет»
@@ -8034,6 +8149,7 @@ A.mn = function (id) {
     c.ge.forEach(function (x) {
       var it = D.gd(x.id);
       if (!it || x.slot !== '') return;
+      if (D.isGrav(x)) return;
       if (['armor', 'rig', 'carrier', 'shield', 'ranged'].indexOf(it.c) >= 0) return;
       if (x.ov || x.ench) return;
       if (refs && refs.indexOf(x.uid) >= 0) return;
@@ -8060,9 +8176,18 @@ A.mn = function (id) {
   };
   A.bagview = function (id, el) {
     if (el.dataset.v === 'ground' && !D.setOn('carryRules')) return;
-    var g = el.dataset.v === 'ground';
-    D.ui.bagCar = (el.dataset.v || '').indexOf('car:') === 0 ? el.dataset.v.slice(4) : null;
-    D.ui.bagAll = el.dataset.v === 'all';
+    var bv = el.dataset.v || '';
+    /* R75-W1: вкладка гравиконтейнера — своя ветка (только она выставляет D.ui.bagGrav; остальные её сбрасывают) */
+    if (bv.indexOf('grav:') === 0) {
+      D.ui.bagGrav = bv.slice(5);
+      D.ui.bagCar = null; D.ui.bagAll = false; D.ui.bagGround = false;
+      D.render(true);
+      return;
+    }
+    D.ui.bagGrav = '';
+    var g = bv === 'ground';
+    D.ui.bagCar = bv.indexOf('car:') === 0 ? bv.slice(4) : null;
+    D.ui.bagAll = bv === 'all';
     if (g !== !!D.ui.bagGround) {
       if (D.ui.bagGround) { D.ui.gcG = D.ui.gc.slice(); D.ui.gCustG = !!D.ui.gCust; }
       else { D.ui.gcB = D.ui.gc.slice(); D.ui.gCustB = !!D.ui.gCust; }
@@ -8096,9 +8221,12 @@ A.mn = function (id) {
     if (slot === 'hand2' && n.hand2) return 'вторая рука занята';
     return D.handSlotBan(c, slot, both) || '';
   }
-  function gDestSlots(c, it) {
+  function gDestSlots(c, it, self) {
     var out = [];
     if (!it) return out;
+    /* R75-W2: предмет из гравиконтейнера (self.car === uid гравиконтейнера) — зоны и руки недоступны */
+    var inG = !!(self && D.inGrav(c, self));
+    if (!inG) {
     ['pocket', 'belt', 'back', 'chest', 'thighL', 'thighR'].forEach(function (id) {
       var z = D.ZONES.filter(function (x) { return x.id === id; })[0];
       if (!z || (!z.always && z.id !== 'pocket' && !D.setOn('carryRules'))) return;
@@ -8123,6 +8251,7 @@ A.mn = function (id) {
         if (!n.hand2 && !n.hands && !D.handSlotBan(c, 'hand2', false)) out.push({ id: 'hand2', n: 'Вторая рука', free: true });
       }
     }
+    }
     /* R4: надетые переноски — свой свободный объём по размеру; выбор → тег g.car, слот рюкзака.
        R5: только при включённых carryRules (OFF — переноски не предлагаются как цель) */
     /* R12: цель «переноска» доступна и самой переноске */
@@ -8134,15 +8263,23 @@ A.mn = function (id) {
         out.push({ id: 'car:' + x.uid, n: D.carLabel(c, x), free: !D.carWhy(c, x, it, 1, null) && D.sizeFits(c, it, 1, '', null, true) >= 1 });
       });
     }
+    /* R75-W2: гравиконтейнеры — в обоих режимах; свой (где предмет уже лежит) не предлагается, при отказе D.gravWhy — disabled */
+    (c.ge || []).forEach(function (x) {
+      if (!D.isGrav(x) || (self && self.car === x.uid)) return;
+      out.push({ id: 'grav:' + x.uid, n: D.gravLabel(c, x), free: !D.gravWhy(c, x.uid, self || it) });
+    });
     return out;
   }
   function gDestHtml(c, it, uid) {
-    var sl = gDestSlots(c, it);
+    var recG = D.findU(c.ge, uid) || D.findU(c.ground || [], uid);
+    /* R75-W2: предмету из гравиконтейнера «Рюкзак» (value '') доступен в обоих режимах */
+    var gIn = !!(recG && D.inGrav(c, recG));
+    var sl = gDestSlots(c, it, recG);
     /* R69-W6: подходящие надетые контейнеры — первыми в списке (колчан, патронташ, свой контейнер) */
     var cts = D.findContainersFor(it, c);
-    if (!sl.length && !cts.length) return '';
+    if (!sl.length && !cts.length && !gIn) return '';
     return '<select data-gdest="' + uid + '" title="Куда положить" style="font-size:11px;padding:2px 5px;border-radius:8px;background:#0b2120;color:var(--tx);border:1px solid var(--ln)">' +
-      (D.setOn('carryRules') ? '' : '<option value="">Рюкзак</option>') +
+      ((D.setOn('carryRules') && !gIn) ? '' : '<option value="">Рюкзак</option>') +
       cts.map(function (k) {
         return '<option value="cont:' + k.uid + '"' + (k.free ? '' : ' disabled') + '>' + esc(k.label) + (k.free ? '' : ' · полно') + '</option>';
       }).join('') +
@@ -8239,6 +8376,29 @@ A.mn = function (id) {
     if (c.cmb.wpn === g.uid) c.cmb.wpn = 'none';
     return { ok: true, n: cn };
   }
+  /* R75-W2: положить запись c.ge в гравиконтейнер gravUid. Содержимое гравиконтейнера вне общего пула и веса,
+     поэтому D.sizeFits (пул) не проверяется — только D.gravWhy (лимиты размеров в ON, запреты всегда).
+     Тег car заменяется на uid гравиконтейнера, слот '', прочие метки размещения снимаются как в gCarPut. */
+  D.gravPut = function (c, uid, gravUid) {
+    var g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null, grav = D.findU(c.ge, gravUid);
+    if (!g || !it || !grav || !D.isGrav(grav)) { D.toast('гравиконтейнер не найден', 'err'); return false; }
+    var gw = D.gravWhy(c, gravUid, g, g.qty || 1);
+    if (gw) { D.toast(gw, 'err'); return false; }
+    g.slot = ''; g.car = gravUid; delete g.landedAt;
+    if (c.cmb && c.cmb.wpn === uid) c.cmb.wpn = 'none';
+    return true;
+  };
+  /* R75-W2: то же для записи на земле (c.ground): конвертация в запись c.ge (как gPlaceGround для рюкзака), но с car = gravUid */
+  D.gravPutGround = function (c, uid, gravUid) {
+    var g = (c.ground || []).filter(function (x) { return x.uid === uid; })[0], it = g ? D.gd(g.id) : null, grav = D.findU(c.ge, gravUid);
+    if (!g || !it || !grav || !D.isGrav(grav)) { D.toast('гравиконтейнер не найден', 'err'); return false; }
+    var gw = D.gravWhy(c, gravUid, g, g.qty || 1);
+    if (gw) { D.toast(gw, 'err'); return false; }
+    c.ground = (c.ground || []).filter(function (x) { return x !== g; });
+    g.slot = ''; g.car = gravUid; delete g.landedAt; c.ge.push(g);
+    if (c.cmb && c.cmb.wpn === uid) c.cmb.wpn = 'none';
+    return true;
+  };
   /* размещение записи с земли в выбранный слот; qty>1 → по экземпляру на слот */
   function gPlaceGround(c, g, it, slot) {
     c.ground = c.ground.filter(function (x) { return x !== g; });
@@ -8292,6 +8452,13 @@ A.mn = function (id) {
     if (want) {
       /* R69-W6: целью может быть надетый контейнер ('cont:<uid>') */
       if (want.indexOf('cont:') === 0) { A.contplace(uid, want.slice(5)); return; }
+      /* R75-W2: целью может быть гравиконтейнер ('grav:<uid>'); отказ D.gravWhy — тост внутри D.gravPutGround */
+      if (want.indexOf('grav:') === 0) {
+        var gvU = want.slice(5);
+        if (!D.gravPutGround(c, uid, gvU)) { D.SND.play('err'); return; }
+        D.touch(c); D.SND.play('ok'); D.render(true); D.toast(it.n + ' → ' + D.gravLabel(c, gvU), 'ok');
+        return;
+      }
       if ((want === 'hand1' || want === 'hand2' || want === 'hands') && gHandable(it)) {
         var hw = gHandWhy(c, it, qty, want);
         if (hw) { D.SND.play('err'); D.toast('В руки не кладётся: ' + hw, 'err'); return; }
@@ -8370,9 +8537,10 @@ A.mn = function (id) {
       D.touch(c); D.SND.play('ok'); D.render(true); D.toast(it.n + ' → рюкзак', 'ok');
       return;
     }
-    var auto = gDestSlots(c, it).filter(function (s) {
+    var auto = gDestSlots(c, it, g).filter(function (s) {
       /* R11: переноска с содержимым не кладётся в зону/руки (новый uid отрывает содержимое) — только рюкзак/переноска */
-      return s.free && s.id.indexOf('car:') !== 0 && it.c !== 'carrier' && !(qty > 1 && gHandable(it) && ['hand1', 'hand2', 'hands'].indexOf(s.id) >= 0);
+      /* R75-W2: авто-подбор гравиконтейнер не берёт (туда — только явным выбором 'grav:<uid>') */
+      return s.free && s.id.indexOf('car:') !== 0 && s.id.indexOf('grav:') !== 0 && it.c !== 'carrier' && !(qty > 1 && gHandable(it) && ['hand1', 'hand2', 'hands'].indexOf(s.id) >= 0);
     })[0];
     if (!auto) { D.SND.play('err'); D.toast('Не помещается никуда', 'err'); return; }
     gPlaceGround(c, g, it, auto.id);
@@ -8422,10 +8590,12 @@ A.mn = function (id) {
     if (g.left != null) g.left = Math.max(0, g.left - sg.left);
     g.qty = tot - n;
     c.ground = c.ground || [];
-    c.ground.push(sg);
+    /* R75-W3: отделённое уходит в гравиконтейнер, если он подходит (тогда «Забрать» не нужно) */
+    var guS = D.groundAdd(c, sg);
     D.touch(c); D.render(true);
     /* R14c: из рюкзака/зоны отделённое остаётся на земле; из земли — как раньше, сразу «Забрать» */
-    if (p.src === 'bag') { D.toast(it.n + ' ×' + n + ' — отделено на землю', 'ok'); return; }
+    if (p.src === 'bag') { D.toast(guS ? (it.n + ' ×' + n + ' - в ' + D.gravLabel(c, guS)) : (it.n + ' ×' + n + ' — отделено на землю'), 'ok'); return; }
+    if (guS) { D.toast(it.n + ' ×' + n + ' - в ' + D.gravLabel(c, guS), 'ok'); return; }
     A.groundtake(sg.uid);
   };
 
@@ -8467,17 +8637,21 @@ A.mn = function (id) {
       D.toast('Стартовые вещи в «' + D.gd(best.id).n + '»: ' + loose.length, 'ok');
       return loose.length;
     }
-    var names = [];
+    var names = [], gravNames = [];
     c.ground = c.ground || [];
     loose.forEach(function (x) {
       var xi = D.gd(x.id);
-      names.push(xi.n + ((x.qty || 1) > 1 ? ' ×' + x.qty : ''));
+      var nm = xi.n + ((x.qty || 1) > 1 ? ' ×' + x.qty : '');
       x.slot = ''; x.car = ''; x.homeSlot = ''; x.landedAt = Date.now();
-      c.ground.push(x);
+      c.ge = c.ge.filter(function (y) { return y !== x; });
+      /* R75-W3: в расширенном режиме стартовая вещь без переноски падает в гравиконтейнер (если есть подходящий) */
+      var gu = D.groundAdd(c, x);
+      if (gu) gravNames.push(nm + ' - в ' + D.gravLabel(c, gu)); else names.push(nm);
     });
-    c.ge = c.ge.filter(function (x) { return loose.indexOf(x) < 0; });
-    D.toast('Нет переноски: на земле ' + names.slice(0, 4).join(', ') +
+    if (names.length) D.toast('Нет переноски: на земле ' + names.slice(0, 4).join(', ') +
       (names.length > 4 ? ' и ещё ' + (names.length - 4) : ''), 'err');
+    if (gravNames.length) D.toast(gravNames.slice(0, 4).join(', ') +
+      (gravNames.length > 4 ? ' и ещё ' + (gravNames.length - 4) : ''), 'ok');
     return loose.length;
   };
   /* R49: запечённый типаж получает то же размещение, что и запертый в игре герой.
@@ -8496,7 +8670,10 @@ A.mn = function (id) {
      земля. OFF — прежний путь через D.oGe (рюкзак-ярлык разрешён). */
   function buyGround(c, id, it, free) {
     c.ground = c.ground || [];
-    c.ground.push({ uid: D.uid(), id: id, qty: 1, slot: '', free: !!free, left: it.cons ? (it.uses || 1) : null, ov: null, ench: null, instance: false, landedAt: Date.now() });
+    /* R75-W3: в расширенном режиме покупка, не влезшая никуда, падает в первый подходящий гравиконтейнер */
+    var rec = { uid: D.uid(), id: id, qty: 1, slot: '', free: !!free, left: it.cons ? (it.uses || 1) : null, ov: null, ench: null, instance: false, landedAt: Date.now() };
+    var gu = D.groundAdd(c, rec);
+    if (gu) D.toast(it.n + ' - в ' + D.gravLabel(c, gu), 'ok');
   }
   /* R13b: свободные назначения покупки при ON — своё крепление переноски, зоны/руки, надетые переноски.
      Рюкзак (значение '') сюда не входит никогда: под ON пак-хранилища нет. */
@@ -8564,6 +8741,18 @@ A.mn = function (id) {
     var it = D.gd(id);
     if (!it) return;
     var price = free ? 0 : (it.p || 0);
+    /* R75-W1 (b112): гравиконтейнер — в обоих режимах без диалога места, слота 'worn', зон и земли:
+       всегда отдельной записью в рюкзак (D.oGe не сливает и не проверяет пул), recheckCarry не зовём */
+    if (id === 'gravPack') {
+      if (!free && c.locked && c.money < price) {
+        D.SND.play('err'); D.toast('Не хватает казны: нужно ' + D.mn(price), 'err'); return;
+      }
+      if (!free && c.locked) c.money -= price;
+      D.oGe(c, id, 1, '', free);
+      D.toast((free ? 'Найдено: ' : 'Куплено за ' + D.mn(price) + ': ') + it.n + ' → рюкзак', 'ok');
+      D.touch(c); D.SND.play('coin'); D.render(true);
+      return;
+    }
     var sel = document.getElementById('shop-veh');
     var vi = sel && sel.value !== '' ? +sel.value : -1;
     if (!free && c.locked && c.money < price) {
@@ -8649,8 +8838,8 @@ A.mn = function (id) {
           var zc = gb.zoneCaps || {};
           if (!(gb.beltMax > 0 || gb.backMax > 0 || gb.loadPlus > 0 || zc.pocket > 0)) return false;
         }
-        /* R74-W1 (b111): поясная сумка (carrier, mount belt, без loadPlus) в базовом режиме скрыта; рюкзак и перемётная остаются */
-        if (gb.c === 'carrier' && D.mountOf(gb) === 'belt' && !(gb.loadPlus > 0)) return false;
+        /* R75-W1 (b112): в базовом режиме скрыты все переноски без loadPlus (поясная сумка, рюкзак, перемётная, вещмешок); гравиконтейнер (loadPlus 40) остаётся */
+        if (gb.c === 'carrier' && !(gb.loadPlus > 0)) return false;
       }
       if (D.ui.shopCust && !(D.isCust(g.id) || g.origin)) return false;
       if (q && g.n.toLowerCase().indexOf(q) < 0) return false;
