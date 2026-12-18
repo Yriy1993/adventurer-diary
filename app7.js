@@ -3416,9 +3416,20 @@
       if ((g.mag || 0) < cost) { D.SND.play('err'); D.toast('Мало патронов в магазине · перезарядка', 'err'); return; }
       g.mag -= cost;
     } else {
-      var am = null; c.ge.forEach(function (x) { if (x.id === w.ammo && (x.left || 0) >= cost && !am) am = x; });
-      if (!am) { D.SND.play('err'); D.toast('Нет боезапаса', 'err'); return; }
-      am.left -= cost; if (am.left <= 0) D.oGeDel(c, am.uid);
+      /* build 116: лук без магазина — берём снаряды из тех же источников, что показывает «Бой» (D.pools: зоны/колчан/контейнеры), гравипак не считаем */
+      var cntOf = function (x) { return (x.left != null) ? (x.left || 0) : (x.qty || 0); };
+      var srcs = D.pools ? D.pools(c, w.ammo) : [], have = 0;
+      srcs.forEach(function (x) { have += cntOf(x); });
+      if (have < cost) { D.SND.play('err'); D.toast(D.setOn('carryRules') ? 'Нет боезапаса в быстром доступе' : 'Нет боезапаса', 'err'); return; }
+      var needA = cost;
+      srcs.forEach(function (x) {
+        if (needA <= 0) return;
+        var t = Math.min(cntOf(x), needA);
+        if (t <= 0) return;
+        if (x.left != null) x.left -= t; else x.qty -= t;
+        needA -= t;
+        if (cntOf(x) <= 0) D.oGeDel(c, x.uid);
+      });
       if (w.sk !== 'throwing') D.smiteShot(c, g.uid, cost); /* RUN 55b: счёт снарядов (стрелы/болты); метательное не считается */
     }
     if (w.sh && (g.mag || 0) <= 0) D.smiteEndHand(c, g.uid); /* RUN 54: магазин пуст → Сокрушение дальнего снято */
@@ -5291,6 +5302,7 @@ if (!g && slot === 'hand2') {
     c.ge.forEach(function (g) {
       var i = D.gd(g.id);
       if (!i || i.c !== 'ammo') return;
+      if (D.gravHidden(c, g)) return; /* build 116: стрелы в гравипаке не считаем */
       var inQuick = D.ZONES.some(function (z) { return z.id === g.slot; });
       if (ext && !inQuick) return;
       if (!map[g.id]) map[g.id] = { n: i.n, quick: 0, pack: 0, id: g.id };
@@ -5300,6 +5312,7 @@ if (!g && slot === 'hand2') {
     if (ext) {
       c.ge.forEach(function (g) {
         if (g.slot !== 'worn') return;
+        if (D.gravHidden(c, g)) return; /* build 116: контейнер в гравипаке не считаем */
         if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
         if (!Array.isArray(g.contents)) return;
         g.contents.forEach(function (x) {
@@ -6965,6 +6978,7 @@ A.mn = function (id) {
     var pack = [], quick = [];
     c.ge.forEach(function (g) {
       if (g.id !== ammoId || (g.left || 0) <= 0) return;
+      if (D.gravHidden(c, g)) return; /* build 116: гравипак — не боезапас */
       if (!g.slot) pack.push(g);
       else if (D.ZONES.some(function (z) { return z.id === g.slot; })) quick.push(g);
     });
@@ -6974,7 +6988,10 @@ A.mn = function (id) {
         if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
         if (!Array.isArray(g.contents)) return;
         g.contents.forEach(function (x) {
-          if (x && x.id === ammoId && (x.left || 0) > 0) quick.push(x);
+          if (!x || x.id !== ammoId) return;
+          /* build 116: стрелы в колчане хранят количество в qty (без left) — как в ammoBlock (build 108) */
+          var cnt = (x.left != null) ? (x.left || 0) : (x.qty || 0);
+          if (cnt > 0) quick.push(x);
         });
       });
     }
@@ -6982,7 +6999,12 @@ A.mn = function (id) {
     pack.sort(s); quick.sort(s);
     return D.setOn('carryRules') ? quick : pack.concat(quick);
   }
-  function take(g, n) { var t = Math.min(n, g.left || 0); g.left -= t; return t; }
+  function take(g, n) {
+    var have = (g.left != null) ? (g.left || 0) : (g.qty || 0);
+    var t = Math.min(n, have);
+    if (g.left != null) g.left -= t; else g.qty -= t;
+    return t;
+  }
   D.canLoad = function (w) { return !!(w && w.c === 'ranged' && (w.sh || w.preload)); };
   D.pools = pools;
 
@@ -6996,7 +7018,7 @@ A.mn = function (id) {
     pools(c, w.ammo).forEach(function (p) {
       if (need <= 0) return;
       var t = take(p, need); need -= t; got += t;
-      if (p.left <= 0) D.oGeDel(c, p.uid);
+      if ((p.left != null ? p.left : p.qty) <= 0) D.oGeDel(c, p.uid);
     });
     if (!got) { D.SND.play('err'); D.toast(D.setOn('carryRules') ? 'Нет боезапаса в быстром доступе' : 'Нет боезапаса', 'err'); return; }
     g.mag = (g.mag || 0) + got;
@@ -7015,7 +7037,7 @@ A.mn = function (id) {
       pools(c, ammoId).forEach(function (p) {
         if (need <= 0) return;
         var t = take(p, need); need -= t; g.mag = (g.mag || 0) + t; total += t;
-        if (p.left <= 0) D.oGeDel(c, p.uid);
+        if ((p.left != null ? p.left : p.qty) <= 0) D.oGeDel(c, p.uid);
       });
     });
     if (!total) { D.SND.play('err'); D.toast('Нечего заряжать или нет запаса', 'err'); return; }
@@ -7037,7 +7059,7 @@ A.mn = function (id) {
       var t = take(src, need); g.mag = (g.mag || 0) + t; total += t;
     });
     if (!total) { D.SND.play('err'); D.toast('Нечего заряжать из этой ячейки', 'err'); return; }
-    if (src.left <= 0) D.oGeDel(c, uid);
+    if ((src.left != null ? src.left : src.qty) <= 0) D.oGeDel(c, uid);
     if (D.addAction) D.addAction(c, 'Зарядка из ячейки');
     D.touch(c); D.SND.play('tick'); D.render(true);
     D.toast('Из ячейки заряжено: ' + total, 'ok');
