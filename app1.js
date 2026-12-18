@@ -61,7 +61,7 @@
   D.mk = function () {
     return {
       id: D.uid(), name: '', concept: '', race: 'human', wild: true, emb: '⚔️', hue: 42,
-      desc: '', notes: '', folder: '',
+      desc: '', notes: '', folder: '', avatar: '',
       at: { agility: 4, smarts: 4, spirit: 4, strength: 4, vigor: 4 }, atB: {},
       sk: {}, skB: {}, ks: [], csk: [],
       hi: [], ed: [], pw: [], injuries: [], states: [], quill: [], injPicks: [],
@@ -88,6 +88,7 @@
     m.race = D.RC[c.race] ? c.race : 'human';
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
     m.desc = c.desc || ''; m.notes = c.notes || ''; m.folder = c.folder || '';
+    m.avatar = typeof c.avatar === 'string' ? c.avatar : '';
     m.at = {};
     D.AT.forEach(function (a) { m.at[a.id] = (obj(c.at) && c.at[a.id]) || 4; });
     m.atB = obj(c.atB) ? cp(c.atB) : {};
@@ -120,6 +121,47 @@
         ov: obj(g.ov) ? cp(g.ov) : null, ench: obj(g.ench) ? cp(g.ench) : null,
         instance: !!g.instance
       };
+      /* R69-W1: контейнер (isContainer / capacity / mountZone / contents) — поля экземпляра переживают загрузку */
+      /* R69-W2: колчан/патронташ — контейнер по умолчанию (стрелы/болты с quiverOnly — боезапас, не ёмкость);
+         g.qz (R44) переживает загрузку и переносится в mountZone, если тот не задан */
+      var _qb = (typeof D.gd === 'function') ? D.gd(g.id) : null;
+      var _qammo = !!(_qb && _qb.c === 'ammo');
+      var _qcont = !_qammo && ((_qb ? !!_qb.quiverOnly : g.quiverOnly === 1) || /^(quiver|cartridge|bandolier)/i.test(String(g.id || '')));
+      if (_qcont) {
+        o.isContainer = true;
+        if (g.capacity == null) o.capacity = 20;
+        if (!g.mountZone && !g.qz) o.mountZone = 'back';
+      }
+      if (g.isContainer) o.isContainer = true;
+      if (g.capacity != null) o.capacity = Math.max(0, +g.capacity || 0);
+      if (g.mountZone) o.mountZone = String(g.mountZone);
+      if (g.qz) o.qz = String(g.qz);
+      if (!o.mountZone && o.qz) o.mountZone = o.qz;
+      if (Array.isArray(g.contents)) o.contents = cp(g.contents);
+      /* R69-W3: фильтр содержимого контейнера переживает загрузку (allowCats — id категорий, allowItems — id предметов);
+         пустые массивы = класть нельзя ничего; автодефолт колчана/патронташа — только если фильтр не задан ни на экземпляре, ни в каталоге */
+      if (Array.isArray(g.allowCats)) o.allowCats = g.allowCats.map(String);
+      if (Array.isArray(g.allowItems)) o.allowItems = g.allowItems.map(String);
+      var _hasF = Array.isArray(o.allowCats) || Array.isArray(o.allowItems) ||
+        !!(_qb && (Array.isArray(_qb.allowCats) || Array.isArray(_qb.allowItems)));
+      if (_qcont && !_hasF) {
+        if (_qb ? !!_qb.quiverOnly : g.quiverOnly === 1) o.allowItems = ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts'];
+        else if (/^(cartridge|bandolier)/i.test(String(g.id || ''))) o.allowCats = ['ammo'];
+      }
+      /* R69-W4: патронташ/подсумок из каталога (c:'rig', id bandolier/cartridge или база accept:['ammo']) — контейнер;
+         ёмкость по умолчанию 20, зона крепления по умолчанию — грудь (в отличие от спины у колчана) */
+      var _qacc = _qb ? _qb.accept : null;
+      var _qband = !!_qb && _qb.c === 'rig' && (/^(bandolier|cartridge)/i.test(String(g.id || '')) ||
+        _qacc === 'ammo' || (Array.isArray(_qacc) && _qacc.indexOf('ammo') >= 0));
+      if (_qband) {
+        o.isContainer = true;
+        if (g.capacity == null) o.capacity = 20;
+        if (!g.mountZone && !g.qz) o.mountZone = 'chest';
+      }
+      /* R69-W6: старое сохранение с mountZone:'belt' у патронташа — принудительно грудь;
+         у колчана пустая зона получает 'back', явная (g.qz/ mountZone) сохраняется */
+      if (/^(bandolier|cartridge)/i.test(String(g.id || ''))) o.mountZone = 'chest';
+      else if (_qcont && /^quiver/i.test(String(g.id || ''))) o.mountZone = o.qz || o.mountZone || 'back';
       if (!o.slot && g.eq) {
         var it = D.gd(g.id);
         /* R15b: «только для животного» в старом сейве не надевается — остаётся в рюкзаке */
@@ -357,7 +399,7 @@
     if (i.positional) p.push('позиционное');
     if (i.heavy) p.push('тяжёлое');
     if (i.tpl) p.push(i.tpl);
-    if (i.capM || i.capL) p.push('вмещает сред. ' + (i.capM || 0) + ', круп. ' + (i.capL || 0));
+    if (D.setOn('carryRules') && (i.capM || i.capL)) p.push('вмещает сред. ' + (i.capM || 0) + ', круп. ' + (i.capL || 0));
     if (i.beltMax) p.push('пояс до ' + i.beltMax);
     if (i.backMax) p.push('спина +' + (i.backMax - 1));
     if (i.loadPlus) p.push('+' + i.loadPlus + ' кг нагрузки');
@@ -591,6 +633,53 @@
   };
 
   /* ---------- носка ---------- */
+  /* R70-W6: содержимое надетых контейнеров (g.contents у записей slot==='worn' и isContainer).
+     Отдаём только «видимые» записи: не вложенный контейнер и не запечатанная вещь (car у ненадетой переноски).
+     zone — зона крепления контейнера (mountZone/qz/'back'), нужна как зона показа в боевой вкладке. */
+  D.contWorn = function (c) {
+    var out = [];
+    (c.ge || []).forEach(function (g) {
+      if (g.slot !== 'worn') return;
+      if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
+      if (!Array.isArray(g.contents)) return;
+      var mz = g.mountZone || g.qz || (D.gd(g.id) || {}).mountZone || 'back';
+      g.contents.forEach(function (x) {
+        if (!x || !x.id) return;
+        var b = D.gd(x.id);
+        if (!b || x.isContainer || b.isContainer) return;
+        if (x.car && D.setOn('carryRules')) {
+          var cr = D.findU(c.ge, x.car) || D.findU(c.ground || [], x.car);
+          if (cr && cr.slot !== 'worn') return;
+        }
+        out.push({ g: x, cont: g, base: b, zone: mz });
+      });
+    });
+    return out;
+  };
+  /* R70-W6: контейнер, в котором лежит запись (для пометки «из контейнера») */
+  D.contOf = function (c, x) {
+    var f = null;
+    (c.ge || []).forEach(function (g) {
+      if (f || g.slot !== 'worn') return;
+      if (Array.isArray(g.contents) && g.contents.indexOf(x) >= 0) f = g;
+    });
+    return f;
+  };
+  /* R70-W6: достать запись из g.contents надетого контейнера в c.ge (пустой слот) — действия OSlot/takehand/ammoback ищут по c.ge */
+  D.contPull = function (c, uid) {
+    var out = null;
+    (c.ge || []).forEach(function (g) {
+      if (out || g.slot !== 'worn' || !Array.isArray(g.contents)) return;
+      if (!(g.isContainer || (D.gd(g.id) || {}).isContainer)) return;
+      for (var k = 0; k < g.contents.length; k++) {
+        if (g.contents[k] && g.contents[k].uid === uid) { out = g.contents.splice(k, 1)[0]; break; }
+      }
+    });
+    if (!out) return null;
+    out.slot = ''; out.car = ''; delete out.landedAt;
+    c.ge.push(out);
+    return out;
+  };
   D.hands = function (c) {
     var h = { list: [], two: false, off: false };
     c.ge.forEach(function (g) {
@@ -599,6 +688,15 @@
       if (g.slot === 'hands') { h.list.push({ g: g, i: i, two: true }); h.two = true; }
       else if (g.slot === 'hand1') h.list.push({ g: g, i: i, main: true });
       else if (g.slot === 'hand2') { h.list.push({ g: g, i: i, off: true }); h.off = true; }
+    });
+    /* R70-W6: записи из надетых контейнеров попадают в руки только при явном слоте руки (структура h не меняется) */
+    D.contWorn(c).forEach(function (w) {
+      if (['hands', 'hand1', 'hand2'].indexOf(w.g.slot) < 0) return;
+      var i = D.itemOf(c, w.g);
+      if (!i) return;
+      if (w.g.slot === 'hands') { h.list.push({ g: w.g, i: i, two: true }); h.two = true; }
+      else if (w.g.slot === 'hand1') h.list.push({ g: w.g, i: i, main: true });
+      else { h.list.push({ g: w.g, i: i, off: true }); h.off = true; }
     });
     return h;
   };
@@ -1171,6 +1269,12 @@
   };
   D.oGeDel = function (c, uid) {
     c.ge = c.ge.filter(function (x) { return x.uid !== uid; });
+    c.ge.forEach(function (g) {
+      if (!g || !Array.isArray(g.contents)) return;
+      for (var i = g.contents.length - 1; i >= 0; i--) {
+        if (g.contents[i] && g.contents[i].uid === uid) g.contents.splice(i, 1);
+      }
+    });
     if (c.cmb.wpn === uid) c.cmb.wpn = 'none';
   };
   D.useConsumable = function (c, g, delta) {

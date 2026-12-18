@@ -295,7 +295,7 @@
 
   /* ---------- вкладка «Инвентарь» ---------- */
   D.GEAR_CATS = [['melee', 'Ближний'], ['ranged', 'Дальний'], ['ammo', 'Боезапас'], ['armor', 'Доспехи'],
-    ['shield', 'Щиты'], ['rig', 'Разгрузки'], ['carrier', 'Переноски'], ['cons', 'Расходники'], ['misc', 'Прочее']];
+    ['shield', 'Щиты'], ['rig', 'Предметы быстрого доступа'], ['carrier', 'Переноски'], ['cons', 'Расходники'], ['misc', 'Прочее']];
   function catMatch(g, cat) {
     var i = D.gd(g.id);
     if (!i) return false;
@@ -1603,8 +1603,14 @@
     var c = D.cur(), n = +el.dataset.n, p = c.presets[n];
     if (!p) return;
     /* Смена набора с предметами в руках тратит 1 действие. Проверяем до изменения состояния. */
+    /* R71-W3: базовый режим (carryRules OFF) — участник набора обязан лежать в быстром доступе belt/back/pocket */
+    var offBase = !D.setOn('carryRules');
+    var qzOk = function (g) { return ['belt', 'back', 'pocket'].indexOf(g.slot) >= 0; };
     var willSwap = (p.items || []).some(function (x) {
-      return !!D.findU(c.ge, x.uid) && ['hand1', 'hand2', 'hands'].indexOf(x.slot) >= 0;
+      var g = D.findU(c.ge, x.uid);
+      if (!g) return false;
+      if (offBase && !qzOk(g)) return false;
+      return ['hand1', 'hand2', 'hands'].indexOf(x.slot) >= 0;
     });
     if (willSwap && c.combat && c.combat.active && !D.canAct(c)) {
       D.SND.play('err'); D.toast('Недостаточно действий для смены набора', 'err'); return;
@@ -1612,10 +1618,11 @@
     c.ge.forEach(function (g) {
       if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { g.slot = 'belt'; g.instance = true; }
     });
-    var items = p.items || [], banned = '';
+    var items = p.items || [], banned = '', firstUid = null;
     items.forEach(function (x) {
       var g = D.findU(c.ge, x.uid);
       if (!g) return;
+      if (offBase && !qzOk(g)) { if (!banned) banned = 'часть набора не в быстром доступе'; return; }
       /* TASK B: предмет набора не встаёт в искалеченную руку; двуручный — только при двух здоровых руках */
       if (['hand1', 'hand2', 'hands'].indexOf(x.slot) >= 0) {
         var bi = D.gd(g.id);
@@ -1623,6 +1630,7 @@
         if (ban) { banned = ban; g.slot = 'belt'; g.instance = true; return; }
       }
       g.slot = x.slot; g.instance = true;
+      if (!firstUid) firstUid = x.uid;
     });
     c.cmb.handPower = c.cmb.handPower || { hand1: null, hand2: null };
     c.cmb.handPower.hand1 = p.power1 || null;
@@ -1635,7 +1643,7 @@
       return !!(g && g.slot && ['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0);
     });
     c.cmb.sw = hasItems;
-    c.cmb.wpn = items.length ? items[0].uid : 'none';
+    c.cmb.wpn = offBase ? (firstUid || 'none') : (items.length ? items[0].uid : 'none');
     c.cmb.activePreset = n;
     /* Списываем 1 действие плана (act → plan.left--) только при реальной смене предметов в руках */
     if (hasItems && c.combat && c.combat.active) D.addAction(c, 'смена набора «' + p.n + '»');
@@ -1732,6 +1740,7 @@
   A.gedel = function (uid) { var c = D.cur(); D.oGeDel(c, uid); D.touch(c); D.SND.play('down'); D.render(true); };
   A.slotback = function (uid) {
     var c = D.cur();
+    if (!D.findU(c.ge, uid) && D.contPull) D.contPull(c, uid);
     D.oSlot(c, uid, '');
     D.touch(c); D.SND.play('down'); D.render(true);
     D.toast('Снято в рюкзак и собрано в стак', 'ok');

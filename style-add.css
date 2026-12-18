@@ -1607,3 +1607,50 @@
   .smmt .v{white-space:normal;text-align:right}
   .smmh b{font-size:11.5px}
 }
+
+/* R66: сворачивание разделов «Основное» по тапу на .gt[data-fold] (шеврон в ::before, ::after не тронут) */
+.gt[data-fold]{cursor:pointer;user-select:none}
+.gt[data-fold]::before{content:"▾";display:inline-block;margin-right:6px;transition:transform .15s;font-size:.9em;opacity:.7}
+.folded .gt[data-fold]::before{transform:rotate(-90deg)}
+.folded>*:not(.gt){display:none}
+
+/* R66: слот портрета в «Внешность и предыстория» */
+.portrait-slot{width:120px;min-height:140px;border:2px dashed rgba(255,255,255,.3);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;flex-shrink:0;background:rgba(0,0,0,.15)}
+.portrait-slot img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+.portrait-slot .plus{font-size:32px;opacity:.5;color:#fff}
+.appearance-row{display:flex;gap:10px;align-items:flex-start}
+.appearance-row .fld{flex:1;min-width:0}
+/* R66: высота слота задана явно, иначе img с height:100% берёт натуральную высоту */
+.portrait-slot{height:140px}
+
+/* ==========================================================================
+   R69-W5 · форма вещи: блоки-группы .fbox и компактная сетка полей
+   .fg.fgform — внешняя обёртка формы (блочная, не сетка). Внутри .fbox
+   поля идут сеткой .fg в две колонки, на узких экранах — в одну.
+   ========================================================================== */
+.fg.fgform{display:block}
+.fgform .fbox{border:1px solid var(--fa);border-radius:10px;padding:7px 9px 9px;margin:0 0 8px;background:rgba(255,255,255,.03)}
+.fgform .fbox:last-child{margin-bottom:0}
+.fgform .fbt{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--fa);margin:0 0 6px;line-height:1.2}
+.fgform .fbox>.fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:end}
+.fgform .fbox>.fg>.fld{margin:0;min-width:0}
+.fgform .fbox>.fg>.fld.full{grid-column:1/-1}
+.fgform .fbox>.fg>#consblock>.fld.full{grid-column:1/-1}
+.fgform .fbox .fr{margin:0}
+.fgform .fbox .tg{font-size:11.5px}
+@media(max-width:520px){
+  .fgform .fbox{padding:6px 7px 7px;margin-bottom:7px;border-radius:9px}
+  .fgform .fbt{font-size:10px;margin-bottom:5px}
+  .fgform .fbox>.fg{grid-template-columns:minmax(0,1fr);gap:5px}
+  .fgform .fbox .tg{font-size:11px}
+}
+
+/* ==========================================================================
+   R69-W6 · строки земли (.eqrow): текст переносится по словам, а не столбиком.
+   Причина «вертикального» имени — блок действий .fr (flex:none) сжимал .eqmain
+   до узкой полосы. Теперь строка переносится, а тексту дано право рвать слова.
+   ========================================================================== */
+.eqrow{flex-wrap:wrap;row-gap:6px}
+.eqrow .eqmain{min-width:0;flex:1 1 140px;word-wrap:break-word;overflow-wrap:break-word;word-break:normal;writing-mode:horizontal-tb}
+.eqrow .eqmain b,.eqrow .eqmain small{display:block;white-space:normal;word-wrap:break-word;overflow-wrap:break-word;word-break:normal;writing-mode:horizontal-tb}
+

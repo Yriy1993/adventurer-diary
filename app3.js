@@ -274,6 +274,9 @@
     cnt: function (c) { return c.injuries.length || null; },
     f: function (c, d) {
       var R = D.RC[c.race];
+      /* R66: состояние свёрнутых разделов «Основное» — localStorage sw.main.fold.v1 */
+      var FM = {};
+      try { FM = JSON.parse(localStorage.getItem('sw.main.fold.v1') || '{}') || {}; } catch (er) { FM = {}; }
       if (c.locked) {
         /* R56b-2b: активная форма — на листе ЧИСЛА ЗВЕРЯ из d.form (копия в D.dv, app7.js:1359-1363);
            c.at/c.sk только читаются, людская запись героя не меняется */
@@ -310,7 +313,7 @@
             '<small>' + esc(f.d || '') + '</small></div>' +
             '<button class="btn bh sm" data-a="hiinfo" data-id="' + f.id + '">' + ic('book') + ' Описание</button></div>';
         }).join('');
-        var powers = c.pw.length ? '<div data-layout-id="main-powers"><div class="gt">Силы</div><div class="rows">' + c.pw.map(function (p) {
+        var powers = c.pw.length ? '<div data-layout-id="main-powers"' + (FM.powers ? ' class="folded"' : '') + '><div class="gt" data-fold="powers">Силы</div><div class="rows">' + c.pw.map(function (p) {
           var f = D.pwr(p.id);
           if (!f) return '';
           return '<div class="row"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + f.pp + ' ОС</span>' +
@@ -322,12 +325,16 @@
         return '<div class="ph" data-layout-id="main-dossier"><h2>Досье героя</h2><span class="lft">' + D.RK[d.rk] + ' · опыт ' + c.xp + '</span></div>' +
           D.lockBanner() +
           (fo ? '<div class="ban v">' + ic('spark') + ' Форма: <b>' + esc(fo.n || '') + '</b> — атрибуты и навыки зверя</div>' : '') + quill +
-          '<div data-layout-id="main-attrs"><div class="gt">Атрибуты и навыки</div><div class="rows">' + attrs + '</div></div>' +
-          '<div data-layout-id="main-edges"><div class="gt">Черты</div><div class="rows">' + (edges || '<p class="sub">Черты не взяты.</p>') + '</div></div>' +
-          '<div data-layout-id="main-hinds"><div class="gt">Изъяны</div><div class="rows">' + (hinds || '<p class="sub">Изъянов нет.</p>') + '</div></div>' +
+          '<div data-layout-id="main-attrs"' + (FM.attrs ? ' class="folded"' : '') + '><div class="gt" data-fold="attrs">Атрибуты и навыки</div><div class="rows">' + attrs + '</div></div>' +
+          '<div data-layout-id="main-edges"' + (FM.edges ? ' class="folded"' : '') + '><div class="gt" data-fold="edges">Черты</div><div class="rows">' + (edges || '<p class="sub">Черты не взяты.</p>') + '</div></div>' +
+          '<div data-layout-id="main-hinds"' + (FM.hinds ? ' class="folded"' : '') + '><div class="gt" data-fold="hinds">Изъяны</div><div class="rows">' + (hinds || '<p class="sub">Изъянов нет.</p>') + '</div></div>' +
           powers + D.injuryBlock(c) +
           '<div data-layout-id="main-appearance"><div class="gt">Внешность и предыстория</div><div class="fg">' +
-          '<div class="fld full"><label>Внешность и характер</label><textarea data-i="desc" placeholder="Как выглядит, как говорит, чего боится…">' + esc(c.desc) + '</textarea></div>' +
+          '<div class="appearance-row full"><div class="portrait-slot" data-a="avpick" title="Картинка персонажа">' +
+          (/^data:image\//i.test(c.avatar || '') || /^https?:\/\//i.test(c.avatar || '')
+            ? '<img src="' + esc(c.avatar) + '" alt=""><span class="plus" style="display:none">+</span>'
+            : '<span class="plus">+</span>') + '</div>' +
+          '<div class="fld"><label>Внешность и характер</label><textarea data-i="desc" placeholder="Как выглядит, как говорит, чего боится…">' + esc(c.desc) + '</textarea></div></div>' +
           '<div class="fld full"><label>Предыстория</label><textarea data-i="cnotes" placeholder="Откуда родом, что ищет, кому должен…">' + esc(c.notes) + '</textarea></div></div></div>';
       }
       return '<div class="ph" data-layout-id="main-setup"><h2>Основное</h2></div>' +
@@ -1319,6 +1326,85 @@
   A.ppfull = function () { var c = D.cur(); c.res.pp = D.dv(c).ppM; D.touch(c); D.render(true); };
   A.emb = function (id, el) { var c = D.cur(); c.emb = el.dataset.v; D.touch(c); D.SND.play('tick'); D.render(true); };
   A.hue = function (id, el) { var c = D.cur(); c.hue = +el.dataset.v; D.touch(c); D.SND.play('tick'); D.render(true); };
+  /* R66: сворачивание разделов «Основное» + слот портрета. Один делегат на документ за всю жизнь страницы. */
+  if (!window.__swMainFold) {
+    window.__swMainFold = true;
+    document.addEventListener('click', function (e) {
+      var t = e.target, gt = t && t.closest ? t.closest('.gt[data-fold]') : null;
+      if (!gt) return;
+      if (window.SW && SW.layout && SW.layout.isEditing && SW.layout.isEditing()) return;
+      var k = gt.getAttribute('data-fold'), m = {};
+      try { m = JSON.parse(localStorage.getItem('sw.main.fold.v1') || '{}') || {}; } catch (er) { m = {}; }
+      if (m[k]) delete m[k]; else m[k] = 1;
+      try { localStorage.setItem('sw.main.fold.v1', JSON.stringify(m)); } catch (er) {}
+      var w = gt.parentNode;
+      while (w && w.nodeType === 1 && !(w.tagName === 'DIV' && (w.getAttribute('data-layout-id') || w.className))) w = w.parentNode;
+      if (!w) return;
+      var cls = ' ' + String(w.className || '') + ' ';
+      if (cls.indexOf(' folded ') >= 0) w.className = cls.replace(/ folded /g, ' ').replace(/^\s+|\s+$/g, '');
+      else w.className = (w.className ? w.className + ' ' : '') + 'folded';
+    });
+    /* битый внешний URL портрета: прячем img и показываем плюсик */
+    document.addEventListener('error', function (e) {
+      var t = e.target;
+      if (t && t.tagName === 'IMG' && t.parentNode && (' ' + String(t.parentNode.className || '') + ' ').indexOf(' portrait-slot ') >= 0) {
+        t.style.display = 'none';
+        var p = t.parentNode.querySelector('.plus');
+        if (p) p.style.display = '';
+      }
+    }, true);
+    document.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.id === 'av-file' && t.files && t.files[0]) avRead(t.files[0]);
+    });
+  }
+  function avRead(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var iw = img.width || 240, ih = img.height || 240, sc = Math.min(1, 240 / iw);
+        var w = Math.max(1, Math.round(iw * sc)), h = Math.max(1, Math.round(ih * sc));
+        var cv = document.createElement('canvas'), x = cv.getContext('2d');
+        cv.width = w; cv.height = h;
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
+        x.drawImage(img, 0, 0, w, h);
+        var c = D.cur();
+        if (!c) return;
+        c.avatar = cv.toDataURL('image/jpeg', 0.7);
+        D.touch(c); D.mc(); D.render(true);
+      };
+      img.onerror = function () { D.toast('Не удалось прочитать картинку', 'err'); };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+  A.avpick = function () {
+    var c = D.cur();
+    if (!c) return;
+    D.modal(D.mh('Картинка персонажа',
+      '<p class="sub">Портрет стоит в блоке «Внешность и предыстория» слева от описания. Ссылка должна начинаться с http:// или https://.</p>' +
+      '<input type="file" id="av-file" accept="image/*" hidden>',
+      '<button class="btn bo" data-a="avfile">' + ic('plus') + ' С телефона</button>' +
+      '<button class="btn bo" data-a="avurl">' + ic('edit') + ' Вставить ссылку</button>' +
+      (c.avatar ? '<button class="btn bh" data-a="avdel">' + ic('trash') + ' Убрать</button>' : '') +
+      '<button class="btn bh" data-a="mclose">Закрыть</button>'));
+  };
+  A.avfile = function () { var el = document.getElementById('av-file'); if (el) el.click(); };
+  A.avurl = function () {
+    var c = D.cur();
+    if (!c) return;
+    var u = prompt('Ссылка на картинку (http:// или https://)', '');
+    if (u == null) return;
+    u = String(u).replace(/^\s+|\s+$/g, '');
+    if (!/^https?:\/\//i.test(u)) { D.toast('Ссылка должна начинаться с http:// или https://', 'err'); return; }
+    c.avatar = u; D.touch(c); D.mc(); D.render(true);
+  };
+  A.avdel = function () {
+    var c = D.cur();
+    if (!c) return;
+    c.avatar = ''; D.touch(c); D.mc(); D.render(true);
+  };
   A.newcust = function (id, el) { D.ui.draft = null; if (el.dataset.kind === 'powers') { D.powerForm(); return; } D.customForm(el.dataset.kind, ''); };
   A.editcust = function (id, el) { D.customForm(el.dataset.kind, id); };
   A.savecust = function (id, el) { D.saveCustom(el.dataset.kind, id); };
