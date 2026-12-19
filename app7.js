@@ -6847,8 +6847,6 @@ A.mn = function (id) {
     var qAmmo = !!it.quiverOnly && !!info.quiverOnly;
     if (!beltWpn && !qAmmo && (ZSIZE[z.id] || ['s', 'm', 'l', 'xl']).indexOf(it.sz || 'm') < 0) return false;
     if (it.quiverOnly && !info.quiverOnly) return false;
-    if (info.qLock && !it.quiverOnly) return false;
-    if (info.ammoOnly && it.c !== 'ammo') return false;
     if (info.weaponOnly && it.c !== 'melee' && it.c !== 'ranged') return false;
     return true;
   };
@@ -7692,7 +7690,7 @@ A.mn = function (id) {
       var items = c.ge.filter(function (g) { return g.slot === z.id; });
       var open = !!D.ui.openCont['z_' + z.id];
       var zCap = D.zoneCap(c, z), zCount = D.zoneCount(c, z.id);
-      var meta = D.cells(zCount, zCap) + ' ' + zCount + '/' + zCap + (info.quiverOnly ? ' · колчан' : info.ammoOnly ? ' · боезапас' : info.weaponOnly ? ' · оружие' : '');
+      var meta = D.cells(zCount, zCap) + ' ' + zCount + '/' + zCap + (info.weaponOnly ? ' · оружие' : '');
       return '<div class="cont q"><div class="ch"><span class="ci">' + (z.id === 'pocket' ? '👖' : z.id.indexOf('thigh') === 0 ? '🦵' : z.id === 'chest' ? '🦺' : z.id === 'back' ? '🪢' : '🎒') + '</span><b>' + z.n + '</b></div>' +
         '<div class="cmeta">' + meta + '</div>' +
         '<div class="cacts"><button class="btn bh xs" data-a="zonefold" data-id="' + z.id + '">' + (open ? '▾' : '▸') + ' ' + items.length + '</button>' +
@@ -8681,6 +8679,7 @@ A.mn = function (id) {
   var archPrev = D.buildArch;
   D.buildArch = function (i) {
     var c = archPrev.apply(this, arguments);
+    c.rulesSig = D.rulesSig(); /* 118: новый герой получает отпечаток текущих правил стола */
     D.startPlace(c);
     return c;
   };

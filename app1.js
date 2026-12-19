@@ -57,6 +57,85 @@
     return o && o[k] != null ? o[k] : def;
   };
 
+  /* ---------- 118: отпечаток правил стола (подготовка сетевого режима) ----------
+     Сравнивается ровно то, что переносит код-обмен «Правила стола» (D.rulesShare / приём t==='rules', app6):
+     весь D.S.rules (attrPts, skillPts, funds, maxHind, majorMax, minorMax, loadMult, pockets, humanEdge,
+     setting, sp, carrierOv, jointpw и пр.) и D.S.states. Умолчания — снимок стартового D.S.rules (RULES_DEF).
+     Нормализация: ключи по алфавиту, булевы 1/0, числа числами, строки trim; значение, равное умолчанию,
+     отбрасывается; у режимов учитываются только включённые (setting[id]===true), из параметров — отличные от def.
+     Хэш — cyrb53 (53 бита) канонического JSON в base36. */
+  var RULES_DEF = JSON.parse(JSON.stringify(D.S.rules));
+  function rSigStr(v) {
+    if (v === null || v === undefined) return 'null';
+    if (typeof v === 'number') return String(isFinite(v) ? v : 0);
+    if (typeof v === 'boolean') return v ? '1' : '0';
+    if (typeof v === 'string') return JSON.stringify(v.trim());
+    if (Array.isArray(v)) return '[' + v.map(rSigStr).join(',') + ']';
+    if (typeof v === 'object') {
+      var ks = Object.keys(v).sort(), p = [];
+      for (var i = 0; i < ks.length; i++) {
+        var x = v[ks[i]];
+        if (x === undefined || x === null) continue;
+        p.push(JSON.stringify(ks[i]) + ':' + rSigStr(x));
+      }
+      return '{' + p.join(',') + '}';
+    }
+    return 'null';
+  }
+  function rSigEmpty(v) {
+    if (v === undefined || v === null || v === false || v === 0 || v === '') return true;
+    if (Array.isArray(v)) return !v.length;
+    return typeof v === 'object' && !Object.keys(v).length;
+  }
+  function cyrb53(str) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0, ch; i < str.length; i++) {
+      ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  }
+  D.rulesSig = function () {
+    var R = (D.S && D.S.rules) || {}, out = {}, keys = {}, all = Object.keys(RULES_DEF).concat(Object.keys(R));
+    var i, k, d, v, sub;
+    for (i = 0; i < all.length; i++) keys[all[i]] = 1;
+    for (k in keys) {
+      if (k === 'setting' || k === 'sp') continue;
+      v = R[k]; d = RULES_DEF[k];
+      if (v === undefined || v === null) continue;
+      if (typeof d === 'number' && typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) v = Number(v);
+      if (d === undefined) { if (rSigEmpty(v)) continue; }
+      else if (rSigStr(v) === rSigStr(d)) continue;
+      out[k] = v;
+    }
+    var sOn = {}, sSp = {}, known = {}, s, p;
+    for (i = 0; i < (D.SETTING || []).length; i++) {
+      s = D.SETTING[i]; known[s.id] = 1;
+      if (!(R.setting && R.setting[s.id] === true)) continue;
+      sOn[s.id] = 1;
+      sub = {};
+      for (k = 0; k < (s.params || []).length; k++) {
+        p = s.params[k]; v = (R.sp && R.sp[s.id]) ? R.sp[s.id][p.k] : undefined;
+        if (v === undefined || v === null) continue;
+        if (rSigStr(v) === rSigStr(p.def)) continue;
+        sub[p.k] = v;
+      }
+      if (Object.keys(sub).length) sSp[s.id] = sub;
+    }
+    for (k in (R.sp || {})) {
+      if (known[k]) continue;
+      sub = R.sp[k];
+      if (sub && typeof sub === 'object' && Object.keys(sub).length) sSp[k] = sub;
+    }
+    if (Object.keys(sOn).length) out.setting = sOn;
+    if (Object.keys(sSp).length) out.sp = sSp;
+    if (D.S.states && Object.keys(D.S.states).length) out.states = D.S.states;
+    return cyrb53(rSigStr(out)).toString(36);
+  };
+  D.heroMatches = function (c, sig) { return !!c && typeof c.rulesSig === 'string' && c.rulesSig !== '' && c.rulesSig === sig; };
+
   /* ---------- шаблон персонажа ---------- */
   D.mk = function () {
     return {
@@ -73,7 +152,8 @@
       ge: [], presets: [null, null, null], vehicles: [], vehActive: 0,
       res: { ben: 3, wo: 0, fa: 0, sh: false, pp: 0, card: null, extra: [], effects: [], log: [] },
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
-      ct: Date.now(), ut: Date.now()
+      ct: Date.now(), ut: Date.now(),
+      rulesSig: '' /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
     };
   };
 
@@ -89,6 +169,7 @@
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
     m.desc = c.desc || ''; m.notes = c.notes || ''; m.folder = c.folder || '';
     m.avatar = typeof c.avatar === 'string' ? c.avatar : '';
+    m.rulesSig = typeof c.rulesSig === 'string' ? c.rulesSig : '';
     m.at = {};
     D.AT.forEach(function (a) { m.at[a.id] = (obj(c.at) && c.at[a.id]) || 4; });
     m.atB = obj(c.atB) ? cp(c.atB) : {};

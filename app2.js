@@ -476,6 +476,7 @@
       '<div style="display:flex;gap:9px;flex-wrap:wrap">' +
       '<button class="btn bo sm" data-a="go" data-v="notes">' + ic('note') + ' Заметки</button>' +
       '<button class="btn bo sm" data-a="qrscan">' + ic('search') + ' Принять по коду</button>' +
+      '<button class="btn bo sm" data-a="netopen">' + ic('share') + ' Сетевая игра</button>' +
       '<button class="btn bo sm" data-a="folderadd">' + ic('folder') + ' Папки</button>' +
       '<button class="btn bo sm" data-a="import">' + ic('up') + ' Импорт</button>' +
       '<button class="btn bp" data-a="new">' + ic('plus') + ' Новый персонаж</button></div></div>' +
@@ -582,6 +583,7 @@
     var ix = parseInt(id, 10);
     D.mc();
     var c = ix >= 0 ? D.buildArch(ix) : D.mk();
+    c.rulesSig = D.rulesSig(); /* 118: отпечаток правил на момент создания героя */
     D.S.chars.unshift(c);
     D.ui.v = 'editor'; D.ui.id = c.id; D.ui.tab = ix >= 0 ? 'main' : 'build';
     D.save(); D.SND.play('ok'); D.render(); window.scrollTo(0, 0);
