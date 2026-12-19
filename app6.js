@@ -667,6 +667,8 @@
     scanHook();
   };
   D.qrApply = function (text) {
+    /* R120: сетевые коды не отдаём старым форматам */
+    if (typeof text === 'string' && text.indexOf('SWNET1:') === 0) { D.netOnScan(text); return; }
     try {
       var o = JSON.parse(unpack(payloadOf(text)));
       if (o.t === 'item') { D.applyItem(text); return; }
@@ -1110,6 +1112,24 @@
     }
   };
   /* ---------- R119: сетевая игра (WebRTC, обмен кодами вручную) ---------- */
+  /* R121: строка диагностики соединения (B3) */
+  function netDiagLine(p) {
+    var d = p && p.diag;
+    if (!d) return '';
+    var loc = d.local || {}, rem = d.remote || {};
+    var sec = Math.max(0, Math.round((Date.now() - (d.t0 || Date.now())) / 1000));
+    return 'ICE: ' + esc(d.iceState || '—') + ' · связь: ' + esc(d.pcState || '—') +
+      ' · адресов host ' + (loc.host || 0) + ' / srflx ' + (loc.srflx || 0) +
+      ' · имена .local: ' + (d.mdnsLocal ? 'да' : 'нет') +
+      ' · удалённых host ' + (rem.host || 0) + ' / srflx ' + (rem.srflx || 0) +
+      ' · ' + sec + ' с';
+  }
+  function netDiagHtml(p, id) {
+    if (!p || !p.diag) return '';
+    return '<div class="fr" style="gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">' +
+      '<span class="sub">' + netDiagLine(p) + '</span>' +
+      '<button class="btn bo sm" data-a="netdiag" data-id="' + esc(id) + '">Диагностика</button></div>';
+  }
   function netPeersHtml(net) {
     var st = net.state, ids = Object.keys(st.peers || {});
     if (!ids.length) return '<p class="sub">Игроков пока нет.</p>';
@@ -1117,11 +1137,12 @@
       var p = st.peers[id];
       var lbl = p.status === 'open' ? 'подключён' : p.status === 'err' ? 'ошибка' : 'ожидание';
       var cls = p.status === 'open' ? 'g' : p.status === 'err' ? 'r' : 'bl';
-      return '<div class="fr" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px">' +
+      return '<div class="fr" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:2px">' +
         '<span class="b ' + cls + '">' + lbl + '</span>' +
         '<b>' + esc(p.name || 'Игрок') + '</b>' +
         (p.rtt != null ? '<span class="b bl">' + p.rtt + ' мс</span>' : '') +
-        '<button class="btn bo sm" data-a="netping" data-id="' + esc(id) + '">Тест связи</button></div>';
+        '<button class="btn bo sm" data-a="netping" data-id="' + esc(id) + '">Тест связи</button></div>' +
+        netDiagHtml(p, id);
     }).join('');
   }
   function netStatusHtml(net) {
@@ -1134,27 +1155,41 @@
     return '<div class="fr" style="gap:6px;align-items:center;flex-wrap:wrap">' +
       '<span class="b ' + cls + '">' + txt + '</span>' +
       (p.rtt != null ? '<span class="b bl">' + p.rtt + ' мс</span>' : '') +
-      '<button class="btn bo sm" data-a="netping" data-id="' + esc(p.id) + '">Тест связи</button></div>';
+      '<button class="btn bo sm" data-a="netping" data-id="' + esc(p.id) + '">Тест связи</button></div>' +
+      netDiagHtml(p, 'self');
+  }
+  /* R120: QR сетевого кода (тот же qrwrap, что в D.shareModal) */
+  function netQrHtml(code) {
+    if (!code) return '';
+    if (QR.ok(code)) return '<div class="qrwrap">' + QR.svg(code, 280) + '</div>';
+    return '<p class="rnote">Код слишком большой для QR, используйте текст</p>';
   }
   function netHostHtml(net) {
     var st = net.state;
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
-      '<button class="btn bo sm" data-a="netinvite">' + ic('share') + ' Новый игрок</button></div>' +
+      '<button class="btn bo sm" data-a="netinvite">' + ic('share') + ' Новый игрок</button>' +
+      '<button class="btn bo sm" data-a="netsay" data-id="host">Сказать всем: привет</button></div>' +
       '<div class="fg"><div class="fld full"><label>Код приглашения</label>' +
       '<textarea id="net-inv" readonly style="min-height:86px;font:11px var(--mo)" placeholder="Нажмите «Новый игрок»">' + esc(st.invite || '') + '</textarea></div></div>' +
+      '<div id="net-qr-inv" style="margin:6px 0">' + netQrHtml(st.invite) + '</div>' +
       '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bo sm" data-a="netcopy" data-id="net-inv">' + ic('copy') + ' Копировать</button></div>' +
       '<div class="fg"><div class="fld full"><label>Ответ игрока</label>' +
       '<textarea id="net-ans" style="min-height:86px;font:11px var(--mo)" placeholder="Вставьте код ответа игрока"></textarea></div></div>' +
-      '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bg sm" data-a="netaccept">' + ic('up') + ' Принять</button></div>' +
+      '<div class="fr" style="gap:6px;flex-wrap:wrap;margin:6px 0 10px"><button class="btn bg sm" data-a="netaccept">' + ic('up') + ' Принять</button>' +
+      '<button class="btn bo sm" data-a="netscan">' + ic('search') + ' Сканировать ответ игрока</button></div>' +
       '<div id="net-peers">' + netPeersHtml(net) + '</div>';
   }
   function netGuestHtml(net) {
     var st = net.state;
-    return '<div class="fg"><div class="fld full"><label>Код комнаты</label>' +
+    return '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      '<button class="btn bo sm" data-a="netscan">' + ic('search') + ' Сканировать код комнаты</button>' +
+      '<button class="btn bo sm" data-a="netsay" data-id="guest">Сказать мастеру: привет</button></div>' +
+      '<div class="fg"><div class="fld full"><label>Код комнаты</label>' +
       '<textarea id="net-in" style="min-height:86px;font:11px var(--mo)" placeholder="Вставьте код приглашения мастера"></textarea></div></div>' +
       '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bg sm" data-a="netjoin">' + ic('up') + ' Принять код</button></div>' +
       '<div class="fg"><div class="fld full"><label>Код ответа для мастера</label>' +
       '<textarea id="net-out" readonly style="min-height:86px;font:11px var(--mo)" placeholder="Появится после принятия кода">' + esc(st.answer || '') + '</textarea></div></div>' +
+      '<div id="net-qr-ans" style="margin:6px 0">' + netQrHtml(st.answer) + '</div>' +
       '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bo sm" data-a="netcopy" data-id="net-out">' + ic('copy') + ' Копировать</button></div>' +
       '<div id="net-status">' + netStatusHtml(net) + '</div>';
   }
@@ -1177,6 +1212,7 @@
       '<button class="btn ' + (tab === 'host' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="host">Я мастер</button>' +
       '<button class="btn ' + (tab === 'guest' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="guest">Я игрок</button></div>' +
       (tab === 'host' ? netHostHtml(net) : netGuestHtml(net));
+    body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
     D.modal(D.mh('Сетевая игра', body,
       '<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>' +
       '<button class="btn bg" data-a="mclose">Готово</button>'));
@@ -1188,6 +1224,23 @@
     var out = document.getElementById('net-out'); if (out) out.value = net.state.answer || '';
     var peers = document.getElementById('net-peers'); if (peers) peers.innerHTML = netPeersHtml(net);
     var status = document.getElementById('net-status'); if (status) status.innerHTML = netStatusHtml(net);
+    var qi = document.getElementById('net-qr-inv'); if (qi) qi.innerHTML = netQrHtml(net.state.invite);
+    var qa = document.getElementById('net-qr-ans'); if (qa) qa.innerHTML = netQrHtml(net.state.answer);
+  };
+  /* R120: сетевой код из QR-сканера (SWNET1:O:… / SWNET1:A:…) */
+  D.netOnScan = function (data) {
+    var net = window.SW && window.SW.net;
+    var s = String(data || '');
+    if (!net || s.indexOf('SWNET1:') !== 0) return;
+    if (s.indexOf('SWNET1:O:') === 0) {
+      net.state.tab = 'guest';
+      D.toast('Готовим ответ…', 'ok');
+      net.guestJoin(s);
+    } else if (s.indexOf('SWNET1:A:') === 0) {
+      net.state.tab = 'host';
+      net.hostAccept(s);
+    } else return;
+    setTimeout(function () { A.netopen(); }, 60);
   };
   A.netopen = function () {
     var net = window.SW && window.SW.net;
@@ -1220,9 +1273,46 @@
     D.netReadFields();
     if (net.guestJoin(D.val('net-in'))) { var ta = document.getElementById('net-in'); if (ta) ta.value = ''; }
   };
+  /* R120: сканирование сетевых кодов камерой */
+  A.netscan = function () {
+    D.netReadFields();
+    D.modal('<div class="mh"><h3>Сканировать код</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
+      '<div class="mb"><p>Наведите камеру на QR-код приглашения или ответа.</p>' +
+      '<div id="qr-scan" style="display:none;margin-top:8px">' +
+      '<video id="qr-video" playsinline muted style="display:block;width:100%;max-width:320px;background:#000;border-radius:8px"></video>' +
+      '<p id="qr-scan-msg" class="sub" style="display:none;margin-top:6px"></p></div></div>' +
+      '<div class="mf"><button class="btn bh" data-a="mclose">Отмена</button></div>');
+    scanHook();
+    D.qrScanStart();
+  };
   A.netping = function (id) {
     var net = window.SW && window.SW.net;
     if (net) net.ping(id);
+  };
+  /* R121: «привет» всем / мастеру и копирование отчёта диагностики */
+  A.netsay = function (id) {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    D.netReadFields();
+    net.say(id === 'guest' ? 'Привет' : 'Привет от мастера');
+  };
+  A.netdiag = function (id) {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var txt = net.diagText(id || 'self');
+    if (!txt) { D.toast('Нет данных диагностики', 'i'); return; }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(function () { D.toast('Отчёт скопирован', 'ok'); },
+        function () { D.toast('Не удалось скопировать отчёт', 'err'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { }
+      if (ta.parentNode) ta.parentNode.removeChild(ta);
+      D.toast(ok ? 'Отчёт скопирован' : 'Не удалось скопировать отчёт', ok ? 'ok' : 'err');
+    }
   };
   A.netcopy = function (id) {
     var ta = document.getElementById(id);
