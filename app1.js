@@ -15,6 +15,7 @@
     custom: { edges: [], hinds: [], powers: [], gear: [], monsters: [], powOv: [], pwHide: [] },
     gm: { combat: [], gen: null, full: null, turn: 0, ben: 3 },
     states: {},
+    rooms: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       loadMult: 2.5, pockets: 6, humanEdge: true, setting: {}, sp: {}, carrierOv: {}
@@ -226,7 +227,7 @@
       var _hasF = Array.isArray(o.allowCats) || Array.isArray(o.allowItems) ||
         !!(_qb && (Array.isArray(_qb.allowCats) || Array.isArray(_qb.allowItems)));
       if (_qcont && !_hasF) {
-        if (_qb ? !!_qb.quiverOnly : g.quiverOnly === 1) o.allowItems = ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts'];
+        if (_qb ? !!_qb.quiverOnly : g.quiverOnly === 1) o.allowItems = (D.ammoFilterList ? D.ammoFilterList() : ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts']); /* build 123: + пользовательские стрелы/болты */
         else if (/^(cartridge|bandolier)/i.test(String(g.id || ''))) o.allowCats = ['ammo'];
       }
       /* R69-W4: патронташ/подсумок из каталога (c:'rig', id bandolier/cartridge или база accept:['ammo']) — контейнер;
@@ -333,6 +334,7 @@
         if (d.gm.ben != null) D.S.gm.ben = d.gm.ben;
       }
       if (obj(d.states)) D.S.states = d.states;
+      if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;
       if (obj(d.rules)) {
         for (var q in D.S.rules) {
           if (typeof D.S.rules[q] !== 'object' && d.rules[q] !== undefined) D.S.rules[q] = d.rules[q];

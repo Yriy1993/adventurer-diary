@@ -130,15 +130,32 @@
       t = setTimeout(fin, 5000);
     });
   }
+  /* R122: постоянный id устройства (12 символов base36), хранится в localStorage */
+  var memDid = '';
+  function deviceId() {
+    if (memDid) return memDid;
+    var k = 'sw.net.did', v = '';
+    try { v = String(localStorage.getItem(k) || ''); } catch (e) { v = ''; }
+    if (!/^[a-z0-9]{12}$/.test(v)) {
+      v = '';
+      while (v.length < 12) v += Math.floor(Math.random() * 36).toString(36);
+      try { localStorage.setItem(k, v); } catch (e) { }
+    }
+    memDid = v;
+    return v;
+  }
   function handle(peer, raw) {
     var m;
     try { m = JSON.parse(String(raw)); } catch (e) { return; }
     if (!m || !m.t) return;
     if (m.t === 'hello') {
       if (m.name) peer.name = String(m.name);
+      if (m.did) peer.did = String(m.did).replace(/[^a-z0-9]/gi, '').slice(0, 24);
       peer.status = 'open';
       dmark(peer, 'получен hello');
       toast('Связь с ' + peer.name + ' установлена', 'ok');
+      var hs = (net && net.onhello) || [], hi;
+      for (hi = 0; hi < hs.length; hi++) { try { hs[hi](peer, m); } catch (e) { } }
       notify();
     } else if (m.t === 'say') {
       dmark(peer, 'получено say');
@@ -151,13 +168,16 @@
       peer.rtt = Math.max(0, Date.now() - (Number(m.ts) || Date.now()));
       toast('Круг: ' + peer.rtt + ' мс', 'ok');
       notify();
+    } else if (m.t === 'kick') {
+      toast('Мастер убрал вас из комнаты', 'err');
+      closePeer(peer.id);
     }
   }
   function wire(peer, dc) {
     peer.dc = dc;
     dc.onopen = function () {
       dmark(peer, 'канал открыт');
-      try { dc.send(JSON.stringify({ t: 'hello', name: st.name || 'Игрок' })); } catch (e) { dErr(peer, 'hello не отправлен: ' + errText(e)); }
+      try { dc.send(JSON.stringify({ t: 'hello', name: st.name || 'Игрок', did: deviceId() })); } catch (e) { dErr(peer, 'hello не отправлен: ' + errText(e)); }
     };
     dc.onmessage = function (ev) { handle(peer, ev.data); };
     dc.onclose = function () { dmark(peer, 'канал закрыт'); peer.dc = null; if (peer.status === 'open') { peer.status = 'err'; notify(); } };
@@ -279,6 +299,23 @@
     st.answer = '';
     notify();
   }
+  function closePeer(id) {
+    var p = st.peers[id];
+    if (!p) return false;
+    try { if (p.dc) { p.dc.onopen = p.dc.onmessage = p.dc.onclose = p.dc.onerror = null; p.dc.close(); } } catch (e) { }
+    try { if (p.pc) { p.pc.ondatachannel = null; p.pc.close(); } } catch (e) { }
+    p.dc = null; p.pc = null;
+    delete st.peers[id];
+    notify();
+    return true;
+  }
+  function kick(id) {
+    var p = st.peers[id];
+    if (!p) return false;
+    send(id, { t: 'kick' });
+    setTimeout(function () { closePeer(id); }, 300);
+    return true;
+  }
 
   /* --- R121: удалённые кандидаты из SDP (только типы и признак .local) --- */
   function remoteScan(peer, sdp) {
@@ -316,7 +353,12 @@
     if (!p || !p.diag) return '';
     var d = p.diag, loc = d.local || {}, rem = d.remote || {}, L = [];
     var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
-    var bld = (window.BUILD != null) ? window.BUILD : (typeof BUILD !== 'undefined' ? BUILD : '?');
+    var bld = (window.BUILD != null) ? String(window.BUILD) : '';
+    if (!bld) {
+      var bl = document.getElementById('bldg');
+      if (bl) { var bm = String(bl.textContent || '').match(/\d+/); if (bm) bld = bm[0]; }
+    }
+    if (!bld) bld = '?';
     L.push('сборка: ' + bld);
     L.push('браузер: ' + String(navigator.userAgent || '?'));
     L.push('роль: ' + (st.role === 'host' ? 'мастер' : st.role === 'guest' ? 'игрок' : '—'));
@@ -344,6 +386,9 @@
     ping: ping,
     say: say,
     diagText: diagText,
+    onhello: [],
+    closePeer: closePeer,
+    kick: kick,
     closeAll: closeAll
   };
 

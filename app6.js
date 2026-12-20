@@ -1164,6 +1164,132 @@
     if (QR.ok(code)) return '<div class="qrwrap">' + QR.svg(code, 280) + '</div>';
     return '<p class="rnote">Код слишком большой для QR, используйте текст</p>';
   }
+  /* R122: постоянные комнаты мастера (C1) — логика */
+  function netRoomUid() {
+    var s = 'r' + Date.now().toString(36);
+    while (s.length < 12) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+  function netRoomGet(id) {
+    var rs = (D.S.rooms && Array.isArray(D.S.rooms)) ? D.S.rooms : [], i;
+    if (!id) return null;
+    for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === id) return rs[i];
+    return null;
+  }
+  function netPeerLive(p) { return !!(p && p.dc && p.dc.readyState === 'open'); }
+  function netPeerByDid(did) {
+    var net = window.SW && window.SW.net;
+    if (!net || !did) return null;
+    var ps = net.state.peers || {}, ks = Object.keys(ps), i, p;
+    for (i = 0; i < ks.length; i++) { p = ps[ks[i]]; if (p && p.did === did && netPeerLive(p)) return p; }
+    return null;
+  }
+  var netOnlineMap = {};
+  function netRoomTouchDid(did, now) {
+    var rs = (D.S.rooms && Array.isArray(D.S.rooms)) ? D.S.rooms : [], ri, pi, room, any = false;
+    for (ri = 0; ri < rs.length; ri++) {
+      room = rs[ri]; if (!room || !room.players) continue;
+      for (pi = 0; pi < room.players.length; pi++) {
+        if (room.players[pi] && room.players[pi].did === did) { room.players[pi].lastSeen = now; any = true; }
+      }
+    }
+    return any;
+  }
+  D.netOnChange = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var ps = net.state.peers || {}, ks = Object.keys(ps), i, p, pid, did, now = Date.now(), any = false;
+    for (i = 0; i < ks.length; i++) {
+      p = ps[ks[i]];
+      if (p && p.did && netPeerLive(p)) netOnlineMap[p.id] = p.did;
+    }
+    for (pid in netOnlineMap) {
+      if (!Object.prototype.hasOwnProperty.call(netOnlineMap, pid)) continue;
+      p = ps[pid];
+      if (p && netPeerLive(p)) continue;
+      did = netOnlineMap[pid];
+      delete netOnlineMap[pid];
+      if (netRoomTouchDid(did, now)) any = true;
+    }
+    if (any && typeof D.save === 'function') D.save();
+  };
+  function netRoomOnHello(peer, msg) {
+    var net = window.SW && window.SW.net;
+    if (!net || !peer) return;
+    var did = peer.did || '';
+    if (!did) return;
+    netOnlineMap[peer.id] = did;
+    var room = netRoomGet(net.state.room);
+    if (!room) return;
+    if (!Array.isArray(room.players)) room.players = [];
+    var now = Date.now(), p = null, i;
+    for (i = 0; i < room.players.length; i++) if (room.players[i] && room.players[i].did === did) { p = room.players[i]; break; }
+    if (p) {
+      if (msg && msg.name) p.name = String(msg.name);
+      else if (peer.name) p.name = String(peer.name);
+      p.lastSeen = now;
+    } else {
+      room.players.push({ did: did, name: (msg && msg.name) ? String(msg.name) : (peer.name || 'Игрок'), firstSeen: now, lastSeen: now });
+    }
+    if (typeof D.save === 'function') D.save();
+    if (D.netRefresh) D.netRefresh();
+  }
+  /* R122: постоянные комнаты мастера (C1) — HTML списка комнат, комнаты и игроков */
+  function netRoomFmtTime(ms) {
+    if (!ms) return '—';
+    var d = new Date(ms);
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+  }
+  function netRoomPlayersHtml(room) {
+    var ps = (room && room.players) || [], out = [], i, pl, peer;
+    for (i = 0; i < ps.length; i++) {
+      pl = ps[i]; if (!pl) continue;
+      peer = netPeerByDid(pl.did);
+      out.push('<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0">' +
+        '<b>' + esc(pl.name || 'Игрок') + '</b>' +
+        '<span class="sub">' + (peer ? 'в сети' + (peer.rtt != null ? ' · ' + peer.rtt + ' мс' : '') : 'не в сети · был ' + netRoomFmtTime(pl.lastSeen)) + '</span>' +
+        '<span style="flex:1"></span>' +
+        (peer ? '<button class="btn bo sm" data-a="netping" data-id="' + esc(peer.id) + '">Тест связи</button>' : '') +
+        '<button class="btn bd sm" data-a="netroomdrop" data-id="' + esc(pl.did) + '">Убрать</button></div>');
+    }
+    if (!out.length) return '<p class="sub">В комнате пока нет игроков. Нажмите «Новый игрок» и передайте код приглашения.</p>';
+    return out.join('');
+  }
+  function netRoomsHtml(net) {
+    var rs = (D.S.rooms && Array.isArray(D.S.rooms)) ? D.S.rooms : [], out = [], i, r;
+    for (i = 0; i < rs.length; i++) {
+      r = rs[i]; if (!r) continue;
+      out.push('<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0">' +
+        '<b>' + esc(r.name || 'Партия') + '</b>' +
+        '<span class="sub">игроков: ' + ((r.players && r.players.length) || 0) + '</span>' +
+        '<span style="flex:1"></span>' +
+        '<button class="btn bo sm" data-a="netroomopen" data-id="' + esc(r.id) + '">Открыть</button></div>');
+    }
+    if (!out.length) return '<p class="sub">Комнат пока нет. Создайте комнату, чтобы запоминать игроков между сессиями.</p>';
+    return out.join('');
+  }
+  function netRoomsTabHtml(net) {
+    return '<div class="fg"><div class="fld full"><label>Название новой комнаты</label>' + D.inp('rm-new', 'Партия') + '</div></div>' +
+      '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bg sm" data-a="netroomcreate">Создать комнату</button></div>' +
+      '<div id="rm-list">' + netRoomsHtml(net) + '</div>';
+  }
+  function netRoomViewHtml(net) {
+    var room = netRoomGet(net.state.room);
+    if (!room) return '<p class="sub">Комната не найдена.</p>';
+    return '<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
+      '<b style="font-size:15px">' + esc(room.name || 'Партия') + '</b>' +
+      '<button class="btn bo sm" data-a="netroomren">Переименовать</button>' +
+      '<button class="btn bd sm" data-a="netroomdel">Удалить комнату</button>' +
+      '<span style="flex:1"></span>' +
+      '<button class="btn bh sm" data-a="netroomclose">Закрыть комнату</button></div>' +
+      '<div class="fg"><div class="fld full"><label>Название комнаты</label>' + D.inp('rm-name', room.name || 'Партия') + '</div></div>' +
+      '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
+      '<input type="checkbox" id="rm-stun"' + (room.stun ? ' checked' : '') + '> Использовать STUN для приглашений комнаты</label>' +
+      netHostHtml(net) +
+      '<h4 style="margin:10px 0 4px">Игроки комнаты</h4>' +
+      '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>';
+  }
   function netHostHtml(net) {
     var st = net.state;
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
@@ -1200,18 +1326,26 @@
     if (n) net.state.name = String(n.value || '').replace(/^\s+|\s+$/g, '') || 'Игрок';
     var s = document.getElementById('net-stun');
     if (s) net.state.useStun = !!s.checked;
+    var r = document.getElementById('rm-stun');
+    if (r) {
+      net.state.useStun = !!r.checked;
+      var room = netRoomGet(net.state.room);
+      if (room) room.stun = !!r.checked;
+    }
   };
   D.netModal = function () {
     var net = window.SW && window.SW.net;
     if (!net) return;
-    var st = net.state, tab = st.tab === 'guest' ? 'guest' : 'host';
+    var st = net.state, tab = st.tab === 'guest' ? 'guest' : (st.tab === 'rooms' ? 'rooms' : 'host');
     var body = '<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', st.name || 'Игрок') + '</div></div>' +
       '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
       '<input type="checkbox" id="net-stun"' + (st.useStun ? ' checked' : '') + '> Использовать STUN (нужен интернет)</label>' +
       '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
       '<button class="btn ' + (tab === 'host' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="host">Я мастер</button>' +
-      '<button class="btn ' + (tab === 'guest' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="guest">Я игрок</button></div>' +
-      (tab === 'host' ? netHostHtml(net) : netGuestHtml(net));
+      '<button class="btn ' + (tab === 'guest' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="guest">Я игрок</button>' +
+      '<button class="btn ' + (tab === 'rooms' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="rooms">Комнаты</button></div>' +
+      (tab === 'host' ? netHostHtml(net) : tab === 'guest' ? netGuestHtml(net) :
+        (st.room && netRoomGet(st.room) ? netRoomViewHtml(net) : netRoomsTabHtml(net)));
     body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
     D.modal(D.mh('Сетевая игра', body,
       '<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>' +
@@ -1226,6 +1360,8 @@
     var status = document.getElementById('net-status'); if (status) status.innerHTML = netStatusHtml(net);
     var qi = document.getElementById('net-qr-inv'); if (qi) qi.innerHTML = netQrHtml(net.state.invite);
     var qa = document.getElementById('net-qr-ans'); if (qa) qa.innerHTML = netQrHtml(net.state.answer);
+    var rp = document.getElementById('rm-players');
+    if (rp) { var rr = netRoomGet(net.state.room); if (rr) rp.innerHTML = netRoomPlayersHtml(rr); }
   };
   /* R120: сетевой код из QR-сканера (SWNET1:O:… / SWNET1:A:…) */
   D.netOnScan = function (data) {
@@ -1246,13 +1382,15 @@
     var net = window.SW && window.SW.net;
     if (!net || !net.supported) { D.toast('Браузер не поддерживает прямую связь', 'err'); return; }
     if (net.onchange.indexOf(D.netRefresh) < 0) net.onchange.push(D.netRefresh);
+    if (net.onchange.indexOf(D.netOnChange) < 0) net.onchange.push(D.netOnChange);
+    if (Array.isArray(net.onhello) && net.onhello.indexOf(netRoomOnHello) < 0) net.onhello.push(netRoomOnHello);
     D.netModal();
   };
   A.nettab = function (id) {
     var net = window.SW && window.SW.net;
     if (!net) return;
     D.netReadFields();
-    net.state.tab = id === 'guest' ? 'guest' : 'host';
+    net.state.tab = id === 'guest' ? 'guest' : (id === 'rooms' ? 'rooms' : 'host');
     D.netModal();
   };
   A.netinvite = function () {
@@ -1333,6 +1471,80 @@
     D.toast('Соединения закрыты', 'i');
     var md = document.getElementById('md');
     if (md && !md.hidden) D.netModal();
+  };
+  /* R122: постоянные комнаты мастера (C1) — создание, открытие, переименование, удаление, уборка игрока */
+  A.netroomcreate = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    D.netReadFields();
+    if (!Array.isArray(D.S.rooms)) D.S.rooms = [];
+    var nm = String(D.val('rm-new') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
+    var room = { id: netRoomUid(), name: nm, created: Date.now(), stun: !!net.state.useStun, players: [] };
+    D.S.rooms.push(room);
+    net.state.tab = 'rooms';
+    net.state.room = room.id;
+    net.state.useStun = !!room.stun;
+    D.save();
+    D.netModal();
+    D.toast('Комната создана: ' + nm, 'ok');
+  };
+  A.netroomopen = function (id) {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var room = netRoomGet(id);
+    if (!room) { D.toast('Комната не найдена', 'err'); return; }
+    net.state.tab = 'rooms';
+    net.state.room = room.id;
+    net.state.useStun = !!room.stun;
+    D.netModal();
+  };
+  A.netroomclose = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    net.state.room = '';
+    D.netModal();
+  };
+  A.netroomren = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var room = netRoomGet(net.state.room);
+    if (!room) return;
+    var nm = String(D.val('rm-name') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
+    room.name = nm;
+    D.save();
+    D.netModal();
+    D.toast('Комната переименована: ' + nm, 'ok');
+  };
+  A.netroomdel = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var room = netRoomGet(net.state.room);
+    if (!room) return;
+    D.confirmBox('Удалить комнату', 'Удалить комнату «' + (room.name || 'Партия') + '»? Игроки будут забыты.', function () {
+      var rs = D.S.rooms || [], i;
+      for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === room.id) { rs.splice(i, 1); break; }
+      net.state.room = '';
+      D.save();
+      D.netModal();
+      D.toast('Комната удалена', 'i');
+    });
+  };
+  A.netroomdrop = function (did) {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var room = netRoomGet(net.state.room);
+    if (!room) return;
+    var ps = room.players || [], i, pl = null;
+    for (i = 0; i < ps.length; i++) if (ps[i] && ps[i].did === did) { pl = ps[i]; break; }
+    if (!pl) return;
+    D.confirmBox('Убрать игрока', 'Убрать игрока ' + (pl.name || 'Игрок') + ' из комнаты?', function () {
+      var peer = netPeerByDid(did);
+      if (peer) { try { net.kick(peer.id); } catch (e) { } }
+      var arr = room.players || [], j;
+      for (j = 0; j < arr.length; j++) if (arr[j] && arr[j].did === did) { arr.splice(j, 1); break; }
+      if (typeof D.save === 'function') D.save();
+      if (D.netRefresh) D.netRefresh();
+    }, null, 'Убрать');
   };
   A.rulesshare = function () { D.rulesShare(); };
   A.vehshare = function () { D.vehShare(); };

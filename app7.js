@@ -1597,7 +1597,7 @@
   /* ---------- магазины и перезарядка ---------- */
   function ammoReserve(c, ammoId) {
     var n = 0;
-    c.ge.forEach(function (g) { if (g.id === ammoId) n += (g.left || 0); });
+    c.ge.forEach(function (g) { if (ammoIdFitsStack(g, ammoId)) n += (g.left || 0); }); /* build 123: семейство боезапаса */
     return n;
   }
   function takeAmmo(c, ammoId, n) {
@@ -3297,14 +3297,48 @@
   };
 
   /* ---------- боезапас ---------- */
-  function reserve(c, id) { var n = 0; c.ge.forEach(function (g) { if (g.id === id) n += (g.left || 0); }); return n; }
+  /* build 123: семейство боезапаса — к какому w.ammo подходит вид боеприпаса ('arrows' / 'bolts' и т.п.) */
+  D.AMMO_FAMILY = { arrows: 'arrows', arrowsDeadly: 'arrows', arrowsTeflon: 'arrows', bolts: 'bolts' };
+  D.ammoFamily = function (it) {
+    if (!it) return '';
+    return it.ammoFor || D.AMMO_FAMILY[it.id] || D.AMMO_FAMILY[it.tpl] || it.id || '';
+  };
+  D.ammoFits = function (w, it) {
+    if (!w || !it || it.c !== 'ammo') return false;
+    return it.id === w.ammo || D.ammoFamily(it) === w.ammo;
+  };
+  /* вид боезапаса id подходит ли оружию с семейством fam (обычный id или тот же ammoFamily) */
+  function ammoKindFits(fam, id) {
+    if (!fam || !id) return false;
+    if (id === fam) return true;
+    var it = D.gd(id);
+    return !!(it && D.ammoFits({ ammo: fam }, it));
+  }
+  /* то же для лежащей стопки/записи контейнера (используем её id) */
+  function ammoIdFitsStack(g, ammoId) { return !!g && ammoKindFits(ammoId, g.id); }
+  /* список «стрелы/болты» для колчана: штатные виды + пользовательские с семейством arrows/bolts */
+  D.ammoFilterList = function () {
+    var out = ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts'];
+    var all = (D.GE || []).concat((D.S && D.S.custom && D.S.custom.gear) || []);
+    all.forEach(function (x) {
+      if (!x || x.c !== 'ammo' || out.indexOf(x.id) >= 0) return;
+      var f = D.ammoFamily(x);
+      if (f === 'arrows' || f === 'bolts') out.push(x.id);
+    });
+    return out;
+  };
+  function reserve(c, id) { var n = 0; c.ge.forEach(function (g) { if (ammoIdFitsStack(g, id)) n += (g.left || 0); }); return n; }
   function quickReserve(c, id) {
-    var n = 0; c.ge.forEach(function (g) { if (g.id === id && D.ZONES.some(function (z) { return z.id === g.slot; })) n += (g.left || 0); }); return n;
+    var n = 0; c.ge.forEach(function (g) { if (ammoIdFitsStack(g, id) && D.ZONES.some(function (z) { return z.id === g.slot; })) n += (g.left || 0); }); return n;
   }
   function takeAmmo(c, id, n) {
-    var need = n;
+    var need = n, ord = [], oth = [];
     c.ge.slice().forEach(function (g) {
-      if (g.id !== id || need <= 0) return;
+      if (g.id === id) ord.push(g);
+      else if (ammoIdFitsStack(g, id)) oth.push(g); /* build 123: обычный вид первым, прочие следом */
+    });
+    ord.concat(oth).forEach(function (g) {
+      if (need <= 0) return;
       var t = Math.min(need, g.left || 0); g.left -= t; need -= t;
       if (g.left <= 0) D.oGeDel(c, g.uid);
     });
@@ -4576,13 +4610,17 @@ if (!g && slot === 'hand2') {
      затем новый предмет надевается повторным вызовом. НЕТ: отказ без изменений состояния. */
   /* b96: стилизованное окно подтверждения. Шелл — D.modal(D.mh(title, body, footer)), как в A.contview:
      заголовок, текст p.sub, кнопки btn bh/btn bg с data-a="mclose". onYes/onNo — колбэки; фон = «Отмена». */
-  D.confirmBox = function (title, text, onYes, onNo) {
-    var s = String(text == null ? '' : text).replace(/[&<>"]/g, function (ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
-    });
+  D.confirmBox = function (title, text, onYes, onNo, yesLabel) {
+    function cfEsc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"]/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch];
+      });
+    }
+    var s = cfEsc(text);
+    var yl = cfEsc(yesLabel) || 'Заменить';
     var body = '<p class="sub" id="swCfTxt">' + s + '</p>';
     var foot = '<button class="btn bh" id="swCfNo" data-a="mclose">Отмена</button>' +
-      '<button class="btn bg" id="swCfYes" data-a="mclose">Заменить</button>';
+      '<button class="btn bg" id="swCfYes" data-a="mclose">' + yl + '</button>';
     D.modal(D.mh(title, body, foot));
     var y = document.getElementById('swCfYes'), n = document.getElementById('swCfNo');
     var txt = document.getElementById('swCfTxt');
@@ -6299,11 +6337,21 @@ A.mn = function (id) {
       '<label class="tg"><input type="checkbox" id="f-shotgun"' + (o.shotgun ? ' checked' : '') + '> дробовик</label>' +
       '<label class="tg"><input type="checkbox" id="f-heavy"' + (o.heavy ? ' checked' : '') + '> тяжёлое</label>' +
       '<label class="tg"><input type="checkbox" id="f-preload"' + (o.preload ? ' checked' : '') + '> заряжается заранее (арбалет)</label></div>';
-    else if (cat === 'ammo') stats += D.fld('Запас на единицу', D.inp('f-uses', o.uses || 1, 'number')) +
-      D.fld('Урон', D.inp('f-dmg', o.dmg || '')) + D.fld('Шаблон', D.inp('f-tpl', o.tpl || '')) +
-      D.fld('ББ', D.inp('f-ap', o.ap || 0, 'number')) +
-      /* TASK 3: «применяемое» — гранаты и мины: не заряжаются, а применяются (без поля в форме, кроме этого чекбокса) */
-      '<div class="fld full"><label class="tg" style="display:inline-flex;align-items:center;margin:0"><input type="checkbox" id="f-useitem"' + (o.useItem ? ' checked' : '') + '> применяемое (гранаты, мины)</label></div>';
+    else if (cat === 'ammo') {
+      /* build 123: «Подходит к оружию с боезапасом» — семейство w.ammo из каталога (штатное + пользовательское) */
+      var _afOpts = [], _afSeen = {};
+      (D.GE || []).concat((D.S && D.S.custom && D.S.custom.gear) || []).forEach(function (x) {
+        if (x && x.c === 'ranged' && x.ammo && !_afSeen[x.ammo]) { _afSeen[x.ammo] = 1; _afOpts.push([x.ammo, x.ammo]); }
+      });
+      if (!_afSeen.arrows) _afOpts.push(['arrows', 'arrows']);
+      if (!_afSeen.bolts) _afOpts.push(['bolts', 'bolts']);
+      stats += D.fld('Запас на единицу', D.inp('f-uses', o.uses || 1, 'number')) +
+        D.fld('Урон', D.inp('f-dmg', o.dmg || '')) + D.fld('Шаблон', D.inp('f-tpl', o.tpl || '')) +
+        D.fld('ББ', D.inp('f-ap', o.ap || 0, 'number')) +
+        D.fld('Подходит к оружию с боезапасом', D.sel('f-ammofor', [['', '(не задано)']].concat(_afOpts), o.ammoFor || '')) +
+        /* TASK 3: «применяемое» — гранаты и мины: не заряжаются, а применяются (без поля в форме, кроме этого чекбокса) */
+        '<div class="fld full"><label class="tg" style="display:inline-flex;align-items:center;margin:0"><input type="checkbox" id="f-useitem"' + (o.useItem ? ' checked' : '') + '> применяемое (гранаты, мины)</label></div>';
+    }
     else if (cat === 'armor') {
       var ac = D.armCells(o) || [];
       var bodyOn = !!(o.armBody || ac.length === 4);
@@ -6359,7 +6407,7 @@ A.mn = function (id) {
       var _fcAc = Array.isArray(o.allowCats) ? o.allowCats : null;
       var _fcAi = Array.isArray(o.allowItems) ? o.allowItems : null;
       if (!_fcAc && !_fcAi && cat !== 'ammo') {
-        if (o.quiverOnly) _fcAi = ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts'];
+        if (o.quiverOnly) _fcAi = (D.ammoFilterList ? D.ammoFilterList() : ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts']); /* build 123: + пользовательские стрелы/болты */
         else if (/^(cartridge|bandolier)/i.test(String(o.id || ''))) _fcAc = ['ammo'];
       }
       _fcAc = _fcAc || []; _fcAi = _fcAi || [];
@@ -6508,6 +6556,8 @@ A.mn = function (id) {
       if (gdie) o.dmg = (gattr && gattr !== 'none' ? gattr + '+' : '') + (gcnt > 1 ? gcnt : '') + gdie + (gbn ? (gbn > 0 ? '+' + gbn : '' + gbn) : '');
     } else { var dv = D.val('f-dmg'); if (dv) o.dmg = dv; else delete o.dmg; }
     ['rg', 'ammo', 'tpl'].forEach(function (k) { var v = D.val('f-' + k); if (v) o[k] = v; else delete o[k]; });
+    /* build 123: семейство боезапаса для категории «боеприпасы» (к оружию с каким w.ammo подходит) */
+    if (o.c === 'ammo') { var _afam = D.val('f-ammofor'); if (_afam) o.ammoFor = _afam; else delete o.ammoFor; }
     [['rof', 'rof'], ['sh', 'sh'], ['ap', 'ap'], ['ms', 'ms'], ['par', 'par'], ['reach', 'reach'], ['ar', 'ar'],
      ['arbullet', 'arBullet'], ['apcancel', 'apCancel'], ['covarmor', 'covArmor'], ['reload', 'reload']].forEach(function (m) {
       var v = D.numv('f-' + m[0]); if (v) o[m[1]] = v; else delete o[m[1]];
@@ -6975,7 +7025,7 @@ A.mn = function (id) {
   function pools(c, ammoId) {
     var pack = [], quick = [];
     c.ge.forEach(function (g) {
-      if (g.id !== ammoId || (g.left || 0) <= 0) return;
+      if (!ammoIdFitsStack(g, ammoId) || (g.left || 0) <= 0) return; /* build 123: семейство боезапаса */
       if (D.gravHidden(c, g)) return; /* build 116: гравипак — не боезапас */
       if (!g.slot) pack.push(g);
       else if (D.ZONES.some(function (z) { return z.id === g.slot; })) quick.push(g);
@@ -6986,14 +7036,19 @@ A.mn = function (id) {
         if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
         if (!Array.isArray(g.contents)) return;
         g.contents.forEach(function (x) {
-          if (!x || x.id !== ammoId) return;
+          if (!x || !ammoIdFitsStack(x, ammoId)) return; /* build 123: семейство боезапаса */
           /* build 116: стрелы в колчане хранят количество в qty (без left) — как в ammoBlock (build 108) */
           var cnt = (x.left != null) ? (x.left || 0) : (x.qty || 0);
           if (cnt > 0) quick.push(x);
         });
       });
     }
-    var s = function (a, b) { return (a.left || 0) - (b.left || 0); };
+    /* build 123: обычный вид (id === ammoId) идёт первым, остальные — следом, внутри группы как раньше */
+    var s = function (a, b) {
+      var ao = (a.id === ammoId) ? 0 : 1, bo = (b.id === ammoId) ? 0 : 1;
+      if (ao !== bo) return ao - bo;
+      return (a.left || 0) - (b.left || 0);
+    };
     pack.sort(s); quick.sort(s);
     return D.setOn('carryRules') ? quick : pack.concat(quick);
   }
@@ -7030,7 +7085,7 @@ A.mn = function (id) {
     if (!D.actGate(c)) return;
     c.ge.forEach(function (g) {
       var w = D.gd(g.id);
-      if (!D.canLoad(w) || w.ammo !== ammoId) return;
+      if (!D.canLoad(w) || !ammoKindFits(w.ammo, ammoId)) return; /* build 123: семейство боезапаса */
       var need = (g.magMax || w.sh || 1) - (g.mag || 0);
       pools(c, ammoId).forEach(function (p) {
         if (need <= 0) return;
@@ -7051,7 +7106,7 @@ A.mn = function (id) {
     var total = 0;
     c.ge.forEach(function (g) {
       var w = D.gd(g.id);
-      if (!D.canLoad(w) || w.ammo !== src.id) return;
+      if (!D.canLoad(w) || !ammoKindFits(w.ammo, src.id)) return; /* build 123: семейство боезапаса */
       var need = (g.magMax || w.sh || 1) - (g.mag || 0);
       if (need <= 0 || (src.left || 0) <= 0) return;
       var t = take(src, need); g.mag = (g.mag || 0) + t; total += t;
@@ -7181,7 +7236,7 @@ A.mn = function (id) {
     var items = Array.isArray(cont.allowItems) ? cont.allowItems : (b && Array.isArray(b.allowItems) ? b.allowItems : null);
     if (!cats && !items) {
       var cc = String((b && b.c) || cont.c || '');
-      if ((cont.quiverOnly || (b && b.quiverOnly)) && cc !== 'ammo') items = ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts'];
+      if ((cont.quiverOnly || (b && b.quiverOnly)) && cc !== 'ammo') items = (D.ammoFilterList ? D.ammoFilterList() : ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts']); /* build 123: + пользовательские стрелы/болты */
       else if (/^(cartridge|bandolier)/i.test(String(cont.id || ''))) cats = ['ammo'];
     }
     return { cats: cats || [], items: items || [] };
