@@ -154,7 +154,8 @@
       res: { ben: 3, wo: 0, fa: 0, sh: false, pp: 0, card: null, extra: [], effects: [], log: [] },
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
       ct: Date.now(), ut: Date.now(),
-      rulesSig: '' /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
+      rulesSig: '', /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
+      ammoSel: {} /* 125: выбранный основной вид боезапаса по семействам { <family>: <ammoId> } */
     };
   };
 
@@ -171,6 +172,7 @@
     m.desc = c.desc || ''; m.notes = c.notes || ''; m.folder = c.folder || '';
     m.avatar = typeof c.avatar === 'string' ? c.avatar : '';
     m.rulesSig = typeof c.rulesSig === 'string' ? c.rulesSig : '';
+    m.ammoSel = obj(c.ammoSel) ? cp(c.ammoSel) : {}; /* build 125: основной вид боезапаса по семействам { <family>: <ammoId> } */
     m.at = {};
     D.AT.forEach(function (a) { m.at[a.id] = (obj(c.at) && c.at[a.id]) || 4; });
     m.atB = obj(c.atB) ? cp(c.atB) : {};

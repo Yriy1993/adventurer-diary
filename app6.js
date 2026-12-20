@@ -1274,6 +1274,58 @@
       '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bg sm" data-a="netroomcreate">Создать комнату</button></div>' +
       '<div id="rm-list">' + netRoomsHtml(net) + '</div>';
   }
+  /* R126: онлайн-подключение комнаты (код комнаты, статус, разметка) */
+  function netOnlApi() { return (window.SW && window.SW.net && window.SW.net.online) || null; }
+  function netOnlReady() {
+    return !!(window.crypto && window.crypto.subtle && window.EventSource && window.fetch && window.TextEncoder);
+  }
+  function netRoomCode(room) {
+    if (!room) return '';
+    if (!room.code || String(room.code).length !== 8) {
+      var api = netOnlApi();
+      room.code = api ? api.newCode() : '';
+      try { D.save(); } catch (e) { }
+    }
+    return String(room.code || '');
+  }
+  function netOnlStatusHost() {
+    var net = window.SW && window.SW.net, api = netOnlApi();
+    var room = netRoomGet(net.state.room);
+    if (!api || !room || room.online === false) return 'Онлайн выключен';
+    if (!netOnlReady()) return 'Онлайн-режим недоступен в этом браузере';
+    return api.status();
+  }
+  function netOnlSync() {
+    var net = window.SW && window.SW.net, api = netOnlApi();
+    var room = netRoomGet(net.state.room);
+    if (!api || !room) return 'Онлайн выключен';
+    if (room.online === false) { api.stop(); return 'Онлайн выключен'; }
+    if (!netOnlReady()) return 'Онлайн-режим недоступен в этом браузере';
+    api.hostOpen(netRoomCode(room));
+    return api.status();
+  }
+  function netGuestOnlStatus() {
+    var api = netOnlApi();
+    return (api && api.state && api.state.role === 'guest') ? api.status() : '';
+  }
+  function netOnlHostHtml(room) {
+    var api = netOnlApi();
+    var code = api ? api.fmt(netRoomCode(room)) : netRoomCode(room);
+    return '<div id="net-online-host" style="border:1px solid rgba(128,128,128,.35);border-radius:8px;padding:8px;margin:8px 0">' +
+      '<label class="sub" style="display:flex;gap:6px;align-items:center;margin-bottom:6px">' +
+      '<input type="checkbox" id="rm-online" data-a="netonlinetoggle" data-id="rm-online"' + (room.online === false ? '' : ' checked') + '> Онлайн-подключение</label>' +
+      '<div class="fr" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+      '<span id="rm-code" style="font:700 22px var(--mo);letter-spacing:2px">' + esc(code) + '</span>' +
+      '<button class="btn bo sm" data-a="netcodecopy">' + ic('copy') + ' Копировать</button></div>' +
+      '<div id="rm-online-status" class="sub" style="margin-top:4px">' + esc(netOnlSync()) + '</div></div>';
+  }
+  function netGuestOnlHtml() {
+    return '<div id="net-online-guest" style="margin-bottom:8px">' +
+      '<div class="fg"><div class="fld full"><label>Код комнаты (онлайн)</label>' + D.inp('net-code', '') + '</div></div>' +
+      '<div class="fr" style="gap:6px;margin:6px 0"><button class="btn bg sm" data-a="netonlinejoin">' + ic('up') + ' Войти по коду</button></div>' +
+      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div></div>' +
+      '<h4 style="margin:10px 0 4px">Без интернета</h4>';
+  }
   function netRoomViewHtml(net) {
     var room = netRoomGet(net.state.room);
     if (!room) return '<p class="sub">Комната не найдена.</p>';
@@ -1283,9 +1335,11 @@
       '<button class="btn bd sm" data-a="netroomdel">Удалить комнату</button>' +
       '<span style="flex:1"></span>' +
       '<button class="btn bh sm" data-a="netroomclose">Закрыть комнату</button></div>' +
+      netOnlHostHtml(room) +
       '<div class="fg"><div class="fld full"><label>Название комнаты</label>' + D.inp('rm-name', room.name || 'Партия') + '</div></div>' +
       '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
       '<input type="checkbox" id="rm-stun"' + (room.stun ? ' checked' : '') + '> Использовать STUN для приглашений комнаты</label>' +
+      '<h4 style="margin:10px 0 4px">Подключение без интернета</h4>' +
       netHostHtml(net) +
       '<h4 style="margin:10px 0 4px">Игроки комнаты</h4>' +
       '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>';
@@ -1306,6 +1360,9 @@
       '<div id="net-peers">' + netPeersHtml(net) + '</div>';
   }
   function netGuestHtml(net) {
+    return netGuestOnlHtml() + netGuestOldHtml(net);
+  }
+  function netGuestOldHtml(net) {
     var st = net.state;
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
       '<button class="btn bo sm" data-a="netscan">' + ic('search') + ' Сканировать код комнаты</button>' +
@@ -1360,6 +1417,8 @@
     var status = document.getElementById('net-status'); if (status) status.innerHTML = netStatusHtml(net);
     var qi = document.getElementById('net-qr-inv'); if (qi) qi.innerHTML = netQrHtml(net.state.invite);
     var qa = document.getElementById('net-qr-ans'); if (qa) qa.innerHTML = netQrHtml(net.state.answer);
+    var hs = document.getElementById('rm-online-status'); if (hs) hs.textContent = netOnlStatusHost();
+    var gs = document.getElementById('net-online-status'); if (gs) gs.textContent = netGuestOnlStatus();
     var rp = document.getElementById('rm-players');
     if (rp) { var rr = netRoomGet(net.state.room); if (rr) rp.innerHTML = netRoomPlayersHtml(rr); }
   };
@@ -1410,6 +1469,42 @@
     if (!net) return;
     D.netReadFields();
     if (net.guestJoin(D.val('net-in'))) { var ta = document.getElementById('net-in'); if (ta) ta.value = ''; }
+  };
+  /* R126: онлайн-режим — код комнаты, переключатель, вход игрока по коду */
+  A.netcodecopy = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    var room = netRoomGet(net.state.room);
+    if (!room) return;
+    var api = netOnlApi();
+    var code = api ? api.fmt(netRoomCode(room)) : netRoomCode(room);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(function () { D.toast('Код скопирован: ' + code, 'ok'); }, function () { D.toast('Код: ' + code, 'i'); });
+      } else D.toast('Код: ' + code, 'i');
+    } catch (e) { D.toast('Код: ' + code, 'i'); }
+  };
+  A.netonlinetoggle = function (id, el) {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    D.netReadFields();
+    var room = netRoomGet(net.state.room);
+    if (!room) return;
+    var v = (el && el.checked !== undefined) ? !!el.checked : (room.online === false);
+    room.online = v;
+    try { D.save(); } catch (e) { }
+    var api = netOnlApi();
+    if (api) { if (v) api.hostOpen(netRoomCode(room)); else api.stop(); }
+    D.netModal();
+  };
+  A.netonlinejoin = function () {
+    var net = window.SW && window.SW.net;
+    var api = netOnlApi();
+    if (!net || !api) return;
+    D.netReadFields();
+    var el = document.getElementById('net-code');
+    api.guestJoin(el ? String(el.value || '') : '', net.state.name || 'Игрок');
+    D.netRefresh();
   };
   /* R120: сканирование сетевых кодов камерой */
   A.netscan = function () {
@@ -1499,6 +1594,7 @@
     D.netModal();
   };
   A.netroomclose = function () {
+    if (window.SW && window.SW.net && window.SW.net.online) window.SW.net.online.stop();
     var net = window.SW && window.SW.net;
     if (!net) return;
     net.state.room = '';
@@ -1521,6 +1617,7 @@
     var room = netRoomGet(net.state.room);
     if (!room) return;
     D.confirmBox('Удалить комнату', 'Удалить комнату «' + (room.name || 'Партия') + '»? Игроки будут забыты.', function () {
+      if (net.online) net.online.stop();
       var rs = D.S.rooms || [], i;
       for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === room.id) { rs.splice(i, 1); break; }
       net.state.room = '';

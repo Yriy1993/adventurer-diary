@@ -375,6 +375,302 @@
     return L.join('\n');
   }
 
+  /* ===== R126: онлайн-подключение (ntfy.sh — только почтовый ящик для сигнализации) ===== */
+  var onl = {
+    sid: 0, active: false, role: '', code: '', name: '', topic: '', key: null, keyP: null,
+    es: null, lastId: '', sinceTs: 0, seen: {}, retry: 0, retryTimer: null, lastEvent: 0,
+    joinTimer: null, joinTries: 0, gotOffer: false, masterDid: '', phase: 'off', errText: '',
+    hostQ: [], hostBusy: false
+  };
+  var ONL_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function onlOk() {
+    return !!(window.crypto && window.crypto.subtle && window.EventSource && window.fetch && window.TextEncoder && window.TextDecoder);
+  }
+  function onlU8(s) { return new TextEncoder().encode(String(s)); }
+  function onlHex(buf) {
+    var u = new Uint8Array(buf), s = '', i;
+    for (i = 0; i < u.length; i++) s += ('0' + u[i].toString(16)).slice(-2);
+    return s;
+  }
+  function onlB64(buf) {
+    var u = new Uint8Array(buf), s = '', i;
+    for (i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+    return btoa(s);
+  }
+  function onlUnb64(str) {
+    var s = atob(String(str)), u = new Uint8Array(s.length), i;
+    for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return u;
+  }
+  function onlNorm(x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function onlFmt(c) { c = String(c || ''); return c.length === 8 ? c.slice(0, 4) + '-' + c.slice(4) : c; }
+  function onlNewCode() {
+    var a = new Uint8Array(8), s = '', i;
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+    else for (i = 0; i < 8; i++) a[i] = Math.floor(Math.random() * 256);
+    for (i = 0; i < 8; i++) s += ONL_ALPHA.charAt(a[i] % ONL_ALPHA.length);
+    return s;
+  }
+  function onlTopic(code) {
+    return window.crypto.subtle.digest('SHA-256', onlU8('topic:' + code)).then(function (h) { return 'swd1-' + onlHex(h).slice(0, 32); });
+  }
+  function onlKey(code) {
+    return window.crypto.subtle.importKey('raw', onlU8(code), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+      return window.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: onlU8('swdeluxe-net-1'), iterations: 50000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function onlPrep() {
+    if (onl.keyP) return onl.keyP;
+    var code = onl.code, sid = onl.sid;
+    onl.keyP = Promise.all([onlTopic(code), onlKey(code)]).then(function (r) {
+      if (sid !== onl.sid) return false;
+      onl.topic = r[0]; onl.key = r[1];
+      return true;
+    });
+    return onl.keyP;
+  }
+  function onlSeal(obj) {
+    var iv = window.crypto.getRandomValues(new Uint8Array(12));
+    return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, onl.key, onlU8(JSON.stringify(obj))).then(function (ct) {
+      return JSON.stringify({ v: 1, iv: onlB64(iv), c: onlB64(ct) });
+    });
+  }
+  function onlOpen(body) {
+    var o, iv;
+    try { o = JSON.parse(String(body || '')); } catch (e) { return Promise.resolve(null); }
+    if (!o || o.v !== 1 || !o.iv || !o.c) return Promise.resolve(null);
+    try { iv = onlUnb64(o.iv); } catch (e) { return Promise.resolve(null); }
+    return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, onl.key, onlUnb64(o.c)).then(function (pt) {
+      var m;
+      try { m = JSON.parse(new TextDecoder().decode(pt)); } catch (e) { return null; }
+      if (!m || !m.t || !m.from) return null;
+      if (Math.abs(Date.now() - (Number(m.ts) || 0)) > 120000) return null;
+      return m;
+    })['catch'](function () { return null; });
+  }
+  function onlPub(body, tries) {
+    var sid = onl.sid;
+    return fetch('https://ntfy.sh/' + onl.topic, { method: 'POST', body: body }).then(function (r) {
+      if (r.status === 429) {
+        if (tries > 0) return new Promise(function (res) { setTimeout(res, 12000); }).then(function () { return (onl.active && sid === onl.sid) ? onlPub(body, tries - 1) : false; });
+        toast('Сервис связи перегружен, попробуйте позже', 'err');
+        return false;
+      }
+      return !!r.ok;
+    })['catch'](function () { return false; });
+  }
+  function onlSend(t, ex) {
+    if (!onl.active || !onl.key) return Promise.resolve(false);
+    ex = ex || {};
+    var m = { t: t, from: deviceId(), to: String(ex.to || ''), name: String(ex.name || ''), code: String(ex.code || ''), ts: Date.now() };
+    return onlSeal(m).then(function (body) {
+      if (body.length > 4000) { toast('Код слишком большой для онлайн-режима, используйте QR или текст', 'err'); return false; }
+      return onlPub(body, 3);
+    })['catch'](function () { return false; });
+  }
+  function onlNotify() { try { notify(); } catch (e) { } }
+  function onlPhase(p) { if (onl.phase === p) return; onl.phase = p; onlNotify(); }
+  function onlPeerByDid(did) {
+    var ids = Object.keys(st.peers), i, p;
+    for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.did === did && p.status === 'open') return p; }
+    return null;
+  }
+  function onlConnected() {
+    var ids = Object.keys(st.peers), i, p;
+    for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.status === 'open' && p.dc && p.dc.readyState === 'open') return true; }
+    return false;
+  }
+  function onlCloseEs() {
+    if (!onl.es) return;
+    var es = onl.es;
+    onl.es = null;
+    try { es.onopen = null; es.onmessage = null; es.onerror = null; es.close(); } catch (e) { }
+  }
+  function onlRetry() {
+    if (!onl.active) return;
+    if (onl.retryTimer) return;
+    var d = [2000, 4000, 8000, 15000][Math.min(onl.retry, 3)];
+    onl.retry++;
+    if (onl.role === 'host') onlPhase('err'); else onlNotify();
+    onl.retryTimer = setTimeout(function () { onl.retryTimer = null; onlOpenEs(); }, d);
+  }
+  function onlOpenEs() {
+    if (!onl.active) return;
+    onlCloseEs();
+    var sid = onl.sid;
+    onlPrep().then(function (ok) {
+      if (!ok || !onl.active || sid !== onl.sid) return;
+      var since = onl.lastId || String(onl.sinceTs);
+      var url = 'https://ntfy.sh/' + onl.topic + '/sse?since=' + encodeURIComponent(since);
+      var es;
+      try { es = new EventSource(url); } catch (e) { onlRetry(); return; }
+      onl.es = es;
+      es.onopen = function () {
+        if (onl.es !== es) return;
+        onl.retry = 0; onl.lastEvent = Date.now();
+        if (onl.role === 'host') onlPhase('live'); else onlNotify();
+      };
+      es.onmessage = function (ev) { if (onl.es !== es) return; onl.lastEvent = Date.now(); onlRecv(ev && ev.data); };
+      es.onerror = function () { if (onl.es !== es) return; onlCloseEs(); onlRetry(); };
+    })['catch'](function () { onlRetry(); });
+  }
+  function onlRecv(data) {
+    var o;
+    try { o = JSON.parse(String(data || '')); } catch (e) { return; }
+    if (!o || o.event !== 'message') return;
+    if (o.id) { if (onl.seen[o.id]) return; onl.seen[o.id] = 1; onl.lastId = String(o.id); }
+    if (!onl.key || !onl.active) return;
+    onlOpen(o.message).then(function (m) {
+      if (!m || !onl.active) return;
+      if (m.from === deviceId()) return;
+      if (m.to && m.to !== deviceId()) return;
+      if (onl.role === 'host') onlHostMsg(m); else if (onl.role === 'guest') onlGuestMsg(m);
+    });
+  }
+  function onlWaitCode(get, before, pre, ms) {
+    return new Promise(function (res) {
+      var t0 = Date.now();
+      (function chk() {
+        if (!onl.active) { res(''); return; }
+        var v = String(get() || '');
+        if (v && v !== before && v.indexOf(pre) === 0) { res(v); return; }
+        if (Date.now() - t0 > ms) { res(''); return; }
+        setTimeout(chk, 120);
+      })();
+    });
+  }
+  function onlHostMsg(m) {
+    if (m.t === 'join') {
+      var did = String(m.from || ''), ids, i, p;
+      if (!did || onlPeerByDid(did)) return;
+      ids = Object.keys(st.peers);
+      for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.did === did) { try { closePeer(p.id); } catch (e) { } } }
+      if (onl.hostQ.indexOf(did) < 0) onl.hostQ.push(did);
+      onlPumpQ();
+    } else if (m.t === 'answer' && m.to === deviceId() && m.code) {
+      try { hostAccept(String(m.code)); } catch (e) { }
+    }
+  }
+  function onlPumpQ() {
+    if (onl.hostBusy || !onl.active || onl.role !== 'host' || !onl.hostQ.length) return;
+    var did = onl.hostQ.shift();
+    if (onlPeerByDid(did)) { onlPumpQ(); return; }
+    onl.hostBusy = true;
+    var before = String(st.invite || '');
+    if (!hostInvite()) { onl.hostBusy = false; onlPumpQ(); return; }
+    onlWaitCode(function () { return st.invite; }, before, 'SWNET1:O:', 9000).then(function (code) {
+      onl.hostBusy = false;
+      if (code && onl.active && onl.role === 'host') onlSend('offer', { to: did, code: code });
+      onlPumpQ();
+    });
+  }
+  function onlGuestMsg(m) {
+    if (m.t !== 'offer' || m.to !== deviceId() || !m.code) return;
+    var md = String(m.from || '');
+    if (onl.gotOffer && onl.masterDid === md && onlConnected()) return;
+    onl.gotOffer = true; onl.masterDid = md;
+    onlPhase('connect');
+    var before = String(st.answer || '');
+    if (!guestJoin(String(m.code))) { onl.gotOffer = false; onl.errText = 'Не удалось принять приглашение мастера'; onlPhase('err'); return; }
+    onlWaitCode(function () { return st.answer; }, before, 'SWNET1:A:', 12000).then(function (code) {
+      if (code && onl.active && onl.role === 'guest') onlSend('answer', { to: md, code: code });
+    });
+  }
+  function onlJoinStop() { if (onl.joinTimer) { clearInterval(onl.joinTimer); onl.joinTimer = null; } }
+  function onlSendJoin() {
+    if (!onl.active || onl.role !== 'guest') return;
+    onlPrep().then(function (ok) { if (ok && onl.active && onl.role === 'guest') onlSend('join', { name: onl.name }); });
+  }
+  function onlJoinStart() {
+    onlJoinStop();
+    onl.joinTimer = setInterval(function () {
+      if (!onl.active || onl.role !== 'guest') { onlJoinStop(); return; }
+      if (onlConnected()) { onlJoinStop(); onlPhase('done'); return; }
+      if (onl.gotOffer) return;
+      if (onl.joinTries >= 6) {
+        onlJoinStop();
+        onl.errText = 'Мастер не отвечает. Проверьте код и что мастер в сети.';
+        toast(onl.errText, 'err');
+        onlPhase('err');
+        return;
+      }
+      onl.joinTries++;
+      onlSendJoin();
+    }, 8000);
+  }
+  function onlHostOpen(roomCode) {
+    if (!onlOk()) { toast('Онлайн-режим недоступен в этом браузере', 'err'); return false; }
+    var code = onlNorm(roomCode);
+    if (code.length !== 8) return false;
+    if (onl.active && onl.role === 'host' && onl.code === code) return true;
+    onlStop();
+    onl.sid++;
+    onl.active = true; onl.role = 'host'; onl.code = code; onl.phase = 'live';
+    onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
+    onlOpenEs();
+    onlNotify();
+    return true;
+  }
+  function onlGuestJoin(roomCode, name) {
+    if (!onlOk()) { toast('Онлайн-режим недоступен в этом браузере', 'err'); return false; }
+    var code = onlNorm(roomCode);
+    if (code.length !== 8) { toast('Код комнаты — 8 символов, например ABCD-2345', 'err'); return false; }
+    onlStop();
+    onl.sid++;
+    onl.active = true; onl.role = 'guest'; onl.code = code; onl.name = String(name || st.name || 'Игрок');
+    onl.phase = 'search'; onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
+    onl.errText = '';
+    onlOpenEs();
+    onlSendJoin();
+    onlJoinStart();
+    onlNotify();
+    return true;
+  }
+  function onlStop() {
+    var was = onl.active || !!onl.role;
+    onl.active = false;
+    onl.sid++;
+    onlCloseEs();
+    if (onl.retryTimer) { clearTimeout(onl.retryTimer); onl.retryTimer = null; }
+    onlJoinStop();
+    onl.role = ''; onl.code = ''; onl.topic = ''; onl.key = null; onl.keyP = null;
+    onl.lastId = ''; onl.seen = {}; onl.retry = 0; onl.lastEvent = 0;
+    onl.gotOffer = false; onl.masterDid = ''; onl.joinTries = 0; onl.errText = '';
+    onl.hostQ = []; onl.hostBusy = false; onl.phase = 'off';
+    if (was) onlNotify();
+  }
+  function onlStatus() {
+    if (onl.role === 'guest') {
+      if (!onl.active) return onl.errText || '';
+      if (onlConnected()) return 'Подключено';
+      if (onl.phase === 'err') return onl.errText || 'Мастер не отвечает. Проверьте код и что мастер в сети.';
+      if (onl.phase === 'connect') return 'Подключаемся…';
+      return 'Ищем мастера…';
+    }
+    if (!onl.active) return 'Онлайн выключен';
+    return onl.phase === 'err' ? 'Нет связи с сервисом' : 'Слушаем комнату…';
+  }
+  function onlVis() {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+    if (!onl.active) return;
+    if (!onl.es || (Date.now() - onl.lastEvent > 20000)) {
+      if (onl.retryTimer) { clearTimeout(onl.retryTimer); onl.retryTimer = null; }
+      onl.retry = 0;
+      onlOpenEs();
+    }
+    if (onl.role === 'guest' && !onlConnected()) onlSendJoin();
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onlVis);
+  var online = {
+    hostOpen: onlHostOpen,
+    guestJoin: onlGuestJoin,
+    stop: onlStop,
+    status: onlStatus,
+    newCode: onlNewCode,
+    norm: onlNorm,
+    fmt: onlFmt,
+    state: onl
+  };
   var net = SW.net = {
     supported: !!RTC,
     state: st,
@@ -389,7 +685,8 @@
     onhello: [],
     closePeer: closePeer,
     kick: kick,
-    closeAll: closeAll
+    closeAll: closeAll,
+    online: online
   };
 
 })();
