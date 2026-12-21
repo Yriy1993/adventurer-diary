@@ -1116,6 +1116,15 @@
   function netDiagLine(p) {
     var d = p && p.diag;
     if (!d) return '';
+    if (p.transport === 'mqtt') {
+      var net = window.SW && window.SW.net;
+      var ms = net && net.online && net.online.mqttState;
+      var sec2 = p.lastSeen ? Math.max(0, Math.round((Date.now() - p.lastSeen) / 1000)) : 0;
+      return 'MQTT · брокеры ' + ((ms && ms.up) || 0) + '/2' +
+        (p.rtt != null ? ' · круг ' + p.rtt + ' мс' : '') +
+        ' · ' + (net && net.peerLive ? (net.peerLive(p) ? 'в сети' : 'не в сети') : '—') +
+        ' · ' + sec2 + ' с' + (d.lastError ? ' · ошибка: ' + esc(d.lastError) : '');
+    }
     var loc = d.local || {}, rem = d.remote || {};
     var sec = Math.max(0, Math.round((Date.now() - (d.t0 || Date.now())) / 1000));
     return 'ICE: ' + esc(d.iceState || '—') + ' · связь: ' + esc(d.pcState || '—') +
@@ -1135,11 +1144,13 @@
     if (!ids.length) return '<p class="sub">Игроков пока нет.</p>';
     return ids.map(function (id) {
       var p = st.peers[id];
-      var lbl = p.status === 'open' ? 'подключён' : p.status === 'err' ? 'ошибка' : 'ожидание';
-      var cls = p.status === 'open' ? 'g' : p.status === 'err' ? 'r' : 'bl';
+      var live = netPeerLive(p);
+      var lbl = p.status === 'open' ? (live ? 'подключён' : 'не в сети') : p.status === 'err' ? 'ошибка' : p.status === 'off' ? 'не в сети' : 'ожидание';
+      var cls = p.status === 'open' ? (live ? 'g' : 'bl') : p.status === 'err' ? 'r' : 'bl';
       return '<div class="fr" style="gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:2px">' +
         '<span class="b ' + cls + '">' + lbl + '</span>' +
         '<b>' + esc(p.name || 'Игрок') + '</b>' +
+        (p.transport === 'mqtt' ? '<span class="sub">MQTT</span>' : '') +
         (p.rtt != null ? '<span class="b bl">' + p.rtt + ' мс</span>' : '') +
         '<button class="btn bo sm" data-a="netping" data-id="' + esc(id) + '">Тест связи</button></div>' +
         netDiagHtml(p, id);
@@ -1176,7 +1187,13 @@
     for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === id) return rs[i];
     return null;
   }
-  function netPeerLive(p) { return !!(p && p.dc && p.dc.readyState === 'open'); }
+  function netPeerLive(p) {
+    var net = window.SW && window.SW.net;
+    if (net && typeof net.peerLive === 'function') return !!net.peerLive(p);
+    if (!p) return false;
+    if (p.transport === 'mqtt') return p.status === 'open';
+    return !!(p.dc && p.dc.readyState === 'open');
+  }
   function netPeerByDid(did) {
     var net = window.SW && window.SW.net;
     if (!net || !did) return null;
@@ -1277,7 +1294,7 @@
   /* R126: онлайн-подключение комнаты (код комнаты, статус, разметка) */
   function netOnlApi() { return (window.SW && window.SW.net && window.SW.net.online) || null; }
   function netOnlReady() {
-    return !!(window.crypto && window.crypto.subtle && window.EventSource && window.fetch && window.TextEncoder);
+    return !!(window.crypto && window.crypto.subtle && window.WebSocket && window.TextEncoder && window.TextDecoder);
   }
   function netRoomCode(room) {
     if (!room) return '';
@@ -1301,12 +1318,19 @@
     if (!api || !room) return 'Онлайн выключен';
     if (room.online === false) { api.stop(); return 'Онлайн выключен'; }
     if (!netOnlReady()) return 'Онлайн-режим недоступен в этом браузере';
-    api.hostOpen(netRoomCode(room));
+    if (api.state && api.state.active && api.state.role === 'guest') return api.status();
+    if (!(api.state && api.state.active && api.state.role === 'host')) api.hostOpen(netRoomCode(room));
     return api.status();
   }
   function netGuestOnlStatus() {
     var api = netOnlApi();
     return (api && api.state && api.state.role === 'guest') ? api.status() : '';
+  }
+  function netSelfTestHtml() {
+    return '<div class="fr" style="gap:6px;margin-top:6px;flex-wrap:wrap">' +
+      '<button class="btn bo sm" id="net-selftest-btn" data-a="netselftest">Проверить онлайн-сервис</button>' +
+      '<button class="btn bo sm" data-a="netselftestcopy">' + ic('copy') + ' Скопировать отчёт</button></div>' +
+      '<pre id="net-selftest" class="sub" style="white-space:pre-wrap;word-break:break-word;margin:6px 0 0;font-size:11px;max-height:180px;overflow:auto"></pre>';
   }
   function netOnlHostHtml(room) {
     var api = netOnlApi();
@@ -1317,13 +1341,21 @@
       '<div class="fr" style="gap:8px;align-items:center;flex-wrap:wrap">' +
       '<span id="rm-code" style="font:700 22px var(--mo);letter-spacing:2px">' + esc(code) + '</span>' +
       '<button class="btn bo sm" data-a="netcodecopy">' + ic('copy') + ' Копировать</button></div>' +
-      '<div id="rm-online-status" class="sub" style="margin-top:4px">' + esc(netOnlSync()) + '</div></div>';
+      '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
+      '<button class="btn bg sm" data-a="netonlineon">' + ic('up') + ' Включить онлайн</button>' +
+      '<button class="btn bo sm" data-a="netsay" data-id="host">Сказать всем: привет</button>' +
+      '<button class="btn bo sm" data-a="netping" data-id="self">Тест связи</button>' +
+      '<button class="btn bo sm" data-a="netdiag" data-id="self">Диагностика MQTT</button></div>' +
+      '<div id="rm-online-status" class="sub" style="margin-top:4px">' + esc(netOnlStatusHost()) + '</div>' + netSelfTestHtml() + '</div>';
   }
   function netGuestOnlHtml() {
     return '<div id="net-online-guest" style="margin-bottom:8px">' +
       '<div class="fg"><div class="fld full"><label>Код комнаты (онлайн)</label>' + D.inp('net-code', '') + '</div></div>' +
-      '<div class="fr" style="gap:6px;margin:6px 0"><button class="btn bg sm" data-a="netonlinejoin">' + ic('up') + ' Войти по коду</button></div>' +
-      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div></div>' +
+      '<div class="fr" style="gap:6px;margin:6px 0"><button class="btn bg sm" data-a="netonlinejoin">' + ic('up') + ' Войти по коду</button>' +
+      '<button class="btn bo sm" data-a="netsay" data-id="guest">Сказать мастеру: привет</button>' +
+      '<button class="btn bo sm" data-a="netping" data-id="self">Тест связи</button>' +
+      '<button class="btn bo sm" data-a="netdiag" data-id="self">Диагностика MQTT</button></div>' +
+      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div>' + netSelfTestHtml() + '</div>' +
       '<h4 style="margin:10px 0 4px">Без интернета</h4>';
   }
   function netRoomViewHtml(net) {
@@ -1439,7 +1471,7 @@
   };
   A.netopen = function () {
     var net = window.SW && window.SW.net;
-    if (!net || !net.supported) { D.toast('Браузер не поддерживает прямую связь', 'err'); return; }
+    if (!net || !net.supported) { D.toast('Браузер не поддерживает сетевую связь', 'err'); return; }
     if (net.onchange.indexOf(D.netRefresh) < 0) net.onchange.push(D.netRefresh);
     if (net.onchange.indexOf(D.netOnChange) < 0) net.onchange.push(D.netOnChange);
     if (Array.isArray(net.onhello) && net.onhello.indexOf(netRoomOnHello) < 0) net.onhello.push(netRoomOnHello);
@@ -1450,6 +1482,10 @@
     if (!net) return;
     D.netReadFields();
     net.state.tab = id === 'guest' ? 'guest' : (id === 'rooms' ? 'rooms' : 'host');
+    if (net.state.tab === 'rooms' && net.state.room) {
+      var room = netRoomGet(net.state.room);
+      if (room && room.online !== false) netOnlSync();
+    }
     D.netModal();
   };
   A.netinvite = function () {
@@ -1494,7 +1530,7 @@
     room.online = v;
     try { D.save(); } catch (e) { }
     var api = netOnlApi();
-    if (api) { if (v) api.hostOpen(netRoomCode(room)); else api.stop(); }
+    if (api) { if (v) { if (netOnlReady()) api.hostOpen(netRoomCode(room)); else D.toast('Онлайн-режим недоступен в этом браузере', 'err'); } else api.stop(); }
     D.netModal();
   };
   A.netonlinejoin = function () {
@@ -1505,6 +1541,51 @@
     var el = document.getElementById('net-code');
     api.guestJoin(el ? String(el.value || '') : '', net.state.name || 'Игрок');
     D.netRefresh();
+  };
+  A.netonlineon = function () {
+    var net = window.SW && window.SW.net;
+    if (!net) return;
+    D.netReadFields();
+    var room = netRoomGet(net.state.room);
+    if (!room) { D.toast('Сначала откройте комнату', 'i'); return; }
+    room.online = true;
+    try { D.save(); } catch (e) { }
+    netOnlSync();
+    D.netModal();
+  };
+  /* R127: самотест онлайн-сервиса и отчёт */
+  A.netselftest = function () {
+    var api = netOnlApi();
+    var pre = document.getElementById('net-selftest');
+    var btn = document.getElementById('net-selftest-btn');
+    if (!api || !api.selfTest) { D.toast('Онлайн-режим недоступен в этом браузере', 'i'); return; }
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    if (pre) pre.textContent = '';
+    try {
+      api.selfTest(function (line) {
+        if (pre) { pre.textContent += (pre.textContent ? '\n' : '') + line; pre.scrollTop = pre.scrollHeight; }
+      }).then(function (lines) {
+        if (pre && lines && lines.length) pre.textContent = lines.join('\n');
+        if (btn) btn.disabled = false;
+      }, function () {
+        if (pre) pre.textContent += '\nОшибка самотеста';
+        if (btn) btn.disabled = false;
+      });
+    } catch (e) { if (btn) btn.disabled = false; D.toast('Ошибка самотеста', 'err'); }
+  };
+  A.netselftestcopy = function () {
+    var pre = document.getElementById('net-selftest');
+    var txt = pre ? String(pre.textContent || '') : '';
+    var bld = (window.BUILD != null) ? String(window.BUILD) : '';
+    if (!bld) { var bl = document.getElementById('bldg'); if (bl) { var bm = String(bl.textContent || '').match(/\d+/); if (bm) bld = bm[0]; } }
+    if (!bld) bld = '?';
+    var full = 'сборка: ' + bld + '\nбраузер: ' + String(navigator.userAgent || '?') + '\n' + (txt || 'Отчёт пуст — сначала запустите проверку');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(full).then(function () { D.toast('Отчёт скопирован', 'ok'); }, function () { D.toast('Не удалось скопировать отчёт', 'err'); });
+      } else D.toast('Не удалось скопировать отчёт', 'err');
+    } catch (e) { D.toast('Не удалось скопировать отчёт', 'err'); }
   };
   /* R120: сканирование сетевых кодов камерой */
   A.netscan = function () {
@@ -1562,10 +1643,9 @@
   A.netoff = function () {
     var net = window.SW && window.SW.net;
     if (!net) return;
+    if (net.online && net.online.stop) net.online.stop();
     net.closeAll();
     D.toast('Соединения закрыты', 'i');
-    var md = document.getElementById('md');
-    if (md && !md.hidden) D.netModal();
   };
   /* R122: постоянные комнаты мастера (C1) — создание, открытие, переименование, удаление, уборка игрока */
   A.netroomcreate = function () {
@@ -1580,6 +1660,7 @@
     net.state.room = room.id;
     net.state.useStun = !!room.stun;
     D.save();
+    if (room.online !== false) netOnlSync();
     D.netModal();
     D.toast('Комната создана: ' + nm, 'ok');
   };
@@ -1591,6 +1672,8 @@
     net.state.tab = 'rooms';
     net.state.room = room.id;
     net.state.useStun = !!room.stun;
+    net.closeAll();
+    if (room.online !== false) netOnlSync();
     D.netModal();
   };
   A.netroomclose = function () {

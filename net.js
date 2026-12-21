@@ -1,6 +1,9 @@
-/* net.js — сборка 119: первый прототип сетевой игры.
-   Прямой канал устройство-устройство (WebRTC data channel) между мастером и игроками.
-   Соединение — обменом текстовыми кодами вручную (копировать / вставить).
+/* net.js — сетевой слой «Дневника Авантюриста».
+   Два независимых транспорта:
+   1) офлайн WebRTC data channel — прямой канал устройство-устройство, обмен текстовыми кодами
+      и QR вручную (hostInvite / hostAccept / guestJoin, коды SWNET1:O:/A:, используется pako);
+   2) онлайн MQTT поверх WebSocket (WSS) — два брокера параллельно (HiveMQ + EMQX), комната
+      задаётся кодом из 8 знаков, сообщения шифруются AES-GCM-256 (PBKDF2), WebRTC не используется.
    Всё только в памяти: D.mk / D.save не трогаются, ничего не сохраняется. */
 (function () {
   'use strict';
@@ -184,6 +187,7 @@
     dc.onerror = function () { dErr(peer, 'ошибка канала связи'); peer.status = 'err'; notify(); };
   }
   function hostInvite() {
+    if (typeof onl !== 'undefined' && onl && onl.active) { toast('Сначала отключите онлайн-режим', 'err'); return false; }
     if (!RTC) { toast('Браузер не поддерживает прямую связь', 'err'); return false; }
     st.role = 'host';
     var id = uid();
@@ -212,6 +216,7 @@
   }
 
   function hostAccept(code) {
+    if (typeof onl !== 'undefined' && onl && onl.active) { toast('Сначала отключите онлайн-режим', 'err'); return false; }
     if (!RTC) { toast('Браузер не поддерживает прямую связь', 'err'); return false; }
     var o;
     try { o = dec(code); } catch (e) { toast('Код не принят: ' + errText(e), 'err'); return false; }
@@ -235,6 +240,7 @@
   }
 
   function guestJoin(code) {
+    if (typeof onl !== 'undefined' && onl && onl.active) { toast('Сначала отключите онлайн-режим', 'err'); return false; }
     if (!RTC) { toast('Браузер не поддерживает прямую связь', 'err'); return false; }
     var o;
     try { o = dec(code); } catch (e) { toast('Код не принят: ' + errText(e), 'err'); return false; }
@@ -271,22 +277,38 @@
 
   function send(peerId, obj) {
     var p = st.peers[peerId];
-    if (!p || !p.dc || p.dc.readyState !== 'open') return false;
+    if (!p) return false;
+    if (p.transport === 'mqtt') {
+      /* MQTT: true = сообщение принято к асинхронной отправке, не подтверждение доставки */
+      if (!peerLive(p) || !onl.active || !onl.key || !obj) return false;
+      if (obj.t === 'say') { onlSend('say', p.did, { text: String(obj.text || ''), name: String(obj.from || st.name || 'Игрок') }, 2); return true; }
+      if (obj.t === 'ping') { onlSend('ping', p.did, { pts: (obj.pts != null ? obj.pts : (obj.ts != null ? obj.ts : Date.now())) }, 1); return true; }
+      if (obj.t === 'kick') { onlSend('kick', p.did, { by: String(st.name || 'Мастер') }, 1); return true; }
+      return false;
+    }
+    if (!p.dc || p.dc.readyState !== 'open') return false;
     try { p.dc.send(JSON.stringify(obj)); return true; }
     catch (e) { toast('Не отправлено: ' + errText(e), 'err'); return false; }
   }
 
   function ping(peerId) {
-    var p = st.peers[peerId];
-    if (!p || !p.dc || p.dc.readyState !== 'open') { toast('Нет связи с игроком', 'err'); return; }
-    send(peerId, { t: 'ping', ts: Date.now() });
+    var p = pickPeer(peerId);
+    if (!p) { toast('Нет связи с игроком', 'err'); return; }
+    if (p.transport === 'mqtt') {
+      if (!peerLive(p) || !onl.active || !onl.key) { toast('Нет связи с игроком', 'err'); return; }
+      onlSend('ping', p.did, { pts: Date.now() }, 1);
+      return;
+    }
+    if (!p.dc || p.dc.readyState !== 'open') { toast('Нет связи с игроком', 'err'); return; }
+    send(p.id, { t: 'ping', ts: Date.now() });
   }
 
   function closeAll() {
+    if (typeof onl !== 'undefined' && onl && onl.active) onlStop();
     var ids = Object.keys(st.peers), i, p;
     for (i = 0; i < ids.length; i++) {
       p = st.peers[ids[i]];
-      if (!p) continue;
+      if (!p || p.transport === 'mqtt') continue;
       try {
         if (p.dc) { p.dc.onopen = p.dc.onmessage = p.dc.onclose = p.dc.onerror = null; p.dc.close(); }
       } catch (e) { }
@@ -302,6 +324,7 @@
   function closePeer(id) {
     var p = st.peers[id];
     if (!p) return false;
+    if (p.transport === 'mqtt') { delete st.peers[id]; notify(); return true; }
     try { if (p.dc) { p.dc.onopen = p.dc.onmessage = p.dc.onclose = p.dc.onerror = null; p.dc.close(); } } catch (e) { }
     try { if (p.pc) { p.pc.ondatachannel = null; p.pc.close(); } } catch (e) { }
     p.dc = null; p.pc = null;
@@ -312,6 +335,11 @@
   function kick(id) {
     var p = st.peers[id];
     if (!p) return false;
+    if (p.transport === 'mqtt') {
+      if (!onlKickStart(id)) { closePeer(id); return true; }
+      notify();
+      return true;
+    }
     send(id, { t: 'kick' });
     setTimeout(function () { closePeer(id); }, 300);
     return true;
@@ -343,15 +371,20 @@
     if (!n) toast('Нет связи с собеседником', 'err');
     return n;
   }
+  function peerLive(p) {
+    if (!p) return false;
+    if (p.transport === 'mqtt') return p.status === 'open';
+    return !!(p.dc && p.dc.readyState === 'open');
+  }
   function pickPeer(id) {
     if (id && id !== 'self' && st.peers[id]) return st.peers[id];
-    var ids = Object.keys(st.peers);
+    var ids = Object.keys(st.peers), i;
+    for (i = 0; i < ids.length; i++) if (peerLive(st.peers[ids[i]])) return st.peers[ids[i]];
     return ids.length ? st.peers[ids[0]] : null;
   }
   function diagText(id) {
     var p = pickPeer(id);
-    if (!p || !p.diag) return '';
-    var d = p.diag, loc = d.local || {}, rem = d.remote || {}, L = [];
+    var d = p && p.diag, loc = (d && d.local) || {}, rem = (d && d.remote) || {}, L = [];
     var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
     var bld = (window.BUILD != null) ? String(window.BUILD) : '';
     if (!bld) {
@@ -361,30 +394,414 @@
     if (!bld) bld = '?';
     L.push('сборка: ' + bld);
     L.push('браузер: ' + String(navigator.userAgent || '?'));
-    L.push('роль: ' + (st.role === 'host' ? 'мастер' : st.role === 'guest' ? 'игрок' : '—'));
-    L.push('STUN: ' + (st.useStun ? 'вкл' : 'выкл'));
+    L.push('роль: ' + (st.role === 'host' ? 'мастер' : st.role === 'guest' ? 'игрок' : onl.role === 'host' ? 'мастер (онлайн)' : onl.role === 'guest' ? 'игрок (онлайн)' : '—'));
     L.push('сеть: ' + (navigator.onLine ? 'онлайн' : 'офлайн') + (c ? ' · effectiveType ' + (c.effectiveType || '—') + ' · type ' + (c.type || '—') : ' · connection нет'));
-    L.push('состояния: связь ' + (d.pcState || '—') + ' · ICE ' + (d.iceState || '—') + ' · сбор ' + (d.gatherState || '—'));
-    L.push('свои: host ' + (loc.host || 0) + ' · srflx ' + (loc.srflx || 0) + ' · relay ' + (loc.relay || 0) + ' · prflx ' + (loc.prflx || 0) + ' · .local: ' + (d.mdnsLocal ? 'да' : 'нет'));
-    L.push('удалённые: host ' + (rem.host || 0) + ' · srflx ' + (rem.srflx || 0) + ' · relay ' + (rem.relay || 0) + ' · prflx ' + (rem.prflx || 0) + ' · .local: ' + (d.mdnsRemote ? 'да' : 'нет'));
-    L.push('собеседник: ' + (p.name || '—') + ' · статус: ' + (p.status || '—') + ' · прошло: ' + Math.max(0, Math.round((Date.now() - d.t0) / 1000)) + ' с');
-    L.push('журнал:');
-    var tl = d.timeline || [], j;
-    for (j = 0; j < tl.length; j++) L.push('  +' + tl[j][0] + ' мс ' + tl[j][1]);
-    L.push('последняя ошибка: ' + (d.lastError || 'нет'));
+    if (p && p.transport === 'mqtt') {
+      L.push('транспорт: MQTT (WebRTC не используется)');
+      L.push('собеседник: ' + (p.name || '—') + ' · статус: ' + (p.status || '—') + ' · статус связи: ' + (peerLive(p) ? 'в сети' : 'не в сети') + ' · круг: ' + (p.rtt != null ? p.rtt + ' мс' : '—'));
+      L.push('последний сигнал участника: ' + (p.lastSeen ? Math.max(0, Math.round((Date.now() - p.lastSeen) / 1000)) + ' с назад' : 'нет'));
+      L.push('журнал MQTT:');
+      var tl = (d && d.timeline) || [], j;
+      for (j = 0; j < tl.length; j++) L.push('  +' + tl[j][0] + ' мс ' + tl[j][1]);
+      L.push('последняя ошибка MQTT: ' + ((d && d.lastError) || 'нет'));
+    } else if (p && d) {
+      L.push('транспорт: WebRTC (офлайн-код)');
+      L.push('STUN: ' + (st.useStun ? 'вкл' : 'выкл'));
+      L.push('состояния: связь ' + (d.pcState || '—') + ' · ICE ' + (d.iceState || '—') + ' · сбор ' + (d.gatherState || '—'));
+      L.push('свои: host ' + (loc.host || 0) + ' · srflx ' + (loc.srflx || 0) + ' · relay ' + (loc.relay || 0) + ' · prflx ' + (loc.prflx || 0) + ' · .local: ' + (d.mdnsLocal ? 'да' : 'нет'));
+      L.push('удалённые: host ' + (rem.host || 0) + ' · srflx ' + (rem.srflx || 0) + ' · relay ' + (rem.relay || 0) + ' · prflx ' + (rem.prflx || 0) + ' · .local: ' + (d.mdnsRemote ? 'да' : 'нет'));
+      L.push('собеседник: ' + (p.name || '—') + ' · статус: ' + (p.status || '—') + ' · прошло: ' + Math.max(0, Math.round((Date.now() - d.t0) / 1000)) + ' с');
+      L.push('журнал:');
+      var tl2 = d.timeline || [], j2;
+      for (j2 = 0; j2 < tl2.length; j2++) L.push('  +' + tl2[j2][0] + ' мс ' + tl2[j2][1]);
+      L.push('последняя ошибка: ' + (d.lastError || 'нет'));
+    } else {
+      L.push('транспорт: WebRTC не активен');
+    }
+    L.push('онлайн: ' + (onlStatus() || '—') + ' · транспорт MQTT · роль ' + (onl.role === 'host' ? 'мастер' : onl.role === 'guest' ? 'игрок' : '—') + ' · фаза: ' + (onl.phase || '—'));
+    L.push('MQTT: ' + (mqttState.connected ? 'подключён' : 'отключён') + ' · брокеры ' + (mqttState.up || 0) + '/2 · активный: ' + (mqttState.broker || 'none') + ' · переподключений ' + (mqttState.reconnects || 0));
+    L.push('ключ комнаты: ' + (onl.key ? 'готов' : 'нет') + ' · подписка: ' + (onl.subOk ? 'готова' : 'нет') + ' · последняя связь с участником: ' + (onl.lastPeerMsg ? Math.max(0, Math.round((Date.now() - onl.lastPeerMsg) / 1000)) + ' с назад' : 'нет') + ' · повторов ' + onl.retry);
+    L.push('онлайн-счётчики: отправлено ' + onlCnt.pubOk + ' · ошибок отправки ' + onlCnt.pubFail + ' · последняя отправка ' + (onlCnt.pubStatus || '—') + ' · принято ' + onlCnt.recv + ' · формат ' + onlCnt.igFmt + ' · расшифровка ' + onlCnt.igDec + ' · старое ' + onlCnt.igOld + ' · не мне ' + onlCnt.igNotMe + ' · дубли ' + onlCnt.igDup + ' · открытий потока ' + onlCnt.esOpen + ' · последнее событие ' + (onlCnt.lastEvent ? Math.max(0, Math.round((Date.now() - onlCnt.lastEvent) / 1000)) + ' с назад' : 'нет'));
+    L.push('онлайн-ошибка: ' + (onl.errText || onlCnt.esErr || 'нет'));
     return L.join('\n');
   }
 
-  /* ===== R126: онлайн-подключение (ntfy.sh — только почтовый ящик для сигнализации) ===== */
+  /* ===== R128/R129: MQTT-клиент по WebSocket (без библиотек, QoS 0) =====
+     Два брокера работают параллельно: HiveMQ и EMQX. Отправка идёт в оба,
+     приём дублируется и отсекается по телу записки (onl.seen), без переключений.
+     Транспорт только для служебных записок онлайн-режима, шифрование — как раньше. */
+  var MQTT_BROKERS = [
+    { id: 'hivemq', url: 'wss://broker.hivemq.com:8884/mqtt' },
+    { id: 'emqx', url: 'wss://broker.emqx.io:8084/mqtt' }
+  ];
+  var mqttState = { broker: 'none', connected: false, reconnects: 0, up: 0 };
+  var mqttPid = 1;
+  function mqttRndHex(n) {
+    var a = new Uint8Array(n / 2), s = '', i;
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a);
+    else for (i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    for (i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    return s;
+  }
+  function mqttStr(s) {
+    var u = new TextEncoder().encode(String(s));
+    var out = new Uint8Array(u.length + 2);
+    out[0] = (u.length >> 8) & 255; out[1] = u.length & 255;
+    out.set(u, 2);
+    return out;
+  }
+  function mqttCat(parts) {
+    var len = 0, i, out, off = 0;
+    for (i = 0; i < parts.length; i++) len += parts[i].length;
+    out = new Uint8Array(len);
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], off); off += parts[i].length; }
+    return out;
+  }
+  function mqttVarLen(n) {
+    var out = [], b;
+    do { b = n % 128; n = Math.floor(n / 128); if (n > 0) b = b | 128; out.push(b); } while (n > 0);
+    return new Uint8Array(out);
+  }
+  function mqttPacket(type, body) {
+    return mqttCat([new Uint8Array([type]), mqttVarLen(body.length), body]);
+  }
+  function mqttConnectPkt(cid) {
+    var vh = mqttCat([
+      new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54]), /* "MQTT" */
+      new Uint8Array([0x04, 0x02, 0x00, 0x3c]),             /* уровень 4, чистая сессия, keep-alive 60 с */
+      mqttStr(cid)
+    ]);
+    return mqttPacket(0x10, vh);
+  }
+  function mqttSubPkt(topic, pid) {
+    var body = mqttCat([new Uint8Array([(pid >> 8) & 255, pid & 255]), mqttStr(topic), new Uint8Array([0x00])]);
+    return mqttPacket(0x82, body);
+  }
+  function mqttPubPkt(topic, payload) {
+    var p = (payload instanceof Uint8Array) ? payload : new TextEncoder().encode(String(payload));
+    return mqttPacket(0x30, mqttCat([mqttStr(topic), p]));
+  }
+  function mqttReadLen(u8, pos) {
+    var mult = 1, val = 0, b, i = pos;
+    do {
+      if (i >= u8.length) return null;
+      b = u8[i++];
+      val += (b & 127) * mult;
+      mult *= 128;
+      if (mult > 2097152) return null;
+    } while (b & 128);
+    return { len: val, next: i };
+  }
+
+  /* Одно соединение с брокером: mqttConnect(url) → Promise<{send, subscribe, close, onDisconnect}> */
+  function mqttConnect(brokerUrl, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      if (!window.WebSocket) { reject(new Error('WebSocket недоступен')); return; }
+      var ws;
+      try { ws = new WebSocket(brokerUrl, 'mqtt'); } catch (e) { reject(new Error('WebSocket: ' + errText(e))); return; }
+      ws.binaryType = 'arraybuffer';
+      var done = false, connected = false, byUser = false;
+      var rx = new Uint8Array(0);
+      var subs = {}, subWait = {}, discFns = [], pingT = null;
+      var cl = { url: brokerUrl, ready: false };
+
+      function raw(u8) {
+        if (ws.readyState !== 1) return false;
+        try { ws.send(u8); return true; } catch (e) { return false; }
+      }
+      function stopPing() { if (pingT) { clearInterval(pingT); pingT = null; } }
+      function fail(err) {
+        if (done) return;
+        done = true;
+        stopPing();
+        try { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); } catch (e) { }
+        reject(err instanceof Error ? err : new Error(String(err || 'ошибка MQTT')));
+      }
+      var tm = setTimeout(function () { fail(new Error('таймаут подключения MQTT')); }, timeoutMs || 8000);
+
+      function deliver(topic, payload) {
+        var list = subs[topic] || [], text = new TextDecoder().decode(payload), i;
+        for (i = 0; i < list.length; i++) { try { list[i](topic, text); } catch (e) { } }
+      }
+      function onPacket(type, body) {
+        var kind = type & 0xf0;
+        if (kind === 0x20) {
+          var rc = body.length > 1 ? body[1] : 1;
+          if (rc !== 0) { fail(new Error('брокер отказал (CONNACK ' + rc + ')')); return; }
+          connected = true; done = true;
+          clearTimeout(tm);
+          pingT = setInterval(function () { raw(new Uint8Array([0xc0, 0x00])); }, 30000);
+          cl.ready = true;
+          resolve(cl);
+        } else if (kind === 0x90) {
+          var id = body.length >= 2 ? ((body[0] << 8) | body[1]) : 0;
+          if (subWait[id]) { var f = subWait[id]; delete subWait[id]; f(true); }
+        } else if (kind === 0x30) {
+          if (body.length < 2) return;
+          var tl = (body[0] << 8) | body[1];
+          if (body.length < 2 + tl) return;
+          deliver(new TextDecoder().decode(body.subarray(2, 2 + tl)), body.subarray(2 + tl));
+        } else if (kind === 0xe0) {
+          try { ws.close(); } catch (e) { }
+        }
+      }
+      function drain() {
+        var pos = 0;
+        while (rx.length - pos >= 2) {
+          var lr = mqttReadLen(rx, pos + 1);
+          if (!lr) break;
+          var total = lr.next + lr.len;
+          if (rx.length < total) break;
+          onPacket(rx[pos], rx.subarray(lr.next, total));
+          pos = total;
+        }
+        rx = pos >= rx.length ? new Uint8Array(0) : rx.slice(pos);
+      }
+      ws.onopen = function () { raw(mqttConnectPkt('swd-' + mqttRndHex(8))); };
+      ws.onmessage = function (ev) {
+        var d = ev && ev.data, u8;
+        if (!d) return;
+        if (d instanceof ArrayBuffer) u8 = new Uint8Array(d);
+        else if (d && d.buffer instanceof ArrayBuffer) u8 = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+        else if (typeof d === 'string') u8 = new TextEncoder().encode(d);
+        else return;
+        rx = mqttCat([rx, u8]);
+        drain();
+      };
+      ws.onerror = function () { if (!connected) fail(new Error('ошибка WebSocket')); };
+      ws.onclose = function () {
+        stopPing();
+        if (!connected) { fail(new Error('соединение закрыто')); return; }
+        connected = false; cl.ready = false;
+        var list = discFns, i;
+        discFns = [];
+        if (!byUser) { for (i = 0; i < list.length; i++) { try { list[i](); } catch (e) { } } }
+      };
+      cl.send = function (topic, payload) {
+        if (!connected || ws.readyState !== 1) return false;
+        return raw(mqttPubPkt(topic, payload));
+      };
+      cl.subscribe = function (topic, onMsg) {
+        if (!subs[topic]) subs[topic] = [];
+        if (onMsg && subs[topic].indexOf(onMsg) < 0) subs[topic].push(onMsg);
+        if (!connected || ws.readyState !== 1) return Promise.resolve(false);
+        var id = mqttPid; mqttPid = (mqttPid % 65000) + 1;
+        return new Promise(function (res) {
+          var t = setTimeout(function () { delete subWait[id]; res(false); }, 5000);
+          subWait[id] = function (ok) { clearTimeout(t); res(ok); };
+          if (!raw(mqttSubPkt(topic, id))) { clearTimeout(t); delete subWait[id]; res(false); }
+        });
+      };
+      cl.close = function () {
+        byUser = true;
+        stopPing();
+        try { raw(new Uint8Array([0xe0, 0x00])); } catch (e) { }
+        try { ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); } catch (e) { }
+        connected = false; cl.ready = false;
+      };
+      cl.onDisconnect = function (fn) { if (typeof fn === 'function') discFns.push(fn); };
+    });
+  }
+  /* Менеджер соединения (R129): два независимых сокета — hivemq и emqx — работают
+     параллельно; у каждого свой повтор с нарастающей паузой. Переключений нет. */
+  var MQTT_IDS = ['hivemq', 'emqx'];
+  var mqtt = {
+    clients: { hivemq: null, emqx: null },
+    connecting: { hivemq: null, emqx: null },
+    timers: { hivemq: null, emqx: null },
+    attempts: { hivemq: 0, emqx: 0 },
+    sent: { hivemq: {}, emqx: {} },
+    closed: true, subs: {}
+  };
+  function mqttBrokerOf(id) {
+    for (var i = 0; i < MQTT_BROKERS.length; i++) if (MQTT_BROKERS[i].id === id) return MQTT_BROKERS[i];
+    return MQTT_BROKERS[0];
+  }
+  function mqttRefresh() {
+    var up = [], i, id;
+    for (i = 0; i < MQTT_IDS.length; i++) {
+      id = MQTT_IDS[i];
+      if (mqtt.clients[id] && mqtt.clients[id].ready) up.push(id);
+    }
+    mqttState.up = up.length;
+    mqttState.connected = up.length > 0;
+    mqttState.broker = up.length ? up.join('+') : 'none';
+    if (onl && onl.active) { try { onlBrokerChange(); } catch (e) { } }
+  }
+  function mqttRoute(topic, text) {
+    var list = mqtt.subs[topic] || [], i;
+    for (i = 0; i < list.length; i++) { try { list[i](text, topic); } catch (e) { } }
+  }
+  function mqttSchedule(id) {
+    if (mqtt.closed || mqtt.timers[id]) return;
+    var d = [2000, 4000, 8000, 15000, 30000, 60000][Math.min(mqtt.attempts[id], 5)];
+    mqtt.attempts[id]++;
+    mqttState.reconnects++;
+    mqtt.timers[id] = setTimeout(function () {
+      mqtt.timers[id] = null;
+      if (mqtt.closed) return;
+      mqttOpen(id)['catch'](function () { mqttSchedule(id); });
+    }, d);
+  }
+  function mqttLost(cl) {
+    var id = null, i, k;
+    for (i = 0; i < MQTT_IDS.length; i++) { k = MQTT_IDS[i]; if (mqtt.clients[k] === cl) id = k; }
+    if (!id) return;
+    mqtt.clients[id] = null; mqtt.sent[id] = {};
+    mqttRefresh();
+    if (mqtt.closed) return;
+    mqttSchedule(id);
+  }
+  function mqttResub(id, cl, topic) {
+    /* R130: единая точка подписки — mqttSubOn (с диагностикой) */
+    mqttSubOn(id, cl, topic);
+  }
+  function mqttOpen(id) {
+    if (mqtt.clients[id] && mqtt.clients[id].ready) return Promise.resolve(mqtt.clients[id]);
+    if (mqtt.connecting[id]) return mqtt.connecting[id];
+    if (mqtt.timers[id]) { clearTimeout(mqtt.timers[id]); mqtt.timers[id] = null; }
+    mqtt.closed = false;
+    var b = mqttBrokerOf(id);
+    var p = mqttConnect(b.url, 8000).then(function (cl) {
+      if (mqtt.connecting[id] === p) mqtt.connecting[id] = null;
+      if (mqtt.closed) { try { cl.close(); } catch (e) { } throw new Error('соединение закрыто'); }
+      mqtt.clients[id] = cl; mqtt.attempts[id] = 0; mqtt.sent[id] = {};
+      mqttRefresh();
+      cl.onDisconnect(function () { mqttLost(cl); });
+      var keys = Object.keys(mqtt.subs), i;
+      /* R130: подключившийся брокер подписывается на ВСЕ активные темы (в т.ч. заведённые до его входа) */
+      for (i = 0; i < keys.length; i++) mqttSubOn(id, cl, keys[i]);
+      return cl;
+    })['catch'](function (e) {
+      if (mqtt.connecting[id] === p) mqtt.connecting[id] = null;
+      mqttRefresh();
+      throw e;
+    });
+    mqtt.connecting[id] = p;
+    return p;
+  }
+  function mqttEnsure() {
+    mqtt.closed = false;
+    var i, id, ready = null;
+    for (i = 0; i < MQTT_IDS.length; i++) {
+      id = MQTT_IDS[i];
+      if (mqtt.clients[id] && mqtt.clients[id].ready) ready = mqtt.clients[id];
+    }
+    if (ready) {
+      /* R130: второй брокер догоняет фоном — его подписки досылаются в mqttOpen */
+      var kick = function (bid) { mqttOpen(bid)['catch'](function () { mqttSchedule(bid); }); };
+      for (i = 0; i < MQTT_IDS.length; i++) {
+        id = MQTT_IDS[i];
+        if (mqtt.clients[id] && mqtt.clients[id].ready) continue;
+        if (mqtt.connecting[id]) continue;
+        kick(id);
+      }
+      mqttRefresh();
+      return Promise.resolve(ready);
+    }
+    return new Promise(function (res, rej) {
+      var left = MQTT_IDS.length, done = false;
+      function openOne(bid) {
+        mqttOpen(bid).then(function (cl) {
+          if (done) return;
+          done = true; mqttRefresh(); res(cl);
+        }, function () {
+          mqttSchedule(bid);
+          left--;
+          if (left <= 0 && !done) { done = true; mqttRefresh(); rej(new Error('нет ни одного брокера MQTT')); }
+        });
+      }
+      for (var j = 0; j < MQTT_IDS.length; j++) openOne(MQTT_IDS[j]);
+    });
+  }
+  function mqttSend(topic, body) {
+    return new Promise(function (res) {
+      var done = false;
+      var tm = setTimeout(function () { if (done) return; done = true; res('timeout'); }, 9000);
+      function fin(v) { if (done) return; done = true; clearTimeout(tm); res(v); }
+      mqttEnsure().then(function () {
+        var n = 0, i, id, cl;
+        for (i = 0; i < MQTT_IDS.length; i++) {
+          id = MQTT_IDS[i]; cl = mqtt.clients[id];
+          if (cl && cl.ready && cl.send(topic, body)) n++;
+        }
+        fin(n > 0 ? 'ok' : 'fail');
+      }, function () { fin('fail'); });
+    });
+  }
+  function mqttSubOn(id, cl, topic) {
+    if (mqtt.sent[id][topic]) return Promise.resolve(true);
+    mqtt.sent[id][topic] = true;
+    try { console.log('[mqtt] sub', id, topic); } catch (e) { } /* R130: диагностика */
+    return cl.subscribe(topic, mqttRoute).then(function (ok) {
+      if (!ok) mqtt.sent[id][topic] = false;
+      try { console.log('[mqtt] sub', id, topic, ok ? 'ok' : 'fail'); } catch (e) { }
+      return ok;
+    }, function () {
+      mqtt.sent[id][topic] = false;
+      try { console.log('[mqtt] sub', id, topic, 'err'); } catch (e) { }
+      return false;
+    });
+  }
+  function mqttSubscribe(topic, onMessage) {
+    if (!mqtt.subs[topic]) mqtt.subs[topic] = [];
+    if (onMessage && mqtt.subs[topic].indexOf(onMessage) < 0) mqtt.subs[topic].push(onMessage);
+    return mqttEnsure().then(function () {
+      /* R130: подписка уходит во ВСЕ готовые сокеты; отставший брокер догоняет в mqttOpen */
+      var jobs = [], i, id, cl;
+      for (i = 0; i < MQTT_IDS.length; i++) {
+        id = MQTT_IDS[i]; cl = mqtt.clients[id];
+        if (cl && cl.ready) jobs.push(mqttSubOn(id, cl, topic));
+      }
+      return Promise.all(jobs).then(function (r) {
+        var j;
+        for (j = 0; j < r.length; j++) if (r[j]) return true;
+        return false;
+      });
+    })['catch'](function () { return false; });
+  }
+  function mqttUnsubscribe(topic, fn) {
+    var list = mqtt.subs[topic], i, k;
+    if (!list) return;
+    i = list.indexOf(fn);
+    if (i >= 0) list.splice(i, 1);
+    if (!list.length) {
+      delete mqtt.subs[topic];
+      /* R130: сброс отметок подписки, чтобы повторная подписка на тему снова ушла на оба брокера */
+      for (k = 0; k < MQTT_IDS.length; k++) delete mqtt.sent[MQTT_IDS[k]][topic];
+    }
+  }
+  function mqttClose() {
+    mqtt.closed = true;
+    var i, id, cl;
+    for (i = 0; i < MQTT_IDS.length; i++) {
+      id = MQTT_IDS[i];
+      if (mqtt.timers[id]) { clearTimeout(mqtt.timers[id]); mqtt.timers[id] = null; }
+      cl = mqtt.clients[id];
+      mqtt.clients[id] = null; mqtt.sent[id] = {}; mqtt.attempts[id] = 0; mqtt.connecting[id] = null;
+      if (cl) { try { cl.close(); } catch (e) { } }
+    }
+    mqttRefresh();
+  }
+  /* ===== R132: онлайн-подключение — прямой канал сообщений поверх MQTT (WebRTC не используется) ===== */
   var onl = {
     sid: 0, active: false, role: '', code: '', name: '', topic: '', key: null, keyP: null,
-    es: null, lastId: '', sinceTs: 0, seen: {}, retry: 0, retryTimer: null, lastEvent: 0,
-    joinTimer: null, joinTries: 0, gotOffer: false, masterDid: '', phase: 'off', errText: '',
-    hostQ: [], hostBusy: false
+    es: null, subOk: false, subBusy: false, lastId: '', sinceTs: 0, seen: {}, retry: 0, retryTimer: null, lastEvent: 0,
+    joinTimer: null, joinTries: 0, joinBusy: false, presTimer: null, gotOffer: false, masterDid: '', phase: 'off', errText: '',
+    hostQ: [], hostBusy: false, mqttState: mqttState,
+    lastPeerMsg: 0, kickTries: 0, kickTimer: null, kickWait: null, kickAckBy: '',
+    presDue: 0, presBusy: false, presMsgId: '', presTries: 0, accBusy: false,
+    upPrev: 0, lastJoinAt: 0, lastJoinDid: '', connectedOnce: false, kickedStop: false
+  };
+  /* R127: счётчики онлайн-обмена (только в памяти, не сбрасываются при stop) */
+  var onlCnt = {
+    pubOk: 0, pubFail: 0, pubStatus: '', recv: 0,
+    igFmt: 0, igDec: 0, igOld: 0, igNotMe: 0, igDup: 0,
+    esOpen: 0, esErr: '', lastEvent: 0
   };
   var ONL_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function onlOk() {
-    return !!(window.crypto && window.crypto.subtle && window.EventSource && window.fetch && window.TextEncoder && window.TextDecoder);
+    return !!(window.crypto && window.crypto.subtle && window.WebSocket && window.TextEncoder && window.TextDecoder);
   }
   function onlU8(s) { return new TextEncoder().encode(String(s)); }
   function onlHex(buf) {
@@ -429,174 +846,491 @@
     });
     return onl.keyP;
   }
-  function onlSeal(obj) {
+  function onlSeal(obj, key) {
     var iv = window.crypto.getRandomValues(new Uint8Array(12));
-    return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, onl.key, onlU8(JSON.stringify(obj))).then(function (ct) {
+    return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key || onl.key, onlU8(JSON.stringify(obj))).then(function (ct) {
       return JSON.stringify({ v: 1, iv: onlB64(iv), c: onlB64(ct) });
     });
   }
-  function onlOpen(body) {
+  function onlOpenEx(body, key) {
     var o, iv;
-    try { o = JSON.parse(String(body || '')); } catch (e) { return Promise.resolve(null); }
-    if (!o || o.v !== 1 || !o.iv || !o.c) return Promise.resolve(null);
-    try { iv = onlUnb64(o.iv); } catch (e) { return Promise.resolve(null); }
-    return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, onl.key, onlUnb64(o.c)).then(function (pt) {
+    try { o = JSON.parse(String(body || '')); } catch (e) { return Promise.resolve({ m: null, why: 'fmt' }); }
+    if (!o || o.v !== 2 || !o.iv || !o.c) return Promise.resolve({ m: null, why: 'fmt' });
+    try { iv = onlUnb64(o.iv); } catch (e) { return Promise.resolve({ m: null, why: 'fmt' }); }
+    return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key || onl.key, onlUnb64(o.c)).then(function (pt) {
       var m;
-      try { m = JSON.parse(new TextDecoder().decode(pt)); } catch (e) { return null; }
-      if (!m || !m.t || !m.from) return null;
-      if (Math.abs(Date.now() - (Number(m.ts) || 0)) > 120000) return null;
-      return m;
-    })['catch'](function () { return null; });
+      try { m = JSON.parse(new TextDecoder().decode(pt)); } catch (e) { return { m: null, why: 'dec' }; }
+      /* R132: конверт v2 (p:'m1' у игровых сообщений); поля конверта отдельно от полезной нагрузки */
+      if (!m || !m.t || !m.from) return { m: null, why: 'fmt' };
+      if (Math.abs(Date.now() - (Number(m.ts) || 0)) > 120000) return { m: null, why: 'old' };
+      return { m: m, why: '' };
+    })['catch'](function () { return { m: null, why: 'dec' }; });
   }
-  function onlPub(body, tries) {
-    var sid = onl.sid;
-    return fetch('https://ntfy.sh/' + onl.topic, { method: 'POST', body: body }).then(function (r) {
-      if (r.status === 429) {
-        if (tries > 0) return new Promise(function (res) { setTimeout(res, 12000); }).then(function () { return (onl.active && sid === onl.sid) ? onlPub(body, tries - 1) : false; });
-        toast('Сервис связи перегружен, попробуйте позже', 'err');
-        return false;
-      }
-      return !!r.ok;
-    })['catch'](function () { return false; });
+  function onlOpen(body, key) {
+    return onlOpenEx(body, key).then(function (r) { return r.m; });
   }
-  function onlSend(t, ex) {
+  function onlPub(body, tries, topic, keep, quiet) {
+    var sid = onl.sid, tp = topic || onl.topic;
+    var ok = keep || function () { return onl.active && sid === onl.sid; };
+    onlCnt.pubStatus = '';
+    return mqttSend(tp, body).then(function (r) {
+      onlCnt.pubStatus = r;
+      if (r === 'ok') { onlCnt.pubOk++; return true; }
+      if (tries > 0) return new Promise(function (res) { setTimeout(res, 12000); }).then(function () { return ok() ? onlPub(body, tries - 1, topic, keep, quiet) : false; });
+      onlCnt.pubFail++;
+      if (!quiet) toast('Сервис связи недоступен, попробуйте позже', 'err');
+      return false;
+    })['catch'](function () { onlCnt.pubStatus = 'fail'; onlCnt.pubFail++; return false; });
+  }
+  /* R132: конверт {t,from,to,ts,id,pts} + полезная нагрузка {name,text} — нагрузка не может подменить отправителя */
+  function onlSend(t, to, pl, tries, keep, quiet) {
     if (!onl.active || !onl.key) return Promise.resolve(false);
-    ex = ex || {};
-    var m = { t: t, from: deviceId(), to: String(ex.to || ''), name: String(ex.name || ''), code: String(ex.code || ''), ts: Date.now() };
+    var sid = onl.sid;
+    pl = pl || {};
+    var m = {
+      p: 'm1', id: sid + ':' + t + ':' + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36),
+      t: t, from: deviceId(), to: String(to || ''), ts: Date.now(), pts: (pl.pts != null ? Number(pl.pts) : null),
+      name: String(pl.name || ''), text: String(pl.text || '')
+    };
     return onlSeal(m).then(function (body) {
-      if (body.length > 4000) { toast('Код слишком большой для онлайн-режима, используйте QR или текст', 'err'); return false; }
-      return onlPub(body, 3);
+      if (body.length > 4000) { if (!quiet) toast('Слишком большое сообщение для онлайн-режима', 'err'); return false; }
+      if (!onl.active || sid !== onl.sid) return false;
+      return onlPub(body, (tries == null ? 2 : tries), null,
+        keep || function () { return onl.active && sid === onl.sid; }, quiet);
     })['catch'](function () { return false; });
   }
   function onlNotify() { try { notify(); } catch (e) { } }
-  function onlPhase(p) { if (onl.phase === p) return; onl.phase = p; onlNotify(); }
-  function onlPeerByDid(did) {
+  function onlPhase(p, sid) {
+    if (sid != null && sid !== onl.sid) return;
+    if (onl.phase === p) return;
+    onl.phase = p; onlNotify();
+  }
+  function onlPeer(did) {
+    if (!did) return null;
     var ids = Object.keys(st.peers), i, p;
-    for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.did === did && p.status === 'open') return p; }
+    for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.transport === 'mqtt' && p.did === did) return p; }
     return null;
+  }
+  function onlPeerByDid(did) {
+    var p = onlPeer(did);
+    return (p && p.status === 'open') ? p : null;
   }
   function onlConnected() {
     var ids = Object.keys(st.peers), i, p;
-    for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.status === 'open' && p.dc && p.dc.readyState === 'open') return true; }
+    for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.status === 'open' && peerLive(p)) return true; }
     return false;
   }
   function onlCloseEs() {
-    if (!onl.es) return;
-    var es = onl.es;
-    onl.es = null;
-    try { es.onopen = null; es.onmessage = null; es.onerror = null; es.close(); } catch (e) { }
+    var sub = onl.es;
+    onl.es = null; onl.subOk = false;
+    if (!sub) return;
+    try { mqttUnsubscribe(sub.topic, sub.onMsg); } catch (e) { }
+    onlResetSub(sub.topic);
   }
   function onlRetry() {
     if (!onl.active) return;
     if (onl.retryTimer) return;
+    var sid = onl.sid;
     var d = [2000, 4000, 8000, 15000][Math.min(onl.retry, 3)];
     onl.retry++;
     if (onl.role === 'host') onlPhase('err'); else onlNotify();
-    onl.retryTimer = setTimeout(function () { onl.retryTimer = null; onlOpenEs(); }, d);
+    onl.retryTimer = setTimeout(function () {
+      onl.retryTimer = null;
+      if (!onl.active || sid !== onl.sid) return;
+      onlOpenEs();
+    }, d);
   }
   function onlOpenEs() {
     if (!onl.active) return;
+    if (onl.subBusy) return;
     onlCloseEs();
     var sid = onl.sid;
+    onl.subBusy = true;
     onlPrep().then(function (ok) {
-      if (!ok || !onl.active || sid !== onl.sid) return;
-      var since = onl.lastId || String(onl.sinceTs);
-      var url = 'https://ntfy.sh/' + onl.topic + '/sse?since=' + encodeURIComponent(since);
-      var es;
-      try { es = new EventSource(url); } catch (e) { onlRetry(); return; }
-      onl.es = es;
-      es.onopen = function () {
-        if (onl.es !== es) return;
-        onl.retry = 0; onl.lastEvent = Date.now();
-        if (onl.role === 'host') onlPhase('live'); else onlNotify();
-      };
-      es.onmessage = function (ev) { if (onl.es !== es) return; onl.lastEvent = Date.now(); onlRecv(ev && ev.data); };
-      es.onerror = function () { if (onl.es !== es) return; onlCloseEs(); onlRetry(); };
-    })['catch'](function () { onlRetry(); });
+      if (!ok || !onl.active || sid !== onl.sid) { onl.subBusy = false; return; }
+      return mqttEnsure().then(function () {
+        if (!onl.active || sid !== onl.sid) { onl.subBusy = false; return; }
+        var sub = {
+          topic: onl.topic,
+          onMsg: function (text) {
+            if (onl.es !== sub || !onl.active || sid !== onl.sid) return;
+            onl.lastEvent = Date.now(); onlCnt.lastEvent = onl.lastEvent;
+            onlRecv(text);
+          }
+        };
+        onl.es = sub;
+        return mqttSubscribe(onl.topic, sub.onMsg).then(function (ok2) {
+          onl.subBusy = false;
+          if (onl.es !== sub || !onl.active || sid !== onl.sid) return;
+          if (!ok2) { onlCnt.esErr = 'ошибка подписки MQTT'; onlCloseEs(); onlRetry(); return; }
+          onl.subOk = true;
+          onl.retry = 0; onl.lastEvent = Date.now();
+          onlCnt.esOpen++; onlCnt.esErr = ''; onlCnt.lastEvent = onl.lastEvent;
+          onl.upPrev = mqttState.up || 0;
+          if (onl.role === 'host') onlPhase('live'); else onlNotify();
+          onlAnnounce();
+        });
+      }, function () {
+        onl.subBusy = false;
+        if (!onl.active || sid !== onl.sid) return;
+        onlCnt.esErr = 'нет брокера MQTT';
+        if (onl.role === 'host') onlPhase('err'); else onlNotify();
+        onlRetry();
+      });
+    })['catch'](function () { onl.subBusy = false; onlCnt.esErr = 'ошибка подготовки ключа'; onlRetry(); });
   }
   function onlRecv(data) {
-    var o;
-    try { o = JSON.parse(String(data || '')); } catch (e) { return; }
-    if (!o || o.event !== 'message') return;
-    if (o.id) { if (onl.seen[o.id]) return; onl.seen[o.id] = 1; onl.lastId = String(o.id); }
+    var body = String(data || '');
+    if (!body) { onlCnt.igFmt++; return; }
+    onlCnt.recv++;
+    if (onl.seen[body]) { onlCnt.igDup++; return; }
+    onl.seen[body] = 1;
+    var keys = Object.keys(onl.seen);
+    if (keys.length > 300) delete onl.seen[keys[0]];
     if (!onl.key || !onl.active) return;
-    onlOpen(o.message).then(function (m) {
-      if (!m || !onl.active) return;
-      if (m.from === deviceId()) return;
-      if (m.to && m.to !== deviceId()) return;
+    var sid = onl.sid;
+    onlOpenEx(body).then(function (r) {
+      if (!onl.active || sid !== onl.sid) return;
+      var m = r.m;
+      if (!m) { if (r.why === 'old') onlCnt.igOld++; else if (r.why === 'dec') onlCnt.igDec++; else onlCnt.igFmt++; return; }
+      /* R132: сообщения старой сигнализации (build 131) и чужие форматы не обрабатываются */
+      if (m.p !== 'm1') { onlCnt.igOld++; return; }
+      if (m.from === deviceId()) { onlCnt.igNotMe++; return; }
+      if (m.to && m.to !== deviceId()) { onlCnt.igNotMe++; return; }
+      if (!m.to && m.t !== 'join' && m.t !== 'presence') { onlCnt.igNotMe++; return; }
       if (onl.role === 'host') onlHostMsg(m); else if (onl.role === 'guest') onlGuestMsg(m);
     });
   }
-  function onlWaitCode(get, before, pre, ms) {
-    return new Promise(function (res) {
-      var t0 = Date.now();
-      (function chk() {
-        if (!onl.active) { res(''); return; }
-        var v = String(get() || '');
-        if (v && v !== before && v.indexOf(pre) === 0) { res(v); return; }
-        if (Date.now() - t0 > ms) { res(''); return; }
-        setTimeout(chk, 120);
-      })();
-    });
+  /* R132: прямой протокол поверх MQTT. join → welcome → presence/say/ping/pong/leave/kick. WebRTC не участвует. */
+  function onlPeerNew(did, name) {
+    var id = 'm_' + String(did || '').replace(/[^a-z0-9]/gi, '').slice(0, 24);
+    var p = { id: id, transport: 'mqtt', did: String(did || ''), name: String(name || ''), status: 'open', lastSeen: Date.now(), rtt: null, diag: newDiag() };
+    p.diag.transport = 'mqtt';
+    dmark(p, 'MQTT-участник создан');
+    st.peers[id] = p;
+    return p;
+  }
+  function onlPeerTouch(p, name) {
+    if (!p) return false;
+    if (name) p.name = String(name);
+    p.lastSeen = Date.now();
+    onl.lastPeerMsg = p.lastSeen;
+    if (p.status !== 'open') {
+      p.status = 'open';
+      dmark(p, 'участник снова в сети');
+      toast('Связь с ' + (p.name || 'Игрок') + ' восстановлена', 'ok');
+      onlHello(p);
+      onlNotify();
+      onlPresenceGo();
+      return true;
+    }
+    return false;
+  }
+  function onlPeerOff(did, why) {
+    var p = onlPeer(did), was = !!(p && p.status === 'open');
+    if (!p) return false;
+    p.status = 'off'; dmark(p, 'участник не в сети' + (why ? ': ' + why : ''));
+    if (was) onlNotify();
+    return was;
+  }
+  /* onhello — только при первом подключении и восстановлении после обрыва, не на каждый heartbeat */
+  function onlHello(p) {
+    var hs = (net && net.onhello) || [], i;
+    dmark(p, 'получен hello');
+    for (i = 0; i < hs.length; i++) { try { hs[i](p, { t: 'hello', name: p.name }); } catch (e) { } }
+  }
+  function onlPresStop() { if (onl.presTimer) { clearInterval(onl.presTimer); onl.presTimer = null; } }
+  function onlPresStart() {
+    onlPresStop();
+    if (!onl.active) return;
+    var sid = onl.sid;
+    onl.presTimer = setInterval(function () {
+      if (!onl.active || sid !== onl.sid) { onlPresStop(); return; }
+      onlTick();
+    }, 15000);
+  }
+  /* индикатор роли мастера обновляем текстом, без перерисовки модала (нет рекурсии hostOpen) */
+  function onlStatusNow() {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    if (onl.role !== 'host') return;
+    var el = document.getElementById('rm-online-status');
+    if (el) el.textContent = onlStatus();
+  }
+  function onlAnnounce() {
+    if (!onl.active) return;
+    if (onl.role === 'guest') onlSendJoin();
+    else onlPresenceGo();
+  }
+  function onlPresenceGo() {
+    if (!onl.active || !onl.key || !onl.subOk || onl.presBusy) return;
+    onl.presBusy = true;
+    onl.presTries++;
+    var id = 'pr' + onl.sid + ':' + onl.presTries + ':' + Date.now().toString(36);
+    onl.presMsgId = id;
+    onl.presDue = Date.now() + 30000;
+    onlPresPeer(id, onl.sid);
+    onl.presBusy = false;
+  }
+  function onlPresPeer(id, sid) {
+    if (!onl.active || sid !== onl.sid) return;
+    var ids = Object.keys(st.peers), i, p, n = 0;
+    if (onl.role === 'guest') {
+      if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id }, 1, sid, true);
+      return;
+    }
+    for (i = 0; i < ids.length; i++) {
+      p = st.peers[ids[i]];
+      if (p && p.transport === 'mqtt' && p.did && p.status === 'open') { n++; onlSendOne('presence', p.did, { id: id }, 1, sid, true); }
+    }
+    if (!n && onl.lastJoinDid) onlSendOne('presence', onl.lastJoinDid, { id: id }, 1, sid, true);
+  }
+  function onlSendOne(t, to, pl, tries, sid, quiet) {
+    if (!onl.active || sid !== onl.sid) return Promise.resolve(false);
+    return onlSend(t, to, pl, tries, function () { return onl.active && sid === onl.sid; }, quiet);
   }
   function onlHostMsg(m) {
+    var did = String(m.from || ''), p, sid = onl.sid;
+    if (!did) return;
     if (m.t === 'join') {
-      var did = String(m.from || ''), ids, i, p;
-      if (!did || onlPeerByDid(did)) return;
-      ids = Object.keys(st.peers);
-      for (i = 0; i < ids.length; i++) { p = st.peers[ids[i]]; if (p && p.did === did) { try { closePeer(p.id); } catch (e) { } } }
-      if (onl.hostQ.indexOf(did) < 0) onl.hostQ.push(did);
-      onlPumpQ();
-    } else if (m.t === 'answer' && m.to === deviceId() && m.code) {
-      try { hostAccept(String(m.code)); } catch (e) { }
+      /* повторный join не создаёт дубль: отвечаем welcome снова, чтобы восстановить потерянный ответ */
+      p = onlPeer(did);
+      if (!p) { p = onlPeerNew(did, m.name || 'Игрок'); onlHello(p); }
+      else if (m.name) p.name = String(m.name);
+      p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen;
+      onl.lastJoinDid = did;
+      dmark(p, 'получен join');
+      if (p.status !== 'open') { p.status = 'open'; dmark(p, 'join: снова в сети'); onlHello(p); }
+      if (p.kicked) { onlSendOne('kick', did, { by: String(st.name || 'Мастер') }, 1, sid, true); return; }
+      if (!p.welcomeDue || Date.now() >= p.welcomeDue) {
+        p.welcomeDue = Date.now() + 5000;
+        onlSendOne('welcome', did, { name: (st.name || onl.name || 'Мастер') }, 2, sid, true);
+      }
+      onlPresenceGo();
+      onlNotify();
+      return;
     }
-  }
-  function onlPumpQ() {
-    if (onl.hostBusy || !onl.active || onl.role !== 'host' || !onl.hostQ.length) return;
-    var did = onl.hostQ.shift();
-    if (onlPeerByDid(did)) { onlPumpQ(); return; }
-    onl.hostBusy = true;
-    var before = String(st.invite || '');
-    if (!hostInvite()) { onl.hostBusy = false; onlPumpQ(); return; }
-    onlWaitCode(function () { return st.invite; }, before, 'SWNET1:O:', 9000).then(function (code) {
-      onl.hostBusy = false;
-      if (code && onl.active && onl.role === 'host') onlSend('offer', { to: did, code: code });
-      onlPumpQ();
-    });
+    if (m.t === 'leave') { onlPeerOff(did, 'leave'); return; }
+    p = onlPeer(did);
+    if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
+    if (m.t === 'presence') {
+      if (!p) { p = onlPeerNew(did, m.name || 'Игрок'); onlHello(p); onlNotify(); }
+      else if (p.status !== 'open') { if (onlPeerTouch(p, m.name)) { } }
+      else dmark(p, 'получен presence');
+      return;
+    }
+    if (m.t === 'pong') {
+      if (p) { p.rtt = Math.max(0, Date.now() - (Number(m.pts) || Date.now())); dmark(p, 'получен pong'); onlNotify(); }
+      return;
+    }
+    if (m.t === 'ping') {
+      if (!p) p = onlPeerNew(did, m.name || 'Игрок');
+      dmark(p, 'получен ping');
+      onlSendOne('pong', did, { pts: (m.pts != null ? m.pts : m.ts) }, 1, sid, true);
+      return;
+    }
+    if (m.t === 'say') {
+      if (!p) p = onlPeerNew(did, m.name || 'Игрок');
+      dmark(p, 'получено say');
+      toast(String(p.name || 'Игрок') + ': ' + String(m.text || ''), 'i');
+      return;
+    }
+    if (m.t === 'kickAck') { if (onl.kickWait && onl.kickWait.did === did) onlKickAck(did); return; }
   }
   function onlGuestMsg(m) {
-    if (m.t !== 'offer' || m.to !== deviceId() || !m.code) return;
-    var md = String(m.from || '');
-    if (onl.gotOffer && onl.masterDid === md && onlConnected()) return;
-    onl.gotOffer = true; onl.masterDid = md;
-    onlPhase('connect');
-    var before = String(st.answer || '');
-    if (!guestJoin(String(m.code))) { onl.gotOffer = false; onl.errText = 'Не удалось принять приглашение мастера'; onlPhase('err'); return; }
-    onlWaitCode(function () { return st.answer; }, before, 'SWNET1:A:', 12000).then(function (code) {
-      if (code && onl.active && onl.role === 'guest') onlSend('answer', { to: md, code: code });
-    });
+    var did = String(m.from || ''), p, sid = onl.sid;
+    if (!did) return;
+    if (m.t === 'welcome') {
+      /* гость считает себя подключённым только после адресованного welcome от мастера */
+      if (onl.masterDid && onl.masterDid !== did) return;
+      onl.masterDid = did;
+      onl.gotOffer = true;
+      onlJoinStop();
+      onl.joinTries = 0;
+      p = onlPeer(did);
+      var first = !onl.connectedOnce;
+      if (!p) p = onlPeerNew(did, m.name || 'Мастер');
+      else if (m.name) p.name = String(m.name);
+      p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen;
+      onl.connectedOnce = true;
+      onlPresStart();
+      if (p.status !== 'open' || first) {
+        p.status = 'open';
+        dmark(p, first ? 'получен welcome' : 'получен welcome: снова в сети');
+        if (!first) toast('Связь с ' + (p.name || 'Мастер') + ' восстановлена', 'ok');
+        onlHello(p);
+      } else dmark(p, 'повторный welcome');
+      onlPhase('done');
+      onlNotify();
+      return;
+    }
+    if (m.t === 'kick') {
+      /* мастер исключил: уведомление, лучшая попытка подтверждения, полная остановка, без автоповторов входа */
+      toast('Мастер убрал вас из комнаты', 'err');
+      var kk = onl.key, kt = onl.topic;
+      if (kk && kt) {
+        var ack = { p: 'm1', id: 'ka:' + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), t: 'kickAck', from: deviceId(), to: did, ts: Date.now(), pts: null, name: '', text: '' };
+        onlSeal(ack, kk).then(function (body) { try { if (body.length <= 4000) onlRawPub(kt, body); } catch (e) { } })['catch'](function () { });
+      }
+      onlStop('kicked');
+      return;
+    }
+    if (m.t === 'leave') { onlPeerOff(did, 'leave'); return; }
+    if (!onl.masterDid || did !== onl.masterDid) return;
+    p = onlPeer(did);
+    if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
+    if (m.t === 'presence') {
+      if (!p) { p = onlPeerNew(did, m.name || 'Мастер'); onlHello(p); onlNotify(); }
+      else if (p.status !== 'open') { if (onlPeerTouch(p, m.name)) { } }
+      else dmark(p, 'получен presence');
+      return;
+    }
+    if (m.t === 'pong') {
+      if (p) { p.rtt = Math.max(0, Date.now() - (Number(m.pts) || Date.now())); dmark(p, 'получен pong'); onlNotify(); }
+      return;
+    }
+    if (m.t === 'ping') {
+      if (!p) p = onlPeerNew(did, m.name || 'Мастер');
+      dmark(p, 'получен ping');
+      onlSendOne('pong', did, { pts: (m.pts != null ? m.pts : m.ts) }, 1, sid, true);
+      return;
+    }
+    if (m.t === 'say') {
+      if (!p) p = onlPeerNew(did, m.name || 'Мастер');
+      dmark(p, 'получено say');
+      toast(String(p.name || 'Мастер') + ': ' + String(m.text || ''), 'i');
+      return;
+    }
+  }
+  /* R132: ограниченное подтверждение kick (QoS 0 не гарантирует доставку; без постоянного бана) */
+  function onlKickStart(id) {
+    var p = st.peers[id];
+    if (!p || p.transport !== 'mqtt') return false;
+    if (!peerLive(p) || !onl.active || !onl.key) return false;
+    p.kicked = true;
+    onl.kickWait = { id: id, did: p.did, sid: onl.sid, tries: 0, timer: null };
+    dmark(p, 'исключение отправлено');
+    onlKickTry(onl.kickWait);
+    return true;
+  }
+  function onlKickTry(kw) {
+    if (!kw || onl.kickWait !== kw || !kw.id) return;
+    if (!onl.active || kw.sid !== onl.sid) { onl.kickWait = null; return; }
+    if (kw.tries >= 3) {
+      var p = st.peers[kw.id];
+      if (p) { dErr(p, 'исключение не подтверждено (доставка MQTT не гарантирована)'); closePeer(kw.id); }
+      onl.kickWait = null;
+      return;
+    }
+    kw.tries++;
+    onlSendOne('kick', kw.did, { by: String(st.name || 'Мастер') }, 0, kw.sid, true);
+    kw.timer = setTimeout(function () { kw.timer = null; onlKickTry(kw); }, 1800);
+  }
+  function onlKickAck(did) {
+    var kw = onl.kickWait;
+    if (!kw || kw.did !== did) return;
+    if (kw.timer) { clearTimeout(kw.timer); kw.timer = null; }
+    var p = st.peers[kw.id];
+    if (p) dmark(p, 'исключение подтверждено');
+    onl.kickWait = null;
+    closePeer(kw.id);
   }
   function onlJoinStop() { if (onl.joinTimer) { clearInterval(onl.joinTimer); onl.joinTimer = null; } }
+  /* join уходит только после готовности подписки хотя бы на одном брокере */
   function onlSendJoin() {
     if (!onl.active || onl.role !== 'guest') return;
-    onlPrep().then(function (ok) { if (ok && onl.active && onl.role === 'guest') onlSend('join', { name: onl.name }); });
+    if (!onl.subOk || !onl.key) return;
+    if (onl.joinBusy) return;
+    if (onl.gotOffer && onlConnected()) return;
+    var sid = onl.sid;
+    onl.joinBusy = true;
+    onl.joinTries++;
+    onl.lastJoinAt = Date.now();
+    onlSendOne('join', '', { name: onl.name }, 2, sid, true).then(function (ok) {
+      if (sid !== onl.sid) return;
+      onl.joinBusy = false;
+      if (!ok) { onl.errText = 'Сервис связи недоступен'; onlNotify(); }
+      else if (onl.errText) { onl.errText = ''; onlNotify(); }
+    })['catch'](function () { if (sid === onl.sid) onl.joinBusy = false; });
   }
   function onlJoinStart() {
     onlJoinStop();
+    if (!onl.active || onl.role !== 'guest') return;
+    var sid = onl.sid;
     onl.joinTimer = setInterval(function () {
-      if (!onl.active || onl.role !== 'guest') { onlJoinStop(); return; }
-      if (onlConnected()) { onlJoinStop(); onlPhase('done'); return; }
-      if (onl.gotOffer) return;
-      if (onl.joinTries >= 6) {
-        onlJoinStop();
-        onl.errText = 'Мастер не отвечает. Проверьте код и что мастер в сети.';
-        toast(onl.errText, 'err');
-        onlPhase('err');
-        return;
-      }
-      onl.joinTries++;
+      if (!onl.active || sid !== onl.sid || onl.role !== 'guest') { onlJoinStop(); return; }
+      if (onlConnected()) return;
       onlSendJoin();
     }, 8000);
+  }
+  function onlRawPub(topic, body) {
+    if (mqtt.closed || !topic || !body) return false;
+    var n = 0, i, id, cl;
+    for (i = 0; i < MQTT_IDS.length; i++) {
+      id = MQTT_IDS[i]; cl = mqtt.clients[id];
+      try { if (cl && cl.ready && cl.send(topic, body)) n++; } catch (e) { }
+    }
+    return n > 0;
+  }
+  /* best-effort leave со старыми ключами; не ждём бесконечно и не переподключаем MQTT */
+  function onlLeave(topic, key, to) {
+    if (!to || !topic || !key) return Promise.resolve(false);
+    var m = { p: 'm1', id: 'lv:' + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36), t: 'leave', from: deviceId(), to: String(to), ts: Date.now(), pts: null, name: '', text: '' };
+    return onlSeal(m, key).then(function (body) {
+      if (body.length > 4000) return false;
+      return onlRawPub(topic, body);
+    })['catch'](function () { return false; });
+  }
+  function onlResetSub(topic) {
+    if (!topic) return;
+    var i, id;
+    for (i = 0; i < MQTT_IDS.length; i++) { id = MQTT_IDS[i]; if (mqtt.sent[id]) delete mqtt.sent[id][topic]; }
+  }
+  /* один таймер на сессию: presence ~30 с, офлайн после ~90 с без сигналов */
+  function onlTick() {
+    if (!onl.active) return;
+    var now = Date.now(), ids = Object.keys(st.peers), i, p, lost = false;
+    for (i = 0; i < ids.length; i++) {
+      p = st.peers[ids[i]];
+      if (!p || p.transport !== 'mqtt') continue;
+      if (p.status === 'open' && now - (p.lastSeen || 0) > 90000) { p.status = 'off'; dmark(p, 'нет сигналов 90 с'); lost = true; }
+    }
+    if (lost) { onlNotify(); if (onl.role === 'host') onlPresenceGo(); }
+    if (now >= (onl.presDue || 0)) {
+      onl.presDue = now + 30000;
+      if (onl.role === 'host') onlPresenceGo();
+      else if (onl.role === 'guest') {
+        if (onlConnected()) onlPresenceGo();
+        else if (onl.connectedOnce && !onl.joinTimer) onlJoinStart();
+      }
+    }
+  }
+  function onlBrokerChange() {
+    if (!onl.active) return;
+    var up = mqttState.up || 0, prev = onl.upPrev || 0;
+    onl.upPrev = up;
+    if (up > 0 && prev === 0) {
+      if (!onl.subOk && !onl.subBusy) {
+        if (onl.retryTimer) { clearTimeout(onl.retryTimer); onl.retryTimer = null; }
+        onl.retry = 0;
+        onlOpenEs();
+      } else if (onl.subOk) {
+        if (onl.role === 'host' || onlConnected()) onlPresenceGo(); else onlSendJoin();
+      }
+    }
+    onlStatusNow();
+    onlNotify();
+  }
+  /* новая онлайн-сессия несовместима с офлайн-пирами WebRTC */
+  function onlOfflineClear() {
+    var ids = Object.keys(st.peers), i, p;
+    for (i = 0; i < ids.length; i++) {
+      p = st.peers[ids[i]];
+      if (!p || p.transport === 'mqtt') continue;
+      try { if (p.dc) { p.dc.onopen = p.dc.onmessage = p.dc.onclose = p.dc.onerror = null; p.dc.close(); } } catch (e) { }
+      try { if (p.pc) { p.pc.ondatachannel = null; p.pc.close(); } } catch (e) { }
+      delete st.peers[ids[i]];
+    }
+    st.invite = ''; st.answer = '';
   }
   function onlHostOpen(roomCode) {
     if (!onlOk()) { toast('Онлайн-режим недоступен в этом браузере', 'err'); return false; }
@@ -604,9 +1338,12 @@
     if (code.length !== 8) return false;
     if (onl.active && onl.role === 'host' && onl.code === code) return true;
     onlStop();
+    onlOfflineClear();
     onl.sid++;
     onl.active = true; onl.role = 'host'; onl.code = code; onl.phase = 'live';
+    onl.name = String(st.name || onl.name || 'Мастер');
     onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
+    onlPresStart();
     onlOpenEs();
     onlNotify();
     return true;
@@ -616,51 +1353,180 @@
     var code = onlNorm(roomCode);
     if (code.length !== 8) { toast('Код комнаты — 8 символов, например ABCD-2345', 'err'); return false; }
     onlStop();
+    onlOfflineClear();
     onl.sid++;
     onl.active = true; onl.role = 'guest'; onl.code = code; onl.name = String(name || st.name || 'Игрок');
     onl.phase = 'search'; onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
-    onl.errText = '';
-    onlOpenEs();
-    onlSendJoin();
+    onl.errText = ''; onl.gotOffer = false; onl.masterDid = ''; onl.connectedOnce = false;
     onlJoinStart();
+    onlOpenEs();
     onlNotify();
     return true;
   }
-  function onlStop() {
+  function onlFinishStop(job) {
+    var done = false, tm = null;
+    function fin() {
+      if (done) return;
+      done = true;
+      if (tm) { clearTimeout(tm); tm = null; }
+      if (!onl.active) mqttClose();
+    }
+    if (!job) { fin(); return; }
+    tm = setTimeout(fin, 600);
+    job.then(fin, fin);
+  }
+  function onlStop(reason) {
     var was = onl.active || !!onl.role;
+    var topic = onl.topic, key = onl.key;
+    var ids = Object.keys(st.peers), i, p, job = null;
+    if (was && mqttState.connected && key && topic) {
+      /* leave — best-effort старыми ключами до очистки; таймаут 90 с — запасной путь */
+      for (i = 0; i < ids.length; i++) {
+        p = st.peers[ids[i]];
+        if (p && p.transport === 'mqtt' && p.did && p.status === 'open') job = onlLeave(topic, key, p.did);
+      }
+    }
     onl.active = false;
     onl.sid++;
     onlCloseEs();
     if (onl.retryTimer) { clearTimeout(onl.retryTimer); onl.retryTimer = null; }
     onlJoinStop();
+    onlPresStop();
+    if (onl.kickWait) { if (onl.kickWait.timer) clearTimeout(onl.kickWait.timer); onl.kickWait = null; }
+    for (i = 0; i < ids.length; i++) {
+      p = st.peers[ids[i]];
+      if (p && p.transport === 'mqtt') delete st.peers[ids[i]];
+    }
+    if (st.role === 'host' || st.role === 'guest') { st.role = ''; st.invite = ''; st.answer = ''; }
     onl.role = ''; onl.code = ''; onl.topic = ''; onl.key = null; onl.keyP = null;
-    onl.lastId = ''; onl.seen = {}; onl.retry = 0; onl.lastEvent = 0;
-    onl.gotOffer = false; onl.masterDid = ''; onl.joinTries = 0; onl.errText = '';
+    onl.lastId = ''; onl.seen = {}; onl.retry = 0; onl.lastEvent = 0; onl.lastPeerMsg = 0;
+    onl.gotOffer = false; onl.masterDid = ''; onl.joinTries = 0; onl.joinBusy = false; onl.errText = '';
     onl.hostQ = []; onl.hostBusy = false; onl.phase = 'off';
-    if (was) onlNotify();
+    onl.subOk = false; onl.subBusy = false; onl.upPrev = 0; onl.connectedOnce = false;
+    onl.presDue = 0; onl.presBusy = false; onl.presTries = 0; onl.lastJoinDid = ''; onl.kickAckBy = '';
+    onl.kickedStop = (reason === 'kicked');
+    onlFinishStop(job);
+    if (was) { onlStatusNow(); onlNotify(); }
   }
   function onlStatus() {
     if (onl.role === 'guest') {
-      if (!onl.active) return onl.errText || '';
+      if (!onl.active) return onl.kickedStop ? 'Онлайн выключен' : (onl.errText || 'Онлайн выключен');
+      if (!onlOk()) return 'Нет связи с сервисом';
+      if (!mqttState.connected) return 'Восстанавливаем связь…';
       if (onlConnected()) return 'Подключено';
-      if (onl.phase === 'err') return onl.errText || 'Мастер не отвечает. Проверьте код и что мастер в сети.';
-      if (onl.phase === 'connect') return 'Подключаемся…';
+      if (onl.phase === 'done') return 'Восстанавливаем связь…';
       return 'Ищем мастера…';
     }
     if (!onl.active) return 'Онлайн выключен';
-    return onl.phase === 'err' ? 'Нет связи с сервисом' : 'Слушаем комнату…';
+    if (!mqttState.connected) return 'Нет связи с сервисом';
+    if (onlConnected()) return 'Подключено';
+    if (!onl.subOk) return 'Восстанавливаем связь…';
+    return 'Подключаемся…';
   }
   function onlVis() {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
     if (!onl.active) return;
-    if (!onl.es || (Date.now() - onl.lastEvent > 20000)) {
+    if (!mqttState.connected) {
+      mqtt.closed = false;
+      var i, id;
+      for (i = 0; i < MQTT_IDS.length; i++) {
+        id = MQTT_IDS[i];
+        if (!mqtt.clients[id] || !mqtt.clients[id].ready) { if (!mqtt.connecting[id]) mqttOpen(id)['catch'](function () { mqttSchedule(id); }); }
+      }
+    }
+    if (!onl.subOk && !onl.subBusy) {
       if (onl.retryTimer) { clearTimeout(onl.retryTimer); onl.retryTimer = null; }
       onl.retry = 0;
       onlOpenEs();
+    } else if (onl.subOk) {
+      if (onl.role === 'guest' && !onlConnected()) onlSendJoin();
+      else onlPresenceGo();
     }
-    if (onl.role === 'guest' && !onlConnected()) onlSendJoin();
+    onlNotify();
   }
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onlVis);
+  function onlSelfTest(onStep) {
+    var out = [], firstFail = '', T = 8000;
+    function step(line) { out.push(line); try { if (onStep) onStep(line); } catch (e) { } }
+    function fail(txt) { if (!firstFail) firstFail = txt; }
+    function verdict() { step(firstFail ? ('Итог: недоступно — ' + firstFail) : 'Итог: Онлайн-сервис доступен'); return out; }
+    function wt(p, ms) {
+      return new Promise(function (res) {
+        var done = false;
+        var tm = setTimeout(function () { if (done) return; done = true; res({ to: true }); }, ms || T);
+        Promise.resolve(p).then(function (v) { if (done) return; done = true; clearTimeout(tm); res({ to: false, v: v }); },
+          function (e) { if (done) return; done = true; clearTimeout(tm); res({ to: false, err: String((e && e.message) || e) }); });
+      });
+    }
+    var sub = !!(window.crypto && window.crypto.subtle), hasWs = (typeof WebSocket !== 'undefined');
+    var onLine = (typeof navigator !== 'undefined') ? !!navigator.onLine : false;
+    step('1. Среда: crypto.subtle ' + (sub ? 'да' : 'нет') + ' · WebSocket ' + (hasWs ? 'да' : 'нет') + ' · сеть ' + (onLine ? 'онлайн' : 'офлайн'));
+    if (!sub) { fail('Браузер не даёт crypto.subtle (нужен HTTPS и современный браузер)'); return Promise.resolve(verdict()); }
+    if (!hasWs) { fail('Браузер не поддерживает WebSocket'); return Promise.resolve(verdict()); }
+    var code = onlNewCode(), topic = '', key = null, cl = null, subOk = false;
+    return wt(Promise.all([onlTopic(code), onlKey(code)]), T).then(function (r) {
+      if (r.to || r.err || !r.v) { step('2. Тема и ключ: ошибка'); fail('не удалось получить тему и ключ комнаты'); return verdict(); }
+      topic = r.v[0]; key = r.v[1];
+      step('2. Тема и ключ: готовы (временный код из ' + code.length + ' знаков, тема ' + topic.length + ' знаков)');
+      var broker = null;
+      function tryBroker(idx) {
+        if (idx >= MQTT_BROKERS.length) return Promise.resolve(null);
+        var b = MQTT_BROKERS[idx], t0 = Date.now();
+        return wt(mqttConnect(b.url, T), T).then(function (r2) {
+          if (!r2.to && !r2.err && r2.v) {
+            broker = b; cl = r2.v;
+            step('3. MQTT (' + b.id + '): подключён за ' + (Date.now() - t0) + ' мс');
+            return cl;
+          }
+          var w = r2.to ? 'нет подключения за 8 с' : String(r2.err || 'ошибка подключения');
+          step('3. MQTT (' + b.id + '): ' + w + ' — пробуем следующий');
+          return tryBroker(idx + 1);
+        });
+      }
+      return tryBroker(0).then(function (c) {
+        if (!c) { fail('ни один брокер MQTT недоступен из этой сети или заблокирован'); return verdict(); }
+        var ts = Date.now(), from = deviceId(), gotRes = null;
+        var msg = { t: 'test', from: from, to: '', name: '', code: '', ts: ts };
+        var gotP = new Promise(function (res) { gotRes = res; });
+        var subP = cl.subscribe(topic, function (text) {
+          onlOpenEx(text, key).then(function (x) {
+            if (x.m && x.m.t === 'test' && x.m.ts === ts && x.m.from === from) gotRes({ ok: true });
+          });
+        });
+        return wt(subP, T).then(function (r3) {
+          if (!r3.to && !r3.err && r3.v) { subOk = true; step('4. Подписка: готова'); }
+          else { var w4 = r3.to ? 'нет ответа на подписку за 8 с' : String(r3.err || 'ошибка подписки'); step('4. Подписка: ' + w4); fail('брокер не подтвердил подписку (' + w4 + ')'); }
+          var tPub = Date.now();
+          var pub = onlSeal(msg, key).then(function (body) {
+            if (body.length > 4000) return { big: true };
+            var sent = !!(cl && cl.send(topic, body));
+            onlCnt.pubStatus = sent ? 'ok' : 'fail';
+            if (sent) onlCnt.pubOk++; else onlCnt.pubFail++;
+            return { ok: sent };
+          })['catch'](function () { return { err: true }; });
+          return wt(pub, T).then(function (r4) {
+            var dt = Date.now() - tPub;
+            if (r4.to) { step('5. Отправка: нет ответа за 8 с'); fail('отправка через MQTT не отвечает'); }
+            else if (r4.v && r4.v.big) { step('5. Отправка: сообщение больше 4000 знаков'); fail('сообщение не проходит по размеру'); }
+            else if (r4.v && r4.v.ok) { step('5. Отправка: MQTT ' + onlCnt.pubStatus + ' за ' + dt + ' мс'); }
+            else { step('5. Отправка: ошибка за ' + dt + ' мс'); fail('MQTT не принял сообщение'); }
+            return wt(gotP, T).then(function (r5) {
+              if (!r5.to && r5.v && r5.v.ok) step('6. Круг: ' + (Date.now() - tPub) + ' мс');
+              else { step('6. Сообщение не вернулось за 8 с'); fail(subOk ? 'сообщение не вернулось через подписку за 8 с' : 'брокер недоступен из этой сети или заблокирован'); }
+              if (cl) { try { cl.close(); } catch (e) { } cl = null; }
+              step('7. Соединение MQTT закрыто');
+              return verdict();
+            });
+          });
+        });
+      });
+    })['catch'](function (e) {
+      step('Ошибка самотеста: ' + String((e && e.message) || e));
+      if (cl) { try { cl.close(); } catch (x) { } }
+      if (!firstFail) firstFail = 'внутренняя ошибка самотеста';
+      return verdict();
+    });
+  }
   var online = {
     hostOpen: onlHostOpen,
     guestJoin: onlGuestJoin,
@@ -669,10 +1535,13 @@
     newCode: onlNewCode,
     norm: onlNorm,
     fmt: onlFmt,
+    selfTest: onlSelfTest,
+    cnt: onlCnt,
+    mqttState: mqttState,
     state: onl
   };
   var net = SW.net = {
-    supported: !!RTC,
+    supported: !!RTC || onlOk(),
     state: st,
     onchange: [],
     hostInvite: hostInvite,
@@ -682,6 +1551,7 @@
     ping: ping,
     say: say,
     diagText: diagText,
+    peerLive: peerLive,
     onhello: [],
     closePeer: closePeer,
     kick: kick,
