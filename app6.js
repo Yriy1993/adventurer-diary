@@ -1342,7 +1342,7 @@
       '<span id="rm-code" style="font:700 22px var(--mo);letter-spacing:2px">' + esc(code) + '</span>' +
       '<button class="btn bo sm" data-a="netcodecopy">' + ic('copy') + ' Копировать</button></div>' +
       '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
-      '<button class="btn bg sm" data-a="netonlineon">' + ic('up') + ' Включить онлайн</button>' +
+      '<button class="btn bg sm" data-a="netonlineon">' + ic('up') + ' Подключить онлайн</button>' +
       '<button class="btn bo sm" data-a="netsay" data-id="host">Сказать всем: привет</button>' +
       '<button class="btn bo sm" data-a="netping" data-id="self">Тест связи</button>' +
       '<button class="btn bo sm" data-a="netdiag" data-id="self">Диагностика MQTT</button></div>' +
@@ -1355,24 +1355,30 @@
       '<button class="btn bo sm" data-a="netsay" data-id="guest">Сказать мастеру: привет</button>' +
       '<button class="btn bo sm" data-a="netping" data-id="self">Тест связи</button>' +
       '<button class="btn bo sm" data-a="netdiag" data-id="self">Диагностика MQTT</button></div>' +
-      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div>' + netSelfTestHtml() + '</div>' +
-      '<h4 style="margin:10px 0 4px">Без интернета</h4>';
+      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div>' + netSelfTestHtml() + '</div>';
   }
-  function netRoomViewHtml(net) {
+  function netRoomViewHtml(net, tr) {
     var room = netRoomGet(net.state.room);
     if (!room) return '<p class="sub">Комната не найдена.</p>';
+    var sec;
+    if (tr === 'local') {
+      sec = '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
+        '<input type="checkbox" id="rm-stun"' + (room.stun ? ' checked' : '') + '> Использовать STUN для приглашений комнаты</label>' +
+        '<h4 style="margin:10px 0 4px">Подключение без интернета</h4>' +
+        netHostHtml(net);
+    } else if (tr === 'cloud') {
+      sec = netCloudHtml();
+    } else {
+      sec = '<h4 style="margin:10px 0 4px">Онлайн-подключение</h4>' + netOnlHostHtml(room);
+    }
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
       '<b style="font-size:15px">' + esc(room.name || 'Партия') + '</b>' +
       '<button class="btn bo sm" data-a="netroomren">Переименовать</button>' +
       '<button class="btn bd sm" data-a="netroomdel">Удалить комнату</button>' +
       '<span style="flex:1"></span>' +
       '<button class="btn bh sm" data-a="netroomclose">Закрыть комнату</button></div>' +
-      netOnlHostHtml(room) +
       '<div class="fg"><div class="fld full"><label>Название комнаты</label>' + D.inp('rm-name', room.name || 'Партия') + '</div></div>' +
-      '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
-      '<input type="checkbox" id="rm-stun"' + (room.stun ? ' checked' : '') + '> Использовать STUN для приглашений комнаты</label>' +
-      '<h4 style="margin:10px 0 4px">Подключение без интернета</h4>' +
-      netHostHtml(net) +
+      sec +
       '<h4 style="margin:10px 0 4px">Игроки комнаты</h4>' +
       '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>';
   }
@@ -1422,20 +1428,51 @@
       if (room) room.stun = !!r.checked;
     }
   };
+  /* R81: транспортные вкладки (UI-разделение способов подключения) */
+  var netTr = 'online';
+  function netTrGet() { return netTr === 'local' ? 'local' : (netTr === 'cloud' ? 'cloud' : 'online'); }
+  function netTrTabsHtml() {
+    var t = netTrGet();
+    return '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+      '<button class="btn ' + (t === 'local' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="tr:local">Без интернета</button>' +
+      '<button class="btn ' + (t === 'online' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="tr:online">Онлайн</button>' +
+      '<button class="btn ' + (t === 'cloud' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="tr:cloud">Облако</button></div>';
+  }
+  function netCloudHtml() {
+    return '<p class="sub" style="margin:6px 0">Облачное подключение</p>' +
+      '<p class="sub" style="margin:0 0 8px">Этот способ подключения пока в разработке.</p>';
+  }
+  function netLocalBodyHtml(net, tab) {
+    var st = net.state;
+    var stun = '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
+      '<input type="checkbox" id="net-stun"' + (st.useStun ? ' checked' : '') + '> Использовать STUN (нужен интернет)</label>';
+    if (tab === 'guest') return stun + netGuestOldHtml(net);
+    if (tab === 'host') return stun + netHostHtml(net);
+    return netRoomGet(st.room) ? netRoomViewHtml(net, 'local') : netRoomsTabHtml(net);
+  }
+  function netOnlBodyHtml(net, tab) {
+    if (tab === 'guest') return netGuestOnlHtml();
+    var room = netRoomGet(net.state.room);
+    if (!room) return netRoomsTabHtml(net);
+    return tab === 'host' ? netOnlHostHtml(room) : netRoomViewHtml(net, 'online');
+  }
+  function netCloudBodyHtml(net, tab) {
+    if (tab === 'rooms' && netRoomGet(net.state.room)) return netRoomViewHtml(net, 'cloud');
+    return netCloudHtml() + netRoomsTabHtml(net);
+  }
   D.netModal = function () {
     var net = window.SW && window.SW.net;
     if (!net) return;
     var st = net.state, tab = st.tab === 'guest' ? 'guest' : (st.tab === 'rooms' ? 'rooms' : 'host');
+    var tr = netTrGet();
     var body = '<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', st.name || 'Игрок') + '</div></div>' +
-      '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
-      '<input type="checkbox" id="net-stun"' + (st.useStun ? ' checked' : '') + '> Использовать STUN (нужен интернет)</label>' +
+      netTrTabsHtml() +
       '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
       '<button class="btn ' + (tab === 'host' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="host">Я мастер</button>' +
       '<button class="btn ' + (tab === 'guest' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="guest">Я игрок</button>' +
       '<button class="btn ' + (tab === 'rooms' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="rooms">Комнаты</button></div>' +
-      (tab === 'host' ? netHostHtml(net) : tab === 'guest' ? netGuestHtml(net) :
-        (st.room && netRoomGet(st.room) ? netRoomViewHtml(net) : netRoomsTabHtml(net)));
-    body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
+      (tr === 'local' ? netLocalBodyHtml(net, tab) : tr === 'cloud' ? netCloudBodyHtml(net, tab) : netOnlBodyHtml(net, tab));
+    if (tr === 'local') body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
     D.modal(D.mh('Сетевая игра', body,
       '<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>' +
       '<button class="btn bg" data-a="mclose">Готово</button>'));
@@ -1461,10 +1498,12 @@
     if (!net || s.indexOf('SWNET1:') !== 0) return;
     if (s.indexOf('SWNET1:O:') === 0) {
       net.state.tab = 'guest';
+      netTr = 'local';
       D.toast('Готовим ответ…', 'ok');
       net.guestJoin(s);
     } else if (s.indexOf('SWNET1:A:') === 0) {
       net.state.tab = 'host';
+      netTr = 'local';
       net.hostAccept(s);
     } else return;
     setTimeout(function () { A.netopen(); }, 60);
@@ -1481,11 +1520,13 @@
     var net = window.SW && window.SW.net;
     if (!net) return;
     D.netReadFields();
-    net.state.tab = id === 'guest' ? 'guest' : (id === 'rooms' ? 'rooms' : 'host');
-    if (net.state.tab === 'rooms' && net.state.room) {
-      var room = netRoomGet(net.state.room);
-      if (room && room.online !== false) netOnlSync();
+    var s = String(id || '');
+    if (s.indexOf('tr:') === 0) {
+      netTr = s === 'tr:local' ? 'local' : (s === 'tr:cloud' ? 'cloud' : 'online');
+      D.netModal();
+      return;
     }
+    net.state.tab = id === 'guest' ? 'guest' : (id === 'rooms' ? 'rooms' : 'host');
     D.netModal();
   };
   A.netinvite = function () {
@@ -1660,7 +1701,7 @@
     net.state.room = room.id;
     net.state.useStun = !!room.stun;
     D.save();
-    if (room.online !== false) netOnlSync();
+    if (netTrGet() === 'online' && room.online !== false) netOnlSync();
     D.netModal();
     D.toast('Комната создана: ' + nm, 'ok');
   };
@@ -1673,7 +1714,7 @@
     net.state.room = room.id;
     net.state.useStun = !!room.stun;
     net.closeAll();
-    if (room.online !== false) netOnlSync();
+    if (netTrGet() === 'online' && room.online !== false) netOnlSync();
     D.netModal();
   };
   A.netroomclose = function () {
