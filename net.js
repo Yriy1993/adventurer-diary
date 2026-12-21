@@ -849,7 +849,7 @@
   function onlSeal(obj, key) {
     var iv = window.crypto.getRandomValues(new Uint8Array(12));
     return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key || onl.key, onlU8(JSON.stringify(obj))).then(function (ct) {
-      return JSON.stringify({ v: 1, iv: onlB64(iv), c: onlB64(ct) });
+      return JSON.stringify({ v: 2, iv: onlB64(iv), c: onlB64(ct) });
     });
   }
   function onlOpenEx(body, key) {
