@@ -1236,8 +1236,12 @@
     var did = peer.did || '';
     if (!did) return;
     netOnlineMap[peer.id] = did;
+    var api = netOnlApi();
+    /* R81-W2: при активной онлайн-сессии игрока мастер не попадает в локально выбранный зал */
+    if (api && api.state && api.state.active && api.state.role === 'guest') return;
     var room = netRoomGet(net.state.room);
     if (!room) return;
+    if (api && api.state && api.state.active && api.state.role === 'host' && api.norm(String(room.code || '')) !== api.state.code) return;
     if (!Array.isArray(room.players)) room.players = [];
     var now = Date.now(), p = null, i;
     for (i = 0; i < room.players.length; i++) if (room.players[i] && room.players[i].did === did) { p = room.players[i]; break; }
@@ -1319,7 +1323,12 @@
     if (room.online === false) { api.stop(); return 'Онлайн выключен'; }
     if (!netOnlReady()) return 'Онлайн-режим недоступен в этом браузере';
     if (api.state && api.state.active && api.state.role === 'guest') return api.status();
-    if (!(api.state && api.state.active && api.state.role === 'host')) api.hostOpen(netRoomCode(room));
+    var code = api.norm(netRoomCode(room));
+    if (api.state && api.state.active && api.state.role === 'host') {
+      if (api.state.code !== code) return 'Сначала отключите текущее сетевое подключение';
+      return api.status();
+    }
+    api.hostOpen(code);
     return api.status();
   }
   function netGuestOnlStatus() {
@@ -1348,9 +1357,14 @@
       '<button class="btn bo sm" data-a="netdiag" data-id="self">Диагностика MQTT</button></div>' +
       '<div id="rm-online-status" class="sub" style="margin-top:4px">' + esc(netOnlStatusHost()) + '</div>' + netSelfTestHtml() + '</div>';
   }
+  function netGuestOnlCode() {
+    var api = netOnlApi();
+    if (!api || !api.state || !api.state.active || api.state.role !== 'guest' || !api.state.code) return '';
+    return api.fmt(api.state.code);
+  }
   function netGuestOnlHtml() {
     return '<div id="net-online-guest" style="margin-bottom:8px">' +
-      '<div class="fg"><div class="fld full"><label>Код комнаты (онлайн)</label>' + D.inp('net-code', '') + '</div></div>' +
+      '<div class="fg"><div class="fld full"><label>Код комнаты (онлайн)</label>' + D.inp('net-code', netGuestOnlCode()) + '</div></div>' +
       '<div class="fr" style="gap:6px;margin:6px 0"><button class="btn bg sm" data-a="netonlinejoin">' + ic('up') + ' Войти по коду</button>' +
       '<button class="btn bo sm" data-a="netsay" data-id="guest">Сказать мастеру: привет</button>' +
       '<button class="btn bo sm" data-a="netping" data-id="self">Тест связи</button>' +
@@ -1508,12 +1522,53 @@
     } else return;
     setTimeout(function () { A.netopen(); }, 60);
   };
-  A.netopen = function () {
+  function netOnlBind() {
     var net = window.SW && window.SW.net;
-    if (!net || !net.supported) { D.toast('Браузер не поддерживает сетевую связь', 'err'); return; }
+    if (!net) return;
     if (net.onchange.indexOf(D.netRefresh) < 0) net.onchange.push(D.netRefresh);
     if (net.onchange.indexOf(D.netOnChange) < 0) net.onchange.push(D.netOnChange);
     if (Array.isArray(net.onhello) && net.onhello.indexOf(netRoomOnHello) < 0) net.onhello.push(netRoomOnHello);
+  }
+  /* R81-W2: активная хост-сессия онлайн несовместима с другим залом */
+  function netRoomHostLocked(roomId) {
+    var net = window.SW && window.SW.net, api = netOnlApi();
+    if (!net || !api || !api.state || !api.state.active || api.state.role !== 'host') return false;
+    return net.state.room !== roomId;
+  }
+  /* R81-W2: восстановление сохранённой онлайн-сессии при запуске; модал не открывается */
+  D.netInitialize = function () {
+    var net = window.SW && window.SW.net, api = netOnlApi();
+    if (!net || !api || typeof api.sessionRead !== 'function') return;
+    netOnlBind();
+    var rec = api.sessionRead();
+    if (!rec || !netOnlReady()) return;
+    if (rec.role === 'guest') {
+      net.state.role = 'guest';
+      net.state.tab = 'guest';
+      net.state.room = '';
+      if (rec.name) net.state.name = rec.name;
+      netTr = 'online';
+      api.guestJoin(rec.code, net.state.name || 'Игрок');
+      return;
+    }
+    if (rec.role === 'host') {
+      var room = netRoomGet(rec.roomId);
+      if (!room || room.online === false || api.norm(String(room.code || '')) !== rec.code) { api.sessionClear(); return; }
+      net.state.role = 'host';
+      net.state.tab = 'rooms';
+      net.state.room = room.id;
+      net.state.useStun = !!room.stun;
+      if (rec.name) net.state.name = rec.name;
+      netTr = 'online';
+      api.hostOpen(rec.code);
+      return;
+    }
+    api.sessionClear();
+  };
+  A.netopen = function () {
+    var net = window.SW && window.SW.net;
+    if (!net || !net.supported) { D.toast('Браузер не поддерживает сетевую связь', 'err'); return; }
+    netOnlBind();
     D.netModal();
   };
   A.nettab = function (id) {
@@ -1693,6 +1748,7 @@
     var net = window.SW && window.SW.net;
     if (!net) return;
     D.netReadFields();
+    if (netRoomHostLocked(null)) { D.toast('Сначала отключите текущее сетевое подключение', 'i'); return; }
     if (!Array.isArray(D.S.rooms)) D.S.rooms = [];
     var nm = String(D.val('rm-new') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
     var room = { id: netRoomUid(), name: nm, created: Date.now(), stun: !!net.state.useStun, players: [] };
@@ -1710,10 +1766,10 @@
     if (!net) return;
     var room = netRoomGet(id);
     if (!room) { D.toast('Комната не найдена', 'err'); return; }
+    if (netRoomHostLocked(room.id)) { D.toast('Сначала отключите текущее сетевое подключение', 'i'); return; }
+    var same = net.state.room === room.id;
     net.state.tab = 'rooms';
-    net.state.room = room.id;
-    net.state.useStun = !!room.stun;
-    net.closeAll();
+    if (!same) { net.state.room = room.id; net.state.useStun = !!room.stun; net.closeAll(); }
     if (netTrGet() === 'online' && room.online !== false) netOnlSync();
     D.netModal();
   };

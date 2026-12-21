@@ -1332,6 +1332,30 @@
     }
     st.invite = ''; st.answer = '';
   }
+  /* R81-W2: активная онлайн-сессия переживает перезагрузку (sw.net.session.v1) */
+  var ONL_SESS_KEY = 'sw.net.session.v1';
+  function onlSessClear() { try { localStorage.removeItem(ONL_SESS_KEY); } catch (e) { } }
+  function onlSessRead() {
+    var raw = null, o = null;
+    try { raw = localStorage.getItem(ONL_SESS_KEY); } catch (e) { raw = null; }
+    if (!raw) return null;
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') { onlSessClear(); return null; }
+    var role = o.role === 'host' ? 'host' : (o.role === 'guest' ? 'guest' : '');
+    var code = onlNorm(o.code);
+    if (!role || code.length !== 8) { onlSessClear(); return null; }
+    var roomId = String(o.roomId || '');
+    if (role === 'host' && !roomId) { onlSessClear(); return null; }
+    return { v: 1, role: role, name: String(o.name || '').slice(0, 80), code: code, roomId: role === 'host' ? roomId : '' };
+  }
+  function onlSessSave(rec) {
+    if (!rec) return;
+    var code = onlNorm(rec.code);
+    if (!code || code.length !== 8) return;
+    var o = { v: 1, role: rec.role === 'host' ? 'host' : 'guest', name: String(rec.name || '').slice(0, 80), code: code };
+    if (o.role === 'host') o.roomId = String(rec.roomId || '');
+    try { localStorage.setItem(ONL_SESS_KEY, JSON.stringify(o)); } catch (e) { }
+  }
   function onlHostOpen(roomCode) {
     if (!onlOk()) { toast('Онлайн-режим недоступен в этом браузере', 'err'); return false; }
     var code = onlNorm(roomCode);
@@ -1345,6 +1369,7 @@
     onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
     onlPresStart();
     onlOpenEs();
+    onlSessSave({ role: 'host', name: onl.name, code: code, roomId: st.room });
     onlNotify();
     return true;
   }
@@ -1352,6 +1377,7 @@
     if (!onlOk()) { toast('Онлайн-режим недоступен в этом браузере', 'err'); return false; }
     var code = onlNorm(roomCode);
     if (code.length !== 8) { toast('Код комнаты — 8 символов, например ABCD-2345', 'err'); return false; }
+    if (onl.active && onl.role === 'guest' && onl.code === code) return true;
     onlStop();
     onlOfflineClear();
     onl.sid++;
@@ -1360,6 +1386,7 @@
     onl.errText = ''; onl.gotOffer = false; onl.masterDid = ''; onl.connectedOnce = false;
     onlJoinStart();
     onlOpenEs();
+    onlSessSave({ role: 'guest', name: onl.name, code: code, roomId: '' });
     onlNotify();
     return true;
   }
@@ -1402,6 +1429,7 @@
     onl.lastId = ''; onl.seen = {}; onl.retry = 0; onl.lastEvent = 0; onl.lastPeerMsg = 0;
     onl.gotOffer = false; onl.masterDid = ''; onl.joinTries = 0; onl.joinBusy = false; onl.errText = '';
     onl.hostQ = []; onl.hostBusy = false; onl.phase = 'off';
+    onlSessClear();
     onl.subOk = false; onl.subBusy = false; onl.upPrev = 0; onl.connectedOnce = false;
     onl.presDue = 0; onl.presBusy = false; onl.presTries = 0; onl.lastJoinDid = ''; onl.kickAckBy = '';
     onl.kickedStop = (reason === 'kicked');
@@ -1418,10 +1446,10 @@
       return 'Ищем мастера…';
     }
     if (!onl.active) return 'Онлайн выключен';
-    if (!mqttState.connected) return 'Нет связи с сервисом';
+    if (!mqttState.connected) return 'Восстанавливаем связь…';
+    if (!onl.subOk) return 'Подключаемся…';
     if (onlConnected()) return 'Подключено';
-    if (!onl.subOk) return 'Восстанавливаем связь…';
-    return 'Подключаемся…';
+    return 'Ожидание игроков';
   }
   function onlVis() {
     if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
@@ -1538,7 +1566,9 @@
     selfTest: onlSelfTest,
     cnt: onlCnt,
     mqttState: mqttState,
-    state: onl
+    state: onl,
+    sessionRead: onlSessRead,
+    sessionClear: onlSessClear
   };
   var net = SW.net = {
     supported: !!RTC || onlOk(),
@@ -1558,5 +1588,7 @@
     closeAll: closeAll,
     online: online
   };
+  /* R81-W2: восстановление активной онлайн-сессии при запуске (если приложение уже готово) */
+  if (SW && typeof SW.netInitialize === 'function') { try { SW.netInitialize(); } catch (e) { } }
 
 })();
