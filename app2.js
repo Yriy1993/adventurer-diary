@@ -217,6 +217,47 @@
   D.inp = function (id, v, type) {
     return '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '">';
   };
+
+  /* R81-W3: постоянное имя профиля (не зависит от персонажа, комнаты и транспорта) */
+  var PROFILE_KEY = 'sw.user.name.v1';
+  function profileClean(v) { return String(v == null ? '' : v).replace(/^\s+|\s+$/g, '').slice(0, 60).replace(/^\s+|\s+$/g, ''); }
+  function profileFromSession() {
+    var o = null;
+    try { var raw = localStorage.getItem('sw.net.session.v1'); if (!raw) return null; o = JSON.parse(raw); } catch (e) { return null; }
+    if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') return null;
+    var role = o.role === 'host' ? 'host' : (o.role === 'guest' ? 'guest' : ''), nm = profileClean(o.name);
+    if (!role) return null;
+    if (role === 'host') nm = profileClean(nm.replace(/^Мастер(\s+|$)/, ''));
+    return (!nm || nm === 'Игрок' || nm === 'Мастер') ? null : nm;
+  }
+  D.profileName = function () {
+    var raw = null, mig;
+    try { raw = localStorage.getItem(PROFILE_KEY); } catch (e) { raw = null; }
+    if (raw !== null) return profileClean(raw);
+    mig = profileFromSession();
+    if (mig) { try { localStorage.setItem(PROFILE_KEY, mig); } catch (e) { } return mig; }
+    try { localStorage.setItem(PROFILE_KEY, ''); } catch (e) { }
+    return '';
+  };
+  D.profileSetName = function (value) {
+    var v = profileClean(value);
+    try { localStorage.setItem(PROFILE_KEY, v); } catch (e) { }
+    try { if (window.SW && SW.net && typeof SW.net.profileChanged === 'function') SW.net.profileChanged(); } catch (e) { }
+    return v;
+  };
+  D.profileDisplayName = function (role) {
+    var base = D.profileName();
+    if (role !== 'host') return base || 'Игрок';
+    var b = profileClean(base.replace(/^Мастер(\s+|$)/, ''));
+    return b ? ('Мастер ' + b) : 'Мастер';
+  };
+  D.profileSyncFields = function (srcId) {
+    var v = D.profileName();
+    ['profile-name', 'net-name'].forEach(function (id) {
+      var el = (id === srcId) ? null : document.getElementById(id);
+      if (el && el.value !== v) el.value = v;
+    });
+  };
   D.sel = function (id, opts, v) {
     return '<select id="' + id + '">' + opts.map(function (o) {
       var a = Array.isArray(o) ? o[0] : o, b = Array.isArray(o) ? o[1] : o;
@@ -480,6 +521,8 @@
       '<button class="btn bo sm" data-a="folderadd">' + ic('folder') + ' Папки</button>' +
       '<button class="btn bo sm" data-a="import">' + ic('up') + ' Импорт</button>' +
       '<button class="btn bp" data-a="new">' + ic('plus') + ' Новый персонаж</button></div></div>' +
+      '<div class="tl sticky in" style="--d:30ms"><div class="fld full" style="margin:0"><label>Имя игрока</label>' +
+      '<input id="profile-name" type="text" placeholder="Введите имя" value="' + esc(D.profileName()) + '"></div></div>' +
       '<div class="tl sticky in" style="--d:50ms">' + D.searchBox('q', 'Поиск по имени, концепции, расе…', D.ui.q) +
       '<select data-c="sort" data-fk="sortsel">' +
       [['manual', 'Вручную — перетаскиванием'], ['new', 'Сначала изменённые'], ['name', 'По имени'], ['xp', 'По опыту']]

@@ -11,6 +11,11 @@
   var RTC = window.RTCPeerConnection || window.webkitRTCPeerConnection || null;
 
   var st = { role: '', name: '', tab: 'host', useStun: false, invite: '', answer: '', peers: {} };
+  /* R81-W3: отображаемое имя по реальной роли соединения из постоянного профиля */
+  function profDisplay(role) {
+    try { if (window.D && typeof D.profileDisplayName === 'function') return String(D.profileDisplayName(role) || ''); } catch (e) { }
+    return role === 'host' ? 'Мастер' : 'Игрок';
+  }
 
   function errText(e) { return (e && e.message) ? e.message : String(e || 'ошибка'); }
   function toast(msg, kind) { if (SW && typeof SW.toast === 'function') SW.toast(msg, kind || 'i'); }
@@ -189,7 +194,7 @@
   function hostInvite() {
     if (typeof onl !== 'undefined' && onl && onl.active) { toast('Сначала отключите онлайн-режим', 'err'); return false; }
     if (!RTC) { toast('Браузер не поддерживает прямую связь', 'err'); return false; }
-    st.role = 'host';
+    st.role = 'host'; st.name = profDisplay('host');
     var id = uid();
     var peer = { id: id, name: '', status: 'wait', rtt: null, pc: null, dc: null, diag: newDiag() };
     dmark(peer, 'создан (мастер)');
@@ -246,7 +251,7 @@
     try { o = dec(code); } catch (e) { toast('Код не принят: ' + errText(e), 'err'); return false; }
     if (o.kind !== 'O') { toast('Это не код приглашения мастера', 'err'); return false; }
     closeAll();
-    st.role = 'guest';
+    st.role = 'guest'; st.name = profDisplay('guest');
     var id = o.id || uid();
     var peer = { id: id, name: o.name || 'Мастер', status: 'wait', rtt: null, pc: null, dc: null, diag: newDiag() };
     dmark(peer, 'создан (игрок)');
@@ -1010,12 +1015,22 @@
     st.peers[id] = p;
     return p;
   }
+  function onlPeerName(p, name) {
+    if (!p) return false;
+    var nm = String(name || '').replace(/^\s+|\s+$/g, '');
+    if (!nm || nm === p.name) return false;
+    p.name = nm; dmark(p, 'имя участника обновлено');
+    if (onl.role === 'host') onlHello(p);
+    onlNotify();
+    return true;
+  }
   function onlPeerTouch(p, name) {
     if (!p) return false;
-    if (name) p.name = String(name);
+    var nm = String(name || '').replace(/^\s+|\s+$/g, '');
     p.lastSeen = Date.now();
     onl.lastPeerMsg = p.lastSeen;
     if (p.status !== 'open') {
+      if (nm) p.name = nm;
       p.status = 'open';
       dmark(p, 'участник снова в сети');
       toast('Связь с ' + (p.name || 'Игрок') + ' восстановлена', 'ok');
@@ -1024,6 +1039,7 @@
       onlPresenceGo();
       return true;
     }
+    if (nm) onlPeerName(p, name);
     return false;
   }
   function onlPeerOff(did, why) {
@@ -1075,14 +1091,14 @@
     if (!onl.active || sid !== onl.sid) return;
     var ids = Object.keys(st.peers), i, p, n = 0;
     if (onl.role === 'guest') {
-      if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id }, 1, sid, true);
+      if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id, name: onl.name }, 1, sid, true);
       return;
     }
     for (i = 0; i < ids.length; i++) {
       p = st.peers[ids[i]];
-      if (p && p.transport === 'mqtt' && p.did && p.status === 'open') { n++; onlSendOne('presence', p.did, { id: id }, 1, sid, true); }
+      if (p && p.transport === 'mqtt' && p.did && p.status === 'open') { n++; onlSendOne('presence', p.did, { id: id, name: onl.name }, 1, sid, true); }
     }
-    if (!n && onl.lastJoinDid) onlSendOne('presence', onl.lastJoinDid, { id: id }, 1, sid, true);
+    if (!n && onl.lastJoinDid) onlSendOne('presence', onl.lastJoinDid, { id: id, name: onl.name }, 1, sid, true);
   }
   function onlSendOne(t, to, pl, tries, sid, quiet) {
     if (!onl.active || sid !== onl.sid) return Promise.resolve(false);
@@ -1094,12 +1110,14 @@
     if (m.t === 'join') {
       /* повторный join не создаёт дубль: отвечаем welcome снова, чтобы восстановить потерянный ответ */
       p = onlPeer(did);
-      if (!p) { p = onlPeerNew(did, m.name || 'Игрок'); onlHello(p); }
-      else if (m.name) p.name = String(m.name);
+      var jn = String(m.name || '').replace(/^\s+|\s+$/g, ''), jren = false;
+      if (!p) { p = onlPeerNew(did, jn || 'Игрок'); onlHello(p); }
+      else if (jn && jn !== p.name) { p.name = jn; if (p.status === 'open') jren = true; }
       p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen;
       onl.lastJoinDid = did;
       dmark(p, 'получен join');
       if (p.status !== 'open') { p.status = 'open'; dmark(p, 'join: снова в сети'); onlHello(p); }
+      else if (jren) onlHello(p);
       if (p.kicked) { onlSendOne('kick', did, { by: String(st.name || 'Мастер') }, 1, sid, true); return; }
       if (!p.welcomeDue || Date.now() >= p.welcomeDue) {
         p.welcomeDue = Date.now() + 5000;
@@ -1114,8 +1132,8 @@
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
     if (m.t === 'presence') {
       if (!p) { p = onlPeerNew(did, m.name || 'Игрок'); onlHello(p); onlNotify(); }
-      else if (p.status !== 'open') { if (onlPeerTouch(p, m.name)) { } }
-      else dmark(p, 'получен presence');
+      else if (p.status !== 'open') { onlPeerTouch(p, m.name); }
+      else { dmark(p, 'получен presence'); onlPeerName(p, m.name); }
       return;
     }
     if (m.t === 'pong') {
@@ -1180,8 +1198,8 @@
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
     if (m.t === 'presence') {
       if (!p) { p = onlPeerNew(did, m.name || 'Мастер'); onlHello(p); onlNotify(); }
-      else if (p.status !== 'open') { if (onlPeerTouch(p, m.name)) { } }
-      else dmark(p, 'получен presence');
+      else if (p.status !== 'open') { onlPeerTouch(p, m.name); }
+      else { dmark(p, 'получен presence'); onlPeerName(p, m.name); }
       return;
     }
     if (m.t === 'pong') {
@@ -1365,7 +1383,7 @@
     onlOfflineClear();
     onl.sid++;
     onl.active = true; onl.role = 'host'; onl.code = code; onl.phase = 'live';
-    onl.name = String(st.name || onl.name || 'Мастер');
+    onl.name = profDisplay('host'); st.name = onl.name;
     onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
     onlPresStart();
     onlOpenEs();
@@ -1381,13 +1399,22 @@
     onlStop();
     onlOfflineClear();
     onl.sid++;
-    onl.active = true; onl.role = 'guest'; onl.code = code; onl.name = String(name || st.name || 'Игрок');
+    onl.active = true; onl.role = 'guest'; onl.code = code; onl.name = profDisplay('guest'); st.name = onl.name;
     onl.phase = 'search'; onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
     onl.errText = ''; onl.gotOffer = false; onl.masterDid = ''; onl.connectedOnce = false;
     onlJoinStart();
     onlOpenEs();
     onlSessSave({ role: 'guest', name: onl.name, code: code, roomId: '' });
     onlNotify();
+    return true;
+  }
+  /* R81-W3: смена имени профиля при активной онлайн-сессии — без переподключения и пакетов */
+  function onlProfileSync() {
+    if (!onl.active) return false;
+    var nm = profDisplay(onl.role === 'host' ? 'host' : 'guest');
+    if (!nm || nm === onl.name) return false;
+    onl.name = nm; st.name = nm;
+    onlSessSave({ role: onl.role === 'host' ? 'host' : 'guest', name: nm, code: onl.code, roomId: onl.role === 'host' ? st.room : '' });
     return true;
   }
   function onlFinishStop(job) {
@@ -1586,7 +1613,8 @@
     closePeer: closePeer,
     kick: kick,
     closeAll: closeAll,
-    online: online
+    online: online,
+    profileChanged: onlProfileSync
   };
   /* R81-W2: восстановление активной онлайн-сессии при запуске (если приложение уже готово) */
   if (SW && typeof SW.netInitialize === 'function') { try { SW.netInitialize(); } catch (e) { } }

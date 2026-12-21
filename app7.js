@@ -44,6 +44,12 @@
   }
   document.addEventListener('input', function (e) {
     var t = e.target, k = t.dataset.i;
+    /* R81-W3: имя профиля и сетевое имя — один постоянный профиль, до проверки dataset.i */
+    if (t.id === 'profile-name' || t.id === 'net-name') {
+      D.profileSetName(t.value);
+      D.profileSyncFields(t.id);
+      return;
+    }
     if (!k) return;
     var c = D.cur();
     try {

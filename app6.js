@@ -1431,8 +1431,7 @@
   D.netReadFields = function () {
     var net = window.SW && window.SW.net;
     if (!net) return;
-    var n = document.getElementById('net-name');
-    if (n) net.state.name = String(n.value || '').replace(/^\s+|\s+$/g, '') || 'Игрок';
+    /* R81-W3: имя хранится в постоянном профиле; сетевое отображаемое имя здесь не перезаписывается */
     var s = document.getElementById('net-stun');
     if (s) net.state.useStun = !!s.checked;
     var r = document.getElementById('rm-stun');
@@ -1479,7 +1478,7 @@
     if (!net) return;
     var st = net.state, tab = st.tab === 'guest' ? 'guest' : (st.tab === 'rooms' ? 'rooms' : 'host');
     var tr = netTrGet();
-    var body = '<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', st.name || 'Игрок') + '</div></div>' +
+    var body = '<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', D.profileName()) + '</div></div>' +
       netTrTabsHtml() +
       '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
       '<button class="btn ' + (tab === 'host' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="host">Я мастер</button>' +
@@ -1546,9 +1545,9 @@
       net.state.role = 'guest';
       net.state.tab = 'guest';
       net.state.room = '';
-      if (rec.name) net.state.name = rec.name;
+      net.state.name = D.profileDisplayName('guest');
       netTr = 'online';
-      api.guestJoin(rec.code, net.state.name || 'Игрок');
+      api.guestJoin(rec.code, net.state.name);
       return;
     }
     if (rec.role === 'host') {
@@ -1558,7 +1557,7 @@
       net.state.tab = 'rooms';
       net.state.room = room.id;
       net.state.useStun = !!room.stun;
-      if (rec.name) net.state.name = rec.name;
+      net.state.name = D.profileDisplayName('host');
       netTr = 'online';
       api.hostOpen(rec.code);
       return;
@@ -1635,7 +1634,7 @@
     if (!net || !api) return;
     D.netReadFields();
     var el = document.getElementById('net-code');
-    api.guestJoin(el ? String(el.value || '') : '', net.state.name || 'Игрок');
+    api.guestJoin(el ? String(el.value || '') : '', D.profileDisplayName('guest'));
     D.netRefresh();
   };
   A.netonlineon = function () {
