@@ -13,7 +13,7 @@
   var st = { role: '', name: '', tab: 'host', useStun: false, invite: '', answer: '', peers: {} };
   /* R81-W3: отображаемое имя по реальной роли соединения из постоянного профиля */
   function profDisplay(role) {
-    try { if (window.D && typeof D.profileDisplayName === 'function') return String(D.profileDisplayName(role) || ''); } catch (e) { }
+    try { if (typeof SW.profileDisplayName === 'function') return String(SW.profileDisplayName(role) || ''); } catch (e) { }
     return role === 'host' ? 'Мастер' : 'Игрок';
   }
 
