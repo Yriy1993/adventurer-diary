@@ -1263,18 +1263,34 @@
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
   }
+  /* R82-W5: the GM sees gameplay fields only, never inventory, notes or private rules. */
+  D.netHeroStatsHtml = function (pl, online) {
+    var s = D.netHeroStats && D.netHeroStats(pl.heroStats);
+    if (!pl.heroName) return '';
+    if (!s) return '<div class="sub">Характеристики пока не получены.</div>';
+    var cells = [['Шаг',s.pace],['Защита',s.parry],['Стойкость',s.tough],['Броня',s.armor],
+      ['Раны',s.wounds],['Усталость',s.fatigue],['Фишки',s.bennies],['ПС',s.pp + '/' + s.ppMax]];
+    var attrs = [['Ловкость','agility'],['Смекалка','smarts'],['Характер','spirit'],['Сила','strength'],['Выносливость','vigor']];
+    return '<div class="net-hero-stats"><div class="net-hero-stats-meta"><span>' + esc(D.RK[s.rank] || '') +
+      ' · ' + s.xp + ' опыта' + (s.locked ? '' : ' · черновик') + '</span><span>' +
+      (online ? 'Снимок обновлён' : 'Последний снимок') + ' ' + netRoomFmtTime(pl.heroStatsAt) + '</span></div>' +
+      '<div class="net-hero-statgrid">' + cells.map(function (p) { return '<span>' + p[0] + '<b>' + esc(String(p[1])) + '</b></span>'; }).join('') + '</div>' +
+      '<div class="net-hero-attrs">' + attrs.map(function (p) { return '<span>' + p[0] + ' <b>' + esc(s.attrs[p[1]]) + '</b></span>'; }).join('') + '</div>' +
+      (s.shaken ? '<div class="net-hero-condition">Герой в шоке</div>' : '') +
+      (s.form ? '<div class="sub">Облик: ' + esc(s.form) + ' · раны формы: ' + s.formWounds + ' (счётчики героя отдельно)</div>' : '') + '</div>';
+  };
   function netRoomPlayersHtml(room) {
     var ps = (room && room.players) || [], out = [], i, pl, peer;
     for (i = 0; i < ps.length; i++) {
       pl = ps[i]; if (!pl) continue;
       peer = netPeerByDid(pl.did);
-      out.push('<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0">' +
+      out.push('<div class="net-player-card"><div class="net-player-card-head">' +
         '<b>' + esc(pl.name || 'Игрок') + '</b>' +
         (pl.heroName ? '<span class="net-player-hero">Герой: ' + esc(pl.heroName) + '</span>' : '') +
         '<span class="sub">' + (peer ? 'в сети' + (peer.rtt != null ? ' · ' + peer.rtt + ' мс' : '') : 'не в сети · был ' + netRoomFmtTime(pl.lastSeen)) + '</span>' +
         '<span style="flex:1"></span>' +
         (peer ? '<button class="btn bo sm" data-a="netping" data-id="' + esc(peer.id) + '">Тест связи</button>' : '') +
-        '<button class="btn bd sm" data-a="netroomdrop" data-id="' + esc(pl.did) + '">Убрать</button></div>');
+        '<button class="btn bd sm" data-a="netroomdrop" data-id="' + esc(pl.did) + '">Убрать</button></div>' + D.netHeroStatsHtml(pl,!!peer) + '</div>');
     }
     if (!out.length) return '<p class="sub">В комнате пока нет игроков. Нажмите «Новый игрок» и передайте код приглашения.</p>';
     return out.join('');
@@ -1329,7 +1345,7 @@
       if (data) { c.campaign.data = data; c.campaign.rev = r.rulesHave; c.rulesSig = data.sig; changed = true; }
     }
     if (changed) {
-      D.save();
+      D.save(); if (D.campaignHeroChanged) D.campaignHeroChanged();
       if (D.render && (D.ui.v === 'list' || D.cur() === c)) D.render(true);
     }
   };
@@ -1345,6 +1361,15 @@
     netHeroDebounce = setTimeout(function () {
       var api = netOnlApi(); if (api && api.heroChanged) api.heroChanged();
     }, 350);
+  };
+  var netHeroTouch = D.touch;
+  D.touch = function (c) {
+    netHeroTouch.apply(this, arguments);
+    var api = netOnlApi();
+    if (c && c.campaign && c.campaign.key && api && api.state.active && api.state.role === 'guest') {
+      var r = (api.campaigns ? api.campaigns() : []).find(function (x) { return x.code === api.state.code; });
+      if (D.campaignHero(r) === c) D.campaignHeroChanged();
+    }
   };
   D.campaignHeroBar = function (c) {
     if (!c || !c.campaign) return '';

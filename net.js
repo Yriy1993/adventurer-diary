@@ -1220,11 +1220,48 @@
     onlPresPeer(id, onl.sid);
     onl.presBusy = false;
   }
-  /* R82-W3: transmit ONLY the linked hero's display name, not the character sheet. */
+  /* R82-W5: compact, read-only snapshot. Accept only a bounded whitelist; never import a sheet. */
+  function onlHeroStats(raw) {
+    if (!raw || typeof raw !== 'object' || raw.v !== 1 || typeof raw.locked !== 'boolean' || typeof raw.shaken !== 'boolean') return null;
+    var s = {v:1, locked:raw.locked}, limits = {rank:[0,4], xp:[0,10000000], pace:[0,1000], parry:[-1000,1000],
+      tough:[-1000,1000], armor:[-1000,1000], wounds:[0,4], fatigue:[0,3], bennies:[0,1000], pp:[0,100000], ppMax:[0,100000], formWounds:[0,1000]};
+    for (var k in limits) {
+      var i = raw[k], l = limits[k];
+      if (!Number.isFinite(i) || i < l[0] || i > l[1]) return null;
+      s[k] = i;
+    }
+    s.shaken = raw.shaken;
+    s.form = onlCampaignText(raw.form,60);
+    s.attrs = {};
+    var ats = ['agility','smarts','spirit','strength','vigor'];
+    for (var a = 0; a < ats.length; a++) {
+      var id = ats[a], val = raw.attrs && raw.attrs[id];
+      if (typeof val !== 'string' || !val || val.length > 24) return null;
+      s.attrs[id] = val;
+    }
+    return s;
+  }
+  /* Reuse the same validator when rendering the persisted cache. */
+  SW.netHeroStats = onlHeroStats;
   function onlGuestHeroText() {
     var r = onlCampaignList().find(function (x) { return x.code === onl.code; });
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
-    return JSON.stringify({hero:1, name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''});
+    var data = {hero:1, name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
+    if (!c) return JSON.stringify(data);
+    data.heroId = onlCampaignText(c.id,80);
+    try {
+      SW.withHeroRules(c, function () {
+        var d = SW.dv(c), form = SW.formOf ? SW.formOf(c) : null, attrs = {};
+        ['agility','smarts','spirit','strength','vigor'].forEach(function (id) {
+          var fv = form && SW.formAt ? SW.formAt(c,id) : null;
+          attrs[id] = SW.traitTxt(fv != null ? fv : SW.atBase(c,id), form ? 0 : (c.atB[id] || 0));
+        });
+        data.stats = onlHeroStats({v:1, locked:!!c.locked, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
+          armor:d.arm, wounds:c.res.wo, fatigue:c.res.fa, shaken:!!c.res.sh, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
+          form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs});
+      });
+    } catch (e) { /* Name-only fallback keeps join/presence working even on an unusual sheet. */ }
+    return JSON.stringify(data);
   }
   function onlRememberHero(p,m) {
     var room = onlCampaignHostRoom(), data;
@@ -1234,7 +1271,16 @@
     var pl = room.players.find(function (x) { return x && x.did === p.did; });
     var ts = Number(m.ts) || Date.now(), name = onlCampaignText(data.name,60);
     if (!pl || ts < (pl.heroAt || 0)) return;
-    var changed = pl.heroName !== name;
+    var id = onlCampaignText(data.heroId,80), stats = name && id ? onlHeroStats(data.stats) : null;
+    var changed = pl.heroName !== name, same = name && (id ? id === pl.heroId : !changed);
+    if (stats) {
+      if (!same || JSON.stringify(pl.heroStats) !== JSON.stringify(stats)) {
+        pl.heroStats = stats; pl.heroStatsAt = Date.now(); changed = true;
+      }
+    } else if (!same && pl.heroStats) {
+      delete pl.heroStats; delete pl.heroStatsAt; changed = true;
+    }
+    if (id !== (pl.heroId || '') && (id || !same)) { pl.heroId = id; changed = true; }
     pl.heroAt = ts; pl.heroName = name;
     if (changed && typeof SW.save === 'function') { SW.save(); onlNotify(); }
   }
