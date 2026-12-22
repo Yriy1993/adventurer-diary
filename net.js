@@ -1255,15 +1255,15 @@
     return 'g'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
   }
   function gearSnapshot(c){
-    var all=(c.ge||[]).concat(c.ground||[]),rows=[];
-    all.slice(0,35).forEach(function(g){var it=SW.itemOf(c,g);if(!it||!g.uid||!Number.isInteger(g.qty)||g.qty<1)return;
-      rows.push({uid:onlCampaignText(g.uid,80),name:onlCampaignText(it.n,44),qty:g.qty,take:!!(SW.netGearCanTake&&SW.netGearCanTake(c,g))});
+    var all=SW.netGearRows?SW.netGearRows(c):((c.ge||[]).concat(c.ground||[]).map(function(g){return {g:g,place:''};})),rows=[];
+    all.slice(0,35).forEach(function(row){var g=row.g,it=SW.itemOf(c,g);if(!it||!g.uid||!Number.isInteger(g.qty)||g.qty<1)return;
+      rows.push({uid:onlCampaignText(g.uid,80),name:onlCampaignText(it.n,44),qty:g.qty,place:onlCampaignText(row.place,32),take:!!(SW.netGearCanTake&&SW.netGearCanTake(c,g))});
     });
     return {v:1,sig:gearSig(c),rows:rows,partial:all.length>35};
   }
   function onlInventory(raw){
     if(!raw||raw.v!==1||typeof raw.sig!=='string'||!/^g[0-9a-f]{16}$/.test(raw.sig)||!Array.isArray(raw.rows))return null;
-    return {v:1,sig:raw.sig,partial:raw.partial===true,rows:raw.rows.slice(0,35).filter(function(x){return x&&typeof x.uid==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.uid)&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000;}).map(function(x){return {uid:x.uid,name:onlCampaignText(x.name,44),qty:x.qty,take:x.take===true};})};
+    return {v:1,sig:raw.sig,partial:raw.partial===true,rows:raw.rows.slice(0,35).filter(function(x){return x&&typeof x.uid==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.uid)&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000;}).map(function(x){return {uid:x.uid,name:onlCampaignText(x.name,44),qty:x.qty,place:onlCampaignText(x.place,32),take:x.take===true};})};
   }
   SW.netInventory=onlInventory;
   function onlGuestHeroText() {
@@ -1329,8 +1329,13 @@
     if(JSON.stringify(pl.heroProfile||null)!==JSON.stringify(profile)){pl.heroProfile=profile;changed=true;}
     var inventory=rights&&rights.gear?onlInventory(data.inventory):null;
     if(JSON.stringify(pl.heroInventory||null)!==JSON.stringify(inventory)){pl.heroInventory=inventory;changed=true;}
-    pl.heroAt = ts; pl.heroName = name;
+    pl.heroAt = ts; pl.heroName = name; pl.heroReceivedAt=Date.now();
     if (changed && typeof SW.save === 'function') { SW.save(); onlNotify(); }
+  }
+  function requestHero(did){
+    var r=onlCampaignHostRoom(),p=onlPeer(did);
+    if(!r||!onl.active||onl.role!=='host'||!p||p.status!=='open'||p.kicked||!(r.players||[]).some(function(x){return x&&x.did===did;}))return false;
+    onlSendOne('snapshotReq',did,{text:r.id},1,onl.sid,true);return true;
   }
   function onlHeroChanged() {
     if (onl.active && onl.role === 'guest' && onl.masterDid) onlPresenceGo();
@@ -1623,6 +1628,7 @@
     if (!onl.masterDid || did !== onl.masterDid) return;
     p = onlPeer(did);
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
+    if(m.t==='snapshotReq'&&m.to===deviceId()){var rr=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===did;});if(rr&&rr.roomId===m.text)onlHeroChanged();return;}
     if(m.t==='notice'){noticeReceive(m);return;}
     if(m.t==='resource'){resourceReceive(m);return;}
     if (m.t === 'rulesPart') { if (m.to === deviceId()) onlRulesReceive(m); return; }
@@ -2030,7 +2036,7 @@
     sessionClear: onlSessClear,
     campaigns: function () { return onlCampaignList().map(function (r) { return JSON.parse(JSON.stringify(r)); }); },
     campaignChanged: onlCampaignChanged,
-    heroChanged: onlHeroChanged,
+    heroChanged: onlHeroChanged,requestHero:requestHero,
     noticeQueue:noticeQueue,
     notices:noticeList,
     resourceQueue:resourceQueue,resourcePermission:resourcePermission,inventoryQueue:inventoryQueue,

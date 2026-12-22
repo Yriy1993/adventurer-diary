@@ -8886,17 +8886,35 @@ A.mn = function (id) {
     return { k: 'ground', n: 'на землю' };
   }
   /* R82-W15: campaign rewards use existing inventory placement; only independent loose objects may be removed. */
+  D.netGearRows=function(c){
+    var out=[];
+    function walk(list,where,depth){
+      (list||[]).forEach(function(g){if(!g||depth>5)return;
+        var it=D.itemOf(c,g),carrier=g.car&&D.findU(c.ge,g.car),place=where;
+        if(carrier){var cb=D.gd(carrier.id);place=cb?cb.n:'Переноска';}
+        else if(g.slot)place='Экипировка';
+        out.push({g:g,list:list,place:place});
+        if(Array.isArray(g.contents))walk(g.contents,it?it.n:'Контейнер',depth+1);
+      });
+    }
+    walk(c.ge,'Рюкзак',0);walk(c.ground,'Земля',0);
+    return out;
+  };
   D.netGearCanTake=function(c,g){
     var it=g&&D.itemOf(c,g);
-    return !!(it&&it.c==='misc'&&!it.cons&&!it.isContainer&&!it.quiverOnly&&!g.slot&&!g.car&&!g.qz&&!g.mountZone&&!g.isContainer&&!g.capacity&&!g.mag&&!g.magMax&&!g.cap&&!g.ov&&!g.ench&&!(g.contents||[]).length&&g.left==null&&Number.isInteger(g.qty)&&g.qty>0&&
+    return !!(it&&['misc','melee','ranged','armor','shield','weapon','thrown'].indexOf(it.c)>=0&&!it.cons&&!it.isContainer&&!it.quiverOnly&&!g.slot&&!g.qz&&!g.mountZone&&!g.isContainer&&!g.capacity&&!g.mag&&!g.cap&&!g.ov&&!g.ench&&!(g.contents||[]).length&&g.left==null&&Number.isInteger(g.qty)&&g.qty>0&&
+      !(c.cmb&&c.cmb.wpn===g.uid)&&!(c.presets||[]).some(function(p){return p&&(p.items||[]).some(function(x){return x.uid===g.uid;});})&&
       !(c.ge||[]).some(function(x){return x!==g&&(x.car===g.uid||x.slot==='cont:'+g.uid);}));
   };
   D.netGearGrant=function(c,id){
     var base=D.find(D.GE,id),it=base&&D.gd(id);
     if(!it||(D.S.custom.gear||[]).some(function(g){return g.id===id;}))return null;
     if(D.setOn('carryRules')){
-      /* Never auto-equip a reward; use existing ground/gravity placement. */
-      var rec={uid:D.uid(),id:id,qty:1,slot:'',free:true,left:it.cons?(it.uses||1):null,ov:null,ench:null,instance:false,landedAt:Date.now()};
+      var dest=buyDests(c,it).find(function(d){return d.id.indexOf('car:')===0;});
+      if(dest){var p=buyApply(c,id,it,true,dest.id);return 'Получено: '+it.n+' · '+p.n;}
+      var rec={uid:D.uid(),id:id,qty:1,slot:'',free:true,left:it.cons?(it.uses||1):null,ov:null,ench:null,instance:['armor','rig','carrier','shield','melee','ranged','weapon'].indexOf(it.c)>=0,landedAt:Date.now()};
+      var ct=it.c!=='carrier'&&D.findContainersFor(it,c).find(function(x){return x.free;});
+      if(ct){delete rec.landedAt;ct.g.contents=ct.g.contents||[];ct.g.contents.push(rec);return 'Получено: '+it.n+' · в «'+ct.b.n+'»';}
       var gu=D.groundAdd(c,rec);
       return 'Получено: '+it.n+' · '+(gu?'в гравиконтейнер':'на землю');
     }
@@ -8904,10 +8922,10 @@ A.mn = function (id) {
     return 'Получено: '+it.n+' · рюкзак';
   };
   D.netGearTake=function(c,uid){
-    var g=(c.ge||[]).concat(c.ground||[]).find(function(x){return x.uid===uid;});
+    var row=D.netGearRows(c).find(function(x){return x.g.uid===uid;}),g=row&&row.g;
     if(!D.netGearCanTake(c,g))return null;
     var it=D.itemOf(c,g);
-    if(g.qty>1)g.qty--;else if((c.ge||[]).indexOf(g)>=0)D.oGeDel(c,g.uid);else c.ground=c.ground.filter(function(x){return x!==g;});
+    if(g.qty>1)g.qty--;else row.list.splice(row.list.indexOf(g),1);
     return 'Изъято: '+it.n+' ×1';
   };
   /* R13a: покупка идёт тем же каноном, что и «Забрать с земли»; app4.doBuy не трогаем — последняя
