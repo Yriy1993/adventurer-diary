@@ -5,8 +5,8 @@
  * NOT part of the app: nothing in tools/ is loaded by index.html or sw.js.
  *
  * Usage:  node tools/selftest.js
- * Env:    SELFTEST_BUILD=156  expected BUILD number shown in the header badge
- *                           (default 156)
+ * Env:    SELFTEST_BUILD=157  expected BUILD number shown in the header badge
+ *                           (default 157)
  *
  * Exit:   0 = page loaded, badge read, screenshot written
  *         1 = failure, one line "FAIL: <reason>" on stderr
@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const PAGE_URL = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
 const SHOT = path.join(__dirname, 'selftest.png');
-const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '156').trim();
+const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '157').trim();
 
 const VIEWPORT = { width: 390, height: 844 };
 

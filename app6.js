@@ -1489,7 +1489,7 @@
     var ps=(room && room.players)||[];
     return ps.length ? ps.filter(Boolean).map(function(pl) {
       var peer=netPeerByDid(pl.did), s=D.netHeroStats && D.netHeroStats(pl.heroStats);
-      var title='<span class="net-player-ident"><b>' + esc(pl.heroName || 'Герой не выбран') + '</b><small>' + esc(pl.name || 'Игрок') +
+      var title='<span class="net-player-ident"><b>' + esc(pl.heroName || 'Герой не выбран') + '</b><small>' + esc(pl.name || 'Игрок') + (pl.build?' · сб. '+esc(pl.build):' · версия неизвестна') +
         '</small></span><span class="net-gm-online'+(peer?' on':'')+'">'+(peer?'В сети':'Не в сети')+'</span>'+
         (s?'<span class="net-player-wounds">Раны: '+s.wounds+'/3</span>':'');
       var body=D.netHeroStatsHtml(pl,!!peer)+netPlayerActions(room,pl,true)+'<div class="net-campaign-actions">'+
@@ -1555,7 +1555,7 @@
       '<div class="net-gm-cards">' + (players.length ? players.map(function (pl) {
         var online = !!(active && netPeerByDid(pl.did));
         var stats=D.netHeroStats&&D.netHeroStats(pl.heroStats);
-        var title='<span class="net-player-ident"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+'</small></span><span class="net-gm-online'+(online?' on':'')+'">'+(online?'В сети':'Не в сети')+'</span>'+(stats?'<span class="net-player-wounds">Раны: '+stats.wounds+'/3</span>':'');
+        var title='<span class="net-player-ident"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+(pl.build?' · сб. '+esc(pl.build):' · версия неизвестна')+'</small></span><span class="net-gm-online'+(online?' on':'')+'">'+(online?'В сети':'Не в сети')+'</span>'+(stats?'<span class="net-player-wounds">Раны: '+stats.wounds+'/3</span>':'');
         return netFold(JSON.stringify(['gm-player',r.id,pl.did]),title,D.netHeroStatsHtml(pl,online)+netPlayerActions(r,pl,true),true,'net-player-fold');
       }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>'+npcSection(r);
   };
@@ -1783,7 +1783,7 @@
   function netGuestParty(r){
     var api=netOnlApi(),on=api&&api.state.active&&api.state.role==='guest'&&api.state.code===r.code,enabled=on&&r.chat;
     function button(to){return '<button class="btn bo sm" data-a="netguestchatopen" data-code="'+esc(r.code)+'" data-id="'+esc(to)+'"'+(!enabled?' disabled':'')+'>Сообщение</button>';}
-    return '<div class="net-campaign-card"><b>Мастер · '+esc(r.master)+'</b>'+button('master')+'</div>'+
+    return '<div class="net-campaign-card"><b>Мастер · '+esc(r.master)+(r.masterBuild?' · сб. '+esc(r.masterBuild):' · версия неизвестна')+'</b>'+button('master')+(r.masterBuild&&r.masterBuild!==String(window.SW_BUILD||'')?'<p class="sub">Сборки различаются. Для полной работы сетевых функций обновите приложение на обоих устройствах.</p>':'')+'</div>'+
       (r.roster||[]).map(function(p){var me=api&&api.selfDid&&p.did===api.selfDid();return '<div class="net-campaign-card"><b>'+esc(p.hero||p.name)+(me?' (вы)':'')+'</b><small>'+esc(p.name)+' · '+(on?(p.online?'В сети':'Не в сети'):'Последний состав')+'</small>'+(me?'':button(p.did))+'</div>';}).join('')+
       '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netguestchatopen" data-code="'+esc(r.code)+'" data-id="all"'+(!enabled?' disabled':'')+'>Написать всем</button></div>'+
       (r.rosterPartial?'<p class="sub">Состав сокращён из-за ограничения размера сообщения.</p>':'')+(!r.chat?'<p class="sub">Ожидаем список от мастера новой версии.</p>':'<p class="sub">Сообщения проходят через мастера; адресация не является отдельным приватным шифрованием.</p>');
@@ -2351,7 +2351,7 @@
   A.netselftestcopy = function () {
     var pre = document.getElementById('net-selftest');
     var txt = pre ? String(pre.textContent || '') : '';
-    var bld = (window.BUILD != null) ? String(window.BUILD) : '';
+    var bld = String(window.SW_BUILD||window.BUILD||'');
     if (!bld) { var bl = document.getElementById('bldg'); if (bl) { var bm = String(bl.textContent || '').match(/\d+/); if (bm) bld = bm[0]; } }
     if (!bld) bld = '?';
     var full = 'сборка: ' + bld + '\nбраузер: ' + String(navigator.userAgent || '?') + '\n' + (txt || 'Отчёт пуст — сначала запустите проверку');

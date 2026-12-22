@@ -540,7 +540,7 @@
           resolve(cl);
         } else if (kind === 0x90) {
           var id = body.length >= 2 ? ((body[0] << 8) | body[1]) : 0;
-          if (subWait[id]) { var f = subWait[id]; delete subWait[id]; f(true); }
+          if (subWait[id]) { var f = subWait[id]; delete subWait[id]; f(body.length>=3&&body[2]!==0x80&&body[2]<=2); }
         } else if (kind === 0x30) {
           if (body.length < 2) return;
           var tl = (body[0] << 8) | body[1];
@@ -735,18 +735,14 @@
     });
   }
   function mqttSubOn(id, cl, topic) {
-    if (mqtt.sent[id][topic]) return Promise.resolve(true);
-    mqtt.sent[id][topic] = true;
-    try { console.log('[mqtt] sub', id, topic); } catch (e) { } /* R130: диагностика */
-    return cl.subscribe(topic, mqttRoute).then(function (ok) {
-      if (!ok) mqtt.sent[id][topic] = false;
-      try { console.log('[mqtt] sub', id, topic, ok ? 'ok' : 'fail'); } catch (e) { }
-      return ok;
-    }, function () {
-      mqtt.sent[id][topic] = false;
-      try { console.log('[mqtt] sub', id, topic, 'err'); } catch (e) { }
-      return false;
-    });
+    var map=mqtt.sent[id],prior=map[topic];
+    if(prior===true)return Promise.resolve(true);
+    if(prior&&typeof prior.then==='function')return prior;
+    var job=cl.subscribe(topic,mqttRoute).then(function(ok){
+      if(mqtt.clients[id]!==cl||mqtt.sent[id]!==map||map[topic]!==job)return false;
+      map[topic]=!!ok;return !!ok;
+    },function(){if(mqtt.sent[id]===map&&map[topic]===job)map[topic]=false;return false;});
+    map[topic]=job;return job;
   }
   function mqttSubscribe(topic, onMessage) {
     if (!mqtt.subs[topic]) mqtt.subs[topic] = [];
@@ -758,11 +754,7 @@
         id = MQTT_IDS[i]; cl = mqtt.clients[id];
         if (cl && cl.ready) jobs.push(mqttSubOn(id, cl, topic));
       }
-      return Promise.all(jobs).then(function (r) {
-        var j;
-        for (j = 0; j < r.length; j++) if (r[j]) return true;
-        return false;
-      });
+      return new Promise(function(resolve){var remaining=jobs.length;if(!remaining){resolve(false);return;}jobs.forEach(function(job){job.then(function(ok){if(ok)resolve(true);else if(--remaining===0)resolve(false);},function(){if(--remaining===0)resolve(false);});});});
     })['catch'](function () { return false; });
   }
   function mqttUnsubscribe(topic, fn) {
@@ -1035,7 +1027,7 @@
         if (onlCampaigns.some(function (x) { return x.code === r.code; })) return;
         onlCampaigns.push({ code: r.code, roomId: onlCampaignText(r.roomId, 80),
           name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
-          masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterPartial:!!r.rosterPartial,chat:r.chat===true, allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
+          masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterPartial:!!r.rosterPartial,chat:r.chat===true,masterBuild:onlCampaignText(r.masterBuild,12), allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
           nameRev: Number(r.nameRev) || 0, rulesRev: Number(r.rulesRev) || 0,
           rulesHave: onlRulesValid(r.rulesData) ? Number(r.rulesHave) || 0 : 0,
           rulesData: onlRulesValid(r.rulesData) ? r.rulesData : null });
@@ -1065,7 +1057,7 @@
     if (!room) return '';
     var raw=(room.players||[]).filter(function(p){return p&&p.did;});
     var list=rosterNorm(raw.map(function(p){return {did:p.did,name:p.name,hero:p.heroName,online:!!onlPeerByDid(p.did)};}));
-    var info={campaign:1,id:onlCampaignText(room.id,80),name:onlCampaignText(room.name,120)||'Партия',nameRev:Number(room.nameRev)||0,rulesRev:Number(room.rulesRev)||0,chat:true,roster:list,rosterPartial:raw.length>list.length};
+    var info={campaign:1,id:onlCampaignText(room.id,80),name:onlCampaignText(room.name,120)||'Партия',nameRev:Number(room.nameRev)||0,rulesRev:Number(room.rulesRev)||0,build:onlCampaignText(String(window.SW_BUILD||''),12),chat:true,roster:list,rosterPartial:raw.length>list.length};
     while(encodeURIComponent(JSON.stringify(info)).length>2450&&list.length){list.pop();info.rosterPartial=true;}return JSON.stringify(info);
   }
   function onlCampaignChanged() {
@@ -1137,6 +1129,7 @@
     if (info) {
       if(r.roomId && r.roomId!==info.id){r.allowMaster=false;r.rights=netRights(null,false);changed=true;}
       update('roomId', onlCampaignText(info.id, 80));
+      update('masterBuild',onlCampaignText(info.build,12));
       var nr = Number(info.nameRev) || 0, rr = Number(info.rulesRev) || 0;
       if (nr >= (r.nameRev || 0)) { update('name', onlCampaignText(info.name, 120)); update('nameRev', nr); }
       if (rr > (r.rulesRev || 0)) update('rulesRev', rr);
@@ -1272,7 +1265,7 @@
   function onlGuestHeroText() {
     var r = onlCampaignList().find(function (x) { return x.code === onl.code; });
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
-    var data = {hero:1, name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
+    var data = {hero:1, build:onlCampaignText(String(window.SW_BUILD||''),12), name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
     if (!c) return JSON.stringify(data);
     data.heroId = onlCampaignText(c.id,80);data.rights=campaignRights();
     try {
@@ -1318,7 +1311,8 @@
     var ts = Number(m.ts) || Date.now(), name = onlCampaignText(data.name,60);
     if (!pl || ts < (pl.heroAt || 0)) return;
     var id = onlCampaignText(data.heroId,80), stats = name && id ? onlHeroStats(data.stats) : null;
-    var changed = pl.heroName !== name, same = name && (id ? id === pl.heroId : !changed);
+    var changed = pl.heroName !== name, build=onlCampaignText(data.build,12), same = name && (id ? id === pl.heroId : !changed);
+    if((pl.build||'')!==build){pl.build=build;changed=true;}
     if (stats) {
       if (!same || JSON.stringify(pl.heroStats) !== JSON.stringify(stats)) {
         pl.heroStats = stats; pl.heroStatsAt = Date.now(); changed = true;
@@ -1798,6 +1792,7 @@
   function onlTick() {
     if (!onl.active) return;
     var now = Date.now(), ids = Object.keys(st.peers), i, p, lost = false;
+    if(onl.es&&onl.topic){MQTT_IDS.forEach(function(id){var cl=mqtt.clients[id];if(cl&&cl.ready&&mqtt.sent[id][onl.topic]!==true)mqttSubOn(id,cl,onl.topic);});}
     for (i = 0; i < ids.length; i++) {
       p = st.peers[ids[i]];
       if (!p || p.transport !== 'mqtt') continue;
@@ -1993,85 +1988,40 @@
   }
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', onlVis);
   function onlSelfTest(onStep) {
-    var out = [], firstFail = '', T = 8000;
-    function step(line) { out.push(line); try { if (onStep) onStep(line); } catch (e) { } }
-    function fail(txt) { if (!firstFail) firstFail = txt; }
-    function verdict() { step(firstFail ? ('Итог: недоступно — ' + firstFail) : 'Итог: Онлайн-сервис доступен'); return out; }
-    function wt(p, ms) {
-      return new Promise(function (res) {
-        var done = false;
-        var tm = setTimeout(function () { if (done) return; done = true; res({ to: true }); }, ms || T);
-        Promise.resolve(p).then(function (v) { if (done) return; done = true; clearTimeout(tm); res({ to: false, v: v }); },
-          function (e) { if (done) return; done = true; clearTimeout(tm); res({ to: false, err: String((e && e.message) || e) }); });
-      });
-    }
-    var sub = !!(window.crypto && window.crypto.subtle), hasWs = (typeof WebSocket !== 'undefined');
-    var onLine = (typeof navigator !== 'undefined') ? !!navigator.onLine : false;
-    step('1. Среда: crypto.subtle ' + (sub ? 'да' : 'нет') + ' · WebSocket ' + (hasWs ? 'да' : 'нет') + ' · сеть ' + (onLine ? 'онлайн' : 'офлайн'));
-    if (!sub) { fail('Браузер не даёт crypto.subtle (нужен HTTPS и современный браузер)'); return Promise.resolve(verdict()); }
-    if (!hasWs) { fail('Браузер не поддерживает WebSocket'); return Promise.resolve(verdict()); }
-    var code = onlNewCode(), topic = '', key = null, cl = null, subOk = false;
-    return wt(Promise.all([onlTopic(code), onlKey(code)]), T).then(function (r) {
-      if (r.to || r.err || !r.v) { step('2. Тема и ключ: ошибка'); fail('не удалось получить тему и ключ комнаты'); return verdict(); }
-      topic = r.v[0]; key = r.v[1];
-      step('2. Тема и ключ: готовы (временный код из ' + code.length + ' знаков, тема ' + topic.length + ' знаков)');
-      var broker = null;
-      function tryBroker(idx) {
-        if (idx >= MQTT_BROKERS.length) return Promise.resolve(null);
-        var b = MQTT_BROKERS[idx], t0 = Date.now();
-        return wt(mqttConnect(b.url, T), T).then(function (r2) {
-          if (!r2.to && !r2.err && r2.v) {
-            broker = b; cl = r2.v;
-            step('3. MQTT (' + b.id + '): подключён за ' + (Date.now() - t0) + ' мс');
-            return cl;
-          }
-          var w = r2.to ? 'нет подключения за 8 с' : String(r2.err || 'ошибка подключения');
-          step('3. MQTT (' + b.id + '): ' + w + ' — пробуем следующий');
-          return tryBroker(idx + 1);
-        });
-      }
-      return tryBroker(0).then(function (c) {
-        if (!c) { fail('ни один брокер MQTT недоступен из этой сети или заблокирован'); return verdict(); }
-        var ts = Date.now(), from = deviceId(), gotRes = null;
-        var msg = { t: 'test', from: from, to: '', name: '', code: '', ts: ts };
-        var gotP = new Promise(function (res) { gotRes = res; });
-        var subP = cl.subscribe(topic, function (text) {
-          onlOpenEx(text, key).then(function (x) {
-            if (x.m && x.m.t === 'test' && x.m.ts === ts && x.m.from === from) gotRes({ ok: true });
-          });
-        });
-        return wt(subP, T).then(function (r3) {
-          if (!r3.to && !r3.err && r3.v) { subOk = true; step('4. Подписка: готова'); }
-          else { var w4 = r3.to ? 'нет ответа на подписку за 8 с' : String(r3.err || 'ошибка подписки'); step('4. Подписка: ' + w4); fail('брокер не подтвердил подписку (' + w4 + ')'); }
-          var tPub = Date.now();
-          var pub = onlSeal(msg, key).then(function (body) {
-            if (body.length > 4000) return { big: true };
-            var sent = !!(cl && cl.send(topic, body));
-            onlCnt.pubStatus = sent ? 'ok' : 'fail';
-            if (sent) onlCnt.pubOk++; else onlCnt.pubFail++;
-            return { ok: sent };
-          })['catch'](function () { return { err: true }; });
-          return wt(pub, T).then(function (r4) {
-            var dt = Date.now() - tPub;
-            if (r4.to) { step('5. Отправка: нет ответа за 8 с'); fail('отправка через MQTT не отвечает'); }
-            else if (r4.v && r4.v.big) { step('5. Отправка: сообщение больше 4000 знаков'); fail('сообщение не проходит по размеру'); }
-            else if (r4.v && r4.v.ok) { step('5. Отправка: MQTT ' + onlCnt.pubStatus + ' за ' + dt + ' мс'); }
-            else { step('5. Отправка: ошибка за ' + dt + ' мс'); fail('MQTT не принял сообщение'); }
-            return wt(gotP, T).then(function (r5) {
-              if (!r5.to && r5.v && r5.v.ok) step('6. Круг: ' + (Date.now() - tPub) + ' мс');
-              else { step('6. Сообщение не вернулось за 8 с'); fail(subOk ? 'сообщение не вернулось через подписку за 8 с' : 'брокер недоступен из этой сети или заблокирован'); }
-              if (cl) { try { cl.close(); } catch (e) { } cl = null; }
-              step('7. Соединение MQTT закрыто');
-              return verdict();
+    var out=[],T=8000;
+    function step(line){out.push(line);try{if(onStep)onStep(line);}catch(e){}}
+    function wt(p,ms){return new Promise(function(resolve){var done=false,t=setTimeout(function(){if(!done){done=true;resolve({timeout:true});}},ms);Promise.resolve(p).then(function(v){if(!done){done=true;clearTimeout(t);resolve({v:v});}},function(e){if(!done){done=true;clearTimeout(t);resolve({err:String(e&&e.message||e)});}});});}
+    var sub=!!(window.crypto&&window.crypto.subtle),ws=typeof WebSocket!=='undefined';
+    step('Среда: crypto.subtle '+(sub?'да':'нет')+' · WebSocket '+(ws?'да':'нет')+' · сеть '+(navigator.onLine?'онлайн':'офлайн'));
+    if(!sub||!ws){step('Итог: среда не поддерживает онлайн');return Promise.resolve(out);}
+    var code=onlNewCode();
+    return wt(Promise.all([onlTopic(code),onlKey(code)]),T).then(function(r){
+      if(!r.v){step('Итог: ошибка подготовки темы и ключа');return out;}
+      var topic=r.v[0],key=r.v[1];
+      step('Временная тема и ключ готовы. Проверяем каждый брокер отдельно.');
+      function test(b){
+        var start=Date.now(),cl;
+        return mqttConnect(b.url,T).then(function(c){
+          cl=c;step(b.id+' · соединение: '+(Date.now()-start)+' мс');
+          var ts=Date.now(),from=deviceId(),receipt;var echo=new Promise(function(resolve){receipt=resolve;});
+          return c.subscribe(topic,function(receivedTopic,payload){
+            if(receivedTopic!==topic)return;
+            onlOpenEx(payload,key).then(function(x){if(x.m&&x.m.t==='test'&&x.m.ts===ts&&x.m.from===from&&x.m.broker===b.id)receipt(true);});
+          }).then(function(ok){
+            if(!ok){step(b.id+' · подписка: отказ или таймаут SUBACK');return false;}
+            step(b.id+' · подписка: подтверждена');
+            return onlSeal({t:'test',from:from,ts:ts,broker:b.id},key).then(function(body){
+              var pub=Date.now();if(!c.send(topic,body)){step(b.id+' · отправка: ошибка');return false;}
+              step(b.id+' · отправка: передано в WebSocket (не подтверждение доставки)');
+              return wt(echo,T).then(function(q){step(b.id+' · круг: '+(q.v?(Date.now()-pub)+' мс':'нет эха за 8 с'));return !!q.v;});
             });
           });
-        });
+        }).catch(function(e){step(b.id+' · ошибка: '+String(e&&e.message||e));return false;}).then(function(ok){if(cl)cl.close();return {id:b.id,ok:ok};});
+      }
+      return Promise.all(MQTT_BROKERS.map(test)).then(function(rows){
+        var ok=rows.filter(function(x){return x.ok;}).map(function(x){return x.id;});
+        step(ok.length?'Итог: эхо подтверждено через '+ok.join(', ')+'. Между устройствами нужен хотя бы один общий доступный брокер.':'Итог: ни один брокер не подтвердил полный круг.');return out;
       });
-    })['catch'](function (e) {
-      step('Ошибка самотеста: ' + String((e && e.message) || e));
-      if (cl) { try { cl.close(); } catch (x) { } }
-      if (!firstFail) firstFail = 'внутренняя ошибка самотеста';
-      return verdict();
     });
   }
   var online = {
