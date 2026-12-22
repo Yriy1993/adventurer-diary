@@ -213,6 +213,11 @@
   function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
   function arr(v) { return Array.isArray(v) ? v : []; }
 
+  /* R82-W14: shared existing local XP and money arithmetic. */
+  D.progressAdjust=function(c,field,delta){
+    if(!c||['xp','money'].indexOf(field)<0||!Number.isFinite(delta))return false;
+    c[field]=Math.max(0,c[field]+delta);return true;
+  };
   D.norm = function (raw) {
     var c = raw || {}, base = D.mk(), m = {}, k;
     for (k in base) m[k] = base[k];

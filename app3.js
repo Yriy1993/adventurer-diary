@@ -1198,7 +1198,7 @@
   };
   A.xpq = function (id, el) {
     var c = D.cur();
-    c.xp = Math.max(0, c.xp + (+el.dataset.n));
+    D.progressAdjust(c,'xp',+el.dataset.n);
     D.touch(c); D.SND.play('coin'); D.patchSum();
   };
   A.moneyapply = function () {
@@ -1206,7 +1206,7 @@
     if (!inp) return;
     var v = parseInt(inp.value, 10);
     if (isNaN(v) || !v) { D.SND.play('err'); return; }
-    c.money = Math.max(0, c.money + v);
+    D.progressAdjust(c,'money',v);
     inp.value = '';
     D.touch(c); D.SND.play('coin'); D.patchSum();
     D.toast((v > 0 ? 'Внесено ' : 'Списано ') + D.mn(Math.abs(v)), 'ok');

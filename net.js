@@ -1019,7 +1019,7 @@
   function onlCampaignText(v, max) {
     return typeof v === 'string' ? v.trim().slice(0, max) : '';
   }
-  var rightKeys=['wo','fa','ben','sh','quill','profile'];
+  var rightKeys=['wo','fa','ben','sh','quill','profile','xp','money'];
   function netRights(raw,legacy){var o={};rightKeys.forEach(function(k){o[k]=raw&&typeof raw==='object'?raw[k]===true:!!legacy&&['wo','fa','ben','sh'].indexOf(k)>=0;});return o;}
   SW.netRights=netRights;
   function onlCampaignList() {
@@ -1235,7 +1235,7 @@
       if (!Number.isFinite(i) || i < l[0] || i > l[1]) return null;
       s[k] = i;
     }
-    s.shaken = raw.shaken;
+    s.shaken = raw.shaken;if(Number.isFinite(raw.money)&&raw.money>=0&&raw.money<=1000000000)s.money=raw.money;
     s.form = onlCampaignText(raw.form,60);
     s.attrs = {};
     var ats = ['agility','smarts','spirit','strength','vigor'];
@@ -1263,7 +1263,7 @@
         });
         data.stats = onlHeroStats({v:1, locked:!!c.locked, quill:!!c.quillMode, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
           armor:d.arm, wounds:c.res.wo, fatigue:c.res.fa, shaken:!!c.res.sh, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
-          form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs});
+          form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs,money:data.rights.money||data.rights.profile?c.money:undefined});
         if(data.rights.profile){
           var prof={v:1,money:Number.isFinite(c.money)?c.money:0,skills:[],edges:[],hinds:[]};
           Object.keys(c.sk||{}).filter(function(k){return c.sk[k]>0;}).slice(0,30).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),48),onlCampaignText(SW.traitTxt(SW.sv(c,k),(c.skB||{})[k]||0),16)]);});
@@ -1397,8 +1397,9 @@
     if(x && !x.acked){x.acked=Date.now();delete noticeSent[x.id];SW.save();onlNotify();noticeFlush(p);}
   }
   /* R82-W10: CAS on the guest's authoritative sheet; durable receipt and sheet written together. */
-  var resourceSent=Object.create(null), resourceFields={wo:['Раны','wounds',3],fa:['Усталость','fatigue',2],ben:['Фишки','bennies',1000],sh:['Шок','shaken',1],quill:['Перо рассказчика','quill',1]};
-  function resourceValid(field,v){return Object.prototype.hasOwnProperty.call(resourceFields,field) && ((field==='sh'||field==='quill')?typeof v==='boolean':Number.isInteger(v)&&v>=0&&v<=resourceFields[field][2]);}
+  var resourceSent=Object.create(null), resourceFields={wo:['Раны','wounds',3],fa:['Усталость','fatigue',2],ben:['Фишки','bennies',1000],sh:['Шок','shaken',1],quill:['Перо рассказчика','quill',1],xp:['Опыт','xp',10000000],money:['Деньги','money',1000000000]};
+  function resourceValid(field,v){return Object.prototype.hasOwnProperty.call(resourceFields,field) && ((field==='sh'||field==='quill')?typeof v==='boolean':(field==='money'?Number.isFinite(v):Number.isInteger(v))&&v>=0&&v<=resourceFields[field][2]);}
+  function resourceDeltaOK(field,delta){return field==='sh'||field==='quill'?delta===0||delta===1:field==='money'?Number.isFinite(delta)&&Math.abs(delta-Math.round(delta))<1e-6&&Math.round(delta)!==0&&Math.abs(delta)<=10000000:field==='xp'?Number.isInteger(delta)&&delta!==0&&Math.abs(delta)<=1000:delta===1||delta===-1;}
   function resourceText(f,v){return resourceFields[f][0]+': '+((f==='sh'||f==='quill')?(v?'да':'нет'):v);}
   function resourcePermission(code,allow,field){
     var r=onlCampaignList().find(function(x){return x.code===code;});if(!r)return false;
@@ -1425,7 +1426,7 @@
     if(['silent','auto','custom','both'].indexOf(mode)<0)return {ok:false,why:'Выберите уведомление'};
     text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
     var prev=s[resourceFields[field][1]],value=(field==='sh'||field==='quill')?delta===1:prev+delta;
-    if(!resourceValid(field,prev)||!resourceValid(field,value)||prev===value|| (field!=='sh' && field!=='quill' && delta!==1 && delta!==-1))return {ok:false,why:'Изменение выходит за допустимые пределы или не требуется'};
+    if(!resourceValid(field,prev)||!resourceValid(field,value)||prev===value|| !resourceDeltaOK(field,delta))return {ok:false,why:'Изменение выходит за допустимые пределы или не требуется'};
     var rows=r.resourceOutbox||[];
     if(rows.some(function(x){return x.did===did&&!x.result;}))return {ok:false,why:'Дождитесь результата предыдущего действия'};
     var pending=rows.filter(function(x){return !x.result;});if(pending.length>=100)return {ok:false,why:'Очередь заполнена'};
@@ -1439,7 +1440,7 @@
     try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||!v||v.roomId!==r.roomId||typeof v.id!=='string'||!v.id||v.id.length>80||typeof v.heroId!=='string'||
       !resourceValid(v.field,v.expected)||!resourceValid(v.field,v.value)||v.expected===v.value||
-      (v.field!=='sh'&&v.field!=='quill'&&Math.abs(v.expected-v.value)!==1)||['silent','auto','custom','both'].indexOf(v.mode)<0||
+      !resourceDeltaOK(v.field,(v.field==='sh'||v.field==='quill')?(v.value?1:0):v.value-v.expected)||['silent','auto','custom','both'].indexOf(v.mode)<0||
       typeof v.text!=='string'||v.text.length>340)return;
     var rows=SW.S.netReceipts||[],old=rows.find(function(x){return x&&x.roomId===r.roomId&&x.masterDid===r.masterDid&&x.id===v.id;});
     function ack(result){onlSendOne('resourceAck',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:v.id,result:result})},1,onl.sid,true);}
@@ -1447,11 +1448,11 @@
     var c=SW.campaignHero(r),result='applied',before=null,record={id:v.id,roomId:r.roomId,masterDid:r.masterDid,at:Date.now()};
     if(!netRights(r.rights,r.allowMaster)[v.field])result='denied';
     else if(!c||(!c.locked&&!(v.field==='quill'&&c.quillMode))||c.id!==v.heroId)result='hero';
-    else if((v.field==='quill'?!!c.quillMode:c.res[v.field])!==v.expected)result='conflict';
-    else if(v.field!=='ben' && v.field!=='quill' && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';
+    else if((v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
+    else if(['wo','fa','sh'].indexOf(v.field)>=0 && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';
     if(result==='applied'){
       before=JSON.parse(JSON.stringify(c));
-      if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else c.res[v.field]=v.value;
+      if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else if(v.field==='xp'||v.field==='money'){SW.progressAdjust(c,v.field,v.value-v.expected);}else c.res[v.field]=v.value;
       if(v.field==='sh'){
         c.states=(c.states||[]).filter(function(x){return x!=='shaken';});if(v.value)c.states.push('shaken');
         if(!v.value&&c.stTimers)delete c.stTimers.shaken;
