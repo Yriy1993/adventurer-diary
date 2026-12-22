@@ -9034,10 +9034,20 @@ A.mn = function (id) {
     var cats = [['all', 'Всё']].concat(D.GEAR_CATS).concat([['thrown', 'Метательное'], ['fantasy', 'Фентези']]);
     var veh = c && c.vehicles.length ? '<select id="shop-veh" style="max-width:190px;font-size:11px;padding:5px 8px"><option value="">в рюкзак</option>' +
       c.vehicles.map(function (v, i) { var def = D.veh(v.vid); return '<option value="' + i + '">в отсек: ' + esc(v.name || (def ? def.n : 'транспорт')) + '</option>'; }).join('') + '</select>' : '';
+    /* R82-W4: общий расчёт бюджета создания, как в заголовке и A.lock. */
+    var budget = '';
+    if (c && !c.locked) {
+      var d = D.dv(c);
+      budget = '<div class="creation-shop-budget' + (d.fl < 0 ? ' over' : '') + '" aria-live="polite">' +
+        '<span>Стартовые средства <b>' + D.mn(d.ft) + '</b></span>' +
+        '<span>Потрачено <b>' + D.mn(d.ft - d.fl) + '</b></span>' +
+        '<span>Осталось <b>' + D.mn(d.fl) + '</b></span>' +
+        (d.fl < 0 ? '<small>Перерасход — верните лишние покупки перед завершением создания.</small>' : '') + '</div>';
+    }
     /* R39e: «Принять» — тот же приём по коду, что в шапке листа (A.qrscan → D.qrReceive) */
     return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>Лавка и трофеи</h2>' +
       '<button class="btn bo sm" data-a="qrscan" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' Принять</button>' +
-      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></div>' +
+      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></div>' + budget +
       '<div class="tl"><label class="sr">' + ic('search') + '<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="' + esc(D.ui.shopQ) + '"></label>' + veh + '</div>' +
       '<div class="chs" data-layout-id="shop-filters">' + ERAS.map(function (x) { return '<button class="ch' + (D.ui.shopEra === x[0] ? ' on' : '') + '" data-a="shopera" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="chs" data-layout-id="shop-cats">' + cats.map(function (x) { return '<button class="ch' + (D.ui.shopCat === x[0] ? ' on' : '') + '" data-a="shopcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +

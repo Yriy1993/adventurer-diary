@@ -91,9 +91,9 @@
       '<div class="cashbox" data-layout-id="sum-cash"><div class="cashhead">' +
       '<svg viewBox="0 0 24 24" class="pouch"><path d="M8 7h8l-1.5-3h-5z"/>' +
       '<path d="M6.5 7h11l1.8 9.5A3.5 3.5 0 0 1 15.9 21H8.1a3.5 3.5 0 0 1-3.4-4.5z"/><path d="M9.5 12.5h5"/></svg>' +
-      '<span>Казна</span><b>' + D.mn(c.money) + '</b></div>' +
-      '<div class="cashrow"><input type="number" data-i="moneyin" placeholder="сумма ±" aria-label="Сумма">' +
-      '<button class="btn bg sm" data-a="moneyapply">' + ic('check') + ' Провести</button></div></div>' +
+      '<span>' + (c.locked ? 'Казна' : 'Остаток бюджета') + '</span><b>' + D.mn(c.locked ? c.money : d.fl) + '</b></div>' +
+      (c.locked ? '<div class="cashrow"><input type="number" data-i="moneyin" placeholder="сумма ±" aria-label="Сумма">' +
+      '<button class="btn bg sm" data-a="moneyapply">' + ic('check') + ' Провести</button></div>' : '') + '</div>' +
       (!c.locked
         ? D.meter('Очки атрибутов', d.asp, d.abud) + D.meter('Очки навыков', d.ssp, d.sbud) +
           D.meter('Очки изъянов', d.spent, d.earn) + D.barM('Средства', d.fl, d.ft)
@@ -180,13 +180,14 @@
      один: обработчики A.moneyapply, A.xpq, A.sheet, A.quill, A.qrshare, A.del
      не дублируются и не меняются. У каждого блока свой data-layout-id, поэтому
      редактор раскладки пишет и читает их под ключом экрана 'hdr-screen'. */
-  D.hdrCash = function (c, secs) {
-    return secBox(secs, 'cash', 'Казна', '<div class="cashbox"><div class="cashhead">' +
+  D.hdrCash = function (c, secs, d) {
+    d = d || D.dv(c);
+    return secBox(secs, 'cash', c.locked ? 'Казна' : 'Стартовые средства', '<div class="cashbox"><div class="cashhead">' +
       '<svg viewBox="0 0 24 24" class="pouch"><path d="M8 7h8l-1.5-3h-5z"/>' +
       '<path d="M6.5 7h11l1.8 9.5A3.5 3.5 0 0 1 15.9 21H8.1a3.5 3.5 0 0 1-3.4-4.5z"/><path d="M9.5 12.5h5"/></svg>' +
-      '<span>Казна</span><b>' + D.mn(c.money) + '</b></div>' +
-      '<div class="cashrow"><input type="number" data-i="moneyin" placeholder="сумма ±" aria-label="Сумма">' +
-      '<button class="btn bg sm" data-a="moneyapply">' + ic('check') + ' Провести</button></div></div>', 'cash-block');
+      '<span>' + (c.locked ? 'Казна' : 'Остаток бюджета') + '</span><b>' + D.mn(c.locked ? c.money : d.fl) + '</b></div>' +
+      (c.locked ? '<div class="cashrow"><input type="number" data-i="moneyin" placeholder="сумма ±" aria-label="Сумма">' +
+      '<button class="btn bg sm" data-a="moneyapply">' + ic('check') + ' Провести</button></div>' : '') + '</div>', 'cash-block');
   };
   D.hdrXp = function (c, d, secs) {
     /* статус тот же, что у lockBtn в D.sumH: в игре и очки развития не остались → «Заперт…» */
@@ -226,7 +227,7 @@
          этих фишек нет вовсе. lid — свой ключ раскладки 'hdr-screen' */
       secBox(secs, 'wnd', 'Раны и усталость', D.woundBlock(c), 'wounds-block') +
       D.sumStates(c, secs, 'states-block') +
-      D.hdrCash(c, secs) + D.hdrXp(c, d, secs) + D.hdrAct(c, secs, d);
+      D.hdrCash(c, secs, d) + D.hdrXp(c, d, secs) + D.hdrAct(c, secs, d);
   };
   D.tabs.hdr = {
     n: function (c) { return String(c.name || '').trim() || 'Заголовок'; },

@@ -1682,3 +1682,7 @@
 .net-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border:1px solid rgba(128,128,128,.3);border-left:3px solid var(--fa);background:rgba(128,128,128,.07);padding:6px 9px;margin:6px 0;border-radius:6px;overflow-wrap:anywhere}
 .net-hero-bar>span{min-width:0;flex:1;font-size:12px;color:var(--fa)}
 .net-hero-bar>.btn{min-height:36px;white-space:normal}
+
+/* R82-W4: бюджет создания в лавке */
+.creation-shop-budget{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;margin:6px 0;border:1px solid currentColor;border-radius:8px;font-size:12px;line-height:1.35}
+.creation-shop-budget span{min-width:0;overflow-wrap:anywhere}.creation-shop-budget b{display:block;font-size:15px}.creation-shop-budget.over span:last-of-type,.creation-shop-budget.over small{color:#c74a3b}.creation-shop-budget small{grid-column:1/-1}
