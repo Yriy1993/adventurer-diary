@@ -1672,3 +1672,13 @@
 .net-rule-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:6px 0;font-size:12px}
 .net-rule-grid>span{display:flex;justify-content:space-between;gap:4px;padding:4px;background:rgba(128,128,128,.09);border-radius:4px}
 @media(max-width:360px){.net-campaign-actions>.btn{flex:1 1 100%}.net-rule-grid>span{flex-wrap:wrap}}
+
+/* R82-W3 — персонаж в кампании */
+.net-campaign-hero{margin:8px 0;padding:8px;border:1px solid rgba(128,128,128,.35);border-radius:7px;background:rgba(128,128,128,.08);overflow-wrap:anywhere}
+.net-hero-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:7px}
+.net-hero-option{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px;border:1px solid rgba(128,128,128,.3);border-radius:7px;overflow-wrap:anywhere}
+.net-hero-option .btn{min-height:40px;width:100%;margin-top:auto}
+.net-player-hero{font-size:12px;color:var(--fa);overflow-wrap:anywhere}
+.net-hero-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border:1px solid rgba(128,128,128,.3);border-left:3px solid var(--fa);background:rgba(128,128,128,.07);padding:6px 9px;margin:6px 0;border-radius:6px;overflow-wrap:anywhere}
+.net-hero-bar>span{min-width:0;flex:1;font-size:12px;color:var(--fa)}
+.net-hero-bar>.btn{min-height:36px;white-space:normal}

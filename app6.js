@@ -674,10 +674,11 @@
       if (o.t === 'item') { D.applyItem(text); return; }
       if (o.t === 'char') {
         var c = D.norm(o.d);
+        D.detachCampaign(c);
         c.ut = Date.now();
         if (!D.S.folders.length) D.S.folders.push({ id: D.uid(), n: 'Принятые' });
         var ex = null;
-        D.S.chars.forEach(function (x) { if (x.name && x.name === c.name) ex = x; });
+        D.S.chars.forEach(function (x) { if (x.name && x.name === c.name && !(x.campaign && x.campaign.key)) ex = x; });
         if (ex) {
           c.id = ex.id; c.folder = ex.folder || D.S.folders[0].id;
           D.S.chars[D.S.chars.indexOf(ex)] = c;
@@ -1269,6 +1270,7 @@
       peer = netPeerByDid(pl.did);
       out.push('<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0">' +
         '<b>' + esc(pl.name || 'Игрок') + '</b>' +
+        (pl.heroName ? '<span class="net-player-hero">Герой: ' + esc(pl.heroName) + '</span>' : '') +
         '<span class="sub">' + (peer ? 'в сети' + (peer.rtt != null ? ' · ' + peer.rtt + ' мс' : '') : 'не в сети · был ' + netRoomFmtTime(pl.lastSeen)) + '</span>' +
         '<span style="flex:1"></span>' +
         (peer ? '<button class="btn bo sm" data-a="netping" data-id="' + esc(peer.id) + '">Тест связи</button>' : '') +
@@ -1305,6 +1307,60 @@
       '<div class="sub">Правила мира: ' + (active.join(', ') || 'Нет дополнительных') + '</div>' +
       '<div class="sub">Отпечаток: ' + esc(data.sig || '—') + '</div>';
   }
+  function netCampaignRow(code) {
+    var api = netOnlApi();
+    return api && api.campaigns().find(function (r) { return r.code === code; }) || null;
+  }
+  function netCampaignByHero(c) {
+    var api = netOnlApi();
+    return c && c.campaign && c.campaign.key && api &&
+      api.campaigns().find(function (r) { return D.campaignKey(r) === c.campaign.key; }) || null;
+  }
+  function netHeroFresh(r) {
+    return !!(D.campaignKey(r) && r.rulesData && r.rulesRev > 0 && r.rulesHave === r.rulesRev);
+  }
+  D.syncCampaignHero = function (r) {
+    var c = D.campaignHero(r);
+    if (!c) return;
+    var changed = false;
+    if (r.name && c.campaign.name !== r.name) { c.campaign.name = r.name; changed = true; }
+    if (netHeroFresh(r) && r.rulesHave > c.campaign.rev) {
+      var data = D.campaignData(r.rulesData);
+      if (data) { c.campaign.data = data; c.campaign.rev = r.rulesHave; c.rulesSig = data.sig; changed = true; }
+    }
+    if (changed) {
+      D.save();
+      if (D.render && (D.ui.v === 'list' || D.cur() === c)) D.render(true);
+    }
+  };
+  D.campaignHeroLeave = function (r) {
+    var c = D.campaignHero(r);
+    if (!c) return;
+    D.detachCampaign(c); D.save();
+    if (D.render && (D.ui.v === 'list' || D.cur() === c)) D.render(true);
+  };
+  var netHeroDebounce = null;
+  D.campaignHeroChanged = function () {
+    clearTimeout(netHeroDebounce);
+    netHeroDebounce = setTimeout(function () {
+      var api = netOnlApi(); if (api && api.heroChanged) api.heroChanged();
+    }, 350);
+  };
+  D.campaignHeroBar = function (c) {
+    if (!c || !c.campaign) return '';
+    return '<div class="net-hero-bar"><span>' + esc((c.campaign.key ? 'Кампания: ' : 'Правила: ') + c.campaign.name) +
+      '</span>' + (c.campaign.key ? '<button class="btn bo sm" data-a="netheroback" data-id="' + esc(c.id) + '">К кампании</button>' : '') + '</div>';
+  };
+  function netGuestHeroHtml(r) {
+    var c = D.campaignHero(r);
+    if (c) return '<div class="net-campaign-hero"><b>' + esc(c.name || 'Без имени') + '</b>' +
+      '<div class="sub">' + (c.locked ? 'Персонаж кампании' : 'Черновик персонажа') + '</div>' +
+      '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netheroopen" data-id="' + esc(r.code) + '">Лист персонажа</button>' +
+      '<button class="btn bo sm" data-a="netherounbind" data-id="' + esc(r.code) + '">Отвязать</button></div></div>';
+    return '<div class="net-campaign-hero"><b>Персонаж не выбран</b>' +
+      (netHeroFresh(r) ? '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netheropicker" data-id="' + esc(r.code) + '">Выбрать или создать</button></div>' :
+        '<div class="sub">Сначала получите актуальные правила кампании.</div>') + '</div>';
+  }
   function netGuestRulesHtml(r) {
     if (!r) return '';
     var pending = r.rulesRev && r.rulesHave !== r.rulesRev;
@@ -1319,7 +1375,7 @@
     if (!api || !api.state.active || api.state.role !== 'guest') return '';
     var r = api.campaigns().find(function (x) { return x.code === api.state.code; });
     return r ? '<div class="net-campaign-card"><div class="net-campaign-title">' + esc(r.name) +
-      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestRulesHtml(r) + '</div>' : '';
+      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestHeroHtml(r) + netGuestRulesHtml(r) + '</div>' : '';
   }
   function netCampaignGuestsHtml() {
     var api = netOnlApi(), rows = api && api.campaigns ? api.campaigns() : [];
@@ -1331,7 +1387,7 @@
         '<div class="net-campaign-meta"><span>Игрок</span><span class="net-campaign-status">' +
         esc(current ? api.status() : 'Не подключено') + '</span></div>' +
         '<div class="net-campaign-title">' + esc(r.name) + '</div><div class="sub">' + esc(r.master) + '</div>' +
-        netGuestRulesHtml(r) +
+        netGuestHeroHtml(r) + netGuestRulesHtml(r) +
         '<div class="net-campaign-actions">' +
         (netTrGet() === 'online' ? '<button class="btn bo sm" data-a="netcampaignjoin" data-id="' + esc(r.code) + '">' + (current ? 'Открыть связь' : 'Подключиться') + '</button>' : '<span class="sub">Сохранено онлайн-приглашение</span>') +
         '<button class="btn bd sm" data-a="netcampaignforget" data-id="' + esc(r.code) + '">Убрать из списка</button></div></article>');
@@ -1728,13 +1784,65 @@
     if (!api || netTrGet() !== 'online' || !api.campaigns().some(function (r) { return r.code === code; })) return;
     if (netCampaignJoin(code)) D.netModal();
   };
+  A.netheropicker = function (code) {
+    var r = netCampaignRow(code);
+    if (!netHeroFresh(r) || D.campaignHero(r)) { D.toast('Получите правила или отвяжите текущего героя', 'i'); return; }
+    var rows = D.S.chars.map(function (c) {
+      var allowed = D.campaignHeroEligible(c,r), reason = allowed ? 'Подходит' :
+        (c.campaign && c.campaign.key) ? 'Уже в кампании' : !c.rulesSig ? 'Нет отпечатка правил' : 'Другие правила';
+      return '<div class="net-hero-option"><b>' + esc(c.name || 'Без имени') + '</b><span class="sub">' + esc(reason) + '</span>' +
+        (allowed ? '<button class="btn bo sm" data-a="netherobind" data-id="' + esc(code) + '" data-hero="' + esc(c.id) + '">Выбрать</button>' : '') + '</div>';
+    }).join('');
+    D.modal(D.mh('Персонаж · ' + r.name,
+      '<div class="net-campaign-card">' + netRulesSummary(r.rulesData) +
+      '<div class="net-campaign-actions"><button class="btn bg" data-a="netheronew" data-id="' + esc(code) + '">Создать нового</button></div></div>' +
+      '<h4>Существующие персонажи</h4><div class="net-hero-options">' + (rows || '<p class="sub">Пока нет персонажей.</p>') + '</div>',
+      '<button class="btn bo" data-a="netcampaignlist">К кампаниям</button>'));
+  };
+  function netBindHero(code,c,create) {
+    var r = netCampaignRow(code);
+    if (!netHeroFresh(r) || D.campaignHero(r)) { D.toast('Кампания недоступна или персонаж уже выбран', 'err'); return; }
+    if (create) { c = D.mk(); c.rulesSig = r.rulesData.sig; }
+    if (!D.bindCampaignHero(c,r)) { D.toast('Персонаж не подходит по правилам или уже привязан', 'err'); return; }
+    if (create) D.S.chars.unshift(c);
+    D.save(); D.campaignHeroChanged(); D.mc();
+    if (create || !c.locked) D.ui.tab = 'build';
+    A.open(c.id);
+  }
+  A.netherobind = function (code,el) { netBindHero(code, D.get(el && el.dataset.hero), false); };
+  A.netheronew = function (code) { netBindHero(code,null,true); };
+  A.netheroopen = function (code) {
+    var r = netCampaignRow(code), c = D.campaignHero(r);
+    if (!c) return;
+    D.mc(); A.open(c.id);
+  };
+  A.netheroback = function (id) {
+    var c = D.get(id), r = netCampaignByHero(c), api = netOnlApi(), net = D.net;
+    if (!r || !api || !net) { D.toast('Приглашение кампании недоступно', 'i'); return; }
+    netOnlBind();
+    if (api.state.active && api.state.role === 'guest' && api.state.code === r.code) {
+      netTr = 'online'; net.state.tab = 'guest';
+    } else { netRoomsList = true; net.state.tab = 'rooms'; }
+    D.netModal();
+  };
+  A.netherounbind = function (code) {
+    var r = netCampaignRow(code), c = D.campaignHero(r);
+    if (!c) return;
+    D.confirmBox('Отвязать персонажа', 'Лист и полученные правила сохранятся на устройстве. После отвязки можно выбрать другого героя.', function () {
+      var now = netCampaignRow(code);
+      if (D.campaignHero(now) !== c) return;
+      D.detachCampaign(c); D.save(); D.campaignHeroChanged();
+      if (D.render) D.render(true);
+      setTimeout(function () { D.netModal(); }, 0);
+    }, function () { setTimeout(function () { D.netModal(); }, 0); }, 'Отвязать');
+  };
   A.netcampaignforget = function (code) {
     var api = netOnlApi();
     if (!api || !api.campaigns().some(function (r) { return r.code === code; })) return;
     if (api.state.active && api.state.role === 'guest' && api.state.code === code) {
       D.toast('Сначала отключитесь от этой кампании', 'i'); return;
     }
-    D.confirmBox('Убрать кампанию из списка', 'Удалить сохранённое приглашение с этого устройства? Для нового входа понадобится код мастера.', function () {
+    D.confirmBox('Убрать кампанию из списка', 'Удалить сохранённое приглашение с этого устройства? Герой останется личной копией с полученными правилами. Для нового входа понадобится код мастера.', function () {
       if (api.state.active && api.state.role === 'guest' && api.state.code === code) return;
       api.forgetCampaign(code);
       setTimeout(function () { D.netModal(); }, 0);

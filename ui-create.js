@@ -131,7 +131,7 @@
       '<div class="swcr-hd"><b class="swcr-nm" id="' + NAME + '">' + esc(nameOf(c)) + '</b>' +
       '<button type="button" class="swcr-x" data-swcr-x="1"' +
       ' aria-label="Выйти, не завершая создание" title="Выйти">' + svgIcon('back') + '</button></div>' +
-      '<div class="swcr-b" id="' + BODY + '">' + body(c, d, id) + '</div>' +
+      '<div class="swcr-b" id="' + BODY + '">' + (S().campaignHeroBar ? S().campaignHeroBar(c) : '') + body(c, d, id) + '</div>' +
       strip(c, d, id) + '</div>';
   }
 
@@ -175,7 +175,7 @@
     var d = D.dv(c);
     var id = stepOf(c, d);
     var b = document.getElementById(BODY);
-    if (b) { b.innerHTML = body(c, d, id); b.scrollTop = 0; }
+    if (b) { b.innerHTML = (D.campaignHeroBar ? D.campaignHeroBar(c) : '') + body(c, d, id); b.scrollTop = 0; }
     var nm = document.getElementById(NAME);
     if (nm) nm.textContent = nameOf(c);
     var bar = box.querySelector('.swcr-bar');

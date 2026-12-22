@@ -91,7 +91,7 @@
         return;
       }
       if (!c) return;
-      if (k === 'name') { c.name = t.value; D.touch(c); D.crumbs(); return; }
+      if (k === 'name') { c.name = t.value; D.touch(c); D.crumbs(); if (c.campaign && c.campaign.key && D.campaignHeroChanged) D.campaignHeroChanged(); return; }
       if (k === 'concept') { c.concept = t.value; D.touch(c); return; }
       if (k === 'desc') { c.desc = t.value; D.touch(c); return; }
       if (k === 'cnotes') { c.notes = t.value; D.touch(c); return; }
@@ -5121,7 +5121,7 @@ if (!g && slot === 'hand2') {
     return base + off - (armSum(arm) + armMan(c, arm) + planPen(c) + eff) - jk;
   };
   function gangPowers(c) {
-    var jp = (D.S.rules && D.S.rules.jointpw) || [];
+    var jp = D.rulesFor(c).jointpw || [];
     return jp.filter(function (pid) { return (c.pw || []).some(function (x) { return x.id === pid; }); });
   }
   D.gangPowers = gangPowers;
@@ -7479,7 +7479,7 @@ A.mn = function (id) {
         '<button class="btn bh sm" data-a="hiinfo" data-id="' + h.id + '">Описание</button>' +
         (c.locked ? '' : '<button class="ib" data-a="hidel" data-id="' + h.id + '">' + ic('x') + '</button>') + '</div>';
     }).join('');
-    var q = D.ui.hq.trim().toLowerCase(), M = 0, m = 0, ru = D.S.rules;
+    var q = D.ui.hq.trim().toLowerCase(), M = 0, m = 0, ru = D.rulesFor(c);
     c.hi.forEach(function (x) { if (D.hiNarr(c, x)) return; if (x.s === 'major') M++; else m++; });
     var list = D.HINDS().filter(function (h) {
       if (q && h.n.toLowerCase().indexOf(q) < 0) return false;
@@ -9815,3 +9815,10 @@ A.mn = function (id) {
   };
 })();
 
+
+/* R82-W3: the complete live calculation chain must use the evaluated hero, not the current screen. */
+(function () {
+  'use strict';
+  var D=window.SW, dv=D.dv;
+  D.dv=function(c){ return D.withHeroRules(c,function(){return dv.call(D,c);}); };
+})();

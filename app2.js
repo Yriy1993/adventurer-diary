@@ -413,6 +413,7 @@
         arr.forEach(function (x) {
           var c = D.norm(x);
           c.id = D.uid(); c.ut = Date.now();
+          D.detachCampaign(c); /* imported heroes are independent copies */
           D.S.chars.unshift(c); added++;
         });
         if (Array.isArray(d.folders)) d.folders.forEach(function (f) { if (!D.find(D.S.folders, f.id)) D.S.folders.push(f); });
@@ -480,6 +481,7 @@
         '<div class="bds"><span class="b g">' + D.RK[d.rk] + '</span><span class="b">' + D.RC[c.race].n + '</span>' +
         '<span class="b g">★ Дикая карта</span>' +
         (fo ? '<span class="b bl">' + esc(fo.n) + '</span>' : '') +
+        (c.campaign ? '<span class="b v">' + esc((c.campaign.key ? 'Кампания: ' : 'Правила: ') + c.campaign.name) + '</span>' : '') +
         '<span class="b bl">Опыт ' + c.xp + '</span>' +
         (c.locked ? '<span class="b g">в игре</span>' : '<span class="b r">черновик</span>') +
         (d.arc ? '<span class="b v">✦ ' + esc(d.arc.n) + '</span>' : '') +
@@ -637,6 +639,7 @@
     if (!o) return;
     var k = cp(o);
     k.id = D.uid(); k.name = (o.name || 'Герой') + ' (копия)';
+    D.detachCampaign(k);
     k.ct = k.ut = Date.now();
     k.ge.forEach(function (g) { g.uid = D.uid(); });
     D.S.chars.splice(D.S.chars.indexOf(o) + 1, 0, k);
@@ -652,6 +655,7 @@
     D.ui.sel = D.ui.sel.filter(function (x) { return x !== id; });
     D.save(); D.SND.play('thud'); D.render(true);
     D.toast('Удалён: ' + (o.name || 'Без имени'), 'i', 'Отменить');
+    if (D.campaignHeroChanged) D.campaignHeroChanged();
   };
   A.exp = function (id) { D.exp1(id); };
   A.bulkexp = function () { D.expN(D.ui.sel.slice()); };
@@ -662,6 +666,7 @@
     D.ui.sel = [];
     D.save(); D.render(true);
     D.toast('Удалено: ' + n, 'i', 'Отменить');
+    if (D.campaignHeroChanged) D.campaignHeroChanged();
   };
   A.bulkclear = function () { D.ui.sel = []; D.render(true); };
   A.bulkfolder = function () { if (D.ui.sel.length) D.folderPick(D.ui.sel.slice()); };

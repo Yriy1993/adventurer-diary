@@ -159,7 +159,7 @@
     if (tab.mbOnly && !mb) tab = D.tabs.main;
     /* на телефоне плашки-колонки нет: её блоки живут на вкладке «заголовок»,
        поэтому aside#sum рендерится только на широком экране */
-    return '<div class="ed">' + (mb ? '' : '<aside class="sum in" id="sum">' + D.sumH(c, d) + '</aside>') +
+    return (D.campaignHeroBar ? D.campaignHeroBar(c) : '') + '<div class="ed">' + (mb ? '' : '<aside class="sum in" id="sum">' + D.sumH(c, d) + '</aside>') +
       '<div><nav class="tabs in">' + html + '</nav>' +
       '<section class="pn' + (tab.red ? ' red' : '') + '">' + tab.f(c, d) + '</section></div></div>';
   };
@@ -474,7 +474,7 @@
     if (c.quillMode) return { ok: true, why: 'перо рассказчика · без лимитов' };
     if ((D.RC[c.race].rh || []).indexOf(h.id) >= 0) return { ok: false, why: 'расовый' };
     if (h.narr) return { ok: true, why: 'сюжетный · 0 очков' };
-    var M = 0, m = 0, ru = D.S.rules;
+    var M = 0, m = 0, ru = D.rulesFor(c);
     c.hi.forEach(function (x) { if (D.hiNarr(c, x)) return; if (x.s === 'major') M++; else m++; });
     if (h.s === 'major' && (M >= ru.majorMax || d.earn + 2 > ru.maxHind)) return { ok: false, why: 'лимит больших' };
     if (h.s === 'minor' && (m >= ru.minorMax || d.earn + 1 > ru.maxHind)) return { ok: false, why: 'лимит малых' };
@@ -535,7 +535,7 @@
     var freeName = freeEdge && D.ed(freeEdge.id) ? D.ed(freeEdge.id).n : '';
     return '<div class="ph"><h2>Черты</h2><span class="lft' + (d.hl < 0 ? ' bad' : '') + '">очки изъянов: ' + d.hl + '</span>' +
       (c.locked ? '' : '<button class="btn bo sm" data-a="newcust" data-kind="edges">' + ic('plus') + ' Своя черта</button>') + '</div>' +
-      ((D.RC[c.race].free && D.S.rules.humanEdge && !c.locked)
+      ((D.RC[c.race].free && D.rulesFor(c).humanEdge && !c.locked)
         ? '<div class="ban g">' + ic('star') + ' Бесплатная черта расы: ' + (d.free ? '<b>ещё не выбрана</b>' : '<b>' + esc(freeName) + '</b>') + '</div>' : '') +
       (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + esc(D.skName(c, d.arc.sk)) +
         ' ' + D.skTxt(c, d.arc.sk) + ' · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +

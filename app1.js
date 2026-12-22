@@ -52,9 +52,28 @@
     }, 220);
   };
 
-  D.setOn = function (id) { return D.S.rules.setting[id] === true; };
+  /* R82-W3: the personal table remains global; character calculations use their own snapshot. */
+  var ruleHeroContext = undefined;
+  D.withHeroRules = function (c, fn) {
+    var prev = ruleHeroContext; ruleHeroContext = c;
+    try { return fn(); } finally { ruleHeroContext = prev; }
+  };
+  function ruleHero(c) {
+    if (c !== undefined) return c;
+    if (ruleHeroContext !== undefined) return ruleHeroContext;
+    return (D.ui.v === 'editor' || D.ui.v === 'sheet') && D.cur ? D.cur() : null;
+  }
+  D.rulesFor = function (c) {
+    c = ruleHero(c);
+    return c && c.campaign && c.campaign.data ? c.campaign.data.rules : D.S.rules;
+  };
+  D.statesFor = function (c) {
+    c = ruleHero(c);
+    return c && c.campaign && c.campaign.data ? c.campaign.data.states : D.S.states;
+  };
+  D.setOn = function (id) { return D.rulesFor().setting[id] === true; };
   D.spv = function (id, k, def) {
-    var o = D.S.rules.sp[id];
+    var o = D.rulesFor().sp[id];
     return o && o[k] != null ? o[k] : def;
   };
 
@@ -66,6 +85,37 @@
      отбрасывается; у режимов учитываются только включённые (setting[id]===true), из параметров — отличные от def.
      Хэш — cyrb53 (53 бита) канонического JSON в base36. */
   var RULES_DEF = JSON.parse(JSON.stringify(D.S.rules));
+  D.campaignData = function (v) {
+    if (!v || typeof v.sig !== 'string' || !obj(v.rules) || !obj(v.states)) return null;
+    var rules = cp(v.rules);
+    Object.keys(RULES_DEF).forEach(function (k) {
+      var def = RULES_DEF[k];
+      if (typeof def === 'object') { if (!obj(rules[k])) rules[k] = cp(def); }
+      else if (typeof rules[k] !== typeof def || (typeof def === 'number' && !isFinite(rules[k]))) rules[k] = def;
+    });
+    return { rules: rules, states: cp(v.states), sig: v.sig.slice(0,80) };
+  };
+  D.campaignKey = function (r) {
+    return r && r.roomId && r.masterDid ? JSON.stringify([r.roomId,r.masterDid]) : '';
+  };
+  D.campaignHero = function (r) {
+    var key = D.campaignKey(r);
+    return key ? D.S.chars.find(function (c) { return c.campaign && c.campaign.key === key; }) || null : null;
+  };
+  D.detachCampaign = function (c) {
+    if (c && c.campaign) c.campaign.key = '';
+  };
+  D.campaignHeroEligible = function (c,r) {
+    return !!(c && !(c.campaign && c.campaign.key) && r && r.rulesData && r.rulesRev > 0 &&
+      r.rulesHave === r.rulesRev && D.heroMatches(c,r.rulesData.sig));
+  };
+  D.bindCampaignHero = function (c,r) {
+    var key = D.campaignKey(r), data = r && D.campaignData(r.rulesData);
+    if (!key || !data || !D.campaignHeroEligible(c,r) || D.campaignHero(r)) return false;
+    c.campaign = { key:key, name:String(r.name || 'Кампания').slice(0,120), rev:r.rulesHave, data:data };
+    c.rulesSig = data.sig;
+    return true;
+  };
   function rSigStr(v) {
     if (v === null || v === undefined) return 'null';
     if (typeof v === 'number') return String(isFinite(v) ? v : 0);
@@ -155,6 +205,7 @@
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
       ct: Date.now(), ut: Date.now(),
       rulesSig: '', /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
+      campaign: null, /* 140: привязка и независимый снимок правил для автономной игры */
       ammoSel: {} /* 125: выбранный основной вид боезапаса по семействам { <family>: <ammoId> } */
     };
   };
@@ -172,6 +223,12 @@
     m.desc = c.desc || ''; m.notes = c.notes || ''; m.folder = c.folder || '';
     m.avatar = typeof c.avatar === 'string' ? c.avatar : '';
     m.rulesSig = typeof c.rulesSig === 'string' ? c.rulesSig : '';
+    var camp = obj(c.campaign), snap = camp && D.campaignData(camp.data);
+    if (snap) {
+      m.campaign = { key:typeof camp.key === 'string' ? camp.key.slice(0,400) : '',
+        name:typeof camp.name === 'string' ? camp.name.slice(0,120) : 'Кампания', rev:Number(camp.rev) || 0, data:snap };
+      m.rulesSig = snap.sig;
+    }
     m.ammoSel = obj(c.ammoSel) ? cp(c.ammoSel) : {}; /* build 125: основной вид боезапаса по семействам { <family>: <ammoId> } */
     m.at = {};
     D.AT.forEach(function (a) { m.at[a.id] = (obj(c.at) && c.at[a.id]) || 4; });
@@ -326,7 +383,15 @@
         localStorage.getItem('swdeluxe.v5') || localStorage.getItem('swdeluxe.v4');
       if (!raw) return false;
       var d = JSON.parse(raw);
-      if (Array.isArray(d.chars)) D.S.chars = d.chars.map(D.norm);
+      if (Array.isArray(d.chars)) {
+        D.S.chars = d.chars.map(D.norm);
+        var linked = new Set();
+        D.S.chars.forEach(function (c) {
+          if (!c.campaign || !c.campaign.key) return;
+          if (linked.has(c.campaign.key)) D.detachCampaign(c);
+          else linked.add(c.campaign.key);
+        });
+      }
       if (Array.isArray(d.folders)) D.S.folders = d.folders;
       if (Array.isArray(d.notes)) D.S.notes = d.notes;
       if (obj(d.custom)) for (var k in D.S.custom) if (Array.isArray(d.custom[k])) D.S.custom[k] = d.custom[k];
@@ -360,7 +425,15 @@
   D.undo = function () {
     var s = undoStack.pop();
     if (!s) return;
+    var current = new Map(D.S.chars.map(function(c){return [c.id,c.campaign || null];}));
     D.S = s.snap;
+    D.S.chars.forEach(function(c){
+      /* Network membership is not rolled back by undoing a local dice/item edit. */
+      if (current.has(c.id)) c.campaign = current.get(c.id);
+      else D.detachCampaign(c);
+      if (c.campaign && c.campaign.data) c.rulesSig = c.campaign.data.sig;
+    });
+    if (D.campaignHeroChanged) D.campaignHeroChanged();
     if (D.ui.id && !D.get(D.ui.id)) { D.ui.v = 'list'; D.ui.id = null; }
     D.ui.sel = [];
     D.save(); D.render(true); D.toast('Отменено: ' + s.label, 'ok');
@@ -419,14 +492,15 @@
   D.touch = function (c) { if (c) c.ut = Date.now(); D.save(); };
   D.stateDef = function (id) {
     var d = D.find(D.STATES, id);
-    return { n: d ? d.n : id, d: D.S.states[id] != null ? D.S.states[id] : (d ? d.d : '') };
+    var states = D.statesFor();
+    return { n: d ? d.n : id, d: states[id] != null ? states[id] : (d ? d.d : '') };
   };
   /* T9: Недееспособен скрыт из всех пикеров и списков состояний; данные в D.STATES сохраняются, старые сохранения не ломаются */
   D.stateList = function () { return D.STATES.filter(function (s) { return s.id !== 'incap'; }); };
 
   /* ---------- предметы ---------- */
   D.carrierStat = function (gid, k) {
-    var ov = D.S.rules.carrierOv[gid];
+    var ov = D.rulesFor().carrierOv[gid];
     if (ov && ov[k] != null) return ov[k];
     var i = D.gd(gid);
     return i ? (i[k] || 0) : 0;
@@ -436,7 +510,7 @@
      как у carrierStat. Принимает запись вещи (it), а не uid. */
   D.mountOf = function (i) {
     if (!i) return 'back';
-    var ov = (D.S && D.S.rules && D.S.rules.carrierOv) ? D.S.rules.carrierOv[i.id] : null;
+    var ov = D.rulesFor().carrierOv[i.id];
     var m = (ov && ov.mount) || i.mount;
     return m === 'belt' || m === 'stationary' || m === 'mobile' ? m : 'back';
   };
@@ -873,7 +947,7 @@
   /* ---------- главный расчёт ---------- */
   D.dv = function (c) {
     D.hiNorm(c);
-    var R = D.RC[c.race], st = D.start(c.race), ru = D.S.rules, rk = D.rankOf(c.xp);
+    var R = D.RC[c.race], st = D.start(c.race), ru = D.rulesFor(c), rk = D.rankOf(c.xp);
     var am = {}, asp = 0;
     D.AT.forEach(function (a) {
       am[a.id] = st[a.id] > 4 ? 13 : 12;
@@ -1057,7 +1131,7 @@
     if (!h) return { ok: false, why: 'нет такого изъяна' };
     if (D.hh(c, id)) return { ok: false, why: 'уже есть' };
     if ((D.RC[c.race].rh || []).indexOf(id) >= 0) return { ok: false, why: 'расовый изъян' };
-    var d = D.dv(c), M = 0, m = 0, ru = D.S.rules;
+    var d = D.dv(c), M = 0, m = 0, ru = D.rulesFor(c);
     c.hi.forEach(function (x) { if (D.hiNarr(c, x)) return; if (x.s === 'major') M++; else m++; });
     var s = h.s;
     /* сюжетный изъян: без очков и без лимитов */
@@ -1079,7 +1153,7 @@
     var h = D.find(c.hi, id), def = D.hd(id);
     if (!h || !def || def.s !== 'both') return false;
     if (c.quillMode) { h.s = s; return true; }
-    var M = 0, m = 0, e = 0, ru = D.S.rules;
+    var M = 0, m = 0, e = 0, ru = D.rulesFor(c);
     c.hi.forEach(function (x) {
       if (x.id === id) return;
       if (D.hiNarr(c, x)) return;
@@ -1256,7 +1330,7 @@
     return ['carrier', 'rig', 'armor'].indexOf(i.c) >= 0;
   };
   /* карманы: один источник — параметр carryRules.pockets (ON); OFF — прежнее правило книги, rules.pockets */
-  D.pocketCount = function () { var ru0 = D.S.rules; return D.setOn('carryRules') ? Number(D.spv('carryRules', 'pockets', ru0.pockets)) : ru0.pockets; };
+  D.pocketCount = function () { var ru0 = D.rulesFor(); return D.setOn('carryRules') ? Number(D.spv('carryRules', 'pockets', ru0.pockets)) : ru0.pockets; };
   /* единый гейт вместимости переносок: сколько единиц влезает (carryRules OFF — всё влезает).
      excl — запись, уже лежащая в рюкзаке (вычитается из занятого, чтобы не считать дважды) */
   /* FIX 3: мелкое (xs/s) лежит в рюкзаке свободно только при надетой переноске;
@@ -1485,7 +1559,7 @@
     /* R15a: купленный (не бесплатный) транспорт тоже оплачивается из стартовых средств */
     arr(c.vehicles).forEach(function (v) { if (v && !v.free && v.price) cost += +v.price || 0; });
     c.locked = true; c.xp = 0; c.advSpent = 0;
-    c.money = Math.max(0, D.S.rules.funds - cost);
+    c.money = Math.max(0, D.rulesFor(c).funds - cost);
     var d = D.dv(c);
     c.res.ben = d.ben; c.res.pp = d.ppM;
     return c;
@@ -1536,4 +1610,7 @@
     var s = D.SHM[id];
     return m.at[s] != null ? m.at[s] : 4;
   };
+  /* Base calculation also runs during boot, before app7 installs later wrappers. */
+  var campaignBaseDv = D.dv;
+  D.dv = function (c) { return D.withHeroRules(c, function () { return campaignBaseDv.call(D,c); }); };
 })();

@@ -1045,7 +1045,10 @@
   function onlCampaignForget(code) {
     var rows = onlCampaignList(), i = rows.findIndex(function (r) { return r.code === code; });
     if (i < 0) return false;
-    rows.splice(i, 1); onlCampaignSave(); return true;
+    var removed = rows.splice(i, 1)[0];
+    onlCampaignSave();
+    if (typeof SW.campaignHeroLeave === 'function') SW.campaignHeroLeave(removed);
+    return true;
   }
   function onlCampaignHostRoom() {
     var rooms = SW.S && SW.S.rooms;
@@ -1106,7 +1109,9 @@
       var data = JSON.parse(new TextDecoder().decode(onlUnb64(rx.parts.join(''))));
       if (!onlRulesValid(data)) return;
       r.rulesData = data; r.rulesHave = o.rev;
-      onlCampaignSave(); onlNotify();
+      onlCampaignSave();
+      if (typeof SW.syncCampaignHero === 'function') SW.syncCampaignHero(r);
+      onlNotify();
     } catch (e) { }
   }
   function onlCampaignRemember(m, allowNew) {
@@ -1128,7 +1133,10 @@
       if (nr >= (r.nameRev || 0)) { update('name', onlCampaignText(info.name, 120)); update('nameRev', nr); }
       if (rr > (r.rulesRev || 0)) update('rulesRev', rr);
     }
-    if (changed) onlCampaignSave();
+    if (changed) {
+      onlCampaignSave();
+      if (typeof SW.syncCampaignHero === 'function') SW.syncCampaignHero(r);
+    }
     onlRulesRequest(r);
     return changed;
   }
@@ -1212,11 +1220,32 @@
     onlPresPeer(id, onl.sid);
     onl.presBusy = false;
   }
+  /* R82-W3: transmit ONLY the linked hero's display name, not the character sheet. */
+  function onlGuestHeroText() {
+    var r = onlCampaignList().find(function (x) { return x.code === onl.code; });
+    var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
+    return JSON.stringify({hero:1, name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''});
+  }
+  function onlRememberHero(p,m) {
+    var room = onlCampaignHostRoom(), data;
+    if (!room || !p || p.kicked || !Array.isArray(room.players)) return;
+    try { data = JSON.parse(m.text || ''); } catch(e) { return; }
+    if (!data || data.hero !== 1 || typeof data.name !== 'string') return;
+    var pl = room.players.find(function (x) { return x && x.did === p.did; });
+    var ts = Number(m.ts) || Date.now(), name = onlCampaignText(data.name,60);
+    if (!pl || ts < (pl.heroAt || 0)) return;
+    var changed = pl.heroName !== name;
+    pl.heroAt = ts; pl.heroName = name;
+    if (changed && typeof SW.save === 'function') { SW.save(); onlNotify(); }
+  }
+  function onlHeroChanged() {
+    if (onl.active && onl.role === 'guest' && onl.masterDid) onlPresenceGo();
+  }
   function onlPresPeer(id, sid) {
     if (!onl.active || sid !== onl.sid) return;
     var ids = Object.keys(st.peers), i, p, n = 0;
     if (onl.role === 'guest') {
-      if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id, name: onl.name }, 1, sid, true);
+      if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id, name: onl.name, text: onlGuestHeroText() }, 1, sid, true);
       return;
     }
     var info = onlCampaignHostText();
@@ -1245,6 +1274,7 @@
       if (p.status !== 'open') { p.status = 'open'; dmark(p, 'join: снова в сети'); onlHello(p); }
       else if (jren) onlHello(p);
       if (p.kicked) { onlSendOne('kick', did, { by: String(st.name || 'Мастер') }, 1, sid, true); return; }
+      onlRememberHero(p,m);
       if (!p.welcomeDue || Date.now() >= p.welcomeDue) {
         p.welcomeDue = Date.now() + 5000;
         onlSendOne('welcome', did, { name: (st.name || onl.name || 'Мастер'), text: onlCampaignHostText() }, 2, sid, true);
@@ -1260,6 +1290,7 @@
       if (!p) { p = onlPeerNew(did, m.name || 'Игрок'); onlHello(p); onlNotify(); }
       else if (p.status !== 'open') { onlPeerTouch(p, m.name); }
       else { dmark(p, 'получен presence'); onlPeerName(p, m.name); }
+      onlRememberHero(p,m);
       return;
     }
     if (m.t === 'pong') {
@@ -1306,6 +1337,7 @@
         onlHello(p);
       } else dmark(p, 'повторный welcome');
       onlPhase('done');
+      onlHeroChanged();
       onlNotify();
       return;
     }
@@ -1395,7 +1427,7 @@
     onl.joinBusy = true;
     onl.joinTries++;
     onl.lastJoinAt = Date.now();
-    onlSendOne('join', '', { name: onl.name }, 2, sid, true).then(function (ok) {
+    onlSendOne('join', '', { name: onl.name, text:onlGuestHeroText() }, 2, sid, true).then(function (ok) {
       if (sid !== onl.sid) return;
       onl.joinBusy = false;
       if (!ok) { onl.errText = 'Сервис связи недоступен'; onlNotify(); }
@@ -1731,6 +1763,7 @@
     sessionClear: onlSessClear,
     campaigns: function () { return onlCampaignList().map(function (r) { return JSON.parse(JSON.stringify(r)); }); },
     campaignChanged: onlCampaignChanged,
+    heroChanged: onlHeroChanged,
     forgetCampaign: onlCampaignForget
   };
   var net = SW.net = {
