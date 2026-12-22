@@ -1298,7 +1298,7 @@
   try{noticeSound=localStorage.getItem('sw.net.noticeSound')==='1';}catch(e){}
   function noticeTitle(kind){return ({normal:'Сообщение мастера',good:'Благословение',bad:'Проклятие',story:'Событие истории'})[kind]||'Сообщение мастера';}
   D.netNoticeToast=function(rec){
-    D.toast(noticeTitle(rec.kind)+': '+rec.text,rec.kind==='bad'?'err':rec.kind==='good'?'ok':'i');
+    D.toast((rec.sender?'Сообщение игрока':noticeTitle(rec.kind))+': '+rec.text,rec.kind==='bad'?'err':rec.kind==='good'?'ok':'i');
     var box=document.getElementById('ts'),el=box && box.lastElementChild;
     if(el)el.classList.add('net-notice-toast','net-notice-'+(['good','bad','story'].indexOf(rec.kind)>=0?rec.kind:'normal'));
     if(noticeSound && D.SND && D.SND.on) D.SND.play(({good:'coin',bad:'err',story:'ok',normal:'tick'})[rec.kind]||'tick');
@@ -1316,12 +1316,12 @@
   function noticeHistoryHtml(rows,host){
     return rows.length?rows.slice().reverse().map(function(x){
       return '<div class="net-notice-log net-notice-'+(['good','bad','story'].indexOf(x.kind)>=0?x.kind:'normal')+'"><b>'+
-        esc(noticeTitle(x.kind))+'</b><p>'+esc(x.text)+'</p><small>'+esc(netRoomFmtTime(x.at))+(host?' · '+esc(x.name||'Игрок')+' · '+(x.acked?'Доставлено':'Ожидает доставки'):'')+'</small></div>';
+        esc(x.outgoing?'Исходящее':x.incoming||x.sender?'Сообщение игрока':noticeTitle(x.kind))+'</b><p>'+esc(x.text)+'</p><small>'+esc(netRoomFmtTime(x.at))+(x.outgoing?' · '+(x.rejected?'Отклонено':x.acked?'Принято мастером':'Ожидает передачи'):host?' · '+esc(x.name||'Игрок')+' · '+(x.incoming?'Принято':x.acked?'Доставлено':'Ожидает доставки'):'')+'</small></div>';
     }).join(''):'<p class="sub">Уведомлений пока нет.</p>';
   }
   A.netnoticehistory=function(code){
     var api=netOnlApi(),room=code==='host' && netRoomGet(D.net.state.room);
-    var rows=room?(room.noticeOutbox||[]):api && api.notices?api.notices(code):[];
+    var rows=room?(room.noticeOutbox||[]).concat(room.guestMessages||[]).sort(function(a,b){return a.at-b.at;}).slice(-100):api && api.notices?api.notices(code):[];
     netSubModal(D.mh('История уведомлений','<div id="net-notice-history" data-notice-code="'+esc(code)+'">'+noticeHistoryHtml(rows,!!room)+'</div>',
       '<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
   };
@@ -1780,9 +1780,26 @@
       (r.rulesData ? netRulesSummary(r.rulesData) : '') +
       '</div>';
   }
+  function netGuestParty(r){
+    var api=netOnlApi(),on=api&&api.state.active&&api.state.role==='guest'&&api.state.code===r.code,enabled=on&&r.chat;
+    function button(to){return '<button class="btn bo sm" data-a="netguestchatopen" data-code="'+esc(r.code)+'" data-id="'+esc(to)+'"'+(!enabled?' disabled':'')+'>Сообщение</button>';}
+    return '<div class="net-campaign-card"><b>Мастер · '+esc(r.master)+'</b>'+button('master')+'</div>'+
+      (r.roster||[]).map(function(p){var me=api&&api.selfDid&&p.did===api.selfDid();return '<div class="net-campaign-card"><b>'+esc(p.hero||p.name)+(me?' (вы)':'')+'</b><small>'+esc(p.name)+' · '+(on?(p.online?'В сети':'Не в сети'):'Последний состав')+'</small>'+(me?'':button(p.did))+'</div>';}).join('')+
+      '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netguestchatopen" data-code="'+esc(r.code)+'" data-id="all"'+(!enabled?' disabled':'')+'>Написать всем</button></div>'+
+      (r.rosterPartial?'<p class="sub">Состав сокращён из-за ограничения размера сообщения.</p>':'')+(!r.chat?'<p class="sub">Ожидаем список от мастера новой версии.</p>':'<p class="sub">Сообщения проходят через мастера; адресация не является отдельным приватным шифрованием.</p>');
+  }
+  var guestChatCompose=null;
+  A.netguestchatopen=function(to,el){
+    var api=netOnlApi(),r=api&&api.campaigns().find(function(x){return x.code===el.dataset.code;});if(!r||!r.chat||!api.state.active||api.state.role!=='guest'||api.state.code!==r.code)return;
+    var p=(r.roster||[]).find(function(x){return x.did===to;});if(!p&&to!=='all'&&to!=='master')return;
+    guestChatCompose={code:r.code,to:to};
+    netSubModal(D.mh('Сообщение','<p>Кому: '+esc(to==='all'?'Всем участникам':to==='master'?r.master:p.name)+'</p><textarea id="net-guest-chat" maxlength="300" rows="4" placeholder="Напишите сообщение…"></textarea>','<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netguestchatsend">Отправить</button>'));
+  };
+  A.netguestchatsend=function(){var api=netOnlApi(),p=guestChatCompose;if(!p||!api||api.state.code!==p.code||!api.guestChatQueue)return;var res=api.guestChatQueue(p.to,D.val('net-guest-chat'));if(!res.ok){D.toast(res.why,'err');return;}guestChatCompose=null;A.netnoticereturn();D.toast('Сообщение в очереди','ok');};
   function netGuestSections(r){
     return netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+
       netFold(JSON.stringify(['guest-rules',r.code]),'Правила кампании',netGuestRulesHtml(r),false)+
+      netFold(JSON.stringify(['guest-party',r.code]),'Участники кампании',netGuestParty(r),true)+
       netFold(JSON.stringify(['guest-permission',r.code]),'Управление мастера',netResourcePermissionHtml(r),true);
   }
   function netGuestCampaignHtml() {
@@ -2059,7 +2076,7 @@
     if(document.getElementById('net-resource-history') && cr)updateCampaign('net-resource-history',resourceHistory(cr));
     var nh=document.getElementById('net-notice-history');
     if(nh){var nc=nh.dataset.noticeCode,nr=nc==='host'&&netRoomGet(net.state.room),na=netOnlApi();
-      updateCampaign('net-notice-history',noticeHistoryHtml(nr?(nr.noticeOutbox||[]):na&&na.notices?na.notices(nc):[],!!nr));}
+      updateCampaign('net-notice-history',noticeHistoryHtml(nr?(nr.noticeOutbox||[]).concat(nr.guestMessages||[]).sort(function(a,b){return a.at-b.at;}).slice(-100):na&&na.notices?na.notices(nc):[],!!nr));}
     if (document.getElementById('rm-guest-list')) updateCampaign('rm-guest-list', netCampaignGuestsHtml());
     if (document.getElementById('rm-list')) updateCampaign('rm-list', netRoomsHtml(net));
     if (document.getElementById('net-guest-campaign')) updateCampaign('net-guest-campaign', netGuestCampaignHtml());
