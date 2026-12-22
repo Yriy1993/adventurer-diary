@@ -1272,7 +1272,7 @@
       ['Раны',s.wounds],['Усталость',s.fatigue],['Фишки',s.bennies],['ПС',s.pp + '/' + s.ppMax]];
     var attrs = [['Ловкость','agility'],['Смекалка','smarts'],['Характер','spirit'],['Сила','strength'],['Выносливость','vigor']];
     return '<div class="net-hero-stats"><div class="net-hero-stats-meta"><span>' + esc(D.RK[s.rank] || '') +
-      ' · ' + s.xp + ' опыта' + (s.locked ? '' : ' · черновик') + '</span><span>' +
+      ' · ' + s.xp + ' опыта' + (s.locked ? '' : s.quill ? ' · перо рассказчика' : ' · черновик') + '</span><span>' +
       (online ? 'Снимок обновлён' : 'Последний снимок') + ' ' + netRoomFmtTime(pl.heroStatsAt) + '</span></div>' +
       '<div class="net-hero-statgrid">' + cells.map(function (p) { return '<span>' + p[0] + '<b>' + esc(String(p[1])) + '</b></span>'; }).join('') + '</div>' +
       '<div class="net-hero-attrs">' + attrs.map(function (p) { return '<span>' + p[0] + ' <b>' + esc(s.attrs[p[1]]) + '</b></span>'; }).join('') + '</div>' +
@@ -1333,7 +1333,7 @@
     var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netnoticereturn';
   }
   A.netnoticereturn=function(){
-    var p=netParent;netParent=null;noticeCompose=null;resourceCompose=null;
+    var p=netParent;netParent=null;noticeCompose=null;resourceCompose=null;profileCompose=null;
     if(p)D.netModal(p.scroll);else D.mc();
   };
   var noticeCompose=null;
@@ -1356,25 +1356,29 @@
     noticeCompose=null;A.netnoticereturn();D.toast('В очереди: '+res.count+' получателей. Статус доставки в истории.','ok');
   };
   /* R82-W10: explicit participant permission and bounded resource edits. */
-  A.netresourcepermission=function(code){
+  var netRightNames={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок',quill:'Перо рассказчика',profile:'Просмотр досье'};
+  A.netresourcepermission=function(code,el){
     var api=netOnlApi(),r=api&&api.campaigns().find(function(x){return x.code===code;});
     if(!r||!api.resourcePermission)return;
-    api.resourcePermission(code,!r.allowMaster);D.netModal();
+    var field=el&&el.dataset.field,rights=D.netRights(r.rights,r.allowMaster);
+    api.resourcePermission(code,field?!rights[field]:!r.allowMaster,field);D.netModal();
   };
   A.netherorefresh=function(){var api=netOnlApi();if(api&&api.state.active&&api.state.role==='guest'){api.heroChanged();D.toast('Запрошено обновление снимка героя','ok');}else D.toast('Подключитесь к кампании','i');};
   function netResourcePermissionHtml(r){
-    return '<div class="net-resource-permission"><button class="btn bo sm" data-a="netresourcepermission" data-id="'+esc(r.code)+'" aria-pressed="'+!!r.allowMaster+'">Изменения мастером: '+(r.allowMaster?'разрешены':'запрещены')+'</button>'+
-      '<small>Разрешение действует только в этой кампании.</small><button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
+    var rights=D.netRights(r.rights,r.allowMaster);
+    return '<div class="net-resource-permission"><button class="btn bo sm" data-a="netresourcepermission" data-id="'+esc(r.code)+'" aria-pressed="'+!!r.allowMaster+'">Все боевые ресурсы: '+(r.allowMaster?'запретить все':'разрешить все')+'</button>'+
+      '<div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<button class="btn bo sm'+(rights[k]?' net-right-on':'')+'" data-a="netresourcepermission" data-id="'+esc(r.code)+'" data-field="'+k+'" aria-pressed="'+rights[k]+'">'+esc(netRightNames[k])+': '+(rights[k]?'да':'нет')+'</button>';}).join('')+'</div>'+
+      '<small>Разрешения действуют только в этой кампании. Досье не включает заметки и личную предысторию.</small><button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
   }
   function netHeroBlock(pl){
     if(!pl.heroId||!pl.heroName)return 'Игроку нужно привязать героя';
     var s=D.netHeroStats&&D.netHeroStats(pl.heroStats);
     if(!s)return 'Ожидаем характеристики героя';
-    if(!s.locked)return 'Игроку нужно завершить создание или правку пером';
+    if(!s.locked)return s.quill?'Герой открыт пером рассказчика':'Игроку нужно завершить создание';
     return '';
   }
   D.netResourceButton=function(room,pl){
-    var why=netHeroBlock(pl)||(!netNoticeCan(room)?'Откройте онлайн-сессию этой кампании':'');
+    var why=netHeroBlock(pl)||(!netNoticeCan(room)?'Откройте онлайн-сессию этой кампании':'')||(pl.heroRights&&!['wo','fa','ben','sh'].some(function(k){return pl.heroRights[k];})?'Игрок не разрешил боевые ресурсы':'');
     return '<button class="btn bg sm" data-a="netresourceopen" data-id="'+esc(pl.did)+'"'+(why?' disabled title="'+esc(why)+'"':'')+'>Управление ресурсами</button>';
   };
   function netBattleButton(room,pl){
@@ -1385,17 +1389,18 @@
     var why=netHeroBlock(pl);
     return '<div class="net-campaign-actions">'+(withBattle?netBattleButton(room,pl):'')+D.netResourceButton(room,pl)+
       '<button class="btn bo sm" data-a="netnoticeopen" data-id="'+esc(pl.did)+'"'+(netNoticeCan(room)?'':' disabled')+'>Сообщение</button></div>'+
-      (why?'<p class="sub net-action-hint">'+esc(why)+'.</p>':!netNoticeCan(room)?'<p class="sub">Действия мастера доступны в активной онлайн-кампании.</p>':'');
+      (why?'<p class="sub net-action-hint">'+esc(why)+'.</p>':!netNoticeCan(room)?'<p class="sub">Действия мастера доступны в активной онлайн-кампании.</p>':pl.heroRights&&!['wo','fa','ben','sh'].some(function(k){return pl.heroRights[k];})?'<p class="sub">Игрок не разрешил изменение боевых ресурсов.</p>':'')+
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netprofileopen" data-id="'+esc(pl.did)+'" data-room="'+esc(room.id)+'">Досье персонажа</button></div>';
   }
   D.netPlayerActions=netPlayerActions;
-  var resourceCompose=null;
+  var resourceCompose=null,profileCompose=null;
   A.netresourceopen=function(did){
     var room=netRoomGet(D.net.state.room),p=room&&(room.players||[]).find(function(x){return x&&x.did===did;});
-    if(!p||!netNoticeCan(room)||netHeroBlock(p)){D.toast('Нужен готовый герой активной кампании','err');return;}
+    if(!p||!netNoticeCan(room)||netHeroBlock(p)||(p.heroRights&&!['wo','fa','ben','sh'].some(function(k){return p.heroRights[k];}))){D.toast('Нужен готовый герой активной кампании','err');return;}
     resourceCompose={roomId:room.id,did:did,heroId:p.heroId,stats:D.netHeroStats(p.heroStats)};
     netSubModal(D.mh('Действие мастера · '+p.heroName,D.netHeroStatsHtml(p,!!netPeerByDid(did))+
       '<div class="fg"><div class="fld full"><label>Действие</label><select id="net-res-action">'+
-      ['wo:1|Добавить 1 рану','wo:-1|Снять 1 рану','fa:1|Добавить 1 усталость','fa:-1|Снять 1 усталость','ben:1|Добавить 1 фишку','ben:-1|Снять 1 фишку','sh:1|Наложить шок','sh:0|Снять шок'].map(function(x){var y=x.split('|');return '<option value="'+y[0]+'">'+y[1]+'</option>';}).join('')+
+      ['wo:1|Добавить 1 рану','wo:-1|Снять 1 рану','fa:1|Добавить 1 усталость','fa:-1|Снять 1 усталость','ben:1|Добавить 1 фишку','ben:-1|Снять 1 фишку','sh:1|Наложить шок','sh:0|Снять шок'].map(function(x){var y=x.split('|');return '<option value="'+y[0]+'"'+(p.heroRights&&!p.heroRights[y[0].split(':')[0]]?' disabled':'')+'>'+y[1]+'</option>';}).join('')+
       '</select></div><div class="fld full"><label>Уведомление</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div>'+
       '<div class="fld full"><label>Текст для режимов «Мой текст»</label><textarea id="net-res-text" maxlength="340" rows="3"></textarea></div>'+
       '<div class="fld full"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div></div>'+
@@ -1406,19 +1411,48 @@
     var p=resourceCompose,room=p&&netRoomGet(p.roomId),api=netOnlApi(),act=D.val('net-res-action').split(':');
     if(!p||!netNoticeCan(room)||!api||!api.resourceQueue)return;
     var pl=(room.players||[]).find(function(x){return x&&x.did===p.did;});
-    var field=({wo:'wounds',fa:'fatigue',ben:'bennies',sh:'shaken'})[act[0]],fresh=pl&&D.netHeroStats(pl.heroStats);if(!pl||pl.heroId!==p.heroId||!fresh||!field||fresh[field]!==p.stats[field]){D.toast('Параметр изменился. Откройте действие заново.','err');return;}
+    var field=({wo:'wounds',fa:'fatigue',ben:'bennies',sh:'shaken',quill:'quill'})[act[0]],fresh=pl&&D.netHeroStats(pl.heroStats);if(!pl||pl.heroId!==p.heroId||!fresh||!field||fresh[field]!==p.stats[field]){D.toast('Параметр изменился. Откройте действие заново.','err');return;}
     var res=api.resourceQueue(p.did,act[0],Number(act[1]),D.val('net-res-mode'),D.val('net-res-text'),D.val('net-res-kind'));
     if(!res.ok){D.toast(res.why,'err');return;}
-    resourceCompose=null;A.netnoticereturn();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
+    var wasQuill=p.quill;resourceCompose=null;if(wasQuill)A.netprofileback();else A.netnoticereturn();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
   };
   function resourceHistory(room){
-    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
+    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок',quill:'Перо рассказчика'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
     return (room.resourceOutbox||[]).slice().reverse().map(function(x){return '<div class="net-notice-log"><b>'+esc(x.name||'Герой')+' · '+esc(labels[x.field]||'Параметр')+'</b><p>'+
       esc(String(x.expected))+' → '+esc(String(x.value))+'</p><small>'+esc(results[x.result]||'Ожидает подтверждения')+' · '+esc(netRoomFmtTime(x.at))+'</small></div>';}).join('')||'<p class="sub">Действий пока нет.</p>';
   }
   A.netresourcehistory=function(){
     var r=netRoomGet(D.net.state.room);if(!r)return;
     netSubModal(D.mh('Журнал действий мастера','<div id="net-resource-history">'+resourceHistory(r)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
+  };
+  function netProfileHtml(room,pl){
+    var s=D.netHeroStats&&D.netHeroStats(pl.heroStats),rights=pl.heroRights,profile=D.netProfile&&D.netProfile(pl.heroProfile);
+    var out=D.netHeroStatsHtml(pl,!!netPeerByDid(pl.did));
+    out+='<h4>Разрешения игрока</h4><div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<span>'+esc(netRightNames[k])+': <b>'+(!rights?'не получено':rights[k]?'да':'нет')+'</b></span>';}).join('')+'</div>';
+    out+='<h4>Перо рассказчика</h4><div class="net-campaign-actions"><button class="btn bg sm" data-a="netquillopen" data-id="'+esc(pl.did)+'"'+(!s||!(s.locked||s.quill)||!rights||!rights.quill||!netNoticeCan(room)?' disabled':'')+'>'+(s&&s.quill?'Завершить правку':'Разрешить правку')+'</button></div>';
+    out+='<p class="sub">Перо разблокирует создание на устройстве игрока, не переносит его в другой раздел принудительно.</p>';
+    if(profile&&rights&&rights.profile){
+      out+='<h4>Деньги: '+esc(String(profile.money))+'</h4><h4>Навыки</h4><div class="net-right-grid">'+profile.skills.map(function(x){return '<span>'+esc(x[0])+' <b>'+esc(x[1])+'</b></span>';}).join('')+'</div><h4>Черты</h4><p>'+esc(profile.edges.join(', ')||'—')+'</p><h4>Изъяны</h4><p>'+esc(profile.hinds.join(', ')||'—')+'</p>'+(profile.partial?'<p class="sub">Сокращённый снимок (лимит пакета).</p>':'');
+    }else out+='<p class="sub">Расширенное досье не получено или игрок не разрешил его просмотр.</p>';
+    return out;
+  }
+  A.netprofileopen=function(did,el){
+    var room=el&&el.dataset&&netRoomGet(el.dataset.room),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;});if(!pl)return;
+    profileCompose={roomId:room.id,did:did};
+    netSubModal(D.mh('Досье · '+(pl.heroName||pl.name||'Игрок'),'<div id="net-profile-live">'+netProfileHtml(room,pl)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
+  };
+  A.netquillopen=function(did){
+    var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;}),s=pl&&D.netHeroStats(pl.heroStats);
+    if(!s||!pl.heroRights||!pl.heroRights.quill||!netNoticeCan(room)||!(s.locked||s.quill))return;
+    resourceCompose={roomId:room.id,did:did,heroId:pl.heroId,stats:s,quill:true};
+    /* Preserve the original room/GM return context when replacing the dossier. */
+    D.modal(D.mh(s.quill?'Завершить правку пером':'Разблокировать пером','<p>Герой: '+esc(pl.heroName)+'</p><p class="sub">Изменение применяется только с разрешения игрока.</p><div class="fld"><label>Сопровождение</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div><div class="fld"><label>Текст</label><textarea id="net-res-text" maxlength="340"></textarea></div><div class="fld"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div><input type="hidden" id="net-res-action" value="quill:'+(s.quill?'0':'1')+'">','<button class="btn bo" data-a="netprofileback">Назад в досье</button><button class="btn bg" data-a="netresourcesend">Отправить</button>').replace('data-a="mclose"','data-a="netprofileback"'));
+    var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netprofileback';
+  };
+  A.netprofileback=function(){
+    var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===p.did;});
+    resourceCompose=null;if(!pl){A.netnoticereturn();return;}
+    D.modal(D.mh('Досье · '+(pl.heroName||pl.name||'Игрок'),'<div id="net-profile-live">'+netProfileHtml(room,pl)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>').replace('data-a="mclose"','data-a="netnoticereturn"'));var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netnoticereturn';
   };
   function netRoomPlayersHtml(room) {
     var ps=(room && room.players)||[];
@@ -1876,6 +1910,7 @@
       var el = document.getElementById(id);
       if (el && el._netHtml !== html) { el.innerHTML = html; el._netHtml = html; }
     }
+    if(document.getElementById('net-profile-live')&&profileCompose){var pr=netRoomGet(profileCompose.roomId),pp=pr&&(pr.players||[]).find(function(x){return x&&x.did===profileCompose.did;});if(pp)updateCampaign('net-profile-live',netProfileHtml(pr,pp));else updateCampaign('net-profile-live','<p class="sub">Игрок больше не в кампании.</p>');}
     if(document.getElementById('net-resource-history') && cr)updateCampaign('net-resource-history',resourceHistory(cr));
     var nh=document.getElementById('net-notice-history');
     if(nh){var nc=nh.dataset.noticeCode,nr=nc==='host'&&netRoomGet(net.state.room),na=netOnlApi();

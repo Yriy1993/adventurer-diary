@@ -6873,12 +6873,19 @@ A.mn = function (id) {
     var cut = rest.indexOf('<div class="gt">Изъяны</div>');
     return quill + attrs + (cut >= 0 ? rest.slice(cut) : '');
   };
+  /* R82-W12: shared local/remote Quill mutation; navigation remains a local decision. */
+  D.setQuill=function(c,on){
+    if(!c)return false;
+    if(on){c.quillMode=true;c.locked=false;}
+    else{if(!c.quillMode)return false;c.quillMode=false;c.locked=true;c.quill.push('Правка пером '+new Date().toLocaleDateString('ru-RU'));D.dv(c);}
+    return true;
+  };
   A.quillopen = function (id) {
     var c = (id && D.get(id)) || D.cur();
     if (!c) return;
     D.conf('Разблокировать персонажа?', 'Вкладка создания откроется для свободной правки без очковых ограничений. После завершения персонаж снова запечётся.', 'Разблокировать', function () {
       D.push('перо рассказчика');
-      c.quillMode = true; c.locked = false;
+      D.setQuill(c,true);
       /* перо ведёт прямо на страницу создания: замок снят флагом c.quillMode,
          c.locked только показывает статус «в игре» */
       D.ui.id = c.id; D.ui.v = 'editor'; D.ui.tab = 'build';
@@ -6888,9 +6895,7 @@ A.mn = function (id) {
   };
   A.quilldone = function () {
     var c = D.cur();
-    c.quillMode = false; c.locked = true;
-    c.quill.push('Правка пером ' + new Date().toLocaleDateString('ru-RU'));
-    D.dv(c); /* нормализация изъянов; средства и ОС остаются как введены */
+    if(!D.setQuill(c,false))return;
     D.touch(c); D.SND.play('ok'); D.ui.tab = 'main'; D.render(true);
     D.toast('Персонаж снова запечатан', 'ok');
   };

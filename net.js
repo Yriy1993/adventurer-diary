@@ -1019,6 +1019,9 @@
   function onlCampaignText(v, max) {
     return typeof v === 'string' ? v.trim().slice(0, max) : '';
   }
+  var rightKeys=['wo','fa','ben','sh','quill','profile'];
+  function netRights(raw,legacy){var o={};rightKeys.forEach(function(k){o[k]=raw&&typeof raw==='object'?raw[k]===true:!!legacy&&['wo','fa','ben','sh'].indexOf(k)>=0;});return o;}
+  SW.netRights=netRights;
   function onlCampaignList() {
     if (onlCampaigns) return onlCampaigns;
     onlCampaigns = [];
@@ -1030,7 +1033,7 @@
         if (onlCampaigns.some(function (x) { return x.code === r.code; })) return;
         onlCampaigns.push({ code: r.code, roomId: onlCampaignText(r.roomId, 80),
           name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
-          masterDid: onlCampaignText(r.masterDid, 80), allowMaster:r.allowMaster===true, joined: Number(r.joined) || 0,
+          masterDid: onlCampaignText(r.masterDid, 80), allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
           nameRev: Number(r.nameRev) || 0, rulesRev: Number(r.rulesRev) || 0,
           rulesHave: onlRulesValid(r.rulesData) ? Number(r.rulesHave) || 0 : 0,
           rulesData: onlRulesValid(r.rulesData) ? r.rulesData : null });
@@ -1126,10 +1129,10 @@
     }
     function update(k, v) { if (v && r[k] !== v) { r[k] = v; changed = true; } }
     update('master', onlCampaignText(m.name, 80));
-    if(r.masterDid && r.masterDid!==m.from){r.allowMaster=false;changed=true;}
+    if(r.masterDid && r.masterDid!==m.from){r.allowMaster=false;r.rights=netRights(null,false);changed=true;}
     update('masterDid', onlCampaignText(m.from, 80));
     if (info) {
-      if(r.roomId && r.roomId!==info.id){r.allowMaster=false;changed=true;}
+      if(r.roomId && r.roomId!==info.id){r.allowMaster=false;r.rights=netRights(null,false);changed=true;}
       update('roomId', onlCampaignText(info.id, 80));
       var nr = Number(info.nameRev) || 0, rr = Number(info.rulesRev) || 0;
       if (nr >= (r.nameRev || 0)) { update('name', onlCampaignText(info.name, 120)); update('nameRev', nr); }
@@ -1225,7 +1228,7 @@
   /* R82-W5: compact, read-only snapshot. Accept only a bounded whitelist; never import a sheet. */
   function onlHeroStats(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1 || typeof raw.locked !== 'boolean' || typeof raw.shaken !== 'boolean') return null;
-    var s = {v:1, locked:raw.locked}, limits = {rank:[0,4], xp:[0,10000000], pace:[0,1000], parry:[-1000,1000],
+    var s = {v:1, locked:raw.locked, quill:raw.quill===true}, limits = {rank:[0,4], xp:[0,10000000], pace:[0,1000], parry:[-1000,1000],
       tough:[-1000,1000], armor:[-1000,1000], wounds:[0,4], fatigue:[0,3], bennies:[0,1000], pp:[0,100000], ppMax:[0,100000], formWounds:[0,1000]};
     for (var k in limits) {
       var i = raw[k], l = limits[k];
@@ -1250,7 +1253,7 @@
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
     var data = {hero:1, name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
     if (!c) return JSON.stringify(data);
-    data.heroId = onlCampaignText(c.id,80);
+    data.heroId = onlCampaignText(c.id,80);data.rights=netRights(r.rights,r.allowMaster);
     try {
       SW.withHeroRules(c, function () {
         var d = SW.dv(c), form = SW.formOf ? SW.formOf(c) : null, attrs = {};
@@ -1258,13 +1261,31 @@
           var fv = form && SW.formAt ? SW.formAt(c,id) : null;
           attrs[id] = SW.traitTxt(fv != null ? fv : SW.atBase(c,id), form ? 0 : (c.atB[id] || 0));
         });
-        data.stats = onlHeroStats({v:1, locked:!!c.locked, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
+        data.stats = onlHeroStats({v:1, locked:!!c.locked, quill:!!c.quillMode, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
           armor:d.arm, wounds:c.res.wo, fatigue:c.res.fa, shaken:!!c.res.sh, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
           form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs});
+        if(data.rights.profile){
+          var prof={v:1,money:Number.isFinite(c.money)?c.money:0,skills:[],edges:[],hinds:[]};
+          Object.keys(c.sk||{}).filter(function(k){return c.sk[k]>0;}).slice(0,30).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),48),onlCampaignText(SW.traitTxt(SW.sv(c,k),(c.skB||{})[k]||0),16)]);});
+          (c.ed||[]).slice(0,24).forEach(function(x){var e=SW.ed(x.id);if(e)prof.edges.push(onlCampaignText(e.n,48));});
+          (c.hi||[]).slice(0,24).forEach(function(x){var h=SW.hd(x.id);if(h)prof.hinds.push(onlCampaignText(h.n,48));});
+          data.profile=prof;
+          while(encodeURIComponent(JSON.stringify(data)).length>2450 && (prof.skills.length||prof.edges.length||prof.hinds.length)){
+            prof.partial=true;var lists=[prof.skills,prof.edges,prof.hinds].sort(function(a,b){return b.length-a.length;});lists[0].pop();
+          }
+        }
       });
     } catch (e) { /* Name-only fallback keeps join/presence working even on an unusual sheet. */ }
     return JSON.stringify(data);
   }
+  function onlProfile(raw){
+    if(!raw||raw.v!==1||!Number.isFinite(raw.money))return null;
+    return {v:1,money:raw.money,partial:raw.partial===true,
+      skills:(Array.isArray(raw.skills)?raw.skills:[]).slice(0,30).filter(function(x){return Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string';}).map(function(x){return [onlCampaignText(x[0],48),onlCampaignText(x[1],16)];}),
+      edges:(Array.isArray(raw.edges)?raw.edges:[]).slice(0,24).map(function(x){return onlCampaignText(x,48);}).filter(Boolean),
+      hinds:(Array.isArray(raw.hinds)?raw.hinds:[]).slice(0,24).map(function(x){return onlCampaignText(x,48);}).filter(Boolean)};
+  }
+  SW.netProfile=onlProfile;
   function onlRememberHero(p,m) {
     var room = onlCampaignHostRoom(), data;
     if (!room || !p || p.kicked || !Array.isArray(room.players)) return;
@@ -1283,6 +1304,9 @@
       delete pl.heroStats; delete pl.heroStatsAt; changed = true;
     }
     if (id !== (pl.heroId || '') && (id || !same)) { pl.heroId = id; changed = true; }
+    var rights=data.rights&&id&&name?netRights(data.rights,false):null,profile=rights&&rights.profile?onlProfile(data.profile):null;
+    if(JSON.stringify(pl.heroRights||null)!==JSON.stringify(rights)){pl.heroRights=rights;changed=true;}
+    if(JSON.stringify(pl.heroProfile||null)!==JSON.stringify(profile)){pl.heroProfile=profile;changed=true;}
     pl.heroAt = ts; pl.heroName = name;
     if (changed && typeof SW.save === 'function') { SW.save(); onlNotify(); }
   }
@@ -1373,12 +1397,18 @@
     if(x && !x.acked){x.acked=Date.now();delete noticeSent[x.id];SW.save();onlNotify();noticeFlush(p);}
   }
   /* R82-W10: CAS on the guest's authoritative sheet; durable receipt and sheet written together. */
-  var resourceSent=Object.create(null), resourceFields={wo:['Раны','wounds',3],fa:['Усталость','fatigue',2],ben:['Фишки','bennies',1000],sh:['Шок','shaken',1]};
-  function resourceValid(field,v){return Object.prototype.hasOwnProperty.call(resourceFields,field) && (field==='sh'?typeof v==='boolean':Number.isInteger(v)&&v>=0&&v<=resourceFields[field][2]);}
-  function resourceText(f,v){return resourceFields[f][0]+': '+(f==='sh'?(v?'да':'нет'):v);}
-  function resourcePermission(code,allow){
+  var resourceSent=Object.create(null), resourceFields={wo:['Раны','wounds',3],fa:['Усталость','fatigue',2],ben:['Фишки','bennies',1000],sh:['Шок','shaken',1],quill:['Перо рассказчика','quill',1]};
+  function resourceValid(field,v){return Object.prototype.hasOwnProperty.call(resourceFields,field) && ((field==='sh'||field==='quill')?typeof v==='boolean':Number.isInteger(v)&&v>=0&&v<=resourceFields[field][2]);}
+  function resourceText(f,v){return resourceFields[f][0]+': '+((f==='sh'||f==='quill')?(v?'да':'нет'):v);}
+  function resourcePermission(code,allow,field){
     var r=onlCampaignList().find(function(x){return x.code===code;});if(!r)return false;
-    r.allowMaster=!!allow;onlCampaignSave();onlNotify();return true;
+    var rights=netRights(r.rights,r.allowMaster);
+    if(field){if(rightKeys.indexOf(field)<0)return false;rights[field]=!!allow;}
+    else ['wo','fa','ben','sh'].forEach(function(k){rights[k]=!!allow;});
+    var oldRights=r.rights,oldAllow=r.allowMaster;
+    r.rights=rights;r.allowMaster=['wo','fa','ben','sh'].every(function(k){return rights[k];});
+    try{localStorage.setItem(ONL_CAMPAIGNS_KEY,JSON.stringify(onlCampaignList()));}catch(e){r.rights=oldRights;r.allowMaster=oldAllow;toast('Не удалось сохранить разрешения','err');return false;}
+    onlHeroChanged();onlNotify();return true;
   }
   function resourceFlush(p){
     var r=onlCampaignHostRoom();if(!r||!p||p.kicked||p.status!=='open'||onl.role!=='host'||!onl.active)return;
@@ -1390,11 +1420,12 @@
   }
   function resourceQueue(did,field,delta,mode,text,kind){
     var r=onlCampaignHostRoom(),p=r && (r.players||[]).find(function(x){return x && x.did===did;}),s=p&&onlHeroStats(p.heroStats);
-    if(!onl.active||onl.role!=='host'||!s||!s.locked||!p.heroId||!Object.prototype.hasOwnProperty.call(resourceFields,field))return {ok:false,why:'Нет готового героя в активной кампании'};
+    if(!onl.active||onl.role!=='host'||!s||(!s.locked&&!(field==='quill'&&s.quill))||!p.heroId||!Object.prototype.hasOwnProperty.call(resourceFields,field))return {ok:false,why:'Нет готового героя в активной кампании'};
+    if(p.heroRights&&!netRights(p.heroRights,false)[field])return {ok:false,why:'Игрок не разрешил это действие'};
     if(['silent','auto','custom','both'].indexOf(mode)<0)return {ok:false,why:'Выберите уведомление'};
     text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
-    var prev=s[resourceFields[field][1]],value=field==='sh'?delta===1:prev+delta;
-    if(!resourceValid(field,prev)||!resourceValid(field,value)||prev===value|| (field!=='sh' && delta!==1 && delta!==-1))return {ok:false,why:'Изменение выходит за допустимые пределы или не требуется'};
+    var prev=s[resourceFields[field][1]],value=(field==='sh'||field==='quill')?delta===1:prev+delta;
+    if(!resourceValid(field,prev)||!resourceValid(field,value)||prev===value|| (field!=='sh' && field!=='quill' && delta!==1 && delta!==-1))return {ok:false,why:'Изменение выходит за допустимые пределы или не требуется'};
     var rows=r.resourceOutbox||[];
     if(rows.some(function(x){return x.did===did&&!x.result;}))return {ok:false,why:'Дождитесь результата предыдущего действия'};
     var pending=rows.filter(function(x){return !x.result;});if(pending.length>=100)return {ok:false,why:'Очередь заполнена'};
@@ -1408,26 +1439,26 @@
     try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||!v||v.roomId!==r.roomId||typeof v.id!=='string'||!v.id||v.id.length>80||typeof v.heroId!=='string'||
       !resourceValid(v.field,v.expected)||!resourceValid(v.field,v.value)||v.expected===v.value||
-      (v.field!=='sh'&&Math.abs(v.expected-v.value)!==1)||['silent','auto','custom','both'].indexOf(v.mode)<0||
+      (v.field!=='sh'&&v.field!=='quill'&&Math.abs(v.expected-v.value)!==1)||['silent','auto','custom','both'].indexOf(v.mode)<0||
       typeof v.text!=='string'||v.text.length>340)return;
     var rows=SW.S.netReceipts||[],old=rows.find(function(x){return x&&x.roomId===r.roomId&&x.masterDid===r.masterDid&&x.id===v.id;});
     function ack(result){onlSendOne('resourceAck',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:v.id,result:result})},1,onl.sid,true);}
     if(old){ack(old.result);return;}
     var c=SW.campaignHero(r),result='applied',before=null,record={id:v.id,roomId:r.roomId,masterDid:r.masterDid,at:Date.now()};
-    if(!r.allowMaster)result='denied';
-    else if(!c||!c.locked||c.id!==v.heroId)result='hero';
-    else if(c.res[v.field]!==v.expected)result='conflict';
-    else if(v.field!=='ben' && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';
+    if(!netRights(r.rights,r.allowMaster)[v.field])result='denied';
+    else if(!c||(!c.locked&&!(v.field==='quill'&&c.quillMode))||c.id!==v.heroId)result='hero';
+    else if((v.field==='quill'?!!c.quillMode:c.res[v.field])!==v.expected)result='conflict';
+    else if(v.field!=='ben' && v.field!=='quill' && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';
     if(result==='applied'){
       before=JSON.parse(JSON.stringify(c));
-      c.res[v.field]=v.value;
+      if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else c.res[v.field]=v.value;
       if(v.field==='sh'){
         c.states=(c.states||[]).filter(function(x){return x!=='shaken';});if(v.value)c.states.push('shaken');
         if(!v.value&&c.stTimers)delete c.stTimers.shaken;
       }
       if((v.field==='wo'||v.field==='fa')&&SW.injHealCheck)SW.withHeroRules(c,function(){SW.injHealCheck(c,false,true);});
       c.ut=Date.now();
-      if(v.mode!=='silent'){
+      if(result==='applied'&&v.mode!=='silent'){
         var auto=resourceText(v.field,v.expected)+' → '+resourceText(v.field,v.value),msg=v.mode==='auto'?auto:v.mode==='both'?v.text+' · '+auto:v.text;
         record.notice={id:v.id,roomId:r.roomId,masterDid:r.masterDid,text:msg,kind:noticeKind(v.kind),at:record.at};
       }

@@ -1731,3 +1731,6 @@ button.creation-issue{cursor:pointer}.creation-issue svg{flex-shrink:0}[data-cre
 
 /* R82-W11: foldable GM controls, preserve network scroll context */
 #md .mb[data-net-root]{overflow-anchor:none}.net-gm-cards{align-items:start}.net-gm-cards>.net-player-fold{margin:0;min-width:0}.net-action-hint{margin:8px 0 0}.net-campaign-actions>button:disabled{opacity:.55;cursor:not-allowed}.net-gm-roster.net-fold{padding:0}.net-gm-roster.net-fold>summary{padding:12px}.net-gm-roster.net-fold>.net-fold-body{padding:8px 12px 12px}
+
+/* R82-W12: campaign-specific rights */
+.net-right-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:6px;margin:8px 0}.net-right-grid span{padding:6px;background:rgba(128,128,128,.1);border-radius:5px;font-size:12px}.net-right-on{border-color:#69a85e!important;color:#69a85e!important}

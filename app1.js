@@ -199,7 +199,7 @@
          Поле обязано быть в шаблоне: D.norm собирает героя по ключам D.mk и иначе теряет его при загрузке. */
       summoned: [],
       sp: { at: 0, sk: 0, fu: 0 },
-      xp: 0, advSpent: 0, attrUpRanks: [], locked: false, money: 0, chaMod: 0,
+      xp: 0, advSpent: 0, attrUpRanks: [], locked: false, quillMode: false, money: 0, chaMod: 0,
       ge: [], presets: [null, null, null], vehicles: [], vehActive: 0,
       res: { ben: 3, wo: 0, fa: 0, sh: false, pp: 0, card: null, extra: [], effects: [], log: [] },
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
@@ -253,7 +253,7 @@
     if (obj(c.sp)) for (k in m.sp) m.sp[k] = c.sp[k] || 0;
     m.xp = c.xp || 0; m.advSpent = c.advSpent || 0;
     m.attrUpRanks = arr(c.attrUpRanks).slice();
-    m.locked = !!c.locked; m.money = c.money || 0; m.chaMod = c.chaMod || 0;
+    m.quillMode = c.quillMode === true; m.locked = !!c.locked && !m.quillMode; m.money = c.money || 0; m.chaMod = c.chaMod || 0;
     m.ge = arr(c.ge).map(function (g) {
       var o = {
         uid: g.uid || D.uid(), id: g.id, qty: g.qty || 1, slot: g.slot || '',
