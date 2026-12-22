@@ -1517,7 +1517,7 @@
         var stats=D.netHeroStats&&D.netHeroStats(pl.heroStats);
         var title='<span class="net-player-ident"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+'</small></span><span class="net-gm-online'+(online?' on':'')+'">'+(online?'В сети':'Не в сети')+'</span>'+(stats?'<span class="net-player-wounds">Раны: '+stats.wounds+'/3</span>':'');
         return netFold(JSON.stringify(['gm-player',r.id,pl.did]),title,D.netHeroStatsHtml(pl,online)+netPlayerActions(r,pl,true),true,'net-player-fold');
-      }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>';
+      }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>'+npcSection(r);
   };
   D.netGmRoster = function () {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
@@ -1529,6 +1529,73 @@
     netSubModal(D.mh('Из сетевого отряда','<p class="sub">'+esc(r.name)+'</p>'+((r.players||[]).filter(Boolean).map(function(pl){
       return '<div class="net-campaign-card"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+'</small>'+netBattleButton(r,pl)+(netHeroBlock(pl)?'<div class="sub">'+esc(netHeroBlock(pl))+'</div>':'')+'</div>';
     }).join('')||'<p class="sub">Нет игроков кампании.</p>'),'<button class="btn bo" data-a="netnoticereturn">Закрыть</button>'));
+  };
+  /* R82-W13: NPCs are master-owned, room-scoped persistent combat statblocks. */
+  function npcList(room){return Array.isArray(room.npcs)?room.npcs.filter(function(x){return x&&x.id&&x.fighter&&typeof x.fighter==='object';}):[];}
+  function npcFind(room,id){return room&&npcList(room).find(function(n){return n.id===id;});}
+  function npcLive(room,id){return D.S.gm.combat.find(function(e){return e.npcRef&&e.npcRef.roomId===room.id&&e.npcRef.npcId===id;});}
+  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
+  D.npcSyncCombat=function(){
+    (D.S.gm.combat||[]).forEach(function(e){var ref=e&&e.npcRef,r=ref&&netRoomGet(ref.roomId),n=npcFind(r,ref&&ref.npcId);if(n)n.fighter=npcSnapshot(e);});
+  };
+  var netSave=D.save;
+  D.save=function(){D.npcSyncCombat();return netSave.apply(D,arguments);};
+  function npcRoomFrom(el){return el&&el.dataset&&netRoomGet(el.dataset.room);}
+  function npcCards(room){
+    return '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnpccreate" data-room="'+esc(room.id)+'">Создать NPC</button></div>'+
+      (npcList(room).map(function(n){var e=npcLive(room,n.id)||n.fighter,live=!!npcLive(room,n.id);
+        return netFold(JSON.stringify(['npc',room.id,n.id]),'<span class="net-player-ident"><b>'+esc(e.name)+'</b><small>'+(e.wild?'Дикая карта':'Статист')+' · '+(e.side==='hero'?'Союзник':'Противник')+'</small></span><span class="net-player-wounds">'+(live?'В бою':'Раны: '+(e.wo||0)+'/'+(e.wild?3:1))+'</span>',
+          '<div class="net-hero-statgrid">'+[['Шаг',e.pace],['Защита',e.par],['Стойкость',e.tgh],['Фишки',e.ben||0]].map(function(x){return '<span>'+x[0]+'<b>'+esc(String(x[1]))+'</b></span>';}).join('')+'</div>'+
+          '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnpcadd" data-room="'+esc(room.id)+'" data-id="'+esc(n.id)+'"'+(live?' disabled':'')+'>'+(live?'В бою':'Добавить в порядок хода')+'</button>'+
+          '<button class="btn bo sm" data-a="netnpcedit" data-room="'+esc(room.id)+'" data-id="'+esc(n.id)+'"'+(live?' disabled':'')+'>Имя и сторона</button>'+
+          '<button class="btn bd sm" data-a="netnpcdelete" data-room="'+esc(room.id)+'" data-id="'+esc(n.id)+'"'+(live?' disabled':'')+'>Удалить NPC</button></div>'+
+          (live?'<p class="sub">Изменения боевой карточки сохраняются в NPC.</p>':'<p class="sub">Для редактирования статблока добавьте NPC в бой.</p>'),false,'net-player-fold');
+      }).join('')||'<p class="sub">В кампании пока нет NPC.</p>');
+  }
+  function npcSection(room){return netFold(JSON.stringify(['npcs',room.id]),'<b>NPC кампании</b><span>'+npcList(room).length+'</span>','<div data-npc-room="'+esc(room.id)+'">'+npcCards(room)+'</div>',false);}
+  var npcCompose=null;
+  A.netnpcpick=function(){
+    var ctx=netGmRoom();if(!ctx)return;
+    netSubModal(D.mh('NPC кампании · '+ctx.room.name,npcCards(ctx.room),'<button class="btn bo" data-a="netnoticereturn">Закрыть</button>'));
+  };
+  A.netnpccreate=function(id,el){
+    var room=npcRoomFrom(el);if(!room)return;
+    npcCompose={roomId:room.id,id:''};
+    var oldParent=netParent,root=netRootBody();
+    netSubModal(D.mh('Создать NPC', '<div class="fg"><div class="fld full"><label>Имя (для бестиария можно оставить пустым)</label><input id="npc-name" maxlength="80"></div>'+
+      '<div class="fld full"><label>Основа статблока</label><select id="npc-mon"><option value="">Свободный боец</option>'+D.MONS().map(function(m){return '<option value="'+esc(m.id)+'">'+esc(m.n)+'</option>';}).join('')+'</select></div>'+
+      '<div class="fld"><label>Сторона</label><select id="npc-side"><option value="foe">Противник</option><option value="hero">Союзник</option></select></div><div class="fld"><label class="tg"><input type="checkbox" id="npc-wild"> Дикая карта</label></div></div>',
+      '<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netnpcsave">Создать</button>'));
+    if(!root&&oldParent)netParent=oldParent;
+  };
+  A.netnpcedit=function(id,el){
+    var room=npcRoomFrom(el),n=npcFind(room,id);if(!n||npcLive(room,id))return;
+    npcCompose={roomId:room.id,id:id};
+    var oldParent=netParent,root=netRootBody();
+    netSubModal(D.mh('NPC · '+n.fighter.name,'<div class="fg"><div class="fld full"><label>Имя</label><input id="npc-name" maxlength="80" value="'+esc(n.fighter.name)+'"></div><div class="fld full"><label>Сторона</label><select id="npc-side"><option value="foe"'+(n.fighter.side==='foe'?' selected':'')+'>Противник</option><option value="hero"'+(n.fighter.side==='hero'?' selected':'')+'>Союзник</option></select></div></div>','<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netnpcsave">Сохранить</button>'));
+    if(!root&&oldParent)netParent=oldParent;
+  };
+  A.netnpcsave=function(){
+    var p=npcCompose,r=p&&netRoomGet(p.roomId);if(!r)return;
+    var name=D.val('npc-name').trim().slice(0,80),side=D.val('npc-side')==='hero'?'hero':'foe';
+    if(p.id){var n=npcFind(r,p.id);if(!n||npcLive(r,p.id)||!name){D.toast('Введите имя свободного NPC','err');return;}n.fighter.name=name;n.fighter.side=side;}
+    else{
+      var mid=D.val('npc-mon'),m=mid&&D.mon(mid);if(!name&&!m){D.toast('Введите имя или выберите существо','err');return;}
+      if(npcList(r).length>=200){D.toast('Достигнут лимит NPC кампании','err');return;}
+      var e=D.gmMake(name||(m&&m.n),'',m?mid:'',D.chk('npc-wild'),'');e.side=side;
+      r.npcs=npcList(r).concat([{id:D.uid(),fighter:npcSnapshot(e)}]);
+    }
+    D.save();npcCompose=null;A.netnoticereturn();D.netRefresh();D.toast('NPC сохранён','ok');
+  };
+  A.netnpcadd=function(id,el){
+    var r=npcRoomFrom(el),n=npcFind(r,id);if(!n||npcLive(r,id))return;
+    var e=npcSnapshot(n.fighter);e.id=D.uid();e.npcRef={roomId:r.id,npcId:id};D.S.gm.combat.push(e);
+    D.save();netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('NPC добавлен в бой','ok');
+  };
+  A.netnpcdelete=function(id,el){
+    var r=npcRoomFrom(el),n=npcFind(r,id);if(!n||npcLive(r,id))return;
+    var root=netRootBody(),pos=root?root.scrollTop:null;
+    D.conf('Удалить NPC?',n.fighter.name,'Удалить',function(){if(npcLive(r,id))return;r.npcs=npcList(r).filter(function(x){return x.id!==id;});D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.toast('NPC удалён','ok');});
   };
   A.netgmroom = function (id) {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id === id; })) return;
@@ -1794,6 +1861,7 @@
         '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory">Журнал действий</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
       netFold(JSON.stringify(['connection',room.id,tr]),'<b>' + (tr==='online'?'Онлайн-подключение':tr==='local'?'Подключение без интернета':'Облачное подключение') + '</b>' +
         (tr==='online'?'<small id="rm-connection-summary">'+esc(netOnlStatusHost())+'</small>':''),sec,!(room.players||[]).length) +
+      npcSection(room)+
       '<button class="btn bg net-open-gm" data-a="netgmopen">' + ic('cards') + ' Перейти в окно мастера</button>';
   }
   function netHostHtml(net) {
@@ -2331,10 +2399,11 @@
     if (!net) return;
     var room = netRoomGet(net.state.room);
     if (!room) return;
-    D.confirmBox('Удалить комнату', 'Удалить комнату «' + (room.name || 'Партия') + '»? Игроки будут забыты.', function () {
+    D.confirmBox('Удалить комнату', 'Удалить комнату «' + (room.name || 'Партия') + '»? Игроки и список NPC будут удалены. Уже добавленные NPC останутся в бою без привязки.', function () {
       if (net.online) net.online.stop();
       var rs = D.S.rooms || [], i;
       for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === room.id) { rs.splice(i, 1); break; }
+      (D.S.gm.combat||[]).forEach(function(e){if(e.npcRef&&e.npcRef.roomId===room.id)delete e.npcRef;});
       net.state.room = '';
       D.save();
       D.netModal();

@@ -24,7 +24,7 @@
   }
 
   /* ---------- боец ---------- */
-  D.gmAdd = function (name, player, mid, wild, fromChar) {
+  D.gmMake = function (name, player, mid, wild, fromChar) {
     var e = {
       id: D.uid(), name: name || 'Без имени', player: player || '', mid: mid || '', fromChar: fromChar || '',
       card: null, wo: 0, fa: 0, sh: false, ben: wild ? 3 : 0, states: [], wild: !!wild, dead: false,
@@ -77,9 +77,10 @@
         e.dmg.u = 12;
       }
     }
-    D.S.gm.combat.push(e);
-    D.save();
     return e;
+  };
+  D.gmAdd=function(name,player,mid,wild,fromChar){
+    var e=D.gmMake(name,player,mid,wild,fromChar);D.S.gm.combat.push(e);D.save();return e;
   };
 
   /* ---------- индивидуальный счётчик урона бойца ---------- */
@@ -307,6 +308,7 @@
       (e.ico ? '<span class="gico">' + e.ico + '</span>' : '') +
       '<b class="gname">' + esc(e.name) + '</b>' +
       '<span class="b ' + (e.wild ? 'g' : '') + '">' + (e.wild ? '★ дикий' : 'статист') + '</span>' +
+      (e.npcRef?'<span class="b bl">NPC кампании</span>':'')+
       '<span class="b ' + (hero ? 'g' : 'r') + '">' + (hero ? 'герой' : 'враг') + '</span>' +
       '<span class="gcar" aria-hidden="true">' + ic('chev') + '</span></div>' +
       /* R25: строка состояния (БР, ХОДИТ, мини-карта, иконки) — второй ряд под шапкой */
@@ -392,7 +394,7 @@
       '<input id="gc-player" placeholder="игрок" style="flex:0 0 90px">' +
       '<label class="tg"><input type="checkbox" id="gc-wild"> дикий</label>' +
       '<button class="btn bg sm" data-a="gcadd">' + ic('plus') + ' В бой</button>' +
-      ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button>':'')+'</div>' +
+      ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button><button class="btn bo sm" data-a="netnpcpick">NPC кампании</button>':'')+'</div>' +
       (list.length ? list.map(function (e, i) { return D.gmCard(e, i); }).join('')
         : '<div class="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-cards"/></svg>' +
           '<h3>В бою пока никого</h3><p>Добавьте героя группы, монстра из бестиария или своего бойца.</p></div>');
@@ -1111,6 +1113,7 @@
     D.mc(); D.save(); D.SND.play('ok'); D.render(true);
   };
   A.gdel = function (id) {
+    if(D.npcSyncCombat)D.npcSyncCombat();
     D.S.gm.combat = D.S.gm.combat.filter(function (x) { return x.id !== id; });
     if ((D.S.gm.turn || 0) >= D.S.gm.combat.length) D.S.gm.turn = 0;
     D.save(); D.SND.play('down'); D.render(true);
@@ -1124,6 +1127,7 @@
   A.gmclear = function () {
     D.conf('Очистить бой?', 'Список порядка хода опустеет. Персонажи и бестиарий не пострадают.', 'Очистить', function () {
       D.push('очистка боя');
+      if(D.npcSyncCombat)D.npcSyncCombat();
       D.S.gm.combat = []; D.S.gm.turn = 0;
       D.save(); D.render(true);
       D.toast('Бой очищен', 'i', 'Отменить');
