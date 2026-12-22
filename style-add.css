@@ -1654,3 +1654,21 @@
 .eqrow .eqmain{min-width:0;flex:1 1 140px;word-wrap:break-word;overflow-wrap:break-word;word-break:normal;writing-mode:horizontal-tb}
 .eqrow .eqmain b,.eqrow .eqmain small{display:block;white-space:normal;word-wrap:break-word;overflow-wrap:break-word;word-break:normal;writing-mode:horizontal-tb}
 
+
+/* R82-W2 — сетевой журнал кампаний, изолированное оформление */
+.net-campaign-board{min-width:0}
+.net-campaign-board h4{margin:18px 0 7px;font-size:14px;color:var(--fa)}
+.net-campaign-create{padding:10px;border:1px solid var(--fa);border-radius:8px;margin-bottom:12px;background:rgba(128,128,128,.07)}
+.net-campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;align-items:start}
+.net-campaign-card{min-width:0;overflow-wrap:anywhere;border:1px solid rgba(128,128,128,.38);border-left:3px solid var(--fa);border-radius:9px;padding:10px;margin-bottom:8px;background:linear-gradient(140deg,rgba(170,125,65,.10),transparent 65%)}
+.net-campaign-grid>.net-campaign-card{margin-bottom:0}
+.net-campaign-current{border-color:var(--fa);box-shadow:inset 0 0 0 1px var(--fa)}
+.net-campaign-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;color:var(--fa)}
+.net-campaign-status{font-weight:500;max-width:100%;text-align:right}
+.net-campaign-title{font-size:17px;font-weight:700;line-height:1.35;margin:5px 0 3px}
+.net-campaign-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.net-campaign-actions>.btn,.net-campaign-create>.btn{min-height:40px;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.net-campaign-rules{border-top:1px solid rgba(128,128,128,.3);margin-top:8px;padding-top:8px;font-size:12px;line-height:1.45}
+.net-rule-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin:6px 0;font-size:12px}
+.net-rule-grid>span{display:flex;justify-content:space-between;gap:4px;padding:4px;background:rgba(128,128,128,.09);border-radius:4px}
+@media(max-width:360px){.net-campaign-actions>.btn{flex:1 1 100%}.net-rule-grid>span{flex-wrap:wrap}}

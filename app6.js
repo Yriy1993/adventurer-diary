@@ -1279,18 +1279,62 @@
   }
   /* R82-W1: один вид списка для своих комнат и сохранённых приглашений. */
   var netRoomsList = false;
+  /* R82-W2: take an independent snapshot, not a reference to the global table. */
+  function netRulesCapture(room) {
+    var data = JSON.parse(JSON.stringify({ rules: D.S.rules, states: D.S.states || {}, sig: D.rulesSig() }));
+    if (new TextEncoder().encode(JSON.stringify(data)).length > 172800) {
+      D.toast('Снимок правил слишком велик для сетевой передачи', 'err'); return false;
+    }
+    room.rulesData = data;
+    room.rulesRev = Math.max(Date.now(), (Number(room.rulesRev) || 0) + 1);
+    D.save(); return true;
+  }
+  function netRulesEnsure(room) {
+    if (!room.rulesData || !room.rulesRev) netRulesCapture(room);
+  }
+  function netRulesSummary(data) {
+    if (!data || !data.rules) return '';
+    var r = data.rules;
+    var active = (D.SETTING || []).filter(function (s) { return r.setting && r.setting[s.id] === true; })
+      .map(function (s) { return esc(s.n); });
+    return '<div class="net-rule-grid">' +
+      '<span>Атрибуты <b>' + esc(String(r.attrPts)) + '</b></span>' +
+      '<span>Навыки <b>' + esc(String(r.skillPts)) + '</b></span>' +
+      '<span>Средства <b>' + esc(String(r.funds)) + '</b></span>' +
+      '<span>Изъяны <b>' + esc(String(r.maxHind)) + '</b></span></div>' +
+      '<div class="sub">Правила мира: ' + (active.join(', ') || 'Нет дополнительных') + '</div>' +
+      '<div class="sub">Отпечаток: ' + esc(data.sig || '—') + '</div>';
+  }
+  function netGuestRulesHtml(r) {
+    if (!r) return '';
+    var pending = r.rulesRev && r.rulesHave !== r.rulesRev;
+    return '<div class="net-campaign-rules"><b>Правила кампании</b>' +
+      (pending ? '<div class="sub">Ожидаем актуальный снимок от мастера…</div>' :
+        !r.rulesData ? '<div class="sub">Мастер пока не передал правила.</div>' : '') +
+      (r.rulesData ? netRulesSummary(r.rulesData) : '') +
+      '</div>';
+  }
+  function netGuestCampaignHtml() {
+    var api = netOnlApi();
+    if (!api || !api.state.active || api.state.role !== 'guest') return '';
+    var r = api.campaigns().find(function (x) { return x.code === api.state.code; });
+    return r ? '<div class="net-campaign-card"><div class="net-campaign-title">' + esc(r.name) +
+      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestRulesHtml(r) + '</div>' : '';
+  }
   function netCampaignGuestsHtml() {
     var api = netOnlApi(), rows = api && api.campaigns ? api.campaigns() : [];
     var out = [], i, r, current;
     for (i = 0; i < rows.length; i++) {
       r = rows[i];
       current = api.state.active && api.state.role === 'guest' && api.state.code === r.code;
-      out.push('<div style="padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2)">' +
-        '<b>' + esc(r.name) + '</b><div class="sub">' + esc(r.master) + ' · Вы игрок · ' +
-        esc(current ? api.status() : 'Не подключено') + '</div>' +
-        '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-top:4px">' +
+      out.push('<article class="net-campaign-card' + (current ? ' net-campaign-current' : '') + '">' +
+        '<div class="net-campaign-meta"><span>Игрок</span><span class="net-campaign-status">' +
+        esc(current ? api.status() : 'Не подключено') + '</span></div>' +
+        '<div class="net-campaign-title">' + esc(r.name) + '</div><div class="sub">' + esc(r.master) + '</div>' +
+        netGuestRulesHtml(r) +
+        '<div class="net-campaign-actions">' +
         (netTrGet() === 'online' ? '<button class="btn bo sm" data-a="netcampaignjoin" data-id="' + esc(r.code) + '">' + (current ? 'Открыть связь' : 'Подключиться') + '</button>' : '<span class="sub">Сохранено онлайн-приглашение</span>') +
-        '<button class="btn bd sm" data-a="netcampaignforget" data-id="' + esc(r.code) + '">Убрать из списка</button></div></div>');
+        '<button class="btn bd sm" data-a="netcampaignforget" data-id="' + esc(r.code) + '">Убрать из списка</button></div></article>');
     }
     return out.join('') || '<p class="sub">После первого подключения к мастеру здесь появится кампания.</p>';
   }
@@ -1298,20 +1342,21 @@
     var rs = (D.S.rooms && Array.isArray(D.S.rooms)) ? D.S.rooms : [], out = [], i, r;
     for (i = 0; i < rs.length; i++) {
       r = rs[i]; if (!r) continue;
-      out.push('<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0">' +
-        '<b>' + esc(r.name || 'Партия') + '</b>' +
-        '<span class="sub">Вы мастер · игроков: ' + ((r.players && r.players.length) || 0) + '</span>' +
-        '<span style="flex:1"></span>' +
-        '<button class="btn bo sm" data-a="netroomopen" data-id="' + esc(r.id) + '">Открыть</button></div>');
+      var api = netOnlApi(), current = api && api.state.active && api.state.role === 'host' && net.state.room === r.id;
+      out.push('<article class="net-campaign-card' + (current ? ' net-campaign-current' : '') + '">' +
+        '<div class="net-campaign-meta"><span>Мастер</span><span class="net-campaign-status">' + (current ? esc(api.status()) : 'Не подключено') + '</span></div>' +
+        '<div class="net-campaign-title">' + esc(r.name || 'Партия') + '</div>' +
+        '<div class="sub">Игроков: ' + ((r.players && r.players.length) || 0) + '</div>' +
+        '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netroomopen" data-id="' + esc(r.id) + '">Открыть</button></div></article>');
     }
     if (!out.length) return '<p class="sub">Комнат пока нет. Создайте комнату, чтобы запоминать игроков между сессиями.</p>';
     return out.join('');
   }
   function netRoomsTabHtml(net) {
-    return '<div class="fg"><div class="fld full"><label>Название новой комнаты</label>' + D.inp('rm-new', 'Партия') + '</div></div>' +
-      '<div class="fr" style="gap:6px;margin:6px 0 10px"><button class="btn bg sm" data-a="netroomcreate">Создать комнату</button></div>' +
-      '<h4 style="margin:8px 0 4px">Мои кампании (мастер)</h4><div id="rm-list">' + netRoomsHtml(net) + '</div>' +
-      '<h4 style="margin:12px 0 4px">Мои кампании (игрок)</h4><div id="rm-guest-list">' + netCampaignGuestsHtml() + '</div>';
+    return '<div class="net-campaign-board"><div class="net-campaign-create"><div class="fg"><div class="fld full"><label>Название новой кампании</label>' + D.inp('rm-new', 'Партия') + '</div></div>' +
+      '<button class="btn bg sm" data-a="netroomcreate">Создать комнату</button></div>' +
+      '<h4>Кампании, которые я веду</h4><div id="rm-list" class="net-campaign-grid">' + netRoomsHtml(net) + '</div>' +
+      '<h4>Кампании, в которых я играю</h4><div id="rm-guest-list" class="net-campaign-grid">' + netCampaignGuestsHtml() + '</div></div>';
   }
   /* R126: онлайн-подключение комнаты (код комнаты, статус, разметка) */
   function netOnlApi() { return (window.SW && window.SW.net && window.SW.net.online) || null; }
@@ -1381,7 +1426,7 @@
     return api.fmt(api.state.code);
   }
   function netGuestOnlHtml() {
-    return '<div id="net-online-guest" style="margin-bottom:8px">' +
+    return '<div id="net-guest-campaign">' + netGuestCampaignHtml() + '</div><div id="net-online-guest" style="margin-bottom:8px">' +
       '<div class="fg"><div class="fld full"><label>Код комнаты (онлайн)</label>' + D.inp('net-code', netGuestOnlCode()) + '</div></div>' +
       '<div class="fr" style="gap:6px;margin:6px 0"><button class="btn bg sm" data-a="netonlinejoin">' + ic('up') + ' Войти по коду</button>' +
       '<button class="btn bo sm" data-a="netsay" data-id="guest">Сказать мастеру: привет</button>' +
@@ -1412,6 +1457,9 @@
       '<span style="flex:1"></span>' +
       '<button class="btn bh sm" data-a="netroomclose">Закрыть комнату</button></div>' +
       '<div class="fg"><div class="fld full"><label>Название комнаты</label>' + D.inp('rm-name', room.name || 'Партия') + '</div></div>' +
+      '<div class="net-campaign-card"><div class="net-campaign-title">Правила кампании</div>' +
+      (room.rulesData ? netRulesSummary(room.rulesData) : '<div class="sub">Снимок ещё не создан.</div>') +
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture">Обновить из правил стола</button></div></div>' +
       sec +
       '<h4 style="margin:10px 0 4px">Игроки комнаты</h4>' +
       '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>';
@@ -1521,7 +1569,13 @@
     var qa = document.getElementById('net-qr-ans'); if (qa) qa.innerHTML = netQrHtml(net.state.answer);
     var hs = document.getElementById('rm-online-status'); if (hs) hs.textContent = netOnlStatusHost();
     var gs = document.getElementById('net-online-status'); if (gs) gs.textContent = netGuestOnlStatus();
-    var gl = document.getElementById('rm-guest-list'); if (gl) gl.innerHTML = netCampaignGuestsHtml();
+    function updateCampaign(id, html) {
+      var el = document.getElementById(id);
+      if (el && el._netHtml !== html) { el.innerHTML = html; el._netHtml = html; }
+    }
+    if (document.getElementById('rm-guest-list')) updateCampaign('rm-guest-list', netCampaignGuestsHtml());
+    if (document.getElementById('rm-list')) updateCampaign('rm-list', netRoomsHtml(net));
+    if (document.getElementById('net-guest-campaign')) updateCampaign('net-guest-campaign', netGuestCampaignHtml());
     var rp = document.getElementById('rm-players');
     if (rp) { var rr = netRoomGet(net.state.room); if (rr) rp.innerHTML = netRoomPlayersHtml(rr); }
   };
@@ -1580,6 +1634,7 @@
       net.state.useStun = !!room.stun;
       net.state.name = D.profileDisplayName('host');
       netTr = 'online';
+      netRulesEnsure(room);
       api.hostOpen(rec.code);
       return;
     }
@@ -1807,8 +1862,9 @@
     if (netRoomHostLocked(null)) { D.toast('Сначала отключите текущее сетевое подключение', 'i'); return; }
     if (!Array.isArray(D.S.rooms)) D.S.rooms = [];
     var nm = String(D.val('rm-new') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
-    var room = { id: netRoomUid(), name: nm, created: Date.now(), stun: !!net.state.useStun, players: [] };
+    var room = { id: netRoomUid(), name: nm.slice(0,120), created: Date.now(), stun: !!net.state.useStun, players: [] };
     D.S.rooms.push(room);
+    netRulesEnsure(room);
     netRoomsList = false;
     net.state.tab = 'rooms';
     net.state.room = room.id;
@@ -1824,6 +1880,7 @@
     var room = netRoomGet(id);
     if (!room) { D.toast('Комната не найдена', 'err'); return; }
     if (netRoomHostLocked(room.id)) { D.toast('Сначала отключите текущее сетевое подключение', 'i'); return; }
+    netRulesEnsure(room);
     var same = net.state.room === room.id;
     netRoomsList = false;
     net.state.tab = 'rooms';
@@ -1844,10 +1901,26 @@
     var room = netRoomGet(net.state.room);
     if (!room) return;
     var nm = String(D.val('rm-name') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
-    room.name = nm;
+    room.name = nm.slice(0,120);
+    room.nameRev = Math.max(Date.now(), (Number(room.nameRev) || 0) + 1);
     D.save();
+    var api = netOnlApi();
+    if (api && api.campaignChanged) api.campaignChanged();
     D.netModal();
-    D.toast('Комната переименована: ' + nm, 'ok');
+    D.toast('Комната переименована: ' + room.name, 'ok');
+  };
+  A.netrulescapture = function () {
+    var net = window.SW && window.SW.net, api = netOnlApi();
+    var room = net && netRoomGet(net.state.room);
+    if (!room) return;
+    D.confirmBox('Обновить правила кампании', 'Заменить снимок текущими правилами стола? Личные правила игроков не изменятся.', function () {
+      if (net.state.room !== room.id || !netRoomGet(room.id)) return;
+      if (netRulesCapture(room)) {
+        if (api && api.campaignChanged) api.campaignChanged();
+        D.toast('Правила кампании обновлены', 'ok');
+      }
+      setTimeout(function () { D.netModal(); }, 0);
+    }, function () { setTimeout(function () { D.netModal(); }, 0); }, 'Обновить');
   };
   A.netroomdel = function () {
     var net = window.SW && window.SW.net;

@@ -1009,6 +1009,13 @@
   /* R132: прямой протокол поверх MQTT. join → welcome → presence/say/ping/pong/leave/kick. WebRTC не участвует. */
   /* R82-W1: список кампаний гостя не зависит от активной сессии и отмены правок героя. */
   var ONL_CAMPAIGNS_KEY = 'sw.net.campaigns.v1', onlCampaigns = null;
+  /* R82-W2: separate campaign rules cache; never apply to the player's own table. */
+  var onlRulesRx = null, onlRulesReq = null;
+  function onlRulesValid(v) {
+    return !!(v && typeof v === 'object' && typeof v.sig === 'string' &&
+      v.rules && typeof v.rules === 'object' && !Array.isArray(v.rules) &&
+      v.states && typeof v.states === 'object' && !Array.isArray(v.states));
+  }
   function onlCampaignText(v, max) {
     return typeof v === 'string' ? v.trim().slice(0, max) : '';
   }
@@ -1023,7 +1030,10 @@
         if (onlCampaigns.some(function (x) { return x.code === r.code; })) return;
         onlCampaigns.push({ code: r.code, roomId: onlCampaignText(r.roomId, 80),
           name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
-          masterDid: onlCampaignText(r.masterDid, 80), joined: Number(r.joined) || 0 });
+          masterDid: onlCampaignText(r.masterDid, 80), joined: Number(r.joined) || 0,
+          nameRev: Number(r.nameRev) || 0, rulesRev: Number(r.rulesRev) || 0,
+          rulesHave: onlRulesValid(r.rulesData) ? Number(r.rulesHave) || 0 : 0,
+          rulesData: onlRulesValid(r.rulesData) ? r.rulesData : null });
       });
     } catch (e) { }
     return onlCampaigns;
@@ -1037,12 +1047,67 @@
     if (i < 0) return false;
     rows.splice(i, 1); onlCampaignSave(); return true;
   }
-  function onlCampaignHostText() {
+  function onlCampaignHostRoom() {
     var rooms = SW.S && SW.S.rooms;
-    if (!Array.isArray(rooms)) return '';
-    var room = rooms.find(function (r) { return r && r.id === st.room && onlNorm(r.code) === onl.code; });
+    if (!Array.isArray(rooms)) return null;
+    return rooms.find(function (r) { return r && r.id === st.room && onlNorm(r.code) === onl.code; }) || null;
+  }
+  function onlCampaignHostText() {
+    var room = onlCampaignHostRoom();
     if (!room) return '';
-    return JSON.stringify({ campaign: 1, id: onlCampaignText(room.id, 80), name: onlCampaignText(room.name, 120) || 'Партия' });
+    return JSON.stringify({ campaign: 1, id: onlCampaignText(room.id, 80),
+      name: onlCampaignText(room.name, 120) || 'Партия', nameRev: Number(room.nameRev) || 0,
+      rulesRev: Number(room.rulesRev) || 0 });
+  }
+  function onlCampaignChanged() {
+    if (onl.active && onl.role === 'host') onlPresenceGo();
+  }
+  /* Ask only when the advertised revision is missing; retry on later heartbeats. */
+  function onlRulesRequest(r) {
+    if (!(r.rulesRev > 0) || r.rulesHave === r.rulesRev) return;
+    if (onlRulesReq && onlRulesReq.sid === onl.sid && onlRulesReq.rev === r.rulesRev &&
+        Date.now() - onlRulesReq.at < 10000) return;
+    onlRulesReq = { sid: onl.sid, rev: r.rulesRev, at: Date.now() };
+    onlSendOne('rulesGet', onl.masterDid, { text: JSON.stringify({ rev: r.rulesRev }) }, 1, onl.sid, true);
+  }
+  function onlRulesSend(p, m) {
+    var room = onlCampaignHostRoom(), req;
+    if (!p || p.kicked || p.status !== 'open' || !room || !onlRulesValid(room.rulesData)) return;
+    try { req = JSON.parse(m.text); } catch (e) { return; }
+    if (!req || req.rev !== room.rulesRev) return;
+    var wire = onlB64(onlU8(JSON.stringify(room.rulesData))), total = Math.ceil(wire.length / 1800);
+    if (!total || total > 128) return;
+    var sid = onl.sid, rev = room.rulesRev;
+    /* Each fragment is below the existing encrypted 4000-character envelope limit. */
+    var job = Promise.resolve(true);
+    for (var i = 0; i < total; i++) (function (idx) {
+      job = job.then(function (ok) {
+        if (!ok || sid !== onl.sid || !onl.active || p.kicked || room.rulesRev !== rev) return false;
+        return onlSendOne('rulesPart', p.did, { text: JSON.stringify({rev:rev, i:idx, n:total,
+          part:wire.slice(idx * 1800, (idx + 1) * 1800)}) }, 1, sid, true);
+      });
+    })(i);
+  }
+  function onlRulesReceive(m) {
+    var r = onlCampaignList().find(function (x) { return x.code === onl.code; }), o;
+    if (!r || r.masterDid !== m.from) return;
+    try { o = JSON.parse(m.text); } catch (e) { return; }
+    if (!o || o.rev !== r.rulesRev || r.rulesHave === o.rev || !Number.isInteger(o.n) ||
+        o.n < 1 || o.n > 128 || !Number.isInteger(o.i) || o.i < 0 || o.i >= o.n ||
+        typeof o.part !== 'string' || o.part.length > 1800 || !/^[A-Za-z0-9+/=]+$/.test(o.part)) return;
+    if (!onlRulesRx || onlRulesRx.sid !== onl.sid || onlRulesRx.rev !== o.rev || onlRulesRx.n !== o.n)
+      onlRulesRx = { sid:onl.sid, rev:o.rev, n:o.n, parts:new Array(o.n), count:0 };
+    var rx = onlRulesRx;
+    if (rx.parts[o.i] === undefined) rx.count++;
+    rx.parts[o.i] = o.part;
+    if (rx.count !== rx.n) return;
+    onlRulesRx = null;
+    try {
+      var data = JSON.parse(new TextDecoder().decode(onlUnb64(rx.parts.join(''))));
+      if (!onlRulesValid(data)) return;
+      r.rulesData = data; r.rulesHave = o.rev;
+      onlCampaignSave(); onlNotify();
+    } catch (e) { }
   }
   function onlCampaignRemember(m, allowNew) {
     if (!onl.active || onl.role !== 'guest' || onl.masterDid !== m.from || !/^[A-Z0-9]{8}$/.test(onl.code)) return;
@@ -1051,14 +1116,20 @@
     var info = null, changed = false;
     try { var parsed = JSON.parse(m.text || ''); if (parsed && parsed.campaign === 1) info = parsed; } catch (e) { }
     if (!r) {
-      r = { code: onl.code, roomId: '', name: 'Кампания', master: 'Мастер', masterDid: '', joined: Date.now() };
+      r = { code: onl.code, roomId: '', name: 'Кампания', master: 'Мастер', masterDid: '', joined: Date.now(), nameRev: 0, rulesRev: 0, rulesHave: 0, rulesData: null };
       rows.push(r); changed = true;
     }
     function update(k, v) { if (v && r[k] !== v) { r[k] = v; changed = true; } }
     update('master', onlCampaignText(m.name, 80));
     update('masterDid', onlCampaignText(m.from, 80));
-    if (info) { update('roomId', onlCampaignText(info.id, 80)); update('name', onlCampaignText(info.name, 120)); }
+    if (info) {
+      update('roomId', onlCampaignText(info.id, 80));
+      var nr = Number(info.nameRev) || 0, rr = Number(info.rulesRev) || 0;
+      if (nr >= (r.nameRev || 0)) { update('name', onlCampaignText(info.name, 120)); update('nameRev', nr); }
+      if (rr > (r.rulesRev || 0)) update('rulesRev', rr);
+    }
     if (changed) onlCampaignSave();
+    onlRulesRequest(r);
     return changed;
   }
   function onlPeerNew(did, name) {
@@ -1207,6 +1278,7 @@
       toast(String(p.name || 'Игрок') + ': ' + String(m.text || ''), 'i');
       return;
     }
+    if (m.t === 'rulesGet') { onlRulesSend(p, m); return; }
     if (m.t === 'kickAck') { if (onl.kickWait && onl.kickWait.did === did) onlKickAck(did); return; }
   }
   function onlGuestMsg(m) {
@@ -1254,6 +1326,7 @@
     if (!onl.masterDid || did !== onl.masterDid) return;
     p = onlPeer(did);
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
+    if (m.t === 'rulesPart') { if (m.to === deviceId()) onlRulesReceive(m); return; }
     if (m.t === 'presence') {
       if (onlCampaignRemember(m, false)) onlNotify();
       if (!p) { p = onlPeerNew(did, m.name || 'Мастер'); onlHello(p); onlNotify(); }
@@ -1656,7 +1729,8 @@
     state: onl,
     sessionRead: onlSessRead,
     sessionClear: onlSessClear,
-    campaigns: function () { return onlCampaignList().map(function (r) { return Object.assign({}, r); }); },
+    campaigns: function () { return onlCampaignList().map(function (r) { return JSON.parse(JSON.stringify(r)); }); },
+    campaignChanged: onlCampaignChanged,
     forgetCampaign: onlCampaignForget
   };
   var net = SW.net = {
