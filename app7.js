@@ -6883,6 +6883,7 @@ A.mn = function (id) {
   A.quillopen = function (id) {
     var c = (id && D.get(id)) || D.cur();
     if (!c) return;
+    if(c.campaign&&c.campaign.key){D.toast('В кампании Перо рассказчика открывает мастер','i');return;}
     D.conf('Разблокировать персонажа?', 'Вкладка создания откроется для свободной правки без очковых ограничений. После завершения персонаж снова запечётся.', 'Разблокировать', function () {
       D.push('перо рассказчика');
       D.setQuill(c,true);
@@ -6895,6 +6896,7 @@ A.mn = function (id) {
   };
   A.quilldone = function () {
     var c = D.cur();
+    if(c&&c.campaign&&c.campaign.key){D.toast('Правку в кампании завершает мастер','i');return;}
     if(!D.setQuill(c,false))return;
     D.touch(c); D.SND.play('ok'); D.ui.tab = 'main'; D.render(true);
     D.toast('Персонаж снова запечатан', 'ok');
@@ -7596,12 +7598,14 @@ A.mn = function (id) {
   }
 
   D.tabs.build.f = function (c, d) {
+    var bound=!!(c.campaign&&c.campaign.key);
     var bar = c.quillMode
-      ? '<div class="quillbar">' + ic('spark') + '<span>Перо рассказчика: вкладка разблокирована. Правьте свободно, затем завершите.</span>' +
-        '<button class="btn bg sm" data-a="quilldone">' + ic('lock') + ' Завершить правку</button></div>'
+      ? '<div class="quillbar">' + ic('spark') + '<span>Перо рассказчика: свободная правка' + (bound?' · завершает мастер':'') + '.</span>' +
+        (bound?'':'<button class="btn bg sm" data-a="quilldone">' + ic('lock') + ' Завершить правку</button>')+'</div>'
       : (c.locked
         ? '<div class="ban r">' + ic('lock') + '<span style="flex:1">Персонаж в игре: создание заперто.</span><button class="btn bv sm" data-a="quillopen">' + ic('edit') + ' Перо рассказчика</button></div>'
         : '<div class="ban v">' + ic('spark') + '<span style="flex:1">Создание по правилам Deluxe.</span><button class="btn bv sm" data-a="quillopen">' + ic('edit') + ' Перо рассказчика</button></div>');
+    if(bound)bar=bar.replace(/<button[^>]*data-a="quillopen"[^>]*>.*?<\/button>/,'');
     return bar +
       '<div class="ph" data-creation-target="attrs"><h2>Атрибуты и навыки</h2><span class="lft' + ((d.al < 0 || d.sl < 0) ? ' bad' : '') + '">атр ' + d.al + ' · нав ' + d.sl + '</span></div>' +
       (d.form ? '<p class="hint" style="color:var(--gold)">Форма: <b>' + esc(d.form.n || '') + '</b> — на листе атрибуты и навыки зверя, людские остаются в записи героя.</p>' : '') +
@@ -8960,6 +8964,7 @@ A.mn = function (id) {
   function shopBuy(id, free) {
     var c = D.cur();
     if (!c) { D.toast('Откройте персонажа, чтобы покупать в его казну', 'err'); return; }
+    if(c.quillMode){D.toast('Завершите правку пером перед покупками','i');return;}
     var it = D.gd(id);
     if (!it) return;
     var price = free ? 0 : (it.p || 0);
@@ -9127,7 +9132,8 @@ A.mn = function (id) {
       c.vehicles.map(function (v, i) { var def = D.veh(v.vid); return '<option value="' + i + '">в отсек: ' + esc(v.name || (def ? def.n : 'транспорт')) + '</option>'; }).join('') + '</select>' : '';
     /* R82-W4: общий расчёт бюджета создания, как в заголовке и A.lock. */
     var budget = '';
-    if (c && !c.locked) {
+    if(c&&c.quillMode)return '<div class="ban v">Перо рассказчика: лавка недоступна до завершения правки. Казна: '+D.mn(c.money)+'</div>';
+    if (creationShop(c)) {
       var d = D.dv(c);
       budget = '<div class="creation-shop-budget' + (d.fl < 0 ? ' over' : '') + '" aria-live="polite">' +
         '<span>Стартовые средства <b>' + D.mn(d.ft) + '</b></span>' +

@@ -82,13 +82,14 @@
      вкладка «Создание» тогда правит силы свободно, как на широком экране. */
   function usable(c, d, id) {
     if (!BY[id]) return false;
+    if(c&&c.quillMode&&id==='shop')return false;
     if (id === 'powers' && !(d && d.arc) && !(c && c.quillMode)) return false;
     return true;
   }
 
   function stepOf(c, d) {
     if (curId !== c.id) { curId = c.id; cur = saved(c.id); }
-    if (!usable(c, d, cur)) cur = 'main';
+    if (!usable(c, d, cur)) cur = c.quillMode?'attrs':'main';
     return cur;
   }
 
@@ -110,7 +111,7 @@
 
   function strip(c, d, id) {
     return '<div class="swcr-bar" role="toolbar" aria-label="Шаги создания">' +
-      STEPS.map(function (s) {
+      STEPS.filter(function(s){return !c.quillMode||s.id!=='shop';}).map(function (s) {
         var off = !usable(c, d, s.id);
         return '<button type="button" class="swcr-sb' + (s.id === id ? ' on' : '') +
           '" data-swcr-step="' + s.id + '" aria-pressed="' + (s.id === id ? 'true' : 'false') +
@@ -129,6 +130,7 @@
     return '<div class="swcr" id="' + BOX + '" data-cid="' + esc(c.id) + '"' +
       ' role="region" aria-label="Создание персонажа">' +
       '<div class="swcr-hd"><b class="swcr-nm" id="' + NAME + '">' + esc(nameOf(c)) + '</b>' +
+      (c.quillMode?'<div class="quillbar"><span>Правка пером · казна '+esc(S().mn(c.money))+'</span>'+(c.campaign&&c.campaign.key?'<small>Завершает мастер</small>':'<button class="btn bg sm" data-a="quilldone">Завершить правку</button>')+'</div>':'')+
       (!c.quillMode && S().creationStatus ? '<div data-creation-status>' + S().creationStatus(c,d) + '</div>' : '') +
       '<button type="button" class="swcr-x" data-swcr-x="1"' +
       ' aria-label="Выйти, не завершая создание" title="Выйти">' + svgIcon('back') + '</button></div>' +

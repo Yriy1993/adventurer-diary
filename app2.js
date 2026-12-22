@@ -195,12 +195,28 @@
     el.classList.add('out');
     setTimeout(function () { if (el.parentNode) el.remove(); }, 220);
   };
+  var modalScroll = null;
   D.modal = function (html) {
     var r = $('#md');
+    if (modalScroll === null) {
+      modalScroll = window.scrollY || window.pageYOffset || 0;
+      document.body.style.setProperty('--sw-modal-top', -modalScroll + 'px');
+      document.documentElement.classList.add('sw-modal-open');
+      document.body.classList.add('sw-modal-open');
+    }
     r.hidden = false;
     r.innerHTML = '<div class="scrim" data-a="mclose"></div><div class="mbox">' + html + '</div>';
   };
-  D.mc = function () { $('#md').hidden = true; $('#md').innerHTML = ''; D.ui.cf = null; };
+  D.mc = function () {
+    $('#md').hidden = true; $('#md').innerHTML = ''; D.ui.cf = null;
+    if (modalScroll !== null) {
+      var y = modalScroll; modalScroll = null;
+      document.body.classList.remove('sw-modal-open');
+      document.documentElement.classList.remove('sw-modal-open');
+      document.body.style.removeProperty('--sw-modal-top');
+      window.scrollTo({top:y,left:0,behavior:'instant'});
+    }
+  };
   D.conf = function (title, text, okLabel, fn) {
     D.ui.cf = fn;
     D.modal('<div class="mh"><h3>' + esc(title) + '</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +

@@ -1020,6 +1020,7 @@
     return typeof v === 'string' ? v.trim().slice(0, max) : '';
   }
   var rightKeys=['wo','fa','ben','sh','quill','profile','xp','money','gear'];
+  function campaignRights(){var o={};rightKeys.forEach(function(k){o[k]=true;});return o;}
   function netRights(raw,legacy){var o={};rightKeys.forEach(function(k){o[k]=raw&&typeof raw==='object'?raw[k]===true:!!legacy&&['wo','fa','ben','sh'].indexOf(k)>=0;});return o;}
   SW.netRights=netRights;
   function onlCampaignList() {
@@ -1270,7 +1271,7 @@
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
     var data = {hero:1, name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
     if (!c) return JSON.stringify(data);
-    data.heroId = onlCampaignText(c.id,80);data.rights=netRights(r.rights,r.allowMaster);
+    data.heroId = onlCampaignText(c.id,80);data.rights=campaignRights();
     try {
       SW.withHeroRules(c, function () {
         var d = SW.dv(c), form = SW.formOf ? SW.formOf(c) : null, attrs = {};
@@ -1482,7 +1483,7 @@
     function ack(result){onlSendOne('resourceAck',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:v.id,result:result})},1,onl.sid,true);}
     if(old){ack(old.result);return;}
     var c=SW.campaignHero(r),result='applied',before=null,record={id:v.id,roomId:r.roomId,masterDid:r.masterDid,at:Date.now()};
-    if(!netRights(r.rights,r.allowMaster)[v.field])result='denied';
+    if(!campaignRights()[v.field])result='denied';
     else if(!c||(!c.locked&&!(v.field==='quill'&&c.quillMode))||c.id!==v.heroId)result='hero';
     else if((v.field==='gear'?gearSig(c):v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
     else if(['wo','fa','sh'].indexOf(v.field)>=0 && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';

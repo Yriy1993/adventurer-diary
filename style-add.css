@@ -1737,3 +1737,10 @@ button.creation-issue{cursor:pointer}.creation-issue svg{flex-shrink:0}[data-cre
 
 /* R82-W15: bounded inventory snapshot */
 .net-gear-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.25)}.net-gear-row span{min-width:0;overflow-wrap:anywhere}.net-gear-row button{flex-shrink:0}
+
+/* b153: modal scroll isolation, including nested dialogs. */
+html.sw-modal-open{overflow:hidden;overscroll-behavior:none}
+body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;width:100%;overflow:hidden;overscroll-behavior:none}
+#md .mbox{min-height:0;overscroll-behavior:contain}
+#md .mb{min-height:0;overscroll-behavior:contain;touch-action:pan-y}
+#md .scrim{touch-action:none}

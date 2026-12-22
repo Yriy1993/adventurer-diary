@@ -1365,10 +1365,7 @@
   };
   A.netherorefresh=function(){var api=netOnlApi();if(api&&api.state.active&&api.state.role==='guest'){api.heroChanged();D.toast('Запрошено обновление снимка героя','ok');}else D.toast('Подключитесь к кампании','i');};
   function netResourcePermissionHtml(r){
-    var rights=D.netRights(r.rights,r.allowMaster);
-    return '<div class="net-resource-permission"><button class="btn bo sm" data-a="netresourcepermission" data-id="'+esc(r.code)+'" aria-pressed="'+!!r.allowMaster+'">Все боевые ресурсы: '+(r.allowMaster?'запретить все':'разрешить все')+'</button>'+
-      '<div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<button class="btn bo sm'+(rights[k]?' net-right-on':'')+'" data-a="netresourcepermission" data-id="'+esc(r.code)+'" data-field="'+k+'" aria-pressed="'+rights[k]+'">'+esc(netRightNames[k])+': '+(rights[k]?'да':'нет')+'</button>';}).join('')+'</div>'+
-      '<small>Разрешения действуют только в этой кампании. Досье не включает заметки и личную предысторию.</small><button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
+    return '<div class="net-resource-permission"><p class="sub">Мастер управляет ресурсами, развитием и инвентарём привязанного героя. Личные заметки и предыстория не передаются.</p><button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
   }
   function netHeroBlock(pl){
     if(!pl.heroId||!pl.heroName)return 'Игроку нужно привязать героя';
@@ -1429,7 +1426,7 @@
   function netProfileHtml(room,pl){
     var s=D.netHeroStats&&D.netHeroStats(pl.heroStats),rights=pl.heroRights,profile=D.netProfile&&D.netProfile(pl.heroProfile);
     var out=D.netHeroStatsHtml(pl,!!netPeerByDid(pl.did));
-    out+='<h4>Разрешения игрока</h4><div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<span>'+esc(netRightNames[k])+': <b>'+(!rights?'не получено':rights[k]?'да':'нет')+'</b></span>';}).join('')+'</div>';
+    out+='<h4>Доступные действия</h4><div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<span>'+esc(netRightNames[k])+': <b>'+(!rights?'не получено':rights[k]?'да':'нет')+'</b></span>';}).join('')+'</div>';
     out+='<h4>Перо рассказчика</h4><div class="net-campaign-actions"><button class="btn bg sm" data-a="netquillopen" data-id="'+esc(pl.did)+'"'+(!s||!(s.locked||s.quill)||!rights||!rights.quill||!netNoticeCan(room)?' disabled':'')+'>'+(s&&s.quill?'Завершить правку':'Разрешить правку')+'</button></div>';
     out+='<p class="sub">Перо разблокирует создание на устройстве игрока, не переносит его в другой раздел принудительно.</p>';
     out+='<h4>Награды и казна</h4><div class="net-campaign-actions">'+['xp','money'].map(function(k){
@@ -1457,7 +1454,7 @@
     if(!s||!pl.heroRights||!pl.heroRights.quill||!netNoticeCan(room)||!(s.locked||s.quill))return;
     resourceCompose={roomId:room.id,did:did,heroId:pl.heroId,stats:s,quill:true};
     /* Preserve the original room/GM return context when replacing the dossier. */
-    D.modal(D.mh(s.quill?'Завершить правку пером':'Разблокировать пером','<p>Герой: '+esc(pl.heroName)+'</p><p class="sub">Изменение применяется только с разрешения игрока.</p><div class="fld"><label>Сопровождение</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div><div class="fld"><label>Текст</label><textarea id="net-res-text" maxlength="340"></textarea></div><div class="fld"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div><input type="hidden" id="net-res-action" value="quill:'+(s.quill?'0':'1')+'">','<button class="btn bo" data-a="netprofileback">Назад в досье</button><button class="btn bg" data-a="netresourcesend">Отправить</button>').replace('data-a="mclose"','data-a="netprofileback"'));
+    D.modal(D.mh(s.quill?'Завершить правку пером':'Разблокировать пером','<p>Герой: '+esc(pl.heroName)+'</p><p class="sub">Изменение применяется к привязанному герою этой кампании.</p><div class="fld"><label>Сопровождение</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div><div class="fld"><label>Текст</label><textarea id="net-res-text" maxlength="340"></textarea></div><div class="fld"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div><input type="hidden" id="net-res-action" value="quill:'+(s.quill?'0':'1')+'">','<button class="btn bo" data-a="netprofileback">Назад в досье</button><button class="btn bg" data-a="netresourcesend">Отправить</button>').replace('data-a="mclose"','data-a="netprofileback"'));
     var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netprofileback';
   };
   A.netprogressopen=function(did,el){
@@ -1737,7 +1734,7 @@
   function netGuestSections(r){
     return netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+
       netFold(JSON.stringify(['guest-rules',r.code]),'Правила кампании',netGuestRulesHtml(r),false)+
-      netFold(JSON.stringify(['guest-permission',r.code]),'Разрешения мастера'+(r.allowMaster?' · разрешены':' · запрещены'),netResourcePermissionHtml(r),true);
+      netFold(JSON.stringify(['guest-permission',r.code]),'Управление мастера',netResourcePermissionHtml(r),true);
   }
   function netGuestCampaignHtml() {
     var api = netOnlApi();

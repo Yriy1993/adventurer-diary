@@ -132,7 +132,9 @@
       return '<div class="ck' + (ok ? ' ok' : '') + '"><span class="dot">' + (ok ? '✓' : '') + '</span>' + label + '</div>';
     }
     var lockBtn;
-    if (!c.locked) {
+    if (c.quillMode) {
+      lockBtn = '<div class="rdy">Правка пером рассказчика</div>';
+    } else if (!c.locked) {
       lockBtn = '<button class="btn bg" data-a="lock"' + (d.ready ? '' : ' disabled title="Распределите очки и уберите перерасходы"') + '>' +
         ic('lock') + ' Готов к игре</button>';
     } else if (d.advLeft > 0) {
@@ -148,10 +150,10 @@
       '<div class="cashbox" data-layout-id="sum-cash"><div class="cashhead">' +
       '<svg viewBox="0 0 24 24" class="pouch"><path d="M8 7h8l-1.5-3h-5z"/>' +
       '<path d="M6.5 7h11l1.8 9.5A3.5 3.5 0 0 1 15.9 21H8.1a3.5 3.5 0 0 1-3.4-4.5z"/><path d="M9.5 12.5h5"/></svg>' +
-      '<span>' + (c.locked ? 'Казна' : 'Остаток бюджета') + '</span><b>' + D.mn(c.locked ? c.money : d.fl) + '</b></div>' +
+      '<span>' + ((c.locked || c.quillMode) ? 'Казна' : 'Остаток бюджета') + '</span><b>' + D.mn((c.locked || c.quillMode) ? c.money : d.fl) + '</b></div>' +
       (c.locked ? '<div class="cashrow"><input type="number" data-i="moneyin" placeholder="сумма ±" aria-label="Сумма">' +
       '<button class="btn bg sm" data-a="moneyapply">' + ic('check') + ' Провести</button></div>' : '') + '</div>' +
-      (!c.locked
+      (!c.locked && !c.quillMode
         ? D.meter('Очки атрибутов', d.asp, d.abud) + D.meter('Очки навыков', d.ssp, d.sbud) +
           D.meter('Очки изъянов', d.spent, d.earn) + D.barM('Средства', d.fl, d.ft)
         : '<div class="met" data-layout-id="sum-xp"><div class="mt"><span>Опыт</span><b>' + c.xp +
@@ -162,13 +164,13 @@
       }).join('') + '</div>' : '') +
       D.creationDetails(c,d) +
       '<div class="sb2">' + lockBtn +
-      (!c.locked ? '<button class="btn bd sm" data-a="resetbuild">' + ic('trash') + ' Сбросить создание</button>' : '') +
+      (!c.locked && !c.quillMode ? '<button class="btn bd sm" data-a="resetbuild">' + ic('trash') + ' Сбросить создание</button>' : '') +
       '<div style="display:flex;gap:7px">' +
       '<button class="btn bo sm" style="flex:1" data-a="xpq" data-n="-1">− опыт</button>' +
       '<button class="btn bo sm" style="flex:1" data-a="xpq" data-n="1">+ опыт</button>' +
       '<button class="btn bo sm" style="flex:1" data-a="xpq" data-n="5">+5</button></div>' +
       '<button class="btn bg" data-a="sheet" data-id="' + c.id + '">' + ic('book') + ' Лист персонажа</button>' +
-      '<button class="btn bv sm" data-a="quill">' + ic('spark') + ' Перо рассказчика</button>' +
+      (c.campaign && c.campaign.key ? '' : '<button class="btn bv sm" data-a="quill">' + ic('spark') + ' Перо рассказчика</button>') +
       '<button class="btn bo sm" data-a="qrshare" data-id="' + c.id + '">' + ic('share') + ' Код для мастера</button>' +
       '<button class="btn bd sm" data-a="del" data-id="' + c.id + '">' + ic('trash') + ' Удалить</button></div>' +
       '<div class="sv" id="sv">автосохранение включено</div>';
@@ -236,10 +238,10 @@
      редактор раскладки пишет и читает их под ключом экрана 'hdr-screen'. */
   D.hdrCash = function (c, secs, d) {
     d = d || D.dv(c);
-    return secBox(secs, 'cash', c.locked ? 'Казна' : 'Стартовые средства', '<div class="cashbox"><div class="cashhead">' +
+    return secBox(secs, 'cash', (c.locked || c.quillMode) ? 'Казна' : 'Стартовые средства', '<div class="cashbox"><div class="cashhead">' +
       '<svg viewBox="0 0 24 24" class="pouch"><path d="M8 7h8l-1.5-3h-5z"/>' +
       '<path d="M6.5 7h11l1.8 9.5A3.5 3.5 0 0 1 15.9 21H8.1a3.5 3.5 0 0 1-3.4-4.5z"/><path d="M9.5 12.5h5"/></svg>' +
-      '<span>' + (c.locked ? 'Казна' : 'Остаток бюджета') + '</span><b>' + D.mn(c.locked ? c.money : d.fl) + '</b></div>' +
+      '<span>' + ((c.locked || c.quillMode) ? 'Казна' : 'Остаток бюджета') + '</span><b>' + D.mn((c.locked || c.quillMode) ? c.money : d.fl) + '</b></div>' +
       (c.locked ? '<div class="cashrow"><input type="number" data-i="moneyin" placeholder="сумма ±" aria-label="Сумма">' +
       '<button class="btn bg sm" data-a="moneyapply">' + ic('check') + ' Провести</button></div>' : '') + '</div>', 'cash-block');
   };
@@ -262,13 +264,13 @@
   D.hdrAct = function (c, secs, d) {
     /* R36e: кнопка запекания черновика (обработчик A.lock, data-a="lock") — та же
        разметка, что в D.sumH, но первой в блоке «Действия», над «Лист персонажа» */
-    var lockBtn = !c.locked
+    var lockBtn = !c.locked && !c.quillMode
       ? '<button class="btn bg" data-a="lock"' + (d && !d.ready ? ' disabled title="Распределите очки и уберите перерасходы"' : '') + '>' +
         ic('lock') + ' Готов к игре</button>'
       : '';
     return secBox(secs, 'act', 'Действия', '<div style="display:flex;flex-direction:column;gap:7px">' + lockBtn +
       '<button class="btn bg" data-a="sheet" data-id="' + c.id + '">' + ic('book') + ' Лист персонажа</button>' +
-      '<button class="btn bv sm" data-a="quill">' + ic('spark') + ' Перо рассказчика</button>' +
+      (c.campaign && c.campaign.key ? '' : '<button class="btn bv sm" data-a="quill">' + ic('spark') + ' Перо рассказчика</button>') +
       '<button class="btn bo sm" data-a="qrshare" data-id="' + c.id + '">' + ic('share') + ' Код для мастера</button>' +
       '<button class="btn bd sm" data-a="del" data-id="' + c.id + '">' + ic('trash') + ' Удалить</button></div>', 'actions-block');
   };
@@ -1180,7 +1182,7 @@
   /* ---------- действия ---------- */
   A.lock = function () {
     var c = D.cur();
-    if (!c || c.locked) return;
+    if (!c || c.locked || c.quillMode) return;
     var d = D.dv(c);
     if (!d.ready) { D.SND.play('err'); return; }
     D.push('запекание героя');
@@ -1190,7 +1192,7 @@
   };
   A.resetbuild = function () {
     var c = D.cur();
-    if (!c || c.locked) return;
+    if (!c || c.locked || c.quillMode) return;
     D.conf('Сбросить создание?', 'Атрибуты вернутся к расовым стартам, навыки, черты, изъяны, силы, снаряжение и увечья будут очищены. Очки вернутся в бюджет.', 'Сбросить', function () {
       D.resetBuild(c); D.touch(c); D.SND.play('down'); D.render(true);
       D.toast('Создание сброшено', 'i', 'Отменить');
@@ -1509,6 +1511,7 @@
   A.quill = function () { D.quillModal(D.cur()); };
   A.quillok = function () {
     var c = D.cur();
+    if(!c||(c.campaign&&c.campaign.key))return;
     D.AT.forEach(function (a) {
       c.at[a.id] = +D.val('q-at-' + a.id) || c.at[a.id];
       c.atB[a.id] = D.numv('q-b-' + a.id);
