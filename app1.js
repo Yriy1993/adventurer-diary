@@ -984,6 +984,11 @@
         if (i.c === 'melee' || i.c === 'ranged') weapons.push(i);
       }
     });
+    /* R82-W7: старые черновики могли содержать платные вещи на земле. */
+    if (!c.locked && !c.quillMode) (c.ground || []).forEach(function (g) {
+      var i = D.itemOf(c, g);
+      if (i && !g.free) cost += (i.p || 0) * g.qty;
+    });
     var arm = 0, armB = 0, sld = 0, covA = 0, wpar = 0;
     armors.forEach(function (i) { arm = Math.max(arm, i.ar || 0); armB = Math.max(armB, i.arBullet || i.ar || 0); });
     shields.forEach(function (i) { sld = Math.max(sld, i.par || 0); covA = Math.max(covA, i.covArmor || 0); });
@@ -1033,16 +1038,16 @@
     var sz = D.sizeCounts(c), w = [];
     if (!String(c.name || '').trim()) w.push({ t: 'Впишите имя персонажа', bad: false });
     if (!c.locked) {
-      if (asp > abud) w.push({ t: 'Атрибуты: перерасход ' + (asp - abud), bad: true });
-      if (ssp > sbud) w.push({ t: 'Навыки: перерасход ' + (ssp - sbud), bad: true });
-      if (spent > earn) w.push({ t: 'Изъяны: потрачено больше, чем получено', bad: true });
-      if (ftot - cost < 0) w.push({ t: 'Не хватает средств: ' + D.mn(cost - ftot), bad: true });
-      if (arc && c.pw.length > slots) w.push({ t: 'Сил больше лимита дара', bad: true });
+      if (asp > abud) w.push({ step: 'attrs', kind: 'attr', t: 'Атрибуты: перерасход ' + (asp - abud), bad: true });
+      if (ssp > sbud) w.push({ step: 'attrs', kind: 'skill', t: 'Навыки: перерасход ' + (ssp - sbud), bad: true });
+      if (spent > earn) w.push({ step: 'hinds', t: 'Изъяны: потрачено больше, чем получено', bad: true });
+      if (ftot - cost < 0) w.push({ step: 'shop', t: 'Не хватает средств: ' + D.mn(cost - ftot), bad: true });
+      if (arc && c.pw.length > slots) w.push({ step: 'powers', t: 'Сил больше лимита дара', bad: true });
       c.ed.forEach(function (e) {
         var d = D.ed(e.id);
         if (!d || e.src === 'racial') return;
         var r = D.req(d, c);
-        if (!r.ok) w.push({ t: '«' + d.n + '»: ' + r.m.join(', '), bad: true });
+        if (!r.ok) w.push({ step: 'edges', t: '«' + d.n + '»: ' + r.m.join(', '), bad: true });
       });
     }
     /* R42: предупреждение о перегрузе перенесено в обёртку D.dv (app7.js) — к живому d.wt */

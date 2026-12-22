@@ -69,6 +69,63 @@
     return secBox(secs, 'st', 'Состояния', D.stateChips(c), lid);
   };
 
+  /* R82-W7: причины блокировки берутся из того же результата D.dv, что и A.lock. */
+  D.creationIssues = function (c,d) {
+    if (!c || c.locked || c.quillMode || d.ready) return [];
+    var out = [];
+    if (!String(c.name || '').trim()) out.push({step:'head',t:'Введите имя персонажа'});
+    if (d.al > 0) out.push({step:'attrs',t:'Осталось распределить очки атрибутов: ' + d.al});
+    if (d.sl > 0) out.push({step:'attrs',t:'Осталось распределить очки навыков: ' + d.sl});
+    (d.w || []).forEach(function (w) { if (w.bad) out.push({step:w.step || '',t:w.t}); });
+    if (!out.length) out.push({step:'',t:'Проверьте требования создания персонажа'});
+    return out;
+  };
+  D.creationStatus = function (c,d) {
+    var count = D.creationIssues(c,d).length;
+    return '<button class="creation-status' + (d.ready ? ' ready' : '') + '" data-a="creationjump" data-id="head">' +
+      (d.ready ? 'Готов к игре' : 'Осталось: ' + count) + '</button>';
+  };
+  function creationIssueContent(c,d) {
+    var out = D.creationIssues(c,d);
+    return '<div class="creation-check-head"><b>' + (d.ready ? 'Герой готов к игре' : 'Что осталось сделать') + '</b>' +
+      (out.length ? '<span>' + out.length + '</span>' : '') + '</div>' +
+      (out.length ? out.map(function (w) { return w.step ?
+        '<button class="creation-issue" data-a="creationjump" data-id="' + esc(w.step) + '"><span>' + esc(w.t) + '</span>' + ic('chev') + '</button>' :
+        '<div class="creation-issue"><span>' + esc(w.t) + '</span></div>';
+      }).join('') : '<p class="sub">Все обязательные требования выполнены.</p>');
+  }
+  D.creationDetails = function (c,d) {
+    if (!c || c.locked || c.quillMode) return '';
+    return '<div class="creation-check" data-creation-issues>' + creationIssueContent(c,d) + '</div>';
+  };
+  D.creationRefresh = function (c) {
+    if (!c || c.locked || c.quillMode) return;
+    var d = D.dv(c);
+    document.querySelectorAll('[data-creation-issues]').forEach(function (x) { x.innerHTML = creationIssueContent(c,d); });
+    document.querySelectorAll('[data-creation-status]').forEach(function (x) { x.innerHTML = D.creationStatus(c,d); });
+    document.querySelectorAll('[data-a="lock"]').forEach(function (x) {
+      x.disabled = !d.ready;
+      if (d.ready) x.removeAttribute('title'); else x.title = 'Выполните оставшиеся требования';
+    });
+  };
+  A.creationjump = function (id) {
+    var c = D.cur();
+    if (!c || c.locked || c.quillMode || ['head','attrs','hinds','edges','powers','shop'].indexOf(id) < 0) return;
+    if (D.create && D.create.isOn() && D.create.go) {
+      D.create.go(id);
+      return;
+    }
+    if (id === 'head') {
+      if (D.isMb()) { D.ui.tab = 'hdr'; D.render(true); }
+      var name = document.querySelector('[data-i="name"]');
+      if (name) { name.focus(); name.scrollIntoView({block:'center'}); }
+      return;
+    }
+    D.ui.tab = id === 'shop' ? 'shop' : 'build'; D.render(true);
+    var target = document.querySelector('[data-creation-target="' + id + '"]');
+    if (target) target.scrollIntoView({block:'start'});
+    else window.scrollTo(0,0);
+  };
   /* ---------- плашка героя ---------- */
   D.sumH = function (c, d) {
     function ck(ok, label) {
@@ -100,14 +157,10 @@
         : '<div class="met" data-layout-id="sum-xp"><div class="mt"><span>Опыт</span><b>' + c.xp +
           '<i> · повышений ' + c.advSpent + '/' + d.avail + '</i></b></div>' +
           '<div class="bar"><i class="g" style="width:' + cl((c.xp % 5) * 20, 0, 100) + '%"></i></div></div>') +
-      (d.w.length ? '<div style="margin:9px 0">' + d.w.map(function (x) {
+      (d.w.length ? '<div style="margin:9px 0">' + d.w.filter(function (x) { return c.locked || c.quillMode || (!x.bad && x.t !== 'Впишите имя персонажа'); }).map(function (x) {
         return '<div class="wn' + (x.bad ? ' bad' : '') + '">' + ic('warn') + '<span>' + esc(x.t) + '</span></div>';
       }).join('') + '</div>' : '') +
-      (!c.locked ? '<div class="cklist">' + ck(!!String(c.name || '').trim(), 'Имя вписано') +
-        ck(d.al === 0 && d.asp <= d.abud, 'Атрибуты распределены') +
-        ck(d.sl === 0 && d.ssp <= d.sbud, 'Навыки распределены') +
-        ck(c.ge.length > 0, 'Снаряжение куплено') +
-        ck(!d.w.filter(function (x) { return x.bad; }).length, 'Нет перерасходов') + '</div>' : '') +
+      D.creationDetails(c,d) +
       '<div class="sb2">' + lockBtn +
       (!c.locked ? '<button class="btn bd sm" data-a="resetbuild">' + ic('trash') + ' Сбросить создание</button>' : '') +
       '<div style="display:flex;gap:7px">' +
@@ -161,6 +214,7 @@
        поэтому aside#sum рендерится только на широком экране */
     return (D.campaignHeroBar ? D.campaignHeroBar(c) : '') + '<div class="ed">' + (mb ? '' : '<aside class="sum in" id="sum">' + D.sumH(c, d) + '</aside>') +
       '<div><nav class="tabs in">' + html + '</nav>' +
+      (mb && !c.locked && !c.quillMode && D.ui.tab !== 'hdr' ? '<div data-creation-status class="creation-midstatus">' + D.creationStatus(c,d) + '</div>' : '') +
       '<section class="pn' + (tab.red ? ' red' : '') + '">' + tab.f(c, d) + '</section></div></div>';
   };
   D.lockBanner = function () {
@@ -227,7 +281,7 @@
          этих фишек нет вовсе. lid — свой ключ раскладки 'hdr-screen' */
       secBox(secs, 'wnd', 'Раны и усталость', D.woundBlock(c), 'wounds-block') +
       D.sumStates(c, secs, 'states-block') +
-      D.hdrCash(c, secs, d) + D.hdrXp(c, d, secs) + D.hdrAct(c, secs, d);
+      D.hdrCash(c, secs, d) + D.hdrXp(c, d, secs) + D.creationDetails(c,d) + D.hdrAct(c, secs, d);
   };
   D.tabs.hdr = {
     n: function (c) { return String(c.name || '').trim() || 'Заголовок'; },
@@ -243,6 +297,7 @@
     var base = D.patchSum;
     D.patchSum = function () {
       if (typeof base === 'function') base();
+      var hero = D.cur(); if (hero && D.creationRefresh) D.creationRefresh(hero);
       if (!D.isMb()) return;
       if (D.layout && typeof D.layout.isEditing === 'function' && D.layout.isEditing()) return;
       var p = document.getElementById('hdrpage'), c = D.cur();

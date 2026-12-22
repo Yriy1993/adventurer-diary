@@ -1692,3 +1692,19 @@
 
 /* R82-W6: отряд в окне мастера, отдельно от локального порядка хода */
 .net-gm-roster{border:1px solid var(--br,#655b48);border-radius:11px;padding:12px;margin:0 0 12px;min-width:0}.net-gm-roster summary{cursor:pointer;font-weight:700;color:var(--gold,#b88b42);padding:3px 0}.net-gm-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}.net-gm-heading h3{margin:0;overflow-wrap:anywhere}.net-gm-heading>div{min-width:0}.net-gm-heading button{flex-shrink:0}.net-gm-room-choices{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.net-gm-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.net-gm-cards .net-player-card{margin:0}.net-gm-player-head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.net-gm-player-head>div{min-width:0;overflow-wrap:anywhere}.net-gm-player-head small{display:block;opacity:.75;font-size:12px}.net-gm-online{white-space:nowrap;font-size:11px;border:1px solid currentColor;border-radius:20px;padding:3px 7px;opacity:.8}.net-gm-online.on{color:#69a85e;opacity:1}@media(max-width:480px){.net-gm-roster{padding:9px}.net-gm-cards{grid-template-columns:minmax(0,1fr)}}
+
+/* R82-W7: корзина создания и фактические требования валидатора */
+.creation-cart{margin:8px 0 12px;border:1px solid var(--br,#655b48);border-radius:9px;min-width:0}
+.creation-cart-toggle{width:100%;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;color:inherit;border:0;padding:10px;cursor:pointer}
+.creation-cart-toggle b{flex:1;min-width:0;overflow-wrap:anywhere}.creation-cart-toggle span{font-size:11px;color:var(--fa)}
+.creation-cart-list{max-height:36vh;overflow:auto;padding:0 10px 6px}
+.creation-cart-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--br,#655b48)}
+.creation-cart-row>div{min-width:0;overflow-wrap:anywhere}.creation-cart-row small{display:block;color:var(--fa);font-size:11px}
+.creation-cart-row button{flex-shrink:0}.creation-bought{color:var(--gold,#c5a15b)!important;font-weight:700}
+.creation-status{background:transparent;color:var(--gold,#c5a15b);border:1px solid currentColor;border-radius:20px;padding:5px 8px;white-space:nowrap;font-size:12px;cursor:pointer}
+.creation-status.ready{color:#69a85e}.creation-midstatus{display:flex;justify-content:flex-end;margin:5px 0}
+.creation-check{border:1px solid var(--br,#655b48);border-radius:9px;padding:9px;margin:9px 0;min-width:0}
+.creation-check-head{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--gold,#c5a15b);margin-bottom:5px}
+.creation-issue{display:flex;align-items:center;justify-content:space-between;gap:6px;color:inherit;background:transparent;border:0;border-top:1px solid var(--br,#655b48);width:100%;text-align:left;padding:8px 0;font:inherit;font-size:12px;overflow-wrap:anywhere}
+button.creation-issue{cursor:pointer}.creation-issue svg{flex-shrink:0}[data-creation-target]{scroll-margin-top:100px}
+@media(max-width:720px){.creation-cart-row .btn.sm{min-height:36px}.creation-issue{min-height:40px}.creation-status{font-size:11px}.creation-cart-list{max-height:40vh}}

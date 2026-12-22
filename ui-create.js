@@ -129,6 +129,7 @@
     return '<div class="swcr" id="' + BOX + '" data-cid="' + esc(c.id) + '"' +
       ' role="region" aria-label="Создание персонажа">' +
       '<div class="swcr-hd"><b class="swcr-nm" id="' + NAME + '">' + esc(nameOf(c)) + '</b>' +
+      (!c.quillMode && S().creationStatus ? '<div data-creation-status>' + S().creationStatus(c,d) + '</div>' : '') +
       '<button type="button" class="swcr-x" data-swcr-x="1"' +
       ' aria-label="Выйти, не завершая создание" title="Выйти">' + svgIcon('back') + '</button></div>' +
       '<div class="swcr-b" id="' + BODY + '">' + (S().campaignHeroBar ? S().campaignHeroBar(c) : '') + body(c, d, id) + '</div>' +
@@ -149,7 +150,7 @@
     if (!box || !e || !e.target || !e.target.closest) return;
     if (!box.contains(e.target)) return;
     /* шаг и ✕ сами решают позицию: новый шаг всегда с начала */
-    if (e.target.closest('[data-swcr-step],[data-swcr-x]')) { keepB = null; return; }
+    if (e.target.closest('[data-swcr-step],[data-swcr-x],[data-a="creationjump"]')) { keepB = null; return; }
     var b = bodyEl();
     if (!b) return;
     var y = b.scrollTop;
@@ -178,6 +179,8 @@
     if (b) { b.innerHTML = (D.campaignHeroBar ? D.campaignHeroBar(c) : '') + body(c, d, id); b.scrollTop = 0; }
     var nm = document.getElementById(NAME);
     if (nm) nm.textContent = nameOf(c);
+    var status = box.querySelector('[data-creation-status]');
+    if (status && D.creationStatus) status.innerHTML = D.creationStatus(c,d);
     var bar = box.querySelector('.swcr-bar');
     if (bar) {
       var wrap = document.createElement('div');
@@ -225,6 +228,7 @@
   window.SW = window.SW || {};
   window.SW.create = {
     render: render,
+    go: go,
     isOn: function () { return narrow() && !!document.getElementById(BOX); }
   };
 
