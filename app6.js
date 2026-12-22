@@ -1322,10 +1322,20 @@
   A.netnoticehistory=function(code){
     var api=netOnlApi(),room=code==='host' && netRoomGet(D.net.state.room);
     var rows=room?(room.noticeOutbox||[]):api && api.notices?api.notices(code):[];
-    D.modal(D.mh('История уведомлений','<div id="net-notice-history" data-notice-code="'+esc(code)+'">'+noticeHistoryHtml(rows,!!room)+'</div>',
+    netSubModal(D.mh('История уведомлений','<div id="net-notice-history" data-notice-code="'+esc(code)+'">'+noticeHistoryHtml(rows,!!room)+'</div>',
       '<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
   };
-  A.netnoticereturn=function(){D.netModal();};
+  var netParent=null;
+  function netRootBody(){return document.querySelector('#md .mb[data-net-root]');}
+  function netSubModal(html){
+    var root=netRootBody();netParent=root?{scroll:root.scrollTop}:null;
+    D.modal(html.replace('data-a="mclose"','data-a="netnoticereturn"'));
+    var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netnoticereturn';
+  }
+  A.netnoticereturn=function(){
+    var p=netParent;netParent=null;noticeCompose=null;resourceCompose=null;
+    if(p)D.netModal(p.scroll);else D.mc();
+  };
   var noticeCompose=null;
   A.netnoticeopen=function(did){
     var room=netRoomGet(D.net.state.room);
@@ -1333,7 +1343,7 @@
     var all=did==='all',pl=!all && (room.players||[]).find(function(p){return p && p.did===did;});
     if(!all && !pl)return;
     noticeCompose={roomId:room.id,did:all?'':did};
-    D.modal(D.mh('Оповещение', '<p class="sub">Получатель: '+esc(all?'Все участники кампании':pl.name||'Игрок')+'</p>'+
+    netSubModal(D.mh('Оповещение', '<p class="sub">Получатель: '+esc(all?'Все участники кампании':pl.name||'Игрок')+'</p>'+
       '<div class="fg"><div class="fld full"><label>Сообщение (до 400 символов)</label><textarea id="net-notice-text" maxlength="400" rows="4" placeholder="Напишите событие истории…"></textarea></div>'+
       '<div class="fld full"><label>Оформление</label><select id="net-notice-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div></div>',
       '<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netnoticesend">Отправить</button>'));
@@ -1343,7 +1353,7 @@
     if(!p || !netNoticeCan(room) || !api || !api.noticeQueue){D.toast('Сессия изменилась','err');return;}
     var res=api.noticeQueue(p.did,D.val('net-notice-text'),D.val('net-notice-kind'));
     if(!res.ok){D.toast(res.why,'err');return;}
-    noticeCompose=null;D.netModal();D.toast('В очереди: '+res.count+' получателей. Статус доставки в истории.','ok');
+    noticeCompose=null;A.netnoticereturn();D.toast('В очереди: '+res.count+' получателей. Статус доставки в истории.','ok');
   };
   /* R82-W10: explicit participant permission and bounded resource edits. */
   A.netresourcepermission=function(code){
@@ -1351,20 +1361,39 @@
     if(!r||!api.resourcePermission)return;
     api.resourcePermission(code,!r.allowMaster);D.netModal();
   };
+  A.netherorefresh=function(){var api=netOnlApi();if(api&&api.state.active&&api.state.role==='guest'){api.heroChanged();D.toast('Запрошено обновление снимка героя','ok');}else D.toast('Подключитесь к кампании','i');};
   function netResourcePermissionHtml(r){
     return '<div class="net-resource-permission"><button class="btn bo sm" data-a="netresourcepermission" data-id="'+esc(r.code)+'" aria-pressed="'+!!r.allowMaster+'">Изменения мастером: '+(r.allowMaster?'разрешены':'запрещены')+'</button>'+
-      '<small>Разрешение действует только в этой кампании.</small></div>';
+      '<small>Разрешение действует только в этой кампании.</small><button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
+  }
+  function netHeroBlock(pl){
+    if(!pl.heroId||!pl.heroName)return 'Игроку нужно привязать героя';
+    var s=D.netHeroStats&&D.netHeroStats(pl.heroStats);
+    if(!s)return 'Ожидаем характеристики героя';
+    if(!s.locked)return 'Игроку нужно завершить создание или правку пером';
+    return '';
   }
   D.netResourceButton=function(room,pl){
-    return netNoticeCan(room)&&pl.heroId&&D.netHeroStats&&D.netHeroStats(pl.heroStats)&&pl.heroStats.locked?
-      '<button class="btn bg sm" data-a="netresourceopen" data-id="'+esc(pl.did)+'">Изменить ресурсы</button>':'';
+    var why=netHeroBlock(pl)||(!netNoticeCan(room)?'Откройте онлайн-сессию этой кампании':'');
+    return '<button class="btn bg sm" data-a="netresourceopen" data-id="'+esc(pl.did)+'"'+(why?' disabled title="'+esc(why)+'"':'')+'>Управление ресурсами</button>';
   };
+  function netBattleButton(room,pl){
+    var why=netHeroBlock(pl),added=!why&&netBattleEntry(room,pl);
+    return '<button class="btn bo sm" data-a="netbattleadd" data-id="'+esc(pl.did)+'" data-room="'+esc(room.id)+'"'+(why||added?' disabled':'')+'>'+(added?'В бою':'Добавить в порядок хода')+'</button>';
+  }
+  function netPlayerActions(room,pl,withBattle){
+    var why=netHeroBlock(pl);
+    return '<div class="net-campaign-actions">'+(withBattle?netBattleButton(room,pl):'')+D.netResourceButton(room,pl)+
+      '<button class="btn bo sm" data-a="netnoticeopen" data-id="'+esc(pl.did)+'"'+(netNoticeCan(room)?'':' disabled')+'>Сообщение</button></div>'+
+      (why?'<p class="sub net-action-hint">'+esc(why)+'.</p>':!netNoticeCan(room)?'<p class="sub">Действия мастера доступны в активной онлайн-кампании.</p>':'');
+  }
+  D.netPlayerActions=netPlayerActions;
   var resourceCompose=null;
   A.netresourceopen=function(did){
     var room=netRoomGet(D.net.state.room),p=room&&(room.players||[]).find(function(x){return x&&x.did===did;});
-    if(!p||!D.netResourceButton(room,p)){D.toast('Нужен готовый герой активной кампании','err');return;}
-    resourceCompose={roomId:room.id,did:did,heroId:p.heroId,statsAt:p.heroStatsAt};
-    D.modal(D.mh('Действие мастера · '+p.heroName,D.netHeroStatsHtml(p,!!netPeerByDid(did))+
+    if(!p||!netNoticeCan(room)||netHeroBlock(p)){D.toast('Нужен готовый герой активной кампании','err');return;}
+    resourceCompose={roomId:room.id,did:did,heroId:p.heroId,stats:D.netHeroStats(p.heroStats)};
+    netSubModal(D.mh('Действие мастера · '+p.heroName,D.netHeroStatsHtml(p,!!netPeerByDid(did))+
       '<div class="fg"><div class="fld full"><label>Действие</label><select id="net-res-action">'+
       ['wo:1|Добавить 1 рану','wo:-1|Снять 1 рану','fa:1|Добавить 1 усталость','fa:-1|Снять 1 усталость','ben:1|Добавить 1 фишку','ben:-1|Снять 1 фишку','sh:1|Наложить шок','sh:0|Снять шок'].map(function(x){var y=x.split('|');return '<option value="'+y[0]+'">'+y[1]+'</option>';}).join('')+
       '</select></div><div class="fld full"><label>Уведомление</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div>'+
@@ -1377,10 +1406,10 @@
     var p=resourceCompose,room=p&&netRoomGet(p.roomId),api=netOnlApi(),act=D.val('net-res-action').split(':');
     if(!p||!netNoticeCan(room)||!api||!api.resourceQueue)return;
     var pl=(room.players||[]).find(function(x){return x&&x.did===p.did;});
-    if(!pl||pl.heroId!==p.heroId||pl.heroStatsAt!==p.statsAt){D.toast('Снимок изменился. Откройте действие заново.','err');return;}
+    var field=({wo:'wounds',fa:'fatigue',ben:'bennies',sh:'shaken'})[act[0]],fresh=pl&&D.netHeroStats(pl.heroStats);if(!pl||pl.heroId!==p.heroId||!fresh||!field||fresh[field]!==p.stats[field]){D.toast('Параметр изменился. Откройте действие заново.','err');return;}
     var res=api.resourceQueue(p.did,act[0],Number(act[1]),D.val('net-res-mode'),D.val('net-res-text'),D.val('net-res-kind'));
     if(!res.ok){D.toast(res.why,'err');return;}
-    resourceCompose=null;D.netModal();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
+    resourceCompose=null;A.netnoticereturn();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
   };
   function resourceHistory(room){
     var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
@@ -1389,7 +1418,7 @@
   }
   A.netresourcehistory=function(){
     var r=netRoomGet(D.net.state.room);if(!r)return;
-    D.modal(D.mh('Журнал действий мастера','<div id="net-resource-history">'+resourceHistory(r)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
+    netSubModal(D.mh('Журнал действий мастера','<div id="net-resource-history">'+resourceHistory(r)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
   };
   function netRoomPlayersHtml(room) {
     var ps=(room && room.players)||[];
@@ -1398,8 +1427,7 @@
       var title='<span class="net-player-ident"><b>' + esc(pl.heroName || 'Герой не выбран') + '</b><small>' + esc(pl.name || 'Игрок') +
         '</small></span><span class="net-gm-online'+(peer?' on':'')+'">'+(peer?'В сети':'Не в сети')+'</span>'+
         (s?'<span class="net-player-wounds">Раны: '+s.wounds+'/3</span>':'');
-      var body=D.netHeroStatsHtml(pl,!!peer)+'<div class="net-campaign-actions">'+
-        D.netResourceButton(room,pl)+(netNoticeCan(room)?'<button class="btn bo sm" data-a="netnoticeopen" data-id="'+esc(pl.did)+'">Сообщение</button>':'')+
+      var body=D.netHeroStatsHtml(pl,!!peer)+netPlayerActions(room,pl,true)+'<div class="net-campaign-actions">'+
         (peer?'<button class="btn bo sm" data-a="netping" data-id="'+esc(peer.id)+'">Тест связи</button>':'')+
         '<button class="btn bd sm" data-a="netroomdrop" data-id="'+esc(pl.did)+'">Убрать</button></div>';
       return netFold(JSON.stringify(['player',room.id,pl.did]),title,body,false,'net-player-fold');
@@ -1424,12 +1452,12 @@
     if(netBattleEntry(r,pl)){D.toast('Герой уже в бою','i');return;}
     D.S.gm.combat.push({id:D.uid(),name:pl.heroName,player:pl.name||'',side:'hero',wild:true,card:null,dead:false,
       netRef:{roomId:r.id,did:pl.did,heroId:pl.heroId}});
-    D.save();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('Герой добавлен в порядок хода','ok');
+    D.save();netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('Герой добавлен в порядок хода','ok');
   };
   A.netgmopen=function(){if(D.net && D.net.state.room)netGmRoomChoice=D.net.state.room;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);};
   /* R82-W6: read-only party in the GM initiative screen. No copy into the local combat model. */
   var netGmRoomChoice = '';
-  D.netGmRosterHtml = function () {
+  function netGmRoom(){
     var rooms = (D.S.rooms || []).filter(function (r) { return r && r.id; });
     if (!rooms.length) return '';
     var net = D.net, api = netOnlApi(), state = api && api.state;
@@ -1437,6 +1465,11 @@
       rooms.find(function (r) { return r.id === net.state.room && api.norm(String(r.code || '')) === state.code; }) : null;
     var r = active || rooms.find(function (x) { return x.id === netGmRoomChoice; }) ||
       (net && rooms.find(function (x) { return x.id === net.state.room; })) || rooms[0];
+    return {room:r,rooms:rooms,active:active};
+  }
+  D.netGmRosterHtml = function () {
+    var ctx=netGmRoom();if(!ctx)return '';
+    var r=ctx.room,rooms=ctx.rooms,active=ctx.active;
     var players = (r.players || []).filter(function (pl) { return pl && pl.did; });
     var choices = active ? '' : '<div class="net-gm-room-choices" aria-label="Выбор кампании">' +
       rooms.map(function (x) { return '<button class="ch' + (x.id === r.id ? ' on' : '') + '" data-a="netgmroom" data-id="' +
@@ -1444,20 +1477,24 @@
     return '<div class="net-gm-heading"><div><h3>' + esc(r.name || 'Партия') + '</h3><span class="sub">' +
       (active ? 'Активная сетевая комната' : 'Сохранённые данные кампании') + '</span></div>' +
       '<button class="btn bo sm" data-a="netopen">Комнаты</button></div>' + choices +
+      '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnoticeopen" data-id="all"'+(active?'':' disabled')+'>Оповестить всех</button><button class="btn bo sm" data-a="netnoticehistory" data-id="host"'+(active?'':' disabled')+'>История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory"'+(active?'':' disabled')+'>Журнал действий</button></div>'+
       '<div class="net-gm-cards">' + (players.length ? players.map(function (pl) {
         var online = !!(active && netPeerByDid(pl.did));
-        return '<article class="net-player-card"><div class="net-gm-player-head"><div><b>' + esc(pl.heroName || 'Герой не выбран') +
-          '</b><small>' + esc(pl.name || 'Игрок') + '</small></div><span class="net-gm-online' + (online ? ' on' : '') + '">' +
-          (online ? 'В сети' : 'Не в сети') + '</span></div>' + D.netHeroStatsHtml(pl,online) +
-          (pl.heroId && D.netHeroStats && D.netHeroStats(pl.heroStats) && D.netHeroStats(pl.heroStats).locked ?
-          '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netbattleadd" data-id="' + esc(pl.did) + '" data-room="' + esc(r.id) + '"' +
-          (netBattleEntry(r,pl) ? ' disabled>В бою' : '>В бой') + '</button></div>' : '') + '</article>';
+        var stats=D.netHeroStats&&D.netHeroStats(pl.heroStats);
+        var title='<span class="net-player-ident"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+'</small></span><span class="net-gm-online'+(online?' on':'')+'">'+(online?'В сети':'Не в сети')+'</span>'+(stats?'<span class="net-player-wounds">Раны: '+stats.wounds+'/3</span>':'');
+        return netFold(JSON.stringify(['gm-player',r.id,pl.did]),title,D.netHeroStatsHtml(pl,online)+netPlayerActions(r,pl,true),true,'net-player-fold');
       }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>';
   };
   D.netGmRoster = function () {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
-    return '<details class="net-gm-roster" open><summary>Сетевой отряд <span class="sub">· инициатива</span></summary>' +
-      '<div id="gm-network-roster">' + D.netGmRosterHtml() + '</div></details>';
+    return netFold('gm-network-roster','Сетевой отряд <span class="sub">· управление и инициатива</span>','<div id="gm-network-roster">'+D.netGmRosterHtml()+'</div>',true,'net-gm-roster');
+  };
+  A.netbattlepick=function(){
+    var ctx=netGmRoom(),r=ctx&&ctx.room;
+    if(!r){D.toast('Сначала создайте кампанию','i');return;}
+    netSubModal(D.mh('Из сетевого отряда','<p class="sub">'+esc(r.name)+'</p>'+((r.players||[]).filter(Boolean).map(function(pl){
+      return '<div class="net-campaign-card"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+'</small>'+netBattleButton(r,pl)+(netHeroBlock(pl)?'<div class="sub">'+esc(netHeroBlock(pl))+'</div>':'')+'</div>';
+    }).join('')||'<p class="sub">Нет игроков кампании.</p>'),'<button class="btn bo" data-a="netnoticereturn">Закрыть</button>'));
   };
   A.netgmroom = function (id) {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id === id; })) return;
@@ -1565,12 +1602,17 @@
       (r.rulesData ? netRulesSummary(r.rulesData) : '') +
       '</div>';
   }
+  function netGuestSections(r){
+    return netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+
+      netFold(JSON.stringify(['guest-rules',r.code]),'Правила кампании',netGuestRulesHtml(r),false)+
+      netFold(JSON.stringify(['guest-permission',r.code]),'Разрешения мастера'+(r.allowMaster?' · разрешены':' · запрещены'),netResourcePermissionHtml(r),true);
+  }
   function netGuestCampaignHtml() {
     var api = netOnlApi();
     if (!api || !api.state.active || api.state.role !== 'guest') return '';
     var r = api.campaigns().find(function (x) { return x.code === api.state.code; });
     return r ? '<div class="net-campaign-card"><div class="net-campaign-title">' + esc(r.name) +
-      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestHeroHtml(r) + netGuestRulesHtml(r) + netResourcePermissionHtml(r) +
+      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestSections(r) +
       '<button class="btn bo sm" data-a="netnoticehistory" data-id="'+esc(r.code)+'">История уведомлений</button></div>' : '';
   }
   function netCampaignGuestsHtml() {
@@ -1583,7 +1625,7 @@
         '<div class="net-campaign-meta"><span>Игрок</span><span class="net-campaign-status">' +
         esc(current ? api.status() : 'Не подключено') + '</span></div>' +
         '<div class="net-campaign-title">' + esc(r.name) + '</div><div class="sub">' + esc(r.master) + '</div>' +
-        netGuestHeroHtml(r) + netGuestRulesHtml(r) + netResourcePermissionHtml(r) +
+        netGuestSections(r) +
         '<div class="net-campaign-actions">' +
         (netTrGet() === 'online' ? '<button class="btn bo sm" data-a="netcampaignjoin" data-id="' + esc(r.code) + '">' + (current ? 'Открыть связь' : 'Подключиться') + '</button>' : '<span class="sub">Сохранено онлайн-приглашение</span>') +
         '<button class="btn bo sm" data-a="netnoticehistory" data-id="'+esc(r.code)+'">История уведомлений</button>'+
@@ -1679,13 +1721,13 @@
     return api.fmt(api.state.code);
   }
   function netGuestOnlHtml() {
-    return '<div id="net-guest-campaign">' + netGuestCampaignHtml() + '</div><div id="net-online-guest" style="margin-bottom:8px">' +
+    return '<div id="net-guest-campaign">' + netGuestCampaignHtml() + '</div>'+netFold('guest-online-connection','Онлайн-подключение','<div id="net-online-guest" style="margin-bottom:8px">' +
       '<div class="fg"><div class="fld full"><label>Код комнаты (онлайн)</label>' + D.inp('net-code', netGuestOnlCode()) + '</div></div>' +
       '<div class="fr" style="gap:6px;margin:6px 0"><button class="btn bg sm" data-a="netonlinejoin">' + ic('up') + ' Войти по коду</button>' +
       '<button class="btn bo sm" data-a="netsay" data-id="guest">Сказать мастеру: привет</button>' +
       '<button class="btn bo sm" data-a="netping" data-id="self">Тест связи</button>' +
       '<button class="btn bo sm" data-a="netdiag" data-id="self">Диагностика MQTT</button></div>' +
-      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div>' + netSelfTestHtml() + '</div>' +
+      '<div id="net-online-status" class="sub">' + esc(netGuestOnlStatus()) + '</div>' + netSelfTestHtml() + '</div>',!(netOnlApi()&&netOnlApi().state.active)) +
       '<button class="btn bo sm" data-a="netcampaignlist">Мои кампании</button>';
   }
   function netRoomViewHtml(net, tr) {
@@ -1798,7 +1840,9 @@
     if (tab === 'rooms' && !netRoomsList && netRoomGet(net.state.room)) return netRoomViewHtml(net, 'cloud');
     return netCloudHtml() + netRoomsTabHtml(net);
   }
-  D.netModal = function () {
+  D.netModal = function (restoreScroll) {
+    var old=netRootBody(),scroll=typeof restoreScroll==='number'?restoreScroll:old?old.scrollTop:0;
+    netParent=null;
     var net = window.SW && window.SW.net;
     if (!net) return;
     var st = net.state, tab = st.tab === 'guest' ? 'guest' : (st.tab === 'rooms' ? 'rooms' : 'host');
@@ -1811,11 +1855,13 @@
     if (tr === 'local') body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
     D.modal(D.mh('Сетевая игра', body,
       '<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>' +
-      '<button class="btn bg" data-a="mclose">Готово</button>'));
+      '<button class="btn bg" data-a="mclose">Готово</button>').replace('<div class="mb">','<div class="mb" data-net-root="1">'));
+    var root=netRootBody();if(root)root.scrollTop=scroll;
   };
   D.netRefresh = function () {
     var net = window.SW && window.SW.net;
     if (!net) return;
+    var scrollRoot=netRootBody(),scrollTop=scrollRoot?scrollRoot.scrollTop:0;
     var inv = document.getElementById('net-inv'); if (inv) inv.value = net.state.invite || '';
     var out = document.getElementById('net-out'); if (out) out.value = net.state.answer || '';
     var peers = document.getElementById('net-peers'); if (peers) peers.innerHTML = netPeersHtml(net);
@@ -1848,6 +1894,7 @@
     if (document.getElementById('rm-players')) {
       var rr = netRoomGet(net.state.room); if (rr) updateCampaign('rm-players', netRoomPlayersHtml(rr));
     }
+    if(scrollRoot)scrollRoot.scrollTop=scrollTop;
   };
   /* R120: сетевой код из QR-сканера (SWNET1:O:… / SWNET1:A:…) */
   D.netOnScan = function (data) {

@@ -1728,3 +1728,6 @@ button.creation-issue{cursor:pointer}.creation-issue svg{flex-shrink:0}[data-cre
 .net-notice-good{border-color:#bca04b!important}.net-notice-bad{border-color:#c74a3b!important}.net-notice-story{border-color:#9870c8!important}
 
 .net-resource-permission{display:flex;flex-direction:column;gap:4px;margin:6px 0}.net-resource-permission small{font-size:11px;color:var(--fa)}
+
+/* R82-W11: foldable GM controls, preserve network scroll context */
+#md .mb[data-net-root]{overflow-anchor:none}.net-gm-cards{align-items:start}.net-gm-cards>.net-player-fold{margin:0;min-width:0}.net-action-hint{margin:8px 0 0}.net-campaign-actions>button:disabled{opacity:.55;cursor:not-allowed}.net-gm-roster.net-fold{padding:0}.net-gm-roster.net-fold>summary{padding:12px}.net-gm-roster.net-fold>.net-fold-body{padding:8px 12px 12px}

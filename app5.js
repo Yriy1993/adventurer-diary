@@ -208,7 +208,7 @@
   D.netBattleBody=function(e){
     var info=D.netBattleInfo && D.netBattleInfo(e);
     return info && info.stats ? '<div class="sub">'+esc(info.room.name||'Партия')+' · '+(info.online?'В сети':'Не в сети')+'</div>'+
-      D.netHeroStatsHtml(info.player,info.online) + (D.netResourceButton?D.netResourceButton(info.room,info.player):'') : '<p class="sub">Герой больше не привязан или снимок недоступен. Уберите его из боя при необходимости.</p>';
+      D.netHeroStatsHtml(info.player,info.online) + (D.netPlayerActions?D.netPlayerActions(info.room,info.player,false):'') : '<p class="sub">Герой больше не привязан или снимок недоступен. Уберите его из боя при необходимости.</p>';
   };
   function netBattleCard(e,i){
     var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=(D.S.gm.turn||0)===i;
@@ -391,7 +391,8 @@
       '<input id="gc-name" placeholder="или своё имя…" style="flex:1;min-width:120px">' +
       '<input id="gc-player" placeholder="игрок" style="flex:0 0 90px">' +
       '<label class="tg"><input type="checkbox" id="gc-wild"> дикий</label>' +
-      '<button class="btn bg sm" data-a="gcadd">' + ic('plus') + ' В бой</button></div>' +
+      '<button class="btn bg sm" data-a="gcadd">' + ic('plus') + ' В бой</button>' +
+      ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button>':'')+'</div>' +
       (list.length ? list.map(function (e, i) { return D.gmCard(e, i); }).join('')
         : '<div class="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-cards"/></svg>' +
           '<h3>В бою пока никого</h3><p>Добавьте героя группы, монстра из бестиария или своего бойца.</p></div>');
