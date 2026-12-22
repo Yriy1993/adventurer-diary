@@ -1305,6 +1305,70 @@
     if (!onl.active || sid !== onl.sid) return Promise.resolve(false);
     return onlSend(t, to, pl, tries, function () { return onl.active && sid === onl.sid; }, quiet);
   }
+  /* R82-W9: адресные сообщения с подтверждением сохранения, не чтения. */
+  var noticeSent=Object.create(null), NOTICE_KEY='sw.net.notices.v1', NOTICE_LIMIT=100;
+  function noticeKind(k){return ['normal','good','bad','story'].indexOf(k)>=0?k:'normal';}
+  function noticeRead(){
+    try {var a=JSON.parse(localStorage.getItem(NOTICE_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}
+  }
+  function noticeList(code){
+    var r=onlCampaignList().find(function(x){return x.code===code;});if(!r)return [];
+    return noticeRead().filter(function(x){return x && x.roomId===r.roomId && x.masterDid===r.masterDid;}).slice(-100);
+  }
+  function noticeReceive(m){
+    if(m.to!==deviceId() || !onl.masterDid || m.from!==onl.masterDid)return;
+    var r=onlCampaignList().find(function(x){return x.code===onl.code && x.masterDid===onl.masterDid;}),v;
+    try{v=JSON.parse(m.text||'');}catch(e){return;}
+    if(!r || !v || v.roomId!==r.roomId || typeof v.id!=='string' || !v.id || v.id.length>80 ||
+      typeof v.text!=='string' || !v.text.trim() || v.text.length>400)return;
+    var rows=noticeRead(),old=rows.some(function(x){return x && x.roomId===r.roomId && x.masterDid===r.masterDid && x.id===v.id;});
+    if(!old){
+      var rec={id:v.id,roomId:r.roomId,masterDid:r.masterDid,text:v.text,kind:noticeKind(v.kind),at:Date.now()};
+      rows.push(rec);
+      try{localStorage.setItem(NOTICE_KEY,JSON.stringify(rows.slice(-1000)));}catch(e){toast('Не удалось сохранить уведомление','err');return;}
+      if(SW.netNoticeToast)SW.netNoticeToast(rec);else toast(rec.text,'i');
+      onlNotify();
+    }
+    onlSendOne('noticeAck',onl.masterDid,{text:JSON.stringify({id:v.id,roomId:r.roomId})},1,onl.sid,true);
+  }
+  function noticeFlush(p){
+    var r=onlCampaignHostRoom();
+    if(!r || !p || p.kicked || p.status!=='open' || !onl.active || onl.role!=='host' ||
+      !(r.players||[]).some(function(x){return x && x.did===p.did;}))return;
+    var now=Date.now();
+    (r.noticeOutbox||[]).filter(function(x){return x && x.did===p.did && !x.acked;}).slice(0,8).forEach(function(x){
+      if(noticeSent[x.id] && now-noticeSent[x.id]<8000)return;
+      noticeSent[x.id]=now;
+      onlSendOne('notice',p.did,{text:JSON.stringify({id:x.id,roomId:r.id,text:x.text,kind:x.kind})},1,onl.sid,true);
+    });
+  }
+  function noticeQueue(did,text,kind){
+    var r=onlCampaignHostRoom();
+    if(!r || !onl.active || onl.role!=='host')return {ok:false,why:'Откройте онлайн-сессию мастера'};
+    text=onlCampaignText(text,400);if(!text)return {ok:false,why:'Введите текст'};
+    var targets=(r.players||[]).filter(function(p){return p && p.did && (!did || p.did===did);});
+    if(!targets.length)return {ok:false,why:'Нет получателей'};
+    var rows=Array.isArray(r.noticeOutbox)?r.noticeOutbox:[];
+    var pending=rows.filter(function(x){return x && !x.acked;});
+    if(pending.length+targets.length>NOTICE_LIMIT)return {ok:false,why:'Очередь заполнена, дождитесь доставки'};
+    var done=rows.filter(function(x){return x && x.acked;}).slice(-Math.max(0,NOTICE_LIMIT-pending.length-targets.length));
+    if(NOTICE_LIMIT-pending.length-targets.length===0)done=[];
+    r.noticeOutbox=done.concat(pending);
+    targets.forEach(function(p){
+      r.noticeOutbox.push({id:uid(),did:p.did,name:onlCampaignText(p.name,80),text:text,kind:noticeKind(kind),at:Date.now(),acked:0});
+    });
+    SW.save();
+    targets.forEach(function(p){noticeFlush(onlPeer(p.did));});
+    onlNotify();return {ok:true,count:targets.length};
+  }
+  function noticeAck(p,m){
+    var r=onlCampaignHostRoom(),v;
+    if(!p || p.kicked || !r || m.to!==deviceId())return;
+    try{v=JSON.parse(m.text||'');}catch(e){return;}
+    if(!v || v.roomId!==r.id)return;
+    var x=(r.noticeOutbox||[]).find(function(x){return x && x.id===v.id && x.did===p.did;});
+    if(x && !x.acked){x.acked=Date.now();delete noticeSent[x.id];SW.save();onlNotify();noticeFlush(p);}
+  }
   function onlHostMsg(m) {
     var did = String(m.from || ''), p, sid = onl.sid;
     if (!did) return;
@@ -1326,6 +1390,7 @@
         onlSendOne('welcome', did, { name: (st.name || onl.name || 'Мастер'), text: onlCampaignHostText() }, 2, sid, true);
       }
       onlPresenceGo();
+      noticeFlush(p);
       onlNotify();
       return;
     }
@@ -1336,9 +1401,10 @@
       if (!p) { p = onlPeerNew(did, m.name || 'Игрок'); onlHello(p); onlNotify(); }
       else if (p.status !== 'open') { onlPeerTouch(p, m.name); }
       else { dmark(p, 'получен presence'); onlPeerName(p, m.name); }
-      onlRememberHero(p,m);
+      onlRememberHero(p,m);noticeFlush(p);
       return;
     }
+    if (m.t === 'noticeAck'){noticeAck(p,m);return;}
     if (m.t === 'pong') {
       if (p) { p.rtt = Math.max(0, Date.now() - (Number(m.pts) || Date.now())); dmark(p, 'получен pong'); onlNotify(); }
       return;
@@ -1404,6 +1470,7 @@
     if (!onl.masterDid || did !== onl.masterDid) return;
     p = onlPeer(did);
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
+    if(m.t==='notice'){noticeReceive(m);return;}
     if (m.t === 'rulesPart') { if (m.to === deviceId()) onlRulesReceive(m); return; }
     if (m.t === 'presence') {
       if (onlCampaignRemember(m, false)) onlNotify();
@@ -1810,6 +1877,8 @@
     campaigns: function () { return onlCampaignList().map(function (r) { return JSON.parse(JSON.stringify(r)); }); },
     campaignChanged: onlCampaignChanged,
     heroChanged: onlHeroChanged,
+    noticeQueue:noticeQueue,
+    notices:noticeList,
     forgetCampaign: onlCampaignForget
   };
   var net = SW.net = {

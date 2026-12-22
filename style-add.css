@@ -1720,3 +1720,9 @@ button.creation-issue{cursor:pointer}.creation-issue svg{flex-shrink:0}[data-cre
 .net-fold-body{padding:0 10px 10px;min-width:0}.net-player-fold{margin:5px 0}.net-player-ident{flex:1;min-width:0;overflow-wrap:anywhere}
 .net-player-ident small{display:block}.net-player-wounds{white-space:nowrap;font-size:11px}.net-open-gm{width:100%;margin-top:8px}.net-battle-live{grid-column:1/-1;width:100%;min-width:0}
 @media(max-width:480px){.net-player-fold>summary{flex-wrap:wrap;gap:5px}.net-player-ident{flex:1 1 45%}.net-fold-body{padding:0 8px 8px}.net-hero-statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* R82-W9 — нарративные тосты и журнал */
+.net-sound-toggle{margin:2px 0 7px}.net-notice-toast{white-space:pre-wrap;overflow-wrap:anywhere;max-width:min(94vw,420px)}
+.net-notice-log{border:1px solid var(--br,#655b48);border-left:4px solid currentColor;border-radius:8px;padding:10px;margin:6px 0;overflow-wrap:anywhere}
+.net-notice-log p{white-space:pre-wrap;margin:5px 0}.net-notice-log small{color:var(--fa)}
+.net-notice-good{border-color:#bca04b!important}.net-notice-bad{border-color:#c74a3b!important}.net-notice-story{border-color:#9870c8!important}

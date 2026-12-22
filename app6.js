@@ -1293,6 +1293,58 @@
     netFoldState[key]=!!el.open;
     try { localStorage.setItem('sw.net.folds.v1',JSON.stringify(netFoldState)); } catch(x) {}
   },true);
+  /* R82-W9: локальная настройка звуков независимо от кампании и общих правил. */
+  var noticeSound=false;
+  try{noticeSound=localStorage.getItem('sw.net.noticeSound')==='1';}catch(e){}
+  function noticeTitle(kind){return ({normal:'Сообщение мастера',good:'Благословение',bad:'Проклятие',story:'Событие истории'})[kind]||'Сообщение мастера';}
+  D.netNoticeToast=function(rec){
+    D.toast(noticeTitle(rec.kind)+': '+rec.text,rec.kind==='bad'?'err':rec.kind==='good'?'ok':'i');
+    var box=document.getElementById('ts'),el=box && box.lastElementChild;
+    if(el)el.classList.add('net-notice-toast','net-notice-'+(['good','bad','story'].indexOf(rec.kind)>=0?rec.kind:'normal'));
+    if(noticeSound && D.SND && D.SND.on) D.SND.play(({good:'coin',bad:'err',story:'ok',normal:'tick'})[rec.kind]||'tick');
+  };
+  A.netnoticesound=function(){
+    noticeSound=!noticeSound;
+    try{localStorage.setItem('sw.net.noticeSound',noticeSound?'1':'0');}catch(e){}
+    if(noticeSound && D.SND && D.SND.on)D.SND.play('ok');
+    var el=document.getElementById('net-notice-sound');if(el){el.textContent=noticeSound?'Звуки уведомлений: вкл.':'Звуки уведомлений: выкл.';el.setAttribute('aria-pressed',String(noticeSound));}
+  };
+  function netNoticeCan(room){
+    var api=netOnlApi(),s=api && api.state;
+    return !!(room && s && s.active && s.role==='host' && D.net.state.room===room.id && api.norm(String(room.code||''))===s.code);
+  }
+  function noticeHistoryHtml(rows,host){
+    return rows.length?rows.slice().reverse().map(function(x){
+      return '<div class="net-notice-log net-notice-'+(['good','bad','story'].indexOf(x.kind)>=0?x.kind:'normal')+'"><b>'+
+        esc(noticeTitle(x.kind))+'</b><p>'+esc(x.text)+'</p><small>'+esc(netRoomFmtTime(x.at))+(host?' · '+esc(x.name||'Игрок')+' · '+(x.acked?'Доставлено':'Ожидает доставки'):'')+'</small></div>';
+    }).join(''):'<p class="sub">Уведомлений пока нет.</p>';
+  }
+  A.netnoticehistory=function(code){
+    var api=netOnlApi(),room=code==='host' && netRoomGet(D.net.state.room);
+    var rows=room?(room.noticeOutbox||[]):api && api.notices?api.notices(code):[];
+    D.modal(D.mh('История уведомлений','<div id="net-notice-history" data-notice-code="'+esc(code)+'">'+noticeHistoryHtml(rows,!!room)+'</div>',
+      '<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
+  };
+  A.netnoticereturn=function(){D.netModal();};
+  var noticeCompose=null;
+  A.netnoticeopen=function(did){
+    var room=netRoomGet(D.net.state.room);
+    if(!netNoticeCan(room)){D.toast('Откройте онлайн-сессию мастера','err');return;}
+    var all=did==='all',pl=!all && (room.players||[]).find(function(p){return p && p.did===did;});
+    if(!all && !pl)return;
+    noticeCompose={roomId:room.id,did:all?'':did};
+    D.modal(D.mh('Оповещение', '<p class="sub">Получатель: '+esc(all?'Все участники кампании':pl.name||'Игрок')+'</p>'+
+      '<div class="fg"><div class="fld full"><label>Сообщение (до 400 символов)</label><textarea id="net-notice-text" maxlength="400" rows="4" placeholder="Напишите событие истории…"></textarea></div>'+
+      '<div class="fld full"><label>Оформление</label><select id="net-notice-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div></div>',
+      '<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netnoticesend">Отправить</button>'));
+  };
+  A.netnoticesend=function(){
+    var p=noticeCompose,room=p && netRoomGet(p.roomId),api=netOnlApi();
+    if(!p || !netNoticeCan(room) || !api || !api.noticeQueue){D.toast('Сессия изменилась','err');return;}
+    var res=api.noticeQueue(p.did,D.val('net-notice-text'),D.val('net-notice-kind'));
+    if(!res.ok){D.toast(res.why,'err');return;}
+    noticeCompose=null;D.netModal();D.toast('В очереди: '+res.count+' получателей. Статус доставки в истории.','ok');
+  };
   function netRoomPlayersHtml(room) {
     var ps=(room && room.players)||[];
     return ps.length ? ps.filter(Boolean).map(function(pl) {
@@ -1301,6 +1353,7 @@
         '</small></span><span class="net-gm-online'+(peer?' on':'')+'">'+(peer?'В сети':'Не в сети')+'</span>'+
         (s?'<span class="net-player-wounds">Раны: '+s.wounds+'/3</span>':'');
       var body=D.netHeroStatsHtml(pl,!!peer)+'<div class="net-campaign-actions">'+
+        (netNoticeCan(room)?'<button class="btn bo sm" data-a="netnoticeopen" data-id="'+esc(pl.did)+'">Сообщение</button>':'')+
         (peer?'<button class="btn bo sm" data-a="netping" data-id="'+esc(peer.id)+'">Тест связи</button>':'')+
         '<button class="btn bd sm" data-a="netroomdrop" data-id="'+esc(pl.did)+'">Убрать</button></div>';
       return netFold(JSON.stringify(['player',room.id,pl.did]),title,body,false,'net-player-fold');
@@ -1471,7 +1524,8 @@
     if (!api || !api.state.active || api.state.role !== 'guest') return '';
     var r = api.campaigns().find(function (x) { return x.code === api.state.code; });
     return r ? '<div class="net-campaign-card"><div class="net-campaign-title">' + esc(r.name) +
-      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestHeroHtml(r) + netGuestRulesHtml(r) + '</div>' : '';
+      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestHeroHtml(r) + netGuestRulesHtml(r) +
+      '<button class="btn bo sm" data-a="netnoticehistory" data-id="'+esc(r.code)+'">История уведомлений</button></div>' : '';
   }
   function netCampaignGuestsHtml() {
     var api = netOnlApi(), rows = api && api.campaigns ? api.campaigns() : [];
@@ -1486,6 +1540,7 @@
         netGuestHeroHtml(r) + netGuestRulesHtml(r) +
         '<div class="net-campaign-actions">' +
         (netTrGet() === 'online' ? '<button class="btn bo sm" data-a="netcampaignjoin" data-id="' + esc(r.code) + '">' + (current ? 'Открыть связь' : 'Подключиться') + '</button>' : '<span class="sub">Сохранено онлайн-приглашение</span>') +
+        '<button class="btn bo sm" data-a="netnoticehistory" data-id="'+esc(r.code)+'">История уведомлений</button>'+
         '<button class="btn bd sm" data-a="netcampaignforget" data-id="' + esc(r.code) + '">Убрать из списка</button></div></article>');
     }
     return out.join('') || '<p class="sub">После первого подключения к мастеру здесь появится кампания.</p>';
@@ -1613,7 +1668,8 @@
         (room.rulesData ? netRulesSummary(room.rulesData) : '<div class="sub">Снимок ещё не создан.</div>') +
         '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture">Обновить из правил стола</button></div>',false) +
       netFold(JSON.stringify(['players',room.id]),'<b>Игроки комнаты</b><span id="rm-count">' + (room.players||[]).length + '</span>',
-        '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
+        '<div class="net-campaign-actions">'+(netNoticeCan(room)?'<button class="btn bg sm" data-a="netnoticeopen" data-id="all">Оповестить всех</button>':'')+
+        '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
       netFold(JSON.stringify(['connection',room.id,tr]),'<b>' + (tr==='online'?'Онлайн-подключение':tr==='local'?'Подключение без интернета':'Облачное подключение') + '</b>' +
         (tr==='online'?'<small id="rm-connection-summary">'+esc(netOnlStatusHost())+'</small>':''),sec,!(room.players||[]).length) +
       '<button class="btn bg net-open-gm" data-a="netgmopen">' + ic('cards') + ' Перейти в окно мастера</button>';
@@ -1702,6 +1758,7 @@
     var st = net.state, tab = st.tab === 'guest' ? 'guest' : (st.tab === 'rooms' ? 'rooms' : 'host');
     var tr = netTrGet();
     var body = '<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', D.profileName()) + '</div></div>' +
+      '<button class="btn bo sm net-sound-toggle" id="net-notice-sound" data-a="netnoticesound" aria-pressed="'+noticeSound+'">Звуки уведомлений: '+(noticeSound?'вкл.':'выкл.')+'</button>'+
       netTrTabsHtml() +
       netSwitch([['host','Я мастер'],['guest','Я игрок'],['rooms','Комнаты']],tab,'','Роль') +
       (tr === 'local' ? netLocalBodyHtml(net, tab) : tr === 'cloud' ? netCloudBodyHtml(net, tab) : netOnlBodyHtml(net, tab));
@@ -1727,6 +1784,9 @@
       var el = document.getElementById(id);
       if (el && el._netHtml !== html) { el.innerHTML = html; el._netHtml = html; }
     }
+    var nh=document.getElementById('net-notice-history');
+    if(nh){var nc=nh.dataset.noticeCode,nr=nc==='host'&&netRoomGet(net.state.room),na=netOnlApi();
+      updateCampaign('net-notice-history',noticeHistoryHtml(nr?(nr.noticeOutbox||[]):na&&na.notices?na.notices(nc):[],!!nr));}
     if (document.getElementById('rm-guest-list')) updateCampaign('rm-guest-list', netCampaignGuestsHtml());
     if (document.getElementById('rm-list')) updateCampaign('rm-list', netRoomsHtml(net));
     if (document.getElementById('net-guest-campaign')) updateCampaign('net-guest-campaign', netGuestCampaignHtml());
@@ -2165,6 +2225,7 @@
       if (peer) { try { net.kick(peer.id); } catch (e) { } }
       var arr = room.players || [], j;
       for (j = 0; j < arr.length; j++) if (arr[j] && arr[j].did === did) { arr.splice(j, 1); break; }
+      room.noticeOutbox=(room.noticeOutbox||[]).filter(function(x){return x.did!==did || x.acked;});
       if (typeof D.save === 'function') D.save();
       if (D.netRefresh) D.netRefresh();
     }, null, 'Убрать');
