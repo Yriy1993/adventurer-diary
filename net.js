@@ -4,7 +4,7 @@
       и QR вручную (hostInvite / hostAccept / guestJoin, коды SWNET1:O:/A:, используется pako);
    2) онлайн MQTT поверх WebSocket (WSS) — два брокера параллельно (HiveMQ + EMQX), комната
       задаётся кодом из 8 знаков, сообщения шифруются AES-GCM-256 (PBKDF2), WebRTC не используется.
-   Всё только в памяти: D.mk / D.save не трогаются, ничего не сохраняется. */
+   Активная MQTT-сессия и принятые приглашения хранятся отдельно от листов персонажей. */
 (function () {
   'use strict';
   var SW = (window.SW = window.SW || {});
@@ -1007,6 +1007,60 @@
     });
   }
   /* R132: прямой протокол поверх MQTT. join → welcome → presence/say/ping/pong/leave/kick. WebRTC не участвует. */
+  /* R82-W1: список кампаний гостя не зависит от активной сессии и отмены правок героя. */
+  var ONL_CAMPAIGNS_KEY = 'sw.net.campaigns.v1', onlCampaigns = null;
+  function onlCampaignText(v, max) {
+    return typeof v === 'string' ? v.trim().slice(0, max) : '';
+  }
+  function onlCampaignList() {
+    if (onlCampaigns) return onlCampaigns;
+    onlCampaigns = [];
+    try {
+      var rows = JSON.parse(localStorage.getItem(ONL_CAMPAIGNS_KEY) || '[]');
+      if (!Array.isArray(rows)) return onlCampaigns;
+      rows.forEach(function (r) {
+        if (!r || typeof r.code !== 'string' || !/^[A-Z0-9]{8}$/.test(r.code)) return;
+        if (onlCampaigns.some(function (x) { return x.code === r.code; })) return;
+        onlCampaigns.push({ code: r.code, roomId: onlCampaignText(r.roomId, 80),
+          name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
+          masterDid: onlCampaignText(r.masterDid, 80), joined: Number(r.joined) || 0 });
+      });
+    } catch (e) { }
+    return onlCampaigns;
+  }
+  function onlCampaignSave() {
+    try { localStorage.setItem(ONL_CAMPAIGNS_KEY, JSON.stringify(onlCampaignList())); }
+    catch (e) { toast('Не удалось сохранить список кампаний на устройстве', 'err'); }
+  }
+  function onlCampaignForget(code) {
+    var rows = onlCampaignList(), i = rows.findIndex(function (r) { return r.code === code; });
+    if (i < 0) return false;
+    rows.splice(i, 1); onlCampaignSave(); return true;
+  }
+  function onlCampaignHostText() {
+    var rooms = SW.S && SW.S.rooms;
+    if (!Array.isArray(rooms)) return '';
+    var room = rooms.find(function (r) { return r && r.id === st.room && onlNorm(r.code) === onl.code; });
+    if (!room) return '';
+    return JSON.stringify({ campaign: 1, id: onlCampaignText(room.id, 80), name: onlCampaignText(room.name, 120) || 'Партия' });
+  }
+  function onlCampaignRemember(m, allowNew) {
+    if (!onl.active || onl.role !== 'guest' || onl.masterDid !== m.from || !/^[A-Z0-9]{8}$/.test(onl.code)) return;
+    var rows = onlCampaignList(), r = rows.find(function (x) { return x.code === onl.code; });
+    if (!r && !allowNew) return;
+    var info = null, changed = false;
+    try { var parsed = JSON.parse(m.text || ''); if (parsed && parsed.campaign === 1) info = parsed; } catch (e) { }
+    if (!r) {
+      r = { code: onl.code, roomId: '', name: 'Кампания', master: 'Мастер', masterDid: '', joined: Date.now() };
+      rows.push(r); changed = true;
+    }
+    function update(k, v) { if (v && r[k] !== v) { r[k] = v; changed = true; } }
+    update('master', onlCampaignText(m.name, 80));
+    update('masterDid', onlCampaignText(m.from, 80));
+    if (info) { update('roomId', onlCampaignText(info.id, 80)); update('name', onlCampaignText(info.name, 120)); }
+    if (changed) onlCampaignSave();
+    return changed;
+  }
   function onlPeerNew(did, name) {
     var id = 'm_' + String(did || '').replace(/[^a-z0-9]/gi, '').slice(0, 24);
     var p = { id: id, transport: 'mqtt', did: String(did || ''), name: String(name || ''), status: 'open', lastSeen: Date.now(), rtt: null, diag: newDiag() };
@@ -1094,11 +1148,12 @@
       if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id, name: onl.name }, 1, sid, true);
       return;
     }
+    var info = onlCampaignHostText();
     for (i = 0; i < ids.length; i++) {
       p = st.peers[ids[i]];
-      if (p && p.transport === 'mqtt' && p.did && p.status === 'open') { n++; onlSendOne('presence', p.did, { id: id, name: onl.name }, 1, sid, true); }
+      if (p && p.transport === 'mqtt' && p.did && p.status === 'open') { n++; onlSendOne('presence', p.did, { id: id, name: onl.name, text: info }, 1, sid, true); }
     }
-    if (!n && onl.lastJoinDid) onlSendOne('presence', onl.lastJoinDid, { id: id, name: onl.name }, 1, sid, true);
+    if (!n && onl.lastJoinDid) onlSendOne('presence', onl.lastJoinDid, { id: id, name: onl.name, text: info }, 1, sid, true);
   }
   function onlSendOne(t, to, pl, tries, sid, quiet) {
     if (!onl.active || sid !== onl.sid) return Promise.resolve(false);
@@ -1121,7 +1176,7 @@
       if (p.kicked) { onlSendOne('kick', did, { by: String(st.name || 'Мастер') }, 1, sid, true); return; }
       if (!p.welcomeDue || Date.now() >= p.welcomeDue) {
         p.welcomeDue = Date.now() + 5000;
-        onlSendOne('welcome', did, { name: (st.name || onl.name || 'Мастер') }, 2, sid, true);
+        onlSendOne('welcome', did, { name: (st.name || onl.name || 'Мастер'), text: onlCampaignHostText() }, 2, sid, true);
       }
       onlPresenceGo();
       onlNotify();
@@ -1161,6 +1216,7 @@
       /* гость считает себя подключённым только после адресованного welcome от мастера */
       if (onl.masterDid && onl.masterDid !== did) return;
       onl.masterDid = did;
+      onlCampaignRemember(m, true);
       onl.gotOffer = true;
       onlJoinStop();
       onl.joinTries = 0;
@@ -1183,6 +1239,8 @@
     }
     if (m.t === 'kick') {
       /* мастер исключил: уведомление, лучшая попытка подтверждения, полная остановка, без автоповторов входа */
+      if (onl.masterDid && onl.masterDid !== did) return;
+      onlCampaignForget(onl.code);
       toast('Мастер убрал вас из комнаты', 'err');
       var kk = onl.key, kt = onl.topic;
       if (kk && kt) {
@@ -1197,6 +1255,7 @@
     p = onlPeer(did);
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
     if (m.t === 'presence') {
+      if (onlCampaignRemember(m, false)) onlNotify();
       if (!p) { p = onlPeerNew(did, m.name || 'Мастер'); onlHello(p); onlNotify(); }
       else if (p.status !== 'open') { onlPeerTouch(p, m.name); }
       else { dmark(p, 'получен presence'); onlPeerName(p, m.name); }
@@ -1400,6 +1459,7 @@
     onlOfflineClear();
     onl.sid++;
     onl.active = true; onl.role = 'guest'; onl.code = code; onl.name = profDisplay('guest'); st.name = onl.name;
+    st.room = '';
     onl.phase = 'search'; onl.sinceTs = Math.floor(Date.now() / 1000) - 120;
     onl.errText = ''; onl.gotOffer = false; onl.masterDid = ''; onl.connectedOnce = false;
     onlJoinStart();
@@ -1595,7 +1655,9 @@
     mqttState: mqttState,
     state: onl,
     sessionRead: onlSessRead,
-    sessionClear: onlSessClear
+    sessionClear: onlSessClear,
+    campaigns: function () { return onlCampaignList().map(function (r) { return Object.assign({}, r); }); },
+    forgetCampaign: onlCampaignForget
   };
   var net = SW.net = {
     supported: !!RTC || onlOk(),
