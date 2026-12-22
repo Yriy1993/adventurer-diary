@@ -1016,6 +1016,33 @@
   function netRights(raw,legacy){var o={};rightKeys.forEach(function(k){o[k]=raw&&typeof raw==='object'?raw[k]===true:!!legacy&&['wo','fa','ben','sh'].indexOf(k)>=0;});return o;}
   SW.netRights=netRights;
   function rosterNorm(raw){return (Array.isArray(raw)?raw:[]).slice(0,20).filter(function(p){return p&&typeof p.did==='string'&&p.did.length<=80;}).map(function(p){return {did:p.did,name:onlCampaignText(p.name,48)||'Игрок',hero:onlCampaignText(p.hero,48),online:p.online===true};});}
+  function publicNorm(raw){
+    if(!raw||typeof raw.notes!=='string')return null;
+    return {notes:raw.notes.slice(0,2000)};
+  }
+  var publicRx=null,publicReq=null;
+  function publicRequest(r){
+    if(!r.publicRev||r.publicHave===r.publicRev)return;
+    if(publicReq&&publicReq.sid===onl.sid&&publicReq.rev===r.publicRev&&Date.now()-publicReq.at<10000)return;
+    publicReq={sid:onl.sid,rev:r.publicRev,at:Date.now()};
+    onlSendOne('publicGet',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,rev:r.publicRev})},1,onl.sid,true);
+  }
+  function publicSend(p,m){
+    var r=onlCampaignHostRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}
+    if(!p||p.kicked||p.status!=='open'||!r||!v||v.roomId!==r.id||v.rev!==r.publicRev||!(r.players||[]).some(function(x){return x&&x.did===p.did;}))return;
+    var data=publicNorm(r.publicData||{notes:''});if(!data)return;
+    var wire=onlB64(onlU8(JSON.stringify(data))),n=Math.ceil(wire.length/1800),sid=onl.sid,rev=r.publicRev;
+    if(n>64)return;
+    var job=Promise.resolve(true);for(var i=0;i<n;i++)(function(j){job=job.then(function(ok){if(!ok||sid!==onl.sid||r.publicRev!==rev||p.kicked)return false;return onlSendOne('publicPart',p.did,{text:JSON.stringify({roomId:r.id,rev:rev,i:j,n:n,part:wire.slice(j*1800,(j+1)*1800)})},1,sid,true);});})(i);
+  }
+  function publicReceive(m){
+    var r=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===m.from;}),v;
+    try{v=JSON.parse(m.text||'');}catch(e){return;}
+    if(!r||!v||v.roomId!==r.roomId||v.rev!==r.publicRev||r.publicHave===v.rev||!Number.isInteger(v.n)||v.n<1||v.n>64||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||v.part.length>1800||!/^[A-Za-z0-9+/=]+$/.test(v.part))return;
+    if(!publicRx||publicRx.sid!==onl.sid||publicRx.rev!==v.rev||publicRx.n!==v.n)publicRx={sid:onl.sid,rev:v.rev,n:v.n,parts:new Array(v.n),count:0};
+    var x=publicRx;if(x.parts[v.i]===undefined)x.count++;x.parts[v.i]=v.part;if(x.count!==x.n)return;publicRx=null;
+    try{var data=publicNorm(JSON.parse(new TextDecoder().decode(onlUnb64(x.parts.join('')))));if(!data)return;r.publicData=data;r.publicHave=v.rev;onlCampaignSave();onlNotify();}catch(e){}
+  }
   function onlCampaignList() {
     if (onlCampaigns) return onlCampaigns;
     onlCampaigns = [];
@@ -1029,6 +1056,7 @@
           name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
           masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterPartial:!!r.rosterPartial,chat:r.chat===true,masterBuild:onlCampaignText(r.masterBuild,12), allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
           nameRev: Number(r.nameRev) || 0, rulesRev: Number(r.rulesRev) || 0,
+          publicRev:Number(r.publicRev)||0,publicHave:publicNorm(r.publicData)?Number(r.publicHave)||0:0,publicData:publicNorm(r.publicData),
           rulesHave: onlRulesValid(r.rulesData) ? Number(r.rulesHave) || 0 : 0,
           rulesData: onlRulesValid(r.rulesData) ? r.rulesData : null });
       });
@@ -1057,7 +1085,7 @@
     if (!room) return '';
     var raw=(room.players||[]).filter(function(p){return p&&p.did;});
     var list=rosterNorm(raw.map(function(p){return {did:p.did,name:p.name,hero:p.heroName,online:!!onlPeerByDid(p.did)};}));
-    var info={campaign:1,id:onlCampaignText(room.id,80),name:onlCampaignText(room.name,120)||'Партия',nameRev:Number(room.nameRev)||0,rulesRev:Number(room.rulesRev)||0,build:onlCampaignText(String(window.SW_BUILD||''),12),chat:true,roster:list,rosterPartial:raw.length>list.length};
+    var info={campaign:1,id:onlCampaignText(room.id,80),name:onlCampaignText(room.name,120)||'Партия',nameRev:Number(room.nameRev)||0,rulesRev:Number(room.rulesRev)||0,publicRev:Number(room.publicRev)||0,build:onlCampaignText(String(window.SW_BUILD||''),12),chat:true,roster:list,rosterPartial:raw.length>list.length};
     while(encodeURIComponent(JSON.stringify(info)).length>2450&&list.length){list.pop();info.rosterPartial=true;}return JSON.stringify(info);
   }
   function onlCampaignChanged() {
@@ -1127,19 +1155,20 @@
     if(r.masterDid && r.masterDid!==m.from){r.allowMaster=false;r.rights=netRights(null,false);changed=true;}
     update('masterDid', onlCampaignText(m.from, 80));
     if (info) {
-      if(r.roomId && r.roomId!==info.id){r.allowMaster=false;r.rights=netRights(null,false);changed=true;}
+      if(r.roomId && r.roomId!==info.id){r.allowMaster=false;r.rights=netRights(null,false);r.publicRev=0;r.publicHave=0;r.publicData=null;changed=true;}
       update('roomId', onlCampaignText(info.id, 80));
       update('masterBuild',onlCampaignText(info.build,12));
       var nr = Number(info.nameRev) || 0, rr = Number(info.rulesRev) || 0;
       if (nr >= (r.nameRev || 0)) { update('name', onlCampaignText(info.name, 120)); update('nameRev', nr); }
       if (rr > (r.rulesRev || 0)) update('rulesRev', rr);
+      if(Number(info.publicRev)>(r.publicRev||0))update('publicRev',Number(info.publicRev));
       var roster=rosterNorm(info.roster);if(JSON.stringify(r.roster||[])!==JSON.stringify(roster)||r.rosterPartial!==!!info.rosterPartial||r.chat!==(info.chat===true)){r.roster=roster;r.rosterPartial=!!info.rosterPartial;r.chat=info.chat===true;changed=true;}
     }
     if (changed) {
       onlCampaignSave();
       if (typeof SW.syncCampaignHero === 'function') SW.syncCampaignHero(r);
     }
-    onlRulesRequest(r);
+    onlRulesRequest(r);publicRequest(r);
     return changed;
   }
   function onlPeerNew(did, name) {
@@ -1626,6 +1655,7 @@
       toast(String(p.name || 'Игрок') + ': ' + String(m.text || ''), 'i');
       return;
     }
+    if(m.t==='publicGet'){publicSend(p,m);return;}
     if (m.t === 'rulesGet') { onlRulesSend(p, m); return; }
     if (m.t === 'kickAck') { if (onl.kickWait && onl.kickWait.did === did) onlKickAck(did); return; }
   }
@@ -1679,6 +1709,7 @@
     if(m.t==='guestChatAck'){guestChatAck(m);return;}
     if(m.t==='notice'){noticeReceive(m);return;}
     if(m.t==='resource'){resourceReceive(m);return;}
+    if(m.t==='publicPart'){if(m.to===deviceId())publicReceive(m);return;}
     if (m.t === 'rulesPart') { if (m.to === deviceId()) onlRulesReceive(m); return; }
     if (m.t === 'presence') {
       if (onlCampaignRemember(m, false)) onlNotify();

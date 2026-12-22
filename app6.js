@@ -1796,10 +1796,24 @@
     netSubModal(D.mh('Сообщение','<p>Кому: '+esc(to==='all'?'Всем участникам':to==='master'?r.master:p.name)+'</p><textarea id="net-guest-chat" maxlength="300" rows="4" placeholder="Напишите сообщение…"></textarea>','<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netguestchatsend">Отправить</button>'));
   };
   A.netguestchatsend=function(){var api=netOnlApi(),p=guestChatCompose;if(!p||!api||api.state.code!==p.code||!api.guestChatQueue)return;var res=api.guestChatQueue(p.to,D.val('net-guest-chat'));if(!res.ok){D.toast(res.why,'err');return;}guestChatCompose=null;A.netnoticereturn();D.toast('Сообщение в очереди','ok');};
+  function publicText(s){return '<div class="net-public-text">'+esc(s||'Пока ничего не опубликовано.')+'</div>';}
+  function publicHostNotes(room){
+    return netFold(JSON.stringify(['public-notes',room.id]),'Общие заметки кампании',publicText(room.publicData&&room.publicData.notes)+'<button class="btn bo sm" data-a="netpublicedit" data-id="'+esc(room.id)+'">Редактировать</button><p class="sub">Доступно всем игрокам этой кампании. Личные заметки мастера сюда не попадают.</p>',false);
+  }
+  var publicCompose=null;
+  A.netpublicedit=function(id){
+    var r=netRoomGet(id);if(!r)return;publicCompose=id;
+    netSubModal(D.mh('Общие заметки кампании','<p class="sub">Этот текст увидят все игроки. До 2000 символов.</p><textarea id="net-public-notes" maxlength="2000" rows="9">'+esc(r.publicData&&r.publicData.notes||'')+'</textarea>','<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netpublicsave">Опубликовать</button>'));
+  };
+  A.netpublicsave=function(){
+    var r=netRoomGet(publicCompose);if(!r)return;r.publicData=r.publicData||{};r.publicData.notes=D.val('net-public-notes').slice(0,2000);r.publicRev=Math.max(Date.now(),(r.publicRev||0)+1);D.save();
+    var api=netOnlApi();if(api&&netNoticeCan(r))api.campaignChanged();publicCompose=null;A.netnoticereturn();D.netRefresh();D.toast('Общие заметки сохранены','ok');
+  };
   function netGuestSections(r){
     return netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+
       netFold(JSON.stringify(['guest-rules',r.code]),'Правила кампании',netGuestRulesHtml(r),false)+
       netFold(JSON.stringify(['guest-party',r.code]),'Участники кампании',netGuestParty(r),true)+
+      netFold(JSON.stringify(['guest-public',r.code]),'Общие заметки кампании',((r.publicRev&&r.publicHave!==r.publicRev)?'<p class="sub">Ожидаем обновление…</p>':'')+publicText(r.publicData&&r.publicData.notes),false)+
       netFold(JSON.stringify(['guest-permission',r.code]),'Управление мастера',netResourcePermissionHtml(r),true);
   }
   function netGuestCampaignHtml() {
@@ -1955,7 +1969,7 @@
         '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory">Журнал действий</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
       netFold(JSON.stringify(['connection',room.id,tr]),'<b>' + (tr==='online'?'Онлайн-подключение':tr==='local'?'Подключение без интернета':'Облачное подключение') + '</b>' +
         (tr==='online'?'<small id="rm-connection-summary">'+esc(netOnlStatusHost())+'</small>':''),sec,!(room.players||[]).length) +
-      npcSection(room)+
+      publicHostNotes(room)+npcSection(room)+
       '<button class="btn bg net-open-gm" data-a="netgmopen">' + ic('cards') + ' Перейти в окно мастера</button>';
   }
   function netHostHtml(net) {
