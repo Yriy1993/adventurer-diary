@@ -505,6 +505,7 @@
         (bad ? '<span class="b r">⚠ ' + bad + '</span>' : '') + '</div>' +
         '<div class="cf"><time>' + D.fd(c.ut) + '</time>' +
         '<button class="btn bg sm" data-a="open" data-id="' + c.id + '">Открыть</button>' +
+        (c.locked&&!(c.campaign&&c.campaign.key)&&(D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netnpcfromhero" data-id="'+esc(c.id)+'">В NPC</button>':'') +
         '<button class="ib" data-a="folderpick" data-id="' + c.id + '" title="Переместить в папку">' + ic('folder') + '</button>' +
         '<button class="ib" data-a="qrshare" data-id="' + c.id + '" title="Поделиться кодом">' + ic('share') + '</button>' +
         '<button class="ib" data-a="dup" data-id="' + c.id + '" title="Дублировать">' + ic('copy') + '</button>' +

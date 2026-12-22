@@ -206,20 +206,51 @@
     try { localStorage.setItem(GCH_KEY, open ? '1' : '0'); } catch (e) { }
   };
 
+  D.netBattleMini=function(e){
+    var info=D.netBattleInfo&&D.netBattleInfo(e),s=info&&info.stats,prof=info&&D.netProfile&&D.netProfile(info.player.heroProfile);
+    if(!s)return '<span class="sub">Снимок недоступен</span>';
+    function dieText(v){var m=String(v||'').match(/^d(4|6|8|10|12)([+-]\d+)?$/i);return m?D.die(+m[1],'',26,Number(m[2]||0)):'<b>'+esc(v||'—')+'</b>';}
+    return '<div class="gats">'+D.AT.map(function(a){return '<span class="gat">'+dieText(s.attrs[a.id])+'<i>'+esc(a.n.slice(0,3))+'</i></span>';}).join('')+'</div>'+
+      '<div class="gder">Скор <b>'+s.pace+'</b> · Парир <b>'+s.parry+'</b> · Стойк <b>'+s.tough+(s.armor?' ('+s.armor+')':'')+'</b></div>'+
+      '<div class="gskills">'+(prof?prof.skills.slice(0,8).map(function(x){return '<span class="gsk">'+dieText(x[1])+esc(x[0])+'</span>';}).join(''):'')+'</div>';
+  };
+  function netQuick(e,info){
+    var s=info.stats,p=info.player,pending=(info.room.resourceOutbox||[]).some(function(x){return x.did===p.did&&!x.result;}),id=esc(e.id);
+    function btn(field,n,html,cls,active,title){var limit=field==='wo'?s.wounds>3||s.form:field==='fa'?s.fatigue>2||s.form:field==='sh'?s.form:field==='ben'?n<0&&s.bennies<=0||n>0&&s.bennies>=1000:false;
+      return '<button class="'+cls+(active?' f':'')+'" data-a="netquickresource" data-id="'+id+'" data-field="'+field+'" data-n="'+n+'" title="'+esc(title)+'" aria-label="'+esc(title)+'"'+(!info.online||!s.locked||pending||limit||!p.heroRights||!p.heroRights[field]?' disabled':'')+'>'+html+'</button>';}
+    var w='',f='';for(var i=1;i<=3;i++)w+=btn('wo',i,ic('drop'),'wic',i<=s.wounds,'Рана '+i);
+    for(var j=2;j>=1;j--)f+=btn('fa',j,ic('zz'),'wic'+(j<=s.fatigue?' ff':''),false,'Усталость '+j);
+    return '<div class="net-quick"><div class="gw"><div class="gwcol"><span>Усталость</span><div class="wicons">'+f+'</div></div><div class="gwcol"><span>Раны</span><div class="wicons">'+w+'</div></div><div class="gwcol"><span>Шок</span>'+btn('sh',s.shaken?0:1,ic('warn'),'wic',s.shaken,'Переключить шок')+'</div></div>'+
+      '<div class="gbtns"><span class="gben">'+D.coinIco(true)+'<b>'+s.bennies+'</b>'+btn('ben',-1,'−','sb mini',false,'Списать фишку')+btn('ben',1,'+','sb mini',false,'Добавить фишку')+'</span></div>'+
+      (pending?'<p class="sub">Ожидаем подтверждение игрока…</p>':!info.online?'<p class="sub">Последний снимок · вне сети</p>':'')+'</div>';
+  }
   D.netBattleBody=function(e){
-    var info=D.netBattleInfo && D.netBattleInfo(e);
-    return info && info.stats ? '<div class="sub">'+esc(info.room.name||'Партия')+' · '+(info.online?'В сети':'Не в сети')+'</div>'+
-      D.netHeroStatsHtml(info.player,info.online) + (D.netPlayerActions?D.netPlayerActions(info.room,info.player,false):'') : '<p class="sub">Герой больше не привязан или снимок недоступен. Уберите его из боя при необходимости.</p>';
+    var info=D.netBattleInfo && D.netBattleInfo(e),s=info&&info.stats;
+    if(!s)return '<p class="sub">Герой больше не привязан или снимок недоступен.</p>';
+    var prof=D.netProfile&&D.netProfile(info.player.heroProfile);
+    var d=e.netDamage||{u:12,ap:0},res=D.calcDamage(d.u,s.tough,d.ap,s.armor,s.shaken);
+    return '<div class="net-battle-grid"><div class="gleft"><div class="sub">'+esc(info.room.name||'Партия')+' · '+(info.online?'В сети':'Не в сети')+'</div>'+D.netBattleMini(e)+
+      (prof?'<div class="ged">'+prof.edges.map(function(x){return '<span class="b g">'+esc(x)+'</span>';}).join('')+'</div>':'')+'</div><div class="gright">'+netQuick(e,info)+'</div>'+
+      '<div class="dmgbox dmgbox-full"><h4>'+ic('target')+' Счётчик урона</h4><div class="fr"><label class="sub">Урон<input class="net-dmg-u" type="number" value="'+d.u+'"></label><label class="sub">ББ<input class="net-dmg-ap" type="number" value="'+d.ap+'"></label><label class="sub">Стойкость <b>'+s.tough+'</b></label></div>'+
+      '<div class="out">'+esc(res.text)+'</div><button class="btn bo sm" data-a="netdamagecalc" data-id="'+esc(e.id)+'">Рассчитать</button><small class="sub">Результат примените кнопками ран и шока; впитывание выполняется игроком.</small></div></div>'+
+      (D.netPlayerActions?D.netPlayerActions(info.room,info.player,false):'');
+  };
+  A.netdamagecalc=function(id,el){
+    var e=D.find(D.S.gm.combat,id),card=el&&el.closest('.gcard');if(!e||!e.netRef||!card)return;
+    var u=Number(card.querySelector('.net-dmg-u').value),ap=Number(card.querySelector('.net-dmg-ap').value);
+    if(!Number.isFinite(u)||!Number.isFinite(ap))return;
+    e.netDamage={u:Math.max(0,Math.min(10000,u)),ap:Math.max(0,Math.min(1000,ap))};
+    card.querySelector('.net-battle-live').innerHTML=D.netBattleBody(e);
   };
   function netBattleCard(e,i){
     var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=(D.S.gm.turn||0)===i;
     return '<div class="gcard net-battle-card'+(fold?' collapsed':'')+'" data-gcard="'+id+'" style="border-color:'+(active?'var(--gold)':'rgba(121,207,106,.55)')+'">'+
       '<div class="ghead" data-a="gfold" data-id="'+id+'" aria-expanded="'+(!fold)+'"><span class="grip" data-gdrag="'+id+'">'+ic('grip')+'</span>'+
-      '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">Сетевой герой</span><span class="gcar">'+ic('chev')+'</span></div>'+
+      '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">★ Сетевой герой</span><span class="gcar">'+ic('chev')+'</span></div>'+
       '<div class="gstatus">'+(active?'<span class="b g">ХОДИТ</span>':'')+'<span class="b">'+esc(e.player||'Игрок')+'</span>'+
       '<span class="gtools">'+miniCard(e.card,id)+'<button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
       '<button class="ib" data-a="gdel" data-id="'+id+'" title="Убрать из боя">'+ic('x')+'</button></span></div>'+
-      '<div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
+      '<div class="gcollapsed-stats net-battle-mini">'+D.netBattleMini(e)+'</div><div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
   }
   D.gmCard = function (e, i) {
     if(e.netRef)return netBattleCard(e,i);
