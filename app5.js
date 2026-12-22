@@ -677,7 +677,7 @@
   D.views.gm = function () {
     var tab = D.ui.gmTab;
     var nav = [['combat', 'Порядок хода', 'cards'], ['best', 'Бестиарий', 'skull'], ['gen', 'Генератор', 'spark'], ['tables', 'Таблицы боя', 'book']];
-    var body = tab === 'combat' ? gmCombat() : tab === 'best' ? gmBest() : tab === 'gen' ? gmGen() : gmTables();
+    var body = tab === 'combat' ? (D.netGmRoster ? D.netGmRoster() : '') + gmCombat() : tab === 'best' ? gmBest() : tab === 'gen' ? gmGen() : gmTables();
     return '<div class="lh in" data-layout-id="gm-screen"><div><h1 class="big">Окно мастера</h1>' +
       '<p class="sub">Порядок хода с индивидуальными счётчиками урона, боевой рейтинг и сложность сцены, ' +
       'бестиарий с особенностями типов, два генератора и все таблицы</p></div></div>' +

@@ -32,7 +32,7 @@ html{scrollbar-color:#c79b45 #0b201f}
 #boot *::-webkit-scrollbar-thumb,#boot::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#d8ab52,#8a5f1e);border-radius:8px;border:2px solid #0b201f}
 #boot{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;
 gap:13px;background:radial-gradient(900px 620px at 12% -8%,rgba(233,171,52,.16),transparent 62%),
-radial-gradient(760px 560px at 96% 104%,rgba(60,168,128,.16),transparent 60%),linear-gradient(180deg,#0a1f1e,#061424);
+radial-gradient(760px 560px at 96% 104%,rgba(60,168,128,.16),transparent 60%),linear-gradient(180deg,#0a1f1e,#061434);
 color:var(--g2);font:17px var(--sf);text-align:center;padding:24px;overflow:auto}
 #boot .bs{font-size:38px;animation:bp 2.4s ease-in-out infinite}
 @keyframes bp{50%{opacity:.5;transform:scale(.94)}}
@@ -62,14 +62,14 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 .dbtn.dim{border-color:var(--ln);color:var(--dim)}
 .dnote{font:12px/1.6 var(--sn);color:var(--fa);margin-top:10px;border-top:1px dashed rgba(238,176,60,.28);padding-top:10px}
 .dnote b{color:var(--g2)}
-.errline{font:11.5px/1.55 var(--mo);color:#ffb1a3;background:rgba(224,69,44,.1);border:1px solid rgba(224,69,44,.35);border-radius:8px;padding:7px 10px;margin-top:8px;max-height:142px;overflow:auto}
+.errline{font:11.5px/1.55 var(--mo);color:#ffb1a3;background:rgba(224,69,44,.1);border:1px solid rgba(224,69,44,.35);border-radius:8px;padding:7px 10px;margin-top:8px;max-height:143px;overflow:auto}
 </style>
 </head>
 <body>
 <div id="boot">
   <div class="bs">⚜</div>
   <div class="bt">Дневник Авантюриста · Deluxe</div>
-  <div class="stamp">загрузчик · сборка <b>142</b></div>
+  <div class="stamp">загрузчик · сборка <b>143</b></div>
   <div class="loadbar"><i id="lbar"></i></div>
   <div id="bm">Определяем состав папки…</div>
 </div>
@@ -131,7 +131,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '142';
+  var BUILD = '143';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;

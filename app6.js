@@ -1295,6 +1295,41 @@
     if (!out.length) return '<p class="sub">В комнате пока нет игроков. Нажмите «Новый игрок» и передайте код приглашения.</p>';
     return out.join('');
   }
+  /* R82-W6: read-only party in the GM initiative screen. No copy into the local combat model. */
+  var netGmRoomChoice = '';
+  D.netGmRosterHtml = function () {
+    var rooms = (D.S.rooms || []).filter(function (r) { return r && r.id; });
+    if (!rooms.length) return '';
+    var net = D.net, api = netOnlApi(), state = api && api.state;
+    var active = state && state.active && state.role === 'host' && net ?
+      rooms.find(function (r) { return r.id === net.state.room && api.norm(String(r.code || '')) === state.code; }) : null;
+    var r = active || rooms.find(function (x) { return x.id === netGmRoomChoice; }) ||
+      (net && rooms.find(function (x) { return x.id === net.state.room; })) || rooms[0];
+    var players = (r.players || []).filter(function (pl) { return pl && pl.did; });
+    var choices = active ? '' : '<div class="net-gm-room-choices" aria-label="Выбор кампании">' +
+      rooms.map(function (x) { return '<button class="ch' + (x.id === r.id ? ' on' : '') + '" data-a="netgmroom" data-id="' +
+        esc(x.id) + '" aria-pressed="' + (x.id === r.id ? 'true' : 'false') + '">' + esc(x.name || 'Партия') + '</button>'; }).join('') + '</div>';
+    return '<div class="net-gm-heading"><div><h3>' + esc(r.name || 'Партия') + '</h3><span class="sub">' +
+      (active ? 'Активная сетевая комната' : 'Сохранённые данные кампании') + '</span></div>' +
+      '<button class="btn bo sm" data-a="netopen">Комнаты</button></div>' + choices +
+      '<div class="net-gm-cards">' + (players.length ? players.map(function (pl) {
+        var online = !!(active && netPeerByDid(pl.did));
+        return '<article class="net-player-card"><div class="net-gm-player-head"><div><b>' + esc(pl.heroName || 'Герой не выбран') +
+          '</b><small>' + esc(pl.name || 'Игрок') + '</small></div><span class="net-gm-online' + (online ? ' on' : '') + '">' +
+          (online ? 'В сети' : 'Не в сети') + '</span></div>' + D.netHeroStatsHtml(pl,online) + '</article>';
+      }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>';
+  };
+  D.netGmRoster = function () {
+    if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
+    return '<details class="net-gm-roster" open><summary>Сетевой отряд <span class="sub">· только просмотр</span></summary>' +
+      '<div id="gm-network-roster">' + D.netGmRosterHtml() + '</div></details>';
+  };
+  A.netgmroom = function (id) {
+    if (!(D.S.rooms || []).some(function (r) { return r && r.id === id; })) return;
+    netGmRoomChoice = id;
+    var el = document.getElementById('gm-network-roster');
+    if (el) { el.innerHTML = D.netGmRosterHtml(); el._netHtml = el.innerHTML; }
+  };
   /* R82-W1: один вид списка для своих комнат и сохранённых приглашений. */
   var netRoomsList = false;
   /* R82-W2: take an independent snapshot, not a reference to the global table. */
@@ -1657,8 +1692,10 @@
     if (document.getElementById('rm-guest-list')) updateCampaign('rm-guest-list', netCampaignGuestsHtml());
     if (document.getElementById('rm-list')) updateCampaign('rm-list', netRoomsHtml(net));
     if (document.getElementById('net-guest-campaign')) updateCampaign('net-guest-campaign', netGuestCampaignHtml());
-    var rp = document.getElementById('rm-players');
-    if (rp) { var rr = netRoomGet(net.state.room); if (rr) rp.innerHTML = netRoomPlayersHtml(rr); }
+    if (document.getElementById('gm-network-roster')) updateCampaign('gm-network-roster', D.netGmRosterHtml());
+    if (document.getElementById('rm-players')) {
+      var rr = netRoomGet(net.state.room); if (rr) updateCampaign('rm-players', netRoomPlayersHtml(rr));
+    }
   };
   /* R120: сетевой код из QR-сканера (SWNET1:O:… / SWNET1:A:…) */
   D.netOnScan = function (data) {
