@@ -1039,7 +1039,7 @@
      Единая точка зачистки: тот же фильтр, что раньше был в A.rest (temp → снять).
      force=true — снять без проверки счётчиков (отдых обнуляет их сам).
      Возвращает true, если проверка сработала. */
-  D.injHealCheck = function (c, force) {
+  D.injHealCheck = function (c, force, silent) {
     c = c || D.cur();
     if (!c || !c.res) return false;
     if (!force && ((c.res.wo || 0) > 0 || (c.res.fa || 0) > 0)) return false;
@@ -1055,7 +1055,7 @@
       if (!seen[nm]) { seen[nm] = 1; gone.push(nm); }
     });
     c.hi = (c.hi || []).filter(function (h) { return !h.temp; });
-    if (gone.length) D.toast('Зажило: ' + gone.join(', '), 'ok');
+    if (gone.length && !silent) D.toast('Зажило: ' + gone.join(', '), 'ok');
     /* «При смерти» снимается тем же условием (wo ≤ 3 и fa ≤ 2), независимо от того, были ли temp-увечья */
     if (D.dyingRelease) D.dyingRelease(c);
     return true;

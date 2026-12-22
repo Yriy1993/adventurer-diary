@@ -15,7 +15,7 @@
     custom: { edges: [], hinds: [], powers: [], gear: [], monsters: [], powOv: [], pwHide: [] },
     gm: { combat: [], gen: null, full: null, turn: 0, ben: 3 },
     states: {},
-    rooms: [],
+    rooms: [], netReceipts: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       loadMult: 2.5, pockets: 6, humanEdge: true, setting: {}, sp: {}, carrierOv: {}
@@ -402,6 +402,7 @@
       }
       if (obj(d.states)) D.S.states = d.states;
       if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;
+      if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
       if (obj(d.rules)) {
         for (var q in D.S.rules) {
           if (typeof D.S.rules[q] !== 'object' && d.rules[q] !== undefined) D.S.rules[q] = d.rules[q];
@@ -422,11 +423,15 @@
     undoStack.push({ label: label, snap: cp(D.S) });
     if (undoStack.length > 12) undoStack.shift();
   };
+  /* Remote accepted changes invalidate pre-change local undo snapshots. */
+  D.netCommandBarrier=function(){undoStack.length=0;};
   D.undo = function () {
     var s = undoStack.pop();
     if (!s) return;
     var current = new Map(D.S.chars.map(function(c){return [c.id,c.campaign || null];}));
+    var rooms=D.S.rooms, receipts=D.S.netReceipts;
     D.S = s.snap;
+    D.S.rooms=rooms;D.S.netReceipts=receipts;
     D.S.chars.forEach(function(c){
       /* Network membership is not rolled back by undoing a local dice/item edit. */
       if (current.has(c.id)) c.campaign = current.get(c.id);

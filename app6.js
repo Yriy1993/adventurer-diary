@@ -1345,6 +1345,52 @@
     if(!res.ok){D.toast(res.why,'err');return;}
     noticeCompose=null;D.netModal();D.toast('В очереди: '+res.count+' получателей. Статус доставки в истории.','ok');
   };
+  /* R82-W10: explicit participant permission and bounded resource edits. */
+  A.netresourcepermission=function(code){
+    var api=netOnlApi(),r=api&&api.campaigns().find(function(x){return x.code===code;});
+    if(!r||!api.resourcePermission)return;
+    api.resourcePermission(code,!r.allowMaster);D.netModal();
+  };
+  function netResourcePermissionHtml(r){
+    return '<div class="net-resource-permission"><button class="btn bo sm" data-a="netresourcepermission" data-id="'+esc(r.code)+'" aria-pressed="'+!!r.allowMaster+'">Изменения мастером: '+(r.allowMaster?'разрешены':'запрещены')+'</button>'+
+      '<small>Разрешение действует только в этой кампании.</small></div>';
+  }
+  D.netResourceButton=function(room,pl){
+    return netNoticeCan(room)&&pl.heroId&&D.netHeroStats&&D.netHeroStats(pl.heroStats)&&pl.heroStats.locked?
+      '<button class="btn bg sm" data-a="netresourceopen" data-id="'+esc(pl.did)+'">Изменить ресурсы</button>':'';
+  };
+  var resourceCompose=null;
+  A.netresourceopen=function(did){
+    var room=netRoomGet(D.net.state.room),p=room&&(room.players||[]).find(function(x){return x&&x.did===did;});
+    if(!p||!D.netResourceButton(room,p)){D.toast('Нужен готовый герой активной кампании','err');return;}
+    resourceCompose={roomId:room.id,did:did,heroId:p.heroId,statsAt:p.heroStatsAt};
+    D.modal(D.mh('Действие мастера · '+p.heroName,D.netHeroStatsHtml(p,!!netPeerByDid(did))+
+      '<div class="fg"><div class="fld full"><label>Действие</label><select id="net-res-action">'+
+      ['wo:1|Добавить 1 рану','wo:-1|Снять 1 рану','fa:1|Добавить 1 усталость','fa:-1|Снять 1 усталость','ben:1|Добавить 1 фишку','ben:-1|Снять 1 фишку','sh:1|Наложить шок','sh:0|Снять шок'].map(function(x){var y=x.split('|');return '<option value="'+y[0]+'">'+y[1]+'</option>';}).join('')+
+      '</select></div><div class="fld full"><label>Уведомление</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div>'+
+      '<div class="fld full"><label>Текст для режимов «Мой текст»</label><textarea id="net-res-text" maxlength="340" rows="3"></textarea></div>'+
+      '<div class="fld full"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div></div>'+
+      '<p class="sub">Игрок должен разрешить изменения. Если его параметр изменился до доставки, действие будет отклонено.</p>',
+      '<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netresourcesend">Отправить</button>'));
+  };
+  A.netresourcesend=function(){
+    var p=resourceCompose,room=p&&netRoomGet(p.roomId),api=netOnlApi(),act=D.val('net-res-action').split(':');
+    if(!p||!netNoticeCan(room)||!api||!api.resourceQueue)return;
+    var pl=(room.players||[]).find(function(x){return x&&x.did===p.did;});
+    if(!pl||pl.heroId!==p.heroId||pl.heroStatsAt!==p.statsAt){D.toast('Снимок изменился. Откройте действие заново.','err');return;}
+    var res=api.resourceQueue(p.did,act[0],Number(act[1]),D.val('net-res-mode'),D.val('net-res-text'),D.val('net-res-kind'));
+    if(!res.ok){D.toast(res.why,'err');return;}
+    resourceCompose=null;D.netModal();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
+  };
+  function resourceHistory(room){
+    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
+    return (room.resourceOutbox||[]).slice().reverse().map(function(x){return '<div class="net-notice-log"><b>'+esc(x.name||'Герой')+' · '+esc(labels[x.field]||'Параметр')+'</b><p>'+
+      esc(String(x.expected))+' → '+esc(String(x.value))+'</p><small>'+esc(results[x.result]||'Ожидает подтверждения')+' · '+esc(netRoomFmtTime(x.at))+'</small></div>';}).join('')||'<p class="sub">Действий пока нет.</p>';
+  }
+  A.netresourcehistory=function(){
+    var r=netRoomGet(D.net.state.room);if(!r)return;
+    D.modal(D.mh('Журнал действий мастера','<div id="net-resource-history">'+resourceHistory(r)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
+  };
   function netRoomPlayersHtml(room) {
     var ps=(room && room.players)||[];
     return ps.length ? ps.filter(Boolean).map(function(pl) {
@@ -1353,7 +1399,7 @@
         '</small></span><span class="net-gm-online'+(peer?' on':'')+'">'+(peer?'В сети':'Не в сети')+'</span>'+
         (s?'<span class="net-player-wounds">Раны: '+s.wounds+'/3</span>':'');
       var body=D.netHeroStatsHtml(pl,!!peer)+'<div class="net-campaign-actions">'+
-        (netNoticeCan(room)?'<button class="btn bo sm" data-a="netnoticeopen" data-id="'+esc(pl.did)+'">Сообщение</button>':'')+
+        D.netResourceButton(room,pl)+(netNoticeCan(room)?'<button class="btn bo sm" data-a="netnoticeopen" data-id="'+esc(pl.did)+'">Сообщение</button>':'')+
         (peer?'<button class="btn bo sm" data-a="netping" data-id="'+esc(peer.id)+'">Тест связи</button>':'')+
         '<button class="btn bd sm" data-a="netroomdrop" data-id="'+esc(pl.did)+'">Убрать</button></div>';
       return netFold(JSON.stringify(['player',room.id,pl.did]),title,body,false,'net-player-fold');
@@ -1524,7 +1570,7 @@
     if (!api || !api.state.active || api.state.role !== 'guest') return '';
     var r = api.campaigns().find(function (x) { return x.code === api.state.code; });
     return r ? '<div class="net-campaign-card"><div class="net-campaign-title">' + esc(r.name) +
-      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestHeroHtml(r) + netGuestRulesHtml(r) +
+      '</div><div class="sub">' + esc(r.master) + '</div>' + netGuestHeroHtml(r) + netGuestRulesHtml(r) + netResourcePermissionHtml(r) +
       '<button class="btn bo sm" data-a="netnoticehistory" data-id="'+esc(r.code)+'">История уведомлений</button></div>' : '';
   }
   function netCampaignGuestsHtml() {
@@ -1537,7 +1583,7 @@
         '<div class="net-campaign-meta"><span>Игрок</span><span class="net-campaign-status">' +
         esc(current ? api.status() : 'Не подключено') + '</span></div>' +
         '<div class="net-campaign-title">' + esc(r.name) + '</div><div class="sub">' + esc(r.master) + '</div>' +
-        netGuestHeroHtml(r) + netGuestRulesHtml(r) +
+        netGuestHeroHtml(r) + netGuestRulesHtml(r) + netResourcePermissionHtml(r) +
         '<div class="net-campaign-actions">' +
         (netTrGet() === 'online' ? '<button class="btn bo sm" data-a="netcampaignjoin" data-id="' + esc(r.code) + '">' + (current ? 'Открыть связь' : 'Подключиться') + '</button>' : '<span class="sub">Сохранено онлайн-приглашение</span>') +
         '<button class="btn bo sm" data-a="netnoticehistory" data-id="'+esc(r.code)+'">История уведомлений</button>'+
@@ -1669,7 +1715,7 @@
         '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture">Обновить из правил стола</button></div>',false) +
       netFold(JSON.stringify(['players',room.id]),'<b>Игроки комнаты</b><span id="rm-count">' + (room.players||[]).length + '</span>',
         '<div class="net-campaign-actions">'+(netNoticeCan(room)?'<button class="btn bg sm" data-a="netnoticeopen" data-id="all">Оповестить всех</button>':'')+
-        '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
+        '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory">Журнал действий</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
       netFold(JSON.stringify(['connection',room.id,tr]),'<b>' + (tr==='online'?'Онлайн-подключение':tr==='local'?'Подключение без интернета':'Облачное подключение') + '</b>' +
         (tr==='online'?'<small id="rm-connection-summary">'+esc(netOnlStatusHost())+'</small>':''),sec,!(room.players||[]).length) +
       '<button class="btn bg net-open-gm" data-a="netgmopen">' + ic('cards') + ' Перейти в окно мастера</button>';
@@ -1784,6 +1830,7 @@
       var el = document.getElementById(id);
       if (el && el._netHtml !== html) { el.innerHTML = html; el._netHtml = html; }
     }
+    if(document.getElementById('net-resource-history') && cr)updateCampaign('net-resource-history',resourceHistory(cr));
     var nh=document.getElementById('net-notice-history');
     if(nh){var nc=nh.dataset.noticeCode,nr=nc==='host'&&netRoomGet(net.state.room),na=netOnlApi();
       updateCampaign('net-notice-history',noticeHistoryHtml(nr?(nr.noticeOutbox||[]):na&&na.notices?na.notices(nc):[],!!nr));}
@@ -2226,6 +2273,7 @@
       var arr = room.players || [], j;
       for (j = 0; j < arr.length; j++) if (arr[j] && arr[j].did === did) { arr.splice(j, 1); break; }
       room.noticeOutbox=(room.noticeOutbox||[]).filter(function(x){return x.did!==did || x.acked;});
+      (room.resourceOutbox||[]).forEach(function(x){if(x.did===did&&!x.result)x.result='cancelled';});
       if (typeof D.save === 'function') D.save();
       if (D.netRefresh) D.netRefresh();
     }, null, 'Убрать');

@@ -208,7 +208,7 @@
   D.netBattleBody=function(e){
     var info=D.netBattleInfo && D.netBattleInfo(e);
     return info && info.stats ? '<div class="sub">'+esc(info.room.name||'Партия')+' · '+(info.online?'В сети':'Не в сети')+'</div>'+
-      D.netHeroStatsHtml(info.player,info.online) : '<p class="sub">Герой больше не привязан или снимок недоступен. Уберите его из боя при необходимости.</p>';
+      D.netHeroStatsHtml(info.player,info.online) + (D.netResourceButton?D.netResourceButton(info.room,info.player):'') : '<p class="sub">Герой больше не привязан или снимок недоступен. Уберите его из боя при необходимости.</p>';
   };
   function netBattleCard(e,i){
     var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=(D.S.gm.turn||0)===i;
