@@ -218,8 +218,8 @@
     var s=info.stats,p=info.player,pending=(info.room.resourceOutbox||[]).some(function(x){return x.did===p.did&&!x.result;}),id=esc(e.id);
     function btn(field,n,html,cls,active,title){var limit=field==='wo'?s.wounds>3||s.form:field==='fa'?s.fatigue>2||s.form:field==='sh'?s.form:field==='ben'?n<0&&s.bennies<=0||n>0&&s.bennies>=1000:false;
       return '<button class="'+cls+(active?' f':'')+'" data-a="netquickresource" data-id="'+id+'" data-field="'+field+'" data-n="'+n+'" title="'+esc(title)+'" aria-label="'+esc(title)+'"'+(!info.online||!s.locked||pending||limit||!p.heroRights||!p.heroRights[field]?' disabled':'')+'>'+html+'</button>';}
-    var w='',f='';for(var i=1;i<=3;i++)w+=btn('wo',i,ic('drop'),'wic',i<=s.wounds,'Рана '+i);
-    for(var j=2;j>=1;j--)f+=btn('fa',j,ic('zz'),'wic'+(j<=s.fatigue?' ff':''),false,'Усталость '+j);
+    var w='',f='';for(var i=1;i<=3;i++)w+=btn('wo',i,ic('drop'),'wic',i<=s.wounds,(i<=s.wounds?'Снять 1 рану':'Добавить 1 рану'));
+    for(var j=2;j>=1;j--)f+=btn('fa',j,ic('zz'),'wic'+(j<=s.fatigue?' ff':''),false,(j<=s.fatigue?'Снять 1 усталость':'Добавить 1 усталость'));
     return '<div class="net-quick"><div class="gw"><div class="gwcol"><span>Усталость</span><div class="wicons">'+f+'</div></div><div class="gwcol"><span>Раны</span><div class="wicons">'+w+'</div></div><div class="gwcol"><span>Шок</span>'+btn('sh',s.shaken?0:1,ic('warn'),'wic',s.shaken,'Переключить шок')+'</div></div>'+
       '<div class="gbtns"><span class="gben">'+D.coinIco(true)+'<b>'+s.bennies+'</b>'+btn('ben',-1,'−','sb mini',false,'Списать фишку')+btn('ben',1,'+','sb mini',false,'Добавить фишку')+'</span></div>'+
       (pending?'<p class="sub">Ожидаем подтверждение игрока…</p>':!info.online?'<p class="sub">Последний снимок · вне сети</p>':'')+'</div>';

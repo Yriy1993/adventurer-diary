@@ -1401,7 +1401,7 @@
       '</select></div><div class="fld full"><label>Уведомление</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div>'+
       '<div class="fld full"><label>Текст для режимов «Мой текст»</label><textarea id="net-res-text" maxlength="340" rows="3"></textarea></div>'+
       '<div class="fld full"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div></div>'+
-      '<p class="sub">Игрок должен разрешить изменения. Если его параметр изменился до доставки, действие будет отклонено.</p>',
+      '<p class="sub">Мастер управляет привязанным героем. Если его параметр изменился до доставки, действие будет отклонено.</p>',
       '<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netresourcesend">Отправить</button>'));
   };
   A.netresourcesend=function(){
@@ -1439,10 +1439,10 @@
       out+='<div class="net-campaign-actions"><button class="btn bg sm" data-a="netgearopen" data-id="'+esc(pl.did)+'" data-op="give"'+(!s||!s.locked||!netNoticeCan(room)?' disabled':'')+'>Выдать предмет</button></div>'+
         (inventory.rows.length?inventory.rows.map(function(g){return '<div class="net-gear-row"><span>'+esc(g.name)+' ×'+g.qty+(g.place?'<small> · '+esc(g.place)+'</small>':'')+'</span><button class="btn bo sm" data-a="netgearopen" data-op="take" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'"'+(!g.take||!s||!s.locked||!netNoticeCan(room)?' disabled title="Недоступно: экипировка, защищённый предмет или неактивная сессия"':'')+'>'+(g.take?'Изъять 1':'Защищён')+'</button></div>';}).join(''):'<p class="sub">Список пуст.</p>')+
         '<p class="sub">Изъятие доступно для свободных вещей, включая оружие в переноске. Экипировка, боевые наборы, заряженные и изменённые вещи, расходники и контейнеры защищены.'+(inventory.partial?' Показана часть инвентаря.':'')+'</p>';
-    }else out+='<p class="sub">Снимок не получен или игрок не разрешил инвентарь.</p>';
+    }else out+='<p class="sub">Снимок ещё не получен или старая версия игрока не предоставила доступ.</p>';
     if(profile&&rights&&rights.profile){
       out+='<h4>Деньги: '+esc(String(profile.money))+'</h4><h4>Навыки</h4><div class="net-right-grid">'+profile.skills.map(function(x){return '<span>'+esc(x[0])+' <b>'+esc(x[1])+'</b></span>';}).join('')+'</div><h4>Черты</h4><p>'+esc(profile.edges.join(', ')||'—')+'</p><h4>Изъяны</h4><p>'+esc(profile.hinds.join(', ')||'—')+'</p>'+(profile.partial?'<p class="sub">Сокращённый снимок (лимит пакета).</p>':'');
-    }else out+='<p class="sub">Расширенное досье не получено или игрок не разрешил его просмотр.</p>';
+    }else out+='<p class="sub">Расширенное досье ещё не получено или старая версия игрока не предоставила доступ.</p>';
     return out;
   }
   A.netprofileopen=function(did,el){
@@ -1557,7 +1557,7 @@
         var stats=D.netHeroStats&&D.netHeroStats(pl.heroStats);
         var title='<span class="net-player-ident"><b>'+esc(pl.heroName||'Герой не выбран')+'</b><small>'+esc(pl.name||'Игрок')+(pl.build?' · сб. '+esc(pl.build):' · версия неизвестна')+'</small></span><span class="net-gm-online'+(online?' on':'')+'">'+(online?'В сети':'Не в сети')+'</span>'+(stats?'<span class="net-player-wounds">Раны: '+stats.wounds+'/3</span>':'');
         return netFold(JSON.stringify(['gm-player',r.id,pl.did]),title,D.netHeroStatsHtml(pl,online)+netPlayerActions(r,pl,true),true,'net-player-fold');
-      }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>'+npcSection(r);
+      }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>'+npcSection(r)+publicHostNotes(r)+publicHostChronicle(r);
   };
   D.netGmRoster = function () {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
@@ -1809,11 +1809,41 @@
     var r=netRoomGet(publicCompose);if(!r)return;r.publicData=r.publicData||{};r.publicData.notes=D.val('net-public-notes').slice(0,2000);r.publicRev=Math.max(Date.now(),(r.publicRev||0)+1);D.save();
     var api=netOnlApi();if(api&&netNoticeCan(r))api.campaignChanged();publicCompose=null;A.netnoticereturn();D.netRefresh();D.toast('Общие заметки сохранены','ok');
   };
+  function chronicleRows(r){return (r.publicData&&Array.isArray(r.publicData.chronicle)?r.publicData.chronicle:[]).filter(function(x){return x&&x.id&&typeof x.text==='string';}).slice(-30);}
+  function chronicleHtml(r,master){
+    var rows=chronicleRows(r);
+    return (master?'<button class="btn bg sm" data-a="netchronicleedit" data-room="'+esc(r.id)+'"'+(rows.length>=30?' disabled':'')+'>Добавить событие</button><small class="sub"> '+rows.length+'/30 записей · публикуются только вручную</small>':'')+
+      (rows.length?rows.slice().reverse().map(function(x){return '<article class="net-chronicle-entry"><b>'+esc(x.title||'Событие')+'</b><small>'+esc(netRoomFmtTime(x.at))+'</small>'+publicText(x.text)+
+        (master?'<div class="net-campaign-actions"><button class="btn bo sm" data-a="netchronicleedit" data-id="'+esc(x.id)+'" data-room="'+esc(r.id)+'">Правка</button><button class="btn bd sm" data-a="netchronicledel" data-id="'+esc(x.id)+'" data-room="'+esc(r.id)+'">Удалить</button></div>':'')+'</article>';}).join(''):'<p class="sub">Хроника пока пуста.</p>');
+  }
+  function publicHostChronicle(r){return netFold(JSON.stringify(['chronicle',r.id]),'Хроника кампании',chronicleHtml(r,true),false);}
+  var chronicleCompose=null;
+  A.netchronicleedit=function(id,el){
+    var r=netRoomGet(el&&el.dataset.room),rows=r&&chronicleRows(r),x=id&&rows&&rows.find(function(a){return a.id===id;});
+    if(!r||(id&&!x)||(!id&&rows.length>=30))return;chronicleCompose={room:r.id,id:id||''};
+    netSubModal(D.mh('Событие хроники','<div class="fld"><label>Заголовок</label><input id="net-chronicle-title" maxlength="80" value="'+esc(x&&x.title||'')+'"></div><div class="fld"><label>Описание (до 600 символов, видят все игроки)</label><textarea id="net-chronicle-text" maxlength="600" rows="6">'+esc(x&&x.text||'')+'</textarea></div>','<button class="btn bo" data-a="netnoticereturn">Отмена</button><button class="btn bg" data-a="netchroniclesave">Опубликовать</button>'));
+  };
+  function chroniclePublish(r,rows){
+    r.publicData=r.publicData||{notes:''};if(typeof r.publicData.notes!=='string')r.publicData.notes='';r.publicData.chronicle=rows;
+    r.publicRev=Math.max(Date.now(),(r.publicRev||0)+1);D.save();var api=netOnlApi();if(api&&netNoticeCan(r))api.campaignChanged();
+  }
+  A.netchroniclesave=function(){
+    var p=chronicleCompose,r=p&&netRoomGet(p.room),name=D.val('net-chronicle-title').trim().slice(0,80),text=D.val('net-chronicle-text').trim().slice(0,600);
+    if(!r||!text){D.toast('Введите описание события','i');return;}var rows=chronicleRows(r),x=p.id&&rows.find(function(a){return a.id===p.id;});
+    if(p.id&&!x||!p.id&&rows.length>=30)return;
+    if(x){x.title=name;x.text=text;}else rows.push({id:D.uid(),title:name,text:text,at:Date.now()});
+    chroniclePublish(r,rows);chronicleCompose=null;A.netnoticereturn();D.netRefresh();D.toast('Хроника обновлена','ok');
+  };
+  A.netchronicledel=function(id,el){
+    var r=netRoomGet(el&&el.dataset.room),x=r&&chronicleRows(r).find(function(a){return a.id===id;});if(!x)return;
+    var root=netRootBody(),pos=root?root.scrollTop:null;D.conf('Удалить событие хроники?',x.title||'Событие','Удалить',function(){chroniclePublish(r,chronicleRows(r).filter(function(a){return a.id!==id;}));if(pos!==null)D.netModal(pos);D.netRefresh();D.toast('Событие удалено','ok');});
+  };
   function netGuestSections(r){
     return netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+
       netFold(JSON.stringify(['guest-rules',r.code]),'Правила кампании',netGuestRulesHtml(r),false)+
       netFold(JSON.stringify(['guest-party',r.code]),'Участники кампании',netGuestParty(r),true)+
       netFold(JSON.stringify(['guest-public',r.code]),'Общие заметки кампании',((r.publicRev&&r.publicHave!==r.publicRev)?'<p class="sub">Ожидаем обновление…</p>':'')+publicText(r.publicData&&r.publicData.notes),false)+
+      netFold(JSON.stringify(['guest-chronicle',r.code]),'Хроника кампании',((r.publicRev&&r.publicHave!==r.publicRev)?'<p class="sub">Ожидаем обновление…</p>':'')+chronicleHtml(r,false),false)+
       netFold(JSON.stringify(['guest-permission',r.code]),'Управление мастера',netResourcePermissionHtml(r),true);
   }
   function netGuestCampaignHtml() {
@@ -1969,7 +1999,7 @@
         '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory">Журнал действий</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
       netFold(JSON.stringify(['connection',room.id,tr]),'<b>' + (tr==='online'?'Онлайн-подключение':tr==='local'?'Подключение без интернета':'Облачное подключение') + '</b>' +
         (tr==='online'?'<small id="rm-connection-summary">'+esc(netOnlStatusHost())+'</small>':''),sec,!(room.players||[]).length) +
-      publicHostNotes(room)+npcSection(room)+
+      publicHostNotes(room)+publicHostChronicle(room)+npcSection(room)+
       '<button class="btn bg net-open-gm" data-a="netgmopen">' + ic('cards') + ' Перейти в окно мастера</button>';
   }
   function netHostHtml(net) {
@@ -2099,7 +2129,7 @@
       if(!e.netRef)return;
       var info=D.netBattleInfo(e);if(info)e.name=info.player.heroName;
       var el=document.querySelector('[data-gcard="'+e.id+'"] .net-battle-live');
-      if(el && D.netBattleBody){var html=D.netBattleBody(e);if(el.innerHTML!==html)el.innerHTML=html;}
+      if(el && D.netBattleBody&&!(document.activeElement&&el.contains(document.activeElement)&&document.activeElement.matches('.net-dmg-u,.net-dmg-ap'))){var html=D.netBattleBody(e);if(el.innerHTML!==html)el.innerHTML=html;}
       var mini=document.querySelector('[data-gcard="'+e.id+'"] .net-battle-mini');if(mini&&D.netBattleMini){var mh=D.netBattleMini(e);if(mini.innerHTML!==mh)mini.innerHTML=mh;}
       var name=document.querySelector('[data-gcard="'+e.id+'"] .gname');if(name && name.textContent!==e.name)name.textContent=e.name;
     });

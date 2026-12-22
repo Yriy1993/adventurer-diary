@@ -1749,3 +1749,5 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .net-battle-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,auto);gap:8px;align-items:start}.net-battle-grid>.dmgbox-full{grid-column:1/-1}.net-battle-grid .fr label{flex:1;min-width:60px}.net-battle-grid input{width:100%;padding:5px 7px}.net-battle-grid .net-quick .wic{width:24px;height:24px}.net-battle-grid .net-quick .gw{flex-wrap:wrap}.net-battle-grid .net-quick .gbtns{justify-content:center}.net-battle-grid .dmgbox small{display:block;margin-top:6px}.net-battle-grid .gat b{font-size:12px}.net-battle-mini .gat b{font-size:10px}@media(max-width:520px){.net-battle-grid{grid-template-columns:minmax(0,1fr)}.net-battle-grid .net-quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}}
 
 .net-public-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:8px 0;color:var(--tx)}
+
+.net-chronicle-entry{border-left:2px solid var(--gold);padding:8px 10px;margin:9px 0;background:rgba(127,127,127,.06);border-radius:0 8px 8px 0}.net-chronicle-entry>small{display:block;color:var(--dim);font-size:11px}

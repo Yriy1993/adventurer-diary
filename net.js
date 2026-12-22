@@ -1018,7 +1018,7 @@
   function rosterNorm(raw){return (Array.isArray(raw)?raw:[]).slice(0,20).filter(function(p){return p&&typeof p.did==='string'&&p.did.length<=80;}).map(function(p){return {did:p.did,name:onlCampaignText(p.name,48)||'Игрок',hero:onlCampaignText(p.hero,48),online:p.online===true};});}
   function publicNorm(raw){
     if(!raw||typeof raw.notes!=='string')return null;
-    return {notes:raw.notes.slice(0,2000)};
+    return {notes:raw.notes.slice(0,2000),chronicle:(Array.isArray(raw.chronicle)?raw.chronicle:[]).slice(-30).filter(function(x){return x&&typeof x.id==='string'&&x.id.length<=80&&typeof x.text==='string'&&Number.isFinite(x.at);}).map(function(x){return {id:x.id,title:onlCampaignText(x.title,80),text:x.text.slice(0,600),at:x.at};})};
   }
   var publicRx=null,publicReq=null;
   function publicRequest(r){
