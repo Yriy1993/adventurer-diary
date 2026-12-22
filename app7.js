@@ -332,7 +332,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      if (!$('#md').hidden) D.mc();
+      if (!$('#md').hidden) {var back=$('#md .mh [data-a="netprofileback"], #md .mh [data-a="netnoticereturn"]');if(back&&D.act[back.dataset.a])D.act[back.dataset.a]();else D.mc();}
       else if (D.ui.sel.length) { D.ui.sel = []; D.render(true); }
       return;
     }
@@ -8881,6 +8881,31 @@ A.mn = function (id) {
     buyGround(c, id, it, free);
     return { k: 'ground', n: 'на землю' };
   }
+  /* R82-W15: campaign rewards use existing inventory placement; only independent loose objects may be removed. */
+  D.netGearCanTake=function(c,g){
+    var it=g&&D.itemOf(c,g);
+    return !!(it&&it.c==='misc'&&!it.cons&&!it.isContainer&&!it.quiverOnly&&!g.slot&&!g.car&&!g.qz&&!g.mountZone&&!g.isContainer&&!g.capacity&&!g.mag&&!g.magMax&&!g.cap&&!g.ov&&!g.ench&&!(g.contents||[]).length&&g.left==null&&Number.isInteger(g.qty)&&g.qty>0&&
+      !(c.ge||[]).some(function(x){return x!==g&&(x.car===g.uid||x.slot==='cont:'+g.uid);}));
+  };
+  D.netGearGrant=function(c,id){
+    var base=D.find(D.GE,id),it=base&&D.gd(id);
+    if(!it||(D.S.custom.gear||[]).some(function(g){return g.id===id;}))return null;
+    if(D.setOn('carryRules')){
+      /* Never auto-equip a reward; use existing ground/gravity placement. */
+      var rec={uid:D.uid(),id:id,qty:1,slot:'',free:true,left:it.cons?(it.uses||1):null,ov:null,ench:null,instance:false,landedAt:Date.now()};
+      var gu=D.groundAdd(c,rec);
+      return 'Получено: '+it.n+' · '+(gu?'в гравиконтейнер':'на землю');
+    }
+    if(!D.oGe(c,id,1,'',true))return null;
+    return 'Получено: '+it.n+' · рюкзак';
+  };
+  D.netGearTake=function(c,uid){
+    var g=(c.ge||[]).concat(c.ground||[]).find(function(x){return x.uid===uid;});
+    if(!D.netGearCanTake(c,g))return null;
+    var it=D.itemOf(c,g);
+    if(g.qty>1)g.qty--;else if((c.ge||[]).indexOf(g)>=0)D.oGeDel(c,g.uid);else c.ground=c.ground.filter(function(x){return x!==g;});
+    return 'Изъято: '+it.n+' ×1';
+  };
   /* R13a: покупка идёт тем же каноном, что и «Забрать с земли»; app4.doBuy не трогаем — последняя
      реализация A.shopbuy/A.shopfree побеждает (app7 грузится после app4) */
   /* R82-W7: товары черновика ждут размещения до A.lock. */

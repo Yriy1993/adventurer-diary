@@ -1019,7 +1019,7 @@
   function onlCampaignText(v, max) {
     return typeof v === 'string' ? v.trim().slice(0, max) : '';
   }
-  var rightKeys=['wo','fa','ben','sh','quill','profile','xp','money'];
+  var rightKeys=['wo','fa','ben','sh','quill','profile','xp','money','gear'];
   function netRights(raw,legacy){var o={};rightKeys.forEach(function(k){o[k]=raw&&typeof raw==='object'?raw[k]===true:!!legacy&&['wo','fa','ben','sh'].indexOf(k)>=0;});return o;}
   SW.netRights=netRights;
   function onlCampaignList() {
@@ -1248,6 +1248,23 @@
   }
   /* Reuse the same validator when rendering the persisted cache. */
   SW.netHeroStats = onlHeroStats;
+  function gearSig(c){
+    var str=JSON.stringify([c.ge||[],c.ground||[]]),a=2166136261,b=5381;
+    for(var i=0;i<str.length;i++){a=Math.imul(a^str.charCodeAt(i),16777619);b=Math.imul(b,33)^str.charCodeAt(i);}
+    return 'g'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
+  }
+  function gearSnapshot(c){
+    var all=(c.ge||[]).concat(c.ground||[]),rows=[];
+    all.slice(0,35).forEach(function(g){var it=SW.itemOf(c,g);if(!it||!g.uid||!Number.isInteger(g.qty)||g.qty<1)return;
+      rows.push({uid:onlCampaignText(g.uid,80),name:onlCampaignText(it.n,44),qty:g.qty,take:!!(SW.netGearCanTake&&SW.netGearCanTake(c,g))});
+    });
+    return {v:1,sig:gearSig(c),rows:rows,partial:all.length>35};
+  }
+  function onlInventory(raw){
+    if(!raw||raw.v!==1||typeof raw.sig!=='string'||!/^g[0-9a-f]{16}$/.test(raw.sig)||!Array.isArray(raw.rows))return null;
+    return {v:1,sig:raw.sig,partial:raw.partial===true,rows:raw.rows.slice(0,35).filter(function(x){return x&&typeof x.uid==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.uid)&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000;}).map(function(x){return {uid:x.uid,name:onlCampaignText(x.name,44),qty:x.qty,take:x.take===true};})};
+  }
+  SW.netInventory=onlInventory;
   function onlGuestHeroText() {
     var r = onlCampaignList().find(function (x) { return x.code === onl.code; });
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
@@ -1264,6 +1281,7 @@
         data.stats = onlHeroStats({v:1, locked:!!c.locked, quill:!!c.quillMode, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
           armor:d.arm, wounds:c.res.wo, fatigue:c.res.fa, shaken:!!c.res.sh, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
           form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs,money:data.rights.money||data.rights.profile?c.money:undefined});
+        if(data.rights.gear)data.inventory=gearSnapshot(c);
         if(data.rights.profile){
           var prof={v:1,money:Number.isFinite(c.money)?c.money:0,skills:[],edges:[],hinds:[]};
           Object.keys(c.sk||{}).filter(function(k){return c.sk[k]>0;}).slice(0,30).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),48),onlCampaignText(SW.traitTxt(SW.sv(c,k),(c.skB||{})[k]||0),16)]);});
@@ -1274,6 +1292,7 @@
             prof.partial=true;var lists=[prof.skills,prof.edges,prof.hinds].sort(function(a,b){return b.length-a.length;});lists[0].pop();
           }
         }
+        if(data.inventory){while(encodeURIComponent(JSON.stringify(data)).length>2450&&data.inventory.rows.length){data.inventory.rows.pop();data.inventory.partial=true;}}
       });
     } catch (e) { /* Name-only fallback keeps join/presence working even on an unusual sheet. */ }
     return JSON.stringify(data);
@@ -1307,6 +1326,8 @@
     var rights=data.rights&&id&&name?netRights(data.rights,false):null,profile=rights&&rights.profile?onlProfile(data.profile):null;
     if(JSON.stringify(pl.heroRights||null)!==JSON.stringify(rights)){pl.heroRights=rights;changed=true;}
     if(JSON.stringify(pl.heroProfile||null)!==JSON.stringify(profile)){pl.heroProfile=profile;changed=true;}
+    var inventory=rights&&rights.gear?onlInventory(data.inventory):null;
+    if(JSON.stringify(pl.heroInventory||null)!==JSON.stringify(inventory)){pl.heroInventory=inventory;changed=true;}
     pl.heroAt = ts; pl.heroName = name;
     if (changed && typeof SW.save === 'function') { SW.save(); onlNotify(); }
   }
@@ -1427,11 +1448,25 @@
     text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
     var prev=s[resourceFields[field][1]],value=(field==='sh'||field==='quill')?delta===1:prev+delta;
     if(!resourceValid(field,prev)||!resourceValid(field,value)||prev===value|| !resourceDeltaOK(field,delta))return {ok:false,why:'Изменение выходит за допустимые пределы или не требуется'};
-    var rows=r.resourceOutbox||[];
+    return resourceEnqueue(r,p,field,prev,value,mode,text,kind);
+  }
+  function inventoryQueue(did,expected,value,mode,text,kind){
+    var r=onlCampaignHostRoom(),p=r&&(r.players||[]).find(function(x){return x&&x.did===did;}),s=p&&onlHeroStats(p.heroStats),inv=p&&onlInventory(p.heroInventory);
+    if(!onl.active||onl.role!=='host'||!s||!s.locked||!p.heroId||!p.heroRights||!p.heroRights.gear||!inv||inv.sig!==expected)return {ok:false,why:'Нужен актуальный снимок инвентаря и разрешение игрока'};
+    if(!gearValue(value)||['silent','auto','custom','both'].indexOf(mode)<0)return {ok:false,why:'Недопустимое действие'};
+    var id=value.slice(5);
+    if(value.indexOf('give:')===0&&(!SW.find(SW.GE,id)||!SW.gd(id)||(SW.S.custom.gear||[]).some(function(x){return x.id===id;})))return {ok:false,why:'Можно выдавать только стандартные предметы'};
+    if(value.indexOf('take:')===0&&!inv.rows.some(function(x){return x.uid===id&&x.take;}))return {ok:false,why:'Предмет нельзя изъять дистанционно'};
+    text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
+    var label=value.indexOf('give:')===0?'Выдать: '+SW.gd(id).n:'Изъять: '+(inv.rows.find(function(x){return x.uid===id;})||{}).name;return resourceEnqueue(r,p,'gear',expected,value,mode,text,kind,label);
+  }
+  function gearValue(v){return typeof v==='string'&&/^(give|take):[a-zA-Z0-9_-]{1,80}$/.test(v);}
+  function resourceEnqueue(r,p,field,prev,value,mode,text,kind,label){
+    var did=p.did,rows=r.resourceOutbox||[];
     if(rows.some(function(x){return x.did===did&&!x.result;}))return {ok:false,why:'Дождитесь результата предыдущего действия'};
     var pending=rows.filter(function(x){return !x.result;});if(pending.length>=100)return {ok:false,why:'Очередь заполнена'};
     var done=rows.filter(function(x){return x.result;}).slice(-(100-pending.length-1));if(pending.length===99)done=[];
-    r.resourceOutbox=done.concat(pending,[{id:uid(),did:did,heroId:p.heroId,name:p.heroName,field:field,expected:prev,value:value,mode:mode,text:text,kind:noticeKind(kind),at:Date.now(),result:''}]);
+    r.resourceOutbox=done.concat(pending,[{id:uid(),did:did,heroId:p.heroId,name:p.heroName,field:field,expected:prev,value:value,mode:mode,text:text,kind:noticeKind(kind),label:onlCampaignText(label,100),at:Date.now(),result:''}]);
     SW.save();resourceFlush(onlPeer(did));onlNotify();return {ok:true};
   }
   function resourceReceive(m){
@@ -1439,8 +1474,9 @@
     var r=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===onl.masterDid;}),v;
     try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||!v||v.roomId!==r.roomId||typeof v.id!=='string'||!v.id||v.id.length>80||typeof v.heroId!=='string'||
+      (v.field==='gear'?typeof v.expected!=='string'||!/^g[0-9a-f]{16}$/.test(v.expected)||!gearValue(v.value):
       !resourceValid(v.field,v.expected)||!resourceValid(v.field,v.value)||v.expected===v.value||
-      !resourceDeltaOK(v.field,(v.field==='sh'||v.field==='quill')?(v.value?1:0):v.value-v.expected)||['silent','auto','custom','both'].indexOf(v.mode)<0||
+      !resourceDeltaOK(v.field,(v.field==='sh'||v.field==='quill')?(v.value?1:0):v.value-v.expected))||['silent','auto','custom','both'].indexOf(v.mode)<0||
       typeof v.text!=='string'||v.text.length>340)return;
     var rows=SW.S.netReceipts||[],old=rows.find(function(x){return x&&x.roomId===r.roomId&&x.masterDid===r.masterDid&&x.id===v.id;});
     function ack(result){onlSendOne('resourceAck',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:v.id,result:result})},1,onl.sid,true);}
@@ -1448,19 +1484,21 @@
     var c=SW.campaignHero(r),result='applied',before=null,record={id:v.id,roomId:r.roomId,masterDid:r.masterDid,at:Date.now()};
     if(!netRights(r.rights,r.allowMaster)[v.field])result='denied';
     else if(!c||(!c.locked&&!(v.field==='quill'&&c.quillMode))||c.id!==v.heroId)result='hero';
-    else if((v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
+    else if((v.field==='gear'?gearSig(c):v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
     else if(['wo','fa','sh'].indexOf(v.field)>=0 && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';
     if(result==='applied'){
       before=JSON.parse(JSON.stringify(c));
-      if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else if(v.field==='xp'||v.field==='money'){SW.progressAdjust(c,v.field,v.value-v.expected);}else c.res[v.field]=v.value;
+      var gearMsg='';
+      if(v.field==='gear'){try{gearMsg=SW.withHeroRules(c,function(){return v.value.indexOf('give:')===0?SW.netGearGrant(c,v.value.slice(5)):SW.netGearTake(c,v.value.slice(5));});}catch(e){gearMsg='';}if(!gearMsg){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);result='special';}}
+      else if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else if(v.field==='xp'||v.field==='money'){SW.progressAdjust(c,v.field,v.value-v.expected);}else c.res[v.field]=v.value;
       if(v.field==='sh'){
         c.states=(c.states||[]).filter(function(x){return x!=='shaken';});if(v.value)c.states.push('shaken');
         if(!v.value&&c.stTimers)delete c.stTimers.shaken;
       }
       if((v.field==='wo'||v.field==='fa')&&SW.injHealCheck)SW.withHeroRules(c,function(){SW.injHealCheck(c,false,true);});
-      c.ut=Date.now();
+      if(result==='applied')c.ut=Date.now();
       if(result==='applied'&&v.mode!=='silent'){
-        var auto=resourceText(v.field,v.expected)+' → '+resourceText(v.field,v.value),msg=v.mode==='auto'?auto:v.mode==='both'?v.text+' · '+auto:v.text;
+        var auto=v.field==='gear'?gearMsg:resourceText(v.field,v.expected)+' → '+resourceText(v.field,v.value),msg=v.mode==='auto'?auto:v.mode==='both'?v.text+' · '+auto:v.text;
         record.notice={id:v.id,roomId:r.roomId,masterDid:r.masterDid,text:msg,kind:noticeKind(v.kind),at:record.at};
       }
     }
@@ -1994,7 +2032,7 @@
     heroChanged: onlHeroChanged,
     noticeQueue:noticeQueue,
     notices:noticeList,
-    resourceQueue:resourceQueue,resourcePermission:resourcePermission,
+    resourceQueue:resourceQueue,resourcePermission:resourcePermission,inventoryQueue:inventoryQueue,
     forgetCampaign: onlCampaignForget
   };
   var net = SW.net = {
