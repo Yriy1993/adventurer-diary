@@ -205,7 +205,23 @@
     try { localStorage.setItem(GCH_KEY, open ? '1' : '0'); } catch (e) { }
   };
 
+  D.netBattleBody=function(e){
+    var info=D.netBattleInfo && D.netBattleInfo(e);
+    return info && info.stats ? '<div class="sub">'+esc(info.room.name||'Партия')+' · '+(info.online?'В сети':'Не в сети')+'</div>'+
+      D.netHeroStatsHtml(info.player,info.online) : '<p class="sub">Герой больше не привязан или снимок недоступен. Уберите его из боя при необходимости.</p>';
+  };
+  function netBattleCard(e,i){
+    var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=(D.S.gm.turn||0)===i;
+    return '<div class="gcard net-battle-card'+(fold?' collapsed':'')+'" data-gcard="'+id+'" style="border-color:'+(active?'var(--gold)':'rgba(121,207,106,.55)')+'">'+
+      '<div class="ghead" data-a="gfold" data-id="'+id+'" aria-expanded="'+(!fold)+'"><span class="grip" data-gdrag="'+id+'">'+ic('grip')+'</span>'+
+      '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">Сетевой герой</span><span class="gcar">'+ic('chev')+'</span></div>'+
+      '<div class="gstatus">'+(active?'<span class="b g">ХОДИТ</span>':'')+'<span class="b">'+esc(e.player||'Игрок')+'</span>'+
+      '<span class="gtools">'+miniCard(e.card,id)+'<button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
+      '<button class="ib" data-a="gdel" data-id="'+id+'" title="Убрать из боя">'+ic('x')+'</button></span></div>'+
+      '<div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
+  }
   D.gmCard = function (e, i) {
+    if(e.netRef)return netBattleCard(e,i);
     var active = (D.S.gm.turn || 0) === i, hero = e.side === 'hero';
     var border = active ? 'var(--gold)' : hero ? 'rgba(121,207,106,.55)' : 'rgba(224,69,44,.5)';
     var bg = active ? 'rgba(238,176,60,.12)' : hero ? 'rgba(121,207,106,.07)' : 'rgba(224,69,44,.07)';
@@ -354,7 +370,8 @@
       '<button class="btn bo sm" data-a="gmsort">' + ic('cards') + ' По картам</button>' +
       '<button class="btn bo sm" data-a="gmdeal">' + ic('cards') + ' Раздать всем</button>' +
       '<button class="btn bo sm" data-a="gmclear">' + ic('trash') + ' Очистить бой</button>' +
-      '<span class="gbr">Герои <b>' + sd.hero + '</b> · Враги <b>' + sd.foe + '</b> · <i>' + sd.label + '</i> (×' + sd.ratio + ')</span>' +
+      '<span class="gbr">Герои <b>' + sd.hero + '</b> · Враги <b>' + sd.foe + '</b> · ' +
+      (list.some(function(e){return e.netRef;}) ? '<i>БР только локальных бойцов</i>' : '<i>' + sd.label + '</i> (×' + sd.ratio + ')') + '</span>' +
       '<span class="gbr">Монеты ведущего <b>' + (D.S.gm.ben || 0) + '</b>' +
       '<button class="sb mini" data-a="gmben" data-n="-1">−</button>' +
       '<button class="sb mini" data-a="gmben" data-n="1">+</button></span></div>' +
@@ -886,7 +903,8 @@
       }
     });
     D.save(); D.SND.play('tick'); D.render(true);
-    D.toast('Ходит: ' + list[next].name, 'ok');
+    var live=list[next].netRef && D.netBattleInfo && D.netBattleInfo(list[next]);
+    D.toast('Ходит: ' + (live?live.player.heroName:list[next].name), 'ok');
   };
   A.gmben = function (id, el) {
     D.S.gm.ben = Math.max(0, (D.S.gm.ben || 0) + (+el.dataset.n));

@@ -1708,3 +1708,15 @@
 .creation-issue{display:flex;align-items:center;justify-content:space-between;gap:6px;color:inherit;background:transparent;border:0;border-top:1px solid var(--br,#655b48);width:100%;text-align:left;padding:8px 0;font:inherit;font-size:12px;overflow-wrap:anywhere}
 button.creation-issue{cursor:pointer}.creation-issue svg{flex-shrink:0}[data-creation-target]{scroll-margin-top:100px}
 @media(max-width:720px){.creation-cart-row .btn.sm{min-height:36px}.creation-issue{min-height:40px}.creation-status{font-size:11px}.creation-cart-list{max-height:40vh}}
+
+/* R82-W8 — экран кампании: выделение режима, свёрнутый список, подключение внизу */
+.net-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--br,#655b48);border-radius:10px;margin:6px 0 9px}
+.net-switch-btn{background:transparent;color:inherit;border:1px solid transparent;border-radius:7px;min-height:40px;padding:6px 3px;font:inherit;font-size:12px;cursor:pointer}
+.net-switch-btn.on{background:rgba(184,139,66,.22);color:var(--gold,#c5a15b);border-color:var(--gold,#c5a15b);font-weight:700}
+.net-fold{border:1px solid var(--br,#655b48);border-radius:10px;margin:8px 0;padding:0;min-width:0}
+.net-fold>summary{display:flex;align-items:center;gap:8px;padding:11px;cursor:pointer;list-style:none;min-height:42px}
+.net-fold>summary::-webkit-details-marker{display:none}.net-fold>summary:after{content:'›';margin-left:auto;font-size:20px;line-height:1;color:var(--gold,#c5a15b);transform:rotate(90deg)}
+.net-fold[open]>summary:after{transform:rotate(-90deg)}.net-fold>summary small{font-size:11px;color:var(--fa);overflow-wrap:anywhere}
+.net-fold-body{padding:0 10px 10px;min-width:0}.net-player-fold{margin:5px 0}.net-player-ident{flex:1;min-width:0;overflow-wrap:anywhere}
+.net-player-ident small{display:block}.net-player-wounds{white-space:nowrap;font-size:11px}.net-open-gm{width:100%;margin-top:8px}.net-battle-live{grid-column:1/-1;width:100%;min-width:0}
+@media(max-width:480px){.net-player-fold>summary{flex-wrap:wrap;gap:5px}.net-player-ident{flex:1 1 45%}.net-fold-body{padding:0 8px 8px}.net-hero-statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}

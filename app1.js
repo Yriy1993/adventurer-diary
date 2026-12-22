@@ -1601,6 +1601,7 @@
   D.sceneDiff = function () {
     var hero = 0, foe = 0;
     D.S.gm.combat.forEach(function (e) {
+      if(e.netRef)return; /* неполный снимок не позволяет вычислить БР */
       var b = D.battleRating(e);
       if (e.side === 'hero') hero += b; else foe += b;
     });

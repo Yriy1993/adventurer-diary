@@ -1279,22 +1279,55 @@
       (s.shaken ? '<div class="net-hero-condition">Герой в шоке</div>' : '') +
       (s.form ? '<div class="sub">Облик: ' + esc(s.form) + ' · раны формы: ' + s.formWounds + ' (счётчики героя отдельно)</div>' : '') + '</div>';
   };
-  function netRoomPlayersHtml(room) {
-    var ps = (room && room.players) || [], out = [], i, pl, peer;
-    for (i = 0; i < ps.length; i++) {
-      pl = ps[i]; if (!pl) continue;
-      peer = netPeerByDid(pl.did);
-      out.push('<div class="net-player-card"><div class="net-player-card-head">' +
-        '<b>' + esc(pl.name || 'Игрок') + '</b>' +
-        (pl.heroName ? '<span class="net-player-hero">Герой: ' + esc(pl.heroName) + '</span>' : '') +
-        '<span class="sub">' + (peer ? 'в сети' + (peer.rtt != null ? ' · ' + peer.rtt + ' мс' : '') : 'не в сети · был ' + netRoomFmtTime(pl.lastSeen)) + '</span>' +
-        '<span style="flex:1"></span>' +
-        (peer ? '<button class="btn bo sm" data-a="netping" data-id="' + esc(peer.id) + '">Тест связи</button>' : '') +
-        '<button class="btn bd sm" data-a="netroomdrop" data-id="' + esc(pl.did) + '">Убрать</button></div>' + D.netHeroStatsHtml(pl,!!peer) + '</div>');
-    }
-    if (!out.length) return '<p class="sub">В комнате пока нет игроков. Нажмите «Новый игрок» и передайте код приглашения.</p>';
-    return out.join('');
+  /* R82-W8: сохранять раскрытие даже при обновлении снимка. */
+  var netFoldState = {};
+  try { netFoldState = JSON.parse(localStorage.getItem('sw.net.folds.v1') || '{}') || {}; } catch(e) {}
+  function netFold(key,title,body,defaultOpen,extra) {
+    var open=Object.prototype.hasOwnProperty.call(netFoldState,key)?!!netFoldState[key]:!!defaultOpen;
+    return '<details class="net-fold' + (extra?' '+extra:'') + '" data-netfold="' + esc(key) + '"' + (open?' open':'') +
+      '><summary>' + title + '</summary><div class="net-fold-body">' + body + '</div></details>';
   }
+  document.addEventListener('toggle',function(e) {
+    var el=e.target,key=el && el.dataset && el.dataset.netfold;
+    if (!key || !el.isConnected) return;
+    netFoldState[key]=!!el.open;
+    try { localStorage.setItem('sw.net.folds.v1',JSON.stringify(netFoldState)); } catch(x) {}
+  },true);
+  function netRoomPlayersHtml(room) {
+    var ps=(room && room.players)||[];
+    return ps.length ? ps.filter(Boolean).map(function(pl) {
+      var peer=netPeerByDid(pl.did), s=D.netHeroStats && D.netHeroStats(pl.heroStats);
+      var title='<span class="net-player-ident"><b>' + esc(pl.heroName || 'Герой не выбран') + '</b><small>' + esc(pl.name || 'Игрок') +
+        '</small></span><span class="net-gm-online'+(peer?' on':'')+'">'+(peer?'В сети':'Не в сети')+'</span>'+
+        (s?'<span class="net-player-wounds">Раны: '+s.wounds+'/3</span>':'');
+      var body=D.netHeroStatsHtml(pl,!!peer)+'<div class="net-campaign-actions">'+
+        (peer?'<button class="btn bo sm" data-a="netping" data-id="'+esc(peer.id)+'">Тест связи</button>':'')+
+        '<button class="btn bd sm" data-a="netroomdrop" data-id="'+esc(pl.did)+'">Убрать</button></div>';
+      return netFold(JSON.stringify(['player',room.id,pl.did]),title,body,false,'net-player-fold');
+    }).join(''):'<p class="sub">В комнате пока нет игроков. Передайте код приглашения.</p>';
+  }
+  /* Инициатива хранит ссылку, не копию героя. При смене героя ссылка не переназначается. */
+  D.netBattleInfo=function(e) {
+    var ref=e && e.netRef,r=ref && netRoomGet(ref.roomId);
+    var pl=r && (r.players||[]).find(function(p){return p && p.did===ref.did && p.heroId===ref.heroId && p.heroName;});
+    if(!pl)return null;
+    var api=netOnlApi(),st=api && api.state,online=!!(st && st.active && st.role==='host' && D.net.state.room===r.id &&
+      api.norm(String(r.code||''))===st.code && netPeerByDid(pl.did));
+    return {room:r,player:pl,online:online,stats:D.netHeroStats && D.netHeroStats(pl.heroStats)};
+  };
+  function netBattleEntry(r,pl) {
+    return D.S.gm.combat.find(function(e){return e.netRef && e.netRef.roomId===r.id && e.netRef.did===pl.did && e.netRef.heroId===pl.heroId;});
+  }
+  A.netbattleadd=function(did,el) {
+    var r=el && el.dataset && netRoomGet(el.dataset.room),pl=r && (r.players||[]).find(function(p){return p && p.did===did;});
+    var s=pl && D.netHeroStats && D.netHeroStats(pl.heroStats);
+    if(!s || !s.locked || !pl.heroId || !pl.heroName){D.toast('Нужен готовый герой с полученным снимком','err');return;}
+    if(netBattleEntry(r,pl)){D.toast('Герой уже в бою','i');return;}
+    D.S.gm.combat.push({id:D.uid(),name:pl.heroName,player:pl.name||'',side:'hero',wild:true,card:null,dead:false,
+      netRef:{roomId:r.id,did:pl.did,heroId:pl.heroId}});
+    D.save();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('Герой добавлен в порядок хода','ok');
+  };
+  A.netgmopen=function(){if(D.net && D.net.state.room)netGmRoomChoice=D.net.state.room;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);};
   /* R82-W6: read-only party in the GM initiative screen. No copy into the local combat model. */
   var netGmRoomChoice = '';
   D.netGmRosterHtml = function () {
@@ -1316,12 +1349,15 @@
         var online = !!(active && netPeerByDid(pl.did));
         return '<article class="net-player-card"><div class="net-gm-player-head"><div><b>' + esc(pl.heroName || 'Герой не выбран') +
           '</b><small>' + esc(pl.name || 'Игрок') + '</small></div><span class="net-gm-online' + (online ? ' on' : '') + '">' +
-          (online ? 'В сети' : 'Не в сети') + '</span></div>' + D.netHeroStatsHtml(pl,online) + '</article>';
+          (online ? 'В сети' : 'Не в сети') + '</span></div>' + D.netHeroStatsHtml(pl,online) +
+          (pl.heroId && D.netHeroStats && D.netHeroStats(pl.heroStats) && D.netHeroStats(pl.heroStats).locked ?
+          '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netbattleadd" data-id="' + esc(pl.did) + '" data-room="' + esc(r.id) + '"' +
+          (netBattleEntry(r,pl) ? ' disabled>В бою' : '>В бой') + '</button></div>' : '') + '</article>';
       }).join('') : '<p class="sub">В кампании пока нет игроков.</p>') + '</div>';
   };
   D.netGmRoster = function () {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
-    return '<details class="net-gm-roster" open><summary>Сетевой отряд <span class="sub">· только просмотр</span></summary>' +
+    return '<details class="net-gm-roster" open><summary>Сетевой отряд <span class="sub">· инициатива</span></summary>' +
       '<div id="gm-network-roster">' + D.netGmRosterHtml() + '</div></details>';
   };
   A.netgmroom = function (id) {
@@ -1563,7 +1599,7 @@
     } else if (tr === 'cloud') {
       sec = netCloudHtml();
     } else {
-      sec = '<h4 style="margin:10px 0 4px">Онлайн-подключение</h4>' + netOnlHostHtml(room);
+      sec = netOnlHostHtml(room);
     }
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
       '<b style="font-size:15px">' + esc(room.name || 'Партия') + '</b>' +
@@ -1573,12 +1609,14 @@
       '<span style="flex:1"></span>' +
       '<button class="btn bh sm" data-a="netroomclose">Закрыть комнату</button></div>' +
       '<div class="fg"><div class="fld full"><label>Название комнаты</label>' + D.inp('rm-name', room.name || 'Партия') + '</div></div>' +
-      '<div class="net-campaign-card"><div class="net-campaign-title">Правила кампании</div>' +
-      (room.rulesData ? netRulesSummary(room.rulesData) : '<div class="sub">Снимок ещё не создан.</div>') +
-      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture">Обновить из правил стола</button></div></div>' +
-      sec +
-      '<h4 style="margin:10px 0 4px">Игроки комнаты</h4>' +
-      '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>';
+      netFold(JSON.stringify(['rules',room.id]),'<b>Правила кампании</b>',
+        (room.rulesData ? netRulesSummary(room.rulesData) : '<div class="sub">Снимок ещё не создан.</div>') +
+        '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture">Обновить из правил стола</button></div>',false) +
+      netFold(JSON.stringify(['players',room.id]),'<b>Игроки комнаты</b><span id="rm-count">' + (room.players||[]).length + '</span>',
+        '<div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
+      netFold(JSON.stringify(['connection',room.id,tr]),'<b>' + (tr==='online'?'Онлайн-подключение':tr==='local'?'Подключение без интернета':'Облачное подключение') + '</b>' +
+        (tr==='online'?'<small id="rm-connection-summary">'+esc(netOnlStatusHost())+'</small>':''),sec,!(room.players||[]).length) +
+      '<button class="btn bg net-open-gm" data-a="netgmopen">' + ic('cards') + ' Перейти в окно мастера</button>';
   }
   function netHostHtml(net) {
     var st = net.state;
@@ -1628,12 +1666,13 @@
   /* R81: транспортные вкладки (UI-разделение способов подключения) */
   var netTr = 'online';
   function netTrGet() { return netTr === 'local' ? 'local' : (netTr === 'cloud' ? 'cloud' : 'online'); }
+  function netSwitch(items,active,prefix,label) {
+    return '<div class="net-switch" role="group" aria-label="'+esc(label)+'">'+items.map(function(x){
+      return '<button class="net-switch-btn'+(active===x[0]?' on':'')+'" data-a="nettab" data-id="'+prefix+x[0]+'" aria-pressed="'+(active===x[0])+'">'+esc(x[1])+'</button>';
+    }).join('')+'</div>';
+  }
   function netTrTabsHtml() {
-    var t = netTrGet();
-    return '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
-      '<button class="btn ' + (t === 'local' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="tr:local">Без интернета</button>' +
-      '<button class="btn ' + (t === 'online' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="tr:online">Онлайн</button>' +
-      '<button class="btn ' + (t === 'cloud' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="tr:cloud">Облако</button></div>';
+    return netSwitch([['local','Без интернета'],['online','Онлайн'],['cloud','Облако']],netTrGet(),'tr:','Способ подключения');
   }
   function netCloudHtml() {
     return '<p class="sub" style="margin:6px 0">Облачное подключение</p>' +
@@ -1664,10 +1703,7 @@
     var tr = netTrGet();
     var body = '<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', D.profileName()) + '</div></div>' +
       netTrTabsHtml() +
-      '<div class="fr" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
-      '<button class="btn ' + (tab === 'host' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="host">Я мастер</button>' +
-      '<button class="btn ' + (tab === 'guest' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="guest">Я игрок</button>' +
-      '<button class="btn ' + (tab === 'rooms' ? 'bg' : 'bo') + ' sm" data-a="nettab" data-id="rooms">Комнаты</button></div>' +
+      netSwitch([['host','Я мастер'],['guest','Я игрок'],['rooms','Комнаты']],tab,'','Роль') +
       (tr === 'local' ? netLocalBodyHtml(net, tab) : tr === 'cloud' ? netCloudBodyHtml(net, tab) : netOnlBodyHtml(net, tab));
     if (tr === 'local') body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
     D.modal(D.mh('Сетевая игра', body,
@@ -1684,6 +1720,8 @@
     var qi = document.getElementById('net-qr-inv'); if (qi) qi.innerHTML = netQrHtml(net.state.invite);
     var qa = document.getElementById('net-qr-ans'); if (qa) qa.innerHTML = netQrHtml(net.state.answer);
     var hs = document.getElementById('rm-online-status'); if (hs) hs.textContent = netOnlStatusHost();
+    var cs = document.getElementById('rm-connection-summary'); if(cs)cs.textContent=netOnlStatusHost();
+    var cnt=document.getElementById('rm-count'), cr=netRoomGet(net.state.room);if(cnt && cr)cnt.textContent=(cr.players||[]).length;
     var gs = document.getElementById('net-online-status'); if (gs) gs.textContent = netGuestOnlStatus();
     function updateCampaign(id, html) {
       var el = document.getElementById(id);
@@ -1693,6 +1731,13 @@
     if (document.getElementById('rm-list')) updateCampaign('rm-list', netRoomsHtml(net));
     if (document.getElementById('net-guest-campaign')) updateCampaign('net-guest-campaign', netGuestCampaignHtml());
     if (document.getElementById('gm-network-roster')) updateCampaign('gm-network-roster', D.netGmRosterHtml());
+    if (D.ui.v==='gm' && D.ui.gmTab==='combat') (D.S.gm.combat||[]).forEach(function(e,i){
+      if(!e.netRef)return;
+      var info=D.netBattleInfo(e);if(info)e.name=info.player.heroName;
+      var el=document.querySelector('[data-gcard="'+e.id+'"] .net-battle-live');
+      if(el && D.netBattleBody){var html=D.netBattleBody(e);if(el.innerHTML!==html)el.innerHTML=html;}
+      var name=document.querySelector('[data-gcard="'+e.id+'"] .gname');if(name && name.textContent!==e.name)name.textContent=e.name;
+    });
     if (document.getElementById('rm-players')) {
       var rr = netRoomGet(net.state.room); if (rr) updateCampaign('rm-players', netRoomPlayersHtml(rr));
     }
