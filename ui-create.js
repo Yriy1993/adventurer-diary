@@ -127,7 +127,7 @@
     if (!c) return '';
     if (!store) readStore();
     var id = stepOf(c, d);
-    return '<div class="swcr" id="' + BOX + '" data-cid="' + esc(c.id) + '"' +
+    return '<div class="swcr'+(c.quillMode?' swcr-quill':'')+'" id="' + BOX + '" data-cid="' + esc(c.id) + '"' +
       ' role="region" aria-label="Создание персонажа">' +
       '<div class="swcr-hd"><b class="swcr-nm" id="' + NAME + '">' + esc(nameOf(c)) + '</b>' +
       (c.quillMode?'<div class="quillbar"><span>Правка пером · казна '+esc(S().mn(c.money))+'</span>'+(c.campaign&&c.campaign.key?'<small>Завершает мастер</small>':'<button class="btn bg sm" data-a="quilldone">Завершить правку</button>')+'</div>':'')+

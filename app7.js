@@ -3739,7 +3739,7 @@
   D.castModal = function (pid, hand) {
     var c = D.cur(), p = D.pwr(pid), arc = D.powerSource(c);
     if (!p || !arc) return;
-    if(arc.extra&&(!arc.sk||!c.pw.some(function(x){return x.id===pid;}))){D.toast('Назначьте навык применения и изучите силу','err');return;}
+    if(arc.extra&&(!arc.sk||!c.pw.some(function(x){return x.id===pid;}))){D.toast('Выберите навык или характеристику и изучите силу','err');return;}
     /* R60: в облике силы недоступны — окно применения не открывается вовсе */
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
@@ -3748,7 +3748,7 @@
     var wpnBox = pid === 'smite' ? smiteWpnField(c) : '';
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
-      D.fld('Результат проверки ' + D.skName(c, arc.sk), D.inp('cp-roll', 4, 'number')) +
+      D.fld('Результат проверки ' + D.powerParamName(c, arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон', D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
       '</div>' + wpnBox + (p.cat === 'attack' ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
       '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '">' + ic('spark') + ' Применить</button>'));
@@ -5267,7 +5267,7 @@ if (!g && slot === 'hand2') {
     if (base && base.focus && isFocus) h += '<div class="hrow"><span>Фокус</span><b>+' + (base.focusBonus || 1) + ' к силам</b></div>';
     if (usePower) {
       var sk = arc.sk, fb = (base && base.focusBonus) || 0;
-      h += '<div class="hrow"><span>Бросок</span><b>' + esc(D.skName(c, sk)) + ' ' + D.traitTxt(D.sv(c, sk), D.sb(c, sk)) + ' ' + D.sgn((d.fxAtk || 0) - d.pen + fb) + '</b></div>' +
+      h += '<div class="hrow"><span>Бросок</span><b>' + esc(D.powerParamName(c, sk)) + ' ' + D.powerParamTxt(c, sk) + ' ' + D.sgn((d.fxAtk || 0) - d.pen + fb) + '</b></div>' +
         '<div class="hrow"><span>Урон/эффект</span><b>' + esc(p.d || '') + '</b></div>' +
         '<div class="hrow"><span>Параметры</span><b>ОС ' + c.res.pp + '/' + d.ppM + ' · ' + esc(p.rg || '') + '</b></div>' +
         '<div class="fr" style="margin:6px 0 0;gap:4px"><button class="btn bv sm" data-a="casthand" data-id="' + p.id + '" data-n="' + slot + '"' + pd + '>Применить</button>' +
@@ -7562,17 +7562,27 @@ A.mn = function (id) {
       }).join('') || '<p class="sub">Ничего не найдено.</p>') + '</div>';
   }
 
+  /* A real in-page scroll surface instead of the native select popup. */
+  D.powerPickHtml=function(cfg){
+    function btn(v,n){
+      return '<button type="button" class="btn bh sm power-pick-option" data-a="'+cfg.action+'" data-id="'+esc(cfg.did||'')+'" data-value="'+esc(v)+'" aria-pressed="'+(cfg.current===v?'true':'false')+'"'+(cfg.disabled||cfg.current===v?' disabled':'')+'>'+esc(n)+(cfg.current===v?' ✓':'')+'</button>';
+    }
+    function group(title,rows){return rows.length?'<div class="power-pick-group"><h5>'+title+'</h5>'+rows.map(function(x){return btn((cfg.manage?'fixed:':'')+x[0],x[1]);}).join('')+'</div>':'';}
+    return '<details class="power-picker"><summary>Выбрать навык или характеристику</summary><div class="power-pick-scroll" tabindex="0" aria-label="Навыки и характеристики">'+
+      (cfg.manage?'<div class="power-pick-group"><h5>Режим назначения</h5>'+btn('none','Не назначен')+btn('choice','Разрешить выбор игроку')+'</div>':'')+
+      group('Характеристики',cfg.attrs)+group('Навыки',cfg.skills)+'</div></details>';
+  };
   D.powerSkillHtml=function(c){
     var a=D.powerSource(c);if(!a||!a.extra)return '';
-    var manage=c.quillMode&&!(c.campaign&&c.campaign.key),choose=c.powerSkillMode==='choice';
-    var ids=D.powerSkillIds(c),policy=D.powerSkillPolicy(c),opts=ids.map(function(k){var v=manage?'fixed:'+k:k;return '<option value="'+esc(v)+'"'+((manage?policy:c.powerSkill)===v?' selected':'')+'>'+esc(D.skName(c,k)+' '+D.skTxt(c,k))+'</option>';}).join('');
-    return '<div class="ban v" style="display:block"><b>Навык применения силы: '+esc(a.sk?D.skName(c,a.sk)+' '+D.skTxt(c,a.sk):'не выбран')+'</b>'+
-      (manage||choose?'<div class="fr"><select id="extra-power-skill"><option value="">Выберите навык</option>'+(manage?'<option value="choice"'+(policy==='choice'?' selected':'')+'>Разрешить выбор игроку</option><option value="none"'+(policy==='none'?' selected':'')+'>Не назначен</option>':'')+opts+'</select><button class="btn bv sm" data-a="extraPowerSkill">Сохранить</button></div>':(!a.sk?'<p class="sub">Назначение выполняет мастер через Перо.</p>':''))+'</div>';
+    var manage=c.quillMode&&!(c.campaign&&c.campaign.key),choose=c.powerSkillMode==='choice',policy=D.powerSkillPolicy(c);
+    function row(k){return [k,D.powerParamName(c,k)+' · '+D.powerParamTxt(c,k)];}
+    return '<div class="ban v" style="display:block"><b>Параметр применения силы: '+esc(a.sk?D.powerParamName(c,a.sk)+' '+D.powerParamTxt(c,a.sk):'не выбран')+'</b>'+
+      (manage||choose?D.powerPickHtml({action:'extraPowerSkill',manage:manage,current:manage?policy:c.powerSkill,attrs:D.AT.map(function(x){return row('attr:'+x.id);}),skills:D.powerSkillIds(c).map(row)}):(!a.sk?'<p class="sub">Назначение выполняет мастер через Перо.</p>':''))+'</div>';
   };
-  A.extraPowerSkill=function(){
-    var c=D.cur(),v=D.val('extra-power-skill');if(!c||!D.extraPowerPoints(c)||D.arcane(c))return;
+  A.extraPowerSkill=function(id,el){
+    var c=D.cur(),v=el&&el.dataset.value;if(!c||!D.extraPowerPoints(c)||D.arcane(c))return;
     if(c.quillMode&&!(c.campaign&&c.campaign.key)){if(!D.setPowerSkillPolicy(c,v))return;}
-    else if(c.powerSkillMode==='choice'&&D.powerSkillIds(c).indexOf(v)>=0)c.powerSkill=v;
+    else if(c.powerSkillMode==='choice'&&D.powerParamIds(c).indexOf(v)>=0)c.powerSkill=v;
     else return;
     D.touch(c);D.render(true);
   };
@@ -7597,7 +7607,7 @@ A.mn = function (id) {
     });
     return '<div class="ph"><h2>Силы' + (d.arc ? ' · ' + esc(d.arc.n) : '') + '</h2>' +
       '<button class="btn bv sm" data-a="newcust" data-kind="powers" style="margin-left:auto">' + ic('plus') + ' Своя сила</button></div>' +
-      (d.arc ? '<div class="ps"><div class="pst"><span>'+ (d.arc.extra?'Навык применения силы':'Арканный навык') +'</span><b>' + esc(d.arc.sk?D.skName(c, d.arc.sk):'Не выбран') + ' ' + D.skTxt(c, d.arc.sk) + '</b></div>' +
+      (d.arc ? '<div class="ps"><div class="pst"><span>'+ (d.arc.extra?'Параметр применения силы':'Арканный навык') +'</span><b>' + esc(d.arc.sk?D.powerParamName(c, d.arc.sk):'Не выбран') + ' ' + D.powerParamTxt(c, d.arc.sk) + '</b></div>' +
         '<div class="pst"><span>Пункты силы</span><b>' + c.res.pp + ' / ' + d.ppM + '</b></div>' +
         '<div class="pst"><span>Изучено</span><b>' + c.pw.length + ' / ' + d.slots + '</b></div></div>' : '<div class="ban v">' + ic('flask') + ' Дара нет — возьмите черту «Мистический дар».</div>') +
       D.powerSkillHtml(c) + (chosen ? '<div class="rows" style="margin-bottom:10px">' + chosen + '</div>' : '') +
@@ -8907,8 +8917,8 @@ A.mn = function (id) {
     function walk(list,where,depth){
       (list||[]).forEach(function(g){if(!g||depth>5)return;
         var it=D.itemOf(c,g),carrier=g.car&&D.findU(c.ge,g.car),place=where;
-        if(carrier){var cb=D.gd(carrier.id);place=cb?cb.n:'Переноска';}
-        else if(g.slot&&depth===0&&list===c.ge)place='Экипировка';
+        if(g.slot&&depth===0&&list===c.ge)place='Экипировка';
+        else if(carrier&&depth===0){var cb=D.gd(carrier.id);place=cb?cb.n:'Переноска';}
         out.push({g:g,list:list,place:place});
         if(Array.isArray(g.contents))walk(g.contents,it?it.n:'Контейнер',depth+1);
       });
@@ -8921,11 +8931,21 @@ A.mn = function (id) {
     if(!it||!g.uid||!matches||matches.length!==1)return 'Нет уникального экземпляра';
     var row=matches[0];
     if(row.g!==g||!Number.isInteger(g.qty)||g.qty<1)return 'Некорректное количество';
-    if(['misc','melee','ranged','armor','shield','weapon','thrown'].indexOf(it.c)<0||it.cons||it.isContainer||it.quiverOnly||g.qz||g.mountZone||g.isContainer||g.capacity||g.cap||(g.contents||[]).length||g.left!=null)return 'Контейнер, расходник или особый предмет';
-    if(g.mag>0||g.ov||g.ench)return 'Заряженный или изменённый предмет';
+    /* Top-level slots are real equipment. Nested rows have their own physical
+       location even if an old record retained a slot from before insertion. */
     if(row.list===c.ge&&g.slot)return 'Предмет экипирован';
+    if(it.isContainer||it.quiverOnly||g.qz||g.mountZone||g.isContainer||g.capacity||g.cap||(g.contents||[]).length||it.c==='carrier'||D.isGrav(g))return 'Контейнер или переноска';
+    if(['misc','melee','ranged','armor','shield','weapon','thrown','rig'].indexOf(it.c)<0)return 'Особый предмет';
+    /* Only full, unused consumable stacks can lose an entire item; keep
+       partial/ambiguous charges and ammo protected. */
+    if(it.cons){
+      var uses=it.uses||1;
+      if(!Number.isSafeInteger(uses)||uses<1||!Number.isSafeInteger(g.left)||g.left!==g.qty*uses)return 'Частично использованный расходник';
+    }else if(g.left!=null&&g.left!==0)return 'Предмет с запасом использований';
+    if(g.mag>0||(g.ov&&Object.keys(g.ov).length)||(g.ench&&Object.keys(g.ench).length))return 'Заряженный или изменённый предмет';
     if((c.presets||[]).some(function(p){return p&&(p.items||[]).some(function(x){return x.uid===g.uid;});}))return 'Предмет в боевом наборе';
-    if(rows.some(function(x){return x.g!==g&&(x.g.car===g.uid||x.g.slot==='cont:'+g.uid);}))return 'Предмет содержит другие вещи';
+    if((c.res&&c.res.effects||[]).some(function(e){return e.wpn===g.uid;}))return 'Предмет связан с действующей силой';
+    if(rows.some(function(x){return x.g!==g&&(x.g.car===g.uid||x.g.slot==='cont:'+g.uid||x.g.slot==='car:'+g.uid);}))return 'Предмет содержит другие вещи';
     return '';
   };
   D.netGearCanTake=function(c,g){return !D.netGearTakeWhy(c,g);};
@@ -8948,7 +8968,7 @@ A.mn = function (id) {
     var row=D.netGearRows(c).find(function(x){return x.g.uid===uid;}),g=row&&row.g;
     if(!D.netGearCanTake(c,g))return null;
     var it=D.itemOf(c,g);
-    if(g.qty>1)g.qty--;else {row.list.splice(row.list.indexOf(g),1);if(c.cmb&&c.cmb.wpn===g.uid)c.cmb.wpn='none';}
+    if(g.qty>1){g.qty--;if(it.cons)g.left-=it.uses||1;}else {row.list.splice(row.list.indexOf(g),1);if(c.cmb&&c.cmb.wpn===g.uid)c.cmb.wpn='none';}
     return 'Изъято: '+it.n+' ×1';
   };
   /* R13a: покупка идёт тем же каноном, что и «Забрать с земли»; app4.doBuy не трогаем — последняя

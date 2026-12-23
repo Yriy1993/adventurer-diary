@@ -1771,3 +1771,22 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 #ts .net-notice-toast>.ic,#ts .net-notice-toast>.ib{flex-shrink:0}
 
 #ts .net-notice-toast>.m{max-height:calc(100dvh - 110px);overflow-y:auto}
+
+/* b161: choice lives inside the modal/sheet, never an overflowing native popup. */
+.power-picker{width:100%;min-width:0;margin-top:8px}
+.power-picker summary{cursor:pointer;color:var(--g2);padding:9px 5px;line-height:1.35}
+.power-pick-scroll{max-height:34vh;max-height:min(34dvh,300px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:3px 6px 6px;border:1px solid var(--ln);border-radius:8px}
+.power-pick-group{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:6px 0}
+.power-pick-group h5{margin:4px 0;color:var(--g2)}
+.power-pick-option.btn{width:100%;min-width:0;min-height:36px;text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere}
+.power-pick-option[aria-pressed="true"]{opacity:1;border-color:var(--gold);color:var(--g2)}
+/* In mobile Quill the global fixed header is above #view's stacking context.
+   Reserve its height; keep the Quill status in a separate full-width row. */
+@media(max-width:720px){
+  #swCreate.swcr-quill{top:var(--top)}
+  .swcr-quill .swcr-hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:6px 10px}
+  .swcr-quill .swcr-nm{grid-column:1;grid-row:1}
+  .swcr-quill .swcr-x{grid-column:2;grid-row:1}
+  .swcr-quill .quillbar{grid-column:1/-1;grid-row:2;margin:0;padding:6px 9px;min-width:0;gap:5px}
+  .swcr-quill .quillbar span{flex:1 1 auto;min-width:0}
+}

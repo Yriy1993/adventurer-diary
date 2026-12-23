@@ -595,8 +595,8 @@
       (c.locked ? '' : '<button class="btn bo sm" data-a="newcust" data-kind="edges">' + ic('plus') + ' Своя черта</button>') + '</div>' +
       ((D.RC[c.race].free && D.rulesFor(c).humanEdge && !c.locked)
         ? '<div class="ban g">' + ic('star') + ' Бесплатная черта расы: ' + (d.free ? '<b>ещё не выбрана</b>' : '<b>' + esc(freeName) + '</b>') + '</div>' : '') +
-      (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + esc(D.skName(c, d.arc.sk)) +
-        ' ' + D.skTxt(c, d.arc.sk) + ' · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
+      (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + esc(D.powerParamName(c, d.arc.sk)) +
+        ' ' + D.powerParamTxt(c, d.arc.sk) + ' · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
       (taken ? '<div class="rows" style="margin-bottom:13px">' + taken + '</div>' : '') +
       /* R38a: категории — второй строкой того же липкого блока, отдельного
          .chs.sticky больше нет (он наезжал на поле поиска при прокрутке) */
@@ -713,8 +713,8 @@
         (!c.locked ? '<button class="ib" data-a="pw" data-id="' + p.id + '">' + ic('x') + '</button>' : '') + '</div>';
     }).join('');
     return head + (D.powerSkillHtml?D.powerSkillHtml(c):'') + '<div class="ps">' +
-      '<div class="pst"><span>'+(d.arc.extra?'Навык применения силы':'Арканный навык')+'</span><b>' + esc(d.arc.sk?D.skName(c, d.arc.sk):'Не выбран') + '</b>' +
-      '<div style="display:flex;align-items:center;gap:8px;margin-top:4px">' + D.die(D.sv(c, d.arc.sk), 'v', 33, D.sb(c, d.arc.sk)) + '</div></div>' +
+      '<div class="pst"><span>'+(d.arc.extra?'Параметр применения силы':'Арканный навык')+'</span><b>' + esc(d.arc.sk?D.powerParamName(c, d.arc.sk):'Не выбран') + '</b>' +
+      '<div style="display:flex;align-items:center;gap:8px;margin-top:4px">' + D.die(D.powerParamDie(c, d.arc.sk), 'v', 33, D.powerParamBonus(c, d.arc.sk)) + '</div></div>' +
       '<div class="pst"><span>Пункты силы</span><b>' + c.res.pp + ' / ' + d.ppM + '</b>' +
       '<div class="rq2"><button data-a="ppq" data-n="-1">−1</button><button data-a="ppq" data-n="1">+1</button><button data-a="ppfull">Полный</button></div></div>' +
       '<div class="pst"><span>Изучено сил</span><b>' + c.pw.length + ' / ' + d.slots + '</b></div></div>' +

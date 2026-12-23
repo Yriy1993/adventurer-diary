@@ -1311,7 +1311,7 @@
         if(data.rights.profile){
           var prof={v:1,money:Number.isFinite(c.money)?c.money:0,skills:[],edges:[],hinds:[],powers:[],states:[],skillIds:[],identity:[]};
           var keys=full?SW.allSkillIds(c):Object.keys(c.sk||{}).filter(function(k){return c.sk[k]>0;}).slice(0,30);
-          keys.slice(0,1000).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),100),onlCampaignText(SW.skTxt(c,k),24)]);if(full)prof.skillIds.push([k,onlCampaignText(SW.skName(c,k),100)]);});
+          keys.slice(0,1000).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),100),onlCampaignText(SW.skTxt(c,k),24)]);if(full&&/^[a-zA-Z0-9_-]{1,80}$/.test(k))prof.skillIds.push([k,onlCampaignText(SW.skName(c,k)+' · '+SW.skTxt(c,k),100)]);});
           if(full)(c.ks||[]).forEach(function(x){prof.skills.push([onlCampaignText(x.name,100),SW.traitTxt(x.v,x.b||0)]);});
           (c.ed||[]).slice(0,full?1000:24).forEach(function(x){var e=SW.ed(x.id);if(e)prof.edges.push(onlCampaignText(e.n+(x.count>1?' ×'+x.count:''),100));});
           (c.hi||[]).slice(0,full?1000:24).forEach(function(x){var h=SW.hd(x.id);if(h)prof.hinds.push(onlCampaignText(h.n+(x.s==='major'?' (тяж.)':x.s==='minor'?' (лег.)':''),100));});
@@ -1322,8 +1322,9 @@
             (c.res.effects||[]).slice(0,1000).forEach(function(x){if(x.name)prof.states.push(onlCampaignText(x.name+(x.remain?' · '+x.remain+' рнд':''),160));});
             prof.resources=['Харизма: '+d.cha,'Размер: '+d.size,'Бег: '+d.run].concat((c.res.extra||[]).slice(0,1000).map(function(x){return onlCampaignText(x.name,100)+': '+x.cur+'/'+x.max;}));
             SW.allHindIds(c).forEach(function(k){if(!(c.hi||[]).some(function(x){return x.id===k;})){var h=SW.hd(k);if(h)prof.hinds.push(onlCampaignText(h.n,100));}});
-            prof.powerSkill=onlCampaignText(c.powerSkillMode==='choice'?'choice':c.powerSkillMode==='fixed'?'fixed:'+c.powerSkill:'none',100);
-            prof.powerSkillName=onlCampaignText(d.arc&&d.arc.sk?SW.skName(c,d.arc.sk):'',100);
+            prof.powerSkill=onlCampaignText(SW.powerSkillPolicy(c),100);
+            prof.powerAttrs=SW.AT.map(function(a){var k='attr:'+a.id;return [k,onlCampaignText(SW.powerParamName(c,k)+' · '+SW.powerParamTxt(c,k),100)];});
+            prof.powerSkillName=onlCampaignText(d.arc&&d.arc.sk?SW.powerParamName(c,d.arc.sk):'',100);
             prof.extraPower=!!(SW.extraPowerPoints&&SW.extraPowerPoints(c)>0&&!SW.arcane(c));
             prof.partial=keys.length>1000||(c.ed||[]).length>1000||(c.hi||[]).length>1000||(c.pw||[]).length>1000||(c.states||[]).length>1000;
           }
@@ -1341,7 +1342,7 @@
     if(!raw||raw.v!==1||!Number.isFinite(raw.money))return null;
     function strings(k,max){return (Array.isArray(raw[k])?raw[k]:[]).slice(0,1000).map(function(x){return onlCampaignText(x,max);}).filter(Boolean);}
     function pairs(k){return (Array.isArray(raw[k])?raw[k]:[]).slice(0,2000).filter(function(x){return Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string';}).map(function(x){return [onlCampaignText(x[0],100),onlCampaignText(x[1],100)];});}
-    return {v:1,money:raw.money,partial:raw.partial===true,skills:pairs('skills'),edges:strings('edges',100),hinds:strings('hinds',100),powers:strings('powers',160),states:strings('states',160),resources:strings('resources',160),identity:strings('identity',160),skillIds:pairs('skillIds'),powerSkill:onlCampaignText(raw.powerSkill,100),powerSkillName:onlCampaignText(raw.powerSkillName,100),extraPower:raw.extraPower===true};
+    return {v:1,money:raw.money,partial:raw.partial===true,skills:pairs('skills'),edges:strings('edges',100),hinds:strings('hinds',100),powers:strings('powers',160),states:strings('states',160),resources:strings('resources',160),identity:strings('identity',160),skillIds:pairs('skillIds'),powerAttrs:pairs('powerAttrs').filter(function(x){return !!SW.powerAttrId(x[0]);}),powerSkill:onlCampaignText(raw.powerSkill,100),powerSkillName:onlCampaignText(raw.powerSkillName,100),extraPower:raw.extraPower===true};
   }
   SW.netProfile=onlProfile;
   var heroTx=null,heroRx=Object.create(null),heroSerial=0;
@@ -1615,12 +1616,12 @@
     text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
     var label=value.indexOf('give:')===0?'Выдать: '+SW.gd(id).n:'Изъять: '+(inv.rows.find(function(x){return x.uid===id;})||{}).name;return resourceEnqueue(r,p,'gear',expected,value,mode,text,kind,label);
   }
-  function powerPolicyValid(v){return typeof v==='string'&&/^(none|choice|fixed:[a-zA-Z0-9_-]{1,80})$/.test(v);}
+  function powerPolicyValid(v){return typeof v==='string'&&/^(none|choice|fixed:(?:[a-zA-Z0-9_-]{1,80}|attr:(?:agility|smarts|spirit|strength|vigor)))$/.test(v);}
   function powerSkillQueue(did,expected,value){
     var r=onlCampaignHostRoom(),p=r&&(r.players||[]).find(function(x){return x&&x.did===did;}),s=p&&onlHeroStats(p.heroStats),pr=p&&onlProfile(p.heroProfile);
     if(!onl.active||onl.role!=='host'||!s||!s.quill||!p.heroRights||!p.heroRights.quill||!pr||!pr.extraPower||!p.heroFullHave||p.heroFullWanted!==p.heroFullHave||pr.powerSkill!==expected)return {ok:false,why:'Откройте Перо и дождитесь актуального досье'};
-    if(!powerPolicyValid(value)||value===expected||(value.indexOf('fixed:')===0&&!pr.skillIds.some(function(x){return x[0]===value.slice(6);})))return {ok:false,why:'Недопустимый навык или настройка не изменена'};
-    return resourceEnqueue(r,p,'powerSkill',expected,value,'auto','','normal','Навык применения силы');
+    if(!powerPolicyValid(value)||value===expected||(value.indexOf('fixed:')===0&&!pr.skillIds.concat(pr.powerAttrs).some(function(x){return x[0]===value.slice(6);})))return {ok:false,why:'Недопустимый параметр или настройка не изменена'};
+    return resourceEnqueue(r,p,'powerSkill',expected,value,'auto','','normal','Параметр применения силы');
   }
   function gearValue(v){return typeof v==='string'&&/^(give|take):[a-zA-Z0-9_-]{1,80}$/.test(v);}
   function resourceEnqueue(r,p,field,prev,value,mode,text,kind,label){
@@ -1652,7 +1653,7 @@
       before=JSON.parse(JSON.stringify(c));
       var gearMsg='';
       if(v.field==='gear'){try{gearMsg=SW.withHeroRules(c,function(){return v.value.indexOf('give:')===0?SW.netGearGrant(c,v.value.slice(5)):SW.netGearTake(c,v.value.slice(5));});}catch(e){gearMsg='';}if(!gearMsg){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);result='special';}}
-      else if(v.field==='powerSkill'){if(!SW.withHeroRules(c,function(){return SW.setPowerSkillPolicy(c,v.value);}))result='special';else gearMsg='Навык применения силы: '+(v.value==='choice'?'выбирает игрок':v.value==='none'?'не назначен':SW.skName(c,c.powerSkill));}
+      else if(v.field==='powerSkill'){if(!SW.withHeroRules(c,function(){return SW.setPowerSkillPolicy(c,v.value);}))result='special';else gearMsg='Параметр применения силы: '+(v.value==='choice'?'выбирает игрок':v.value==='none'?'не назначен':SW.powerParamName(c,c.powerSkill));}
       else if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else if(v.field==='xp'||v.field==='money'){SW.progressAdjust(c,v.field,v.value-v.expected);}else c.res[v.field]=v.value;
       if(v.field==='sh'){
         c.states=(c.states||[]).filter(function(x){return x!=='shaken';});if(v.value)c.states.push('shaken');

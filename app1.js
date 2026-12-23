@@ -604,17 +604,24 @@
   };
   D.powerSkillPolicy=function(c){return c.powerSkillMode==='choice'?'choice':c.powerSkillMode==='fixed'&&c.powerSkill?'fixed:'+c.powerSkill:'none';};
   D.powerSkillIds=function(c){return D.allSkillIds(c).filter(function(k){return typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k);});};
+  /* b161: namespaced attributes cannot collide with existing skill IDs. */
+  D.powerAttrId=function(k){return typeof k==='string'&&k.indexOf('attr:')===0&&D.AT.some(function(a){return a.id===k.slice(5);})?k.slice(5):'';};
+  D.powerParamIds=function(c){return D.AT.map(function(a){return 'attr:'+a.id;}).concat(D.powerSkillIds(c));};
+  D.powerParamName=function(c,k){var id=D.powerAttrId(k);return id?D.AN[id]:D.skName(c,k);};
+  D.powerParamDie=function(c,k){var id=D.powerAttrId(k);return id?D.atBase(c,id):D.sv(c,k);};
+  D.powerParamBonus=function(c,k){var id=D.powerAttrId(k);return id?((c.atB||{})[id]||0):D.sb(c,k);};
+  D.powerParamTxt=function(c,k){return D.traitTxt(D.powerParamDie(c,k),D.powerParamBonus(c,k));};
   D.setPowerSkillPolicy=function(c,value){
     if(!c.quillMode||D.arcane(c)||!D.extraPowerPoints(c))return false;
     if(value==='none'){c.powerSkillMode='none';c.powerSkill='';return true;}
     if(value==='choice'){c.powerSkillMode='choice';c.powerSkill='';return true;}
-    if(typeof value==='string'&&value.indexOf('fixed:')===0&&D.powerSkillIds(c).indexOf(value.slice(6))>=0){c.powerSkillMode='fixed';c.powerSkill=value.slice(6);return true;}
+    if(typeof value==='string'&&value.indexOf('fixed:')===0&&D.powerParamIds(c).indexOf(value.slice(6))>=0){c.powerSkillMode='fixed';c.powerSkill=value.slice(6);return true;}
     return false;
   };
   D.powerSource=function(c){
     var a=D.arcane(c);if(a)return a;
     var pp=D.extraPowerPoints(c);if(!pp)return null;
-    var k=(c.powerSkillMode==='fixed'||c.powerSkillMode==='choice')&&D.powerSkillIds(c).indexOf(c.powerSkill)>=0?c.powerSkill:'';
+    var k=(c.powerSkillMode==='fixed'||c.powerSkillMode==='choice')&&D.powerParamIds(c).indexOf(c.powerSkill)>=0?c.powerSkill:'';
     return {id:'',type:'extra',extra:true,n:'Без мистического дара',sk:k,pp:pp,pw:c.pw.length};
   };
   D.arcSkillVisible = function (c, id) {

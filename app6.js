@@ -1419,7 +1419,7 @@
     var wasQuill=p.quill||p.progress;resourceCompose=null;if(wasQuill)A.netprofileback();else A.netnoticereturn();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
   };
   function resourceHistory(room){
-    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок',quill:'Перо рассказчика',xp:'Опыт',money:'Деньги',gear:'Инвентарь',powerSkill:'Навык применения силы'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
+    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок',quill:'Перо рассказчика',xp:'Опыт',money:'Деньги',gear:'Инвентарь',powerSkill:'Параметр применения силы'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
     return (room.resourceOutbox||[]).slice().reverse().map(function(x){return '<div class="net-notice-log"><b>'+esc(x.name||'Герой')+' · '+esc(labels[x.field]||'Параметр')+'</b><p>'+
       (x.field==='gear'?esc(x.label||'Изменение инвентаря'):esc(String(x.expected))+' → '+esc(String(x.value)))+'</p><small>'+esc(results[x.result]||'Ожидает подтверждения')+' · '+esc(netRoomFmtTime(x.at))+'</small></div>';}).join('')||'<p class="sub">Действий пока нет.</p>';
   }
@@ -1435,7 +1435,8 @@
     out+='<h4>Доступные действия</h4><div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<span>'+esc(netRightNames[k])+': <b>'+(!rights?'не получено':rights[k]?'да':'нет')+'</b></span>';}).join('')+'</div>';
     out+='<h4>Перо рассказчика</h4><div class="net-campaign-actions"><button class="btn bg sm" data-a="netquillopen" data-id="'+esc(pl.did)+'"'+(!s||!(s.locked||s.quill)||!rights||!rights.quill||!netNoticeCan(room)?' disabled':'')+'>'+(s&&s.quill?'Завершить правку':'Разрешить правку')+'</button></div>';
     if(profile&&profile.extraPower&&rights&&rights.quill&&s&&s.quill){
-      out+='<div class="fld"><label>Навык применения силы</label><select id="net-power-skill"><option value="none"'+(profile.powerSkill==='none'?' selected':'')+'>Не назначен</option><option value="choice"'+(profile.powerSkill==='choice'?' selected':'')+'>Разрешить выбор игроку</option>'+profile.skillIds.map(function(x){return '<option value="fixed:'+esc(x[0])+'"'+(profile.powerSkill==='fixed:'+x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select><button class="btn bg sm" data-a="netpowerskill" data-id="'+esc(pl.did)+'"'+(!netNoticeCan(room)||pl.heroFullWanted!==pl.heroFullHave?' disabled':'')+'>Назначить</button></div>';
+      var selected=profile.powerSkill==='choice'?'Выбирает игрок'+(profile.powerSkillName?' · '+profile.powerSkillName:''):profile.powerSkillName||'Не назначен';
+      out+='<div class="fld"><label>Параметр применения силы</label><b>'+esc(selected)+'</b>'+D.powerPickHtml({action:'netpowerskill',did:pl.did,manage:true,current:profile.powerSkill,attrs:profile.powerAttrs,skills:profile.skillIds,disabled:!netNoticeCan(room)||!pl.heroFullHave||pl.heroFullWanted!==pl.heroFullHave})+'</div>';
     }
     out+='<p class="sub">Перо разблокирует создание на устройстве игрока, не переносит его в другой раздел принудительно.</p>';
     out+='<h4>Награды и казна</h4><div class="net-campaign-actions">'+['xp','money'].map(function(k){
@@ -1446,10 +1447,10 @@
     if(rights&&rights.gear&&inventory){
       out+='<div class="net-campaign-actions"><button class="btn bg sm" data-a="netgearopen" data-id="'+esc(pl.did)+'" data-op="give"'+(!s||!s.locked||!netNoticeCan(room)?' disabled':'')+'>Выдать предмет</button></div>'+
         (inventory.rows.length?inventory.rows.map(function(g){return '<div class="net-gear-row"><span>'+esc(g.name)+' ×'+g.qty+(g.place?'<small> · '+esc(g.place)+'</small>':'')+(!g.take&&g.why?'<small> · '+esc(g.why)+'</small>':'')+'</span><button class="btn bo sm" data-a="netgearopen" data-op="take" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'"'+(!g.take||!s||!s.locked||!netNoticeCan(room)||(pl.heroFullWanted&&pl.heroFullWanted!==pl.heroFullHave)?' disabled title="'+esc(g.why||'Недоступно: защищённый предмет или ожидается актуальный снимок')+'"':'')+'>'+(g.take?'Изъять 1':'Защищён')+'</button></div>';}).join(''):'<p class="sub">Список пуст.</p>')+
-        '<p class="sub">Изъятие доступно для свободных вещей, включая оружие в переноске. Экипировка, боевые наборы, заряженные и изменённые вещи, расходники и контейнеры защищены.'+(inventory.partial?' Показана часть инвентаря.':'')+'</p>';
+        '<p class="sub">Изъятие доступно для свободных вещей, включая оружие в переноске. Экипировка, боевые наборы, заряженные и изменённые вещи, неполные расходники, боеприпасы и контейнеры защищены.'+(inventory.partial?' Показана часть инвентаря.':'')+'</p>';
     }else out+='<p class="sub">Снимок ещё не получен или старая версия игрока не предоставила доступ.</p>';
     if(profile&&rights&&rights.profile){
-      out+='<h4>Деньги: '+esc(String(profile.money))+'</h4><h4>Навыки</h4><div class="net-right-grid">'+profile.skills.map(function(x){return '<span>'+esc(x[0])+' <b>'+esc(x[1])+'</b></span>';}).join('')+'</div><h4>Черты</h4><p>'+esc(profile.edges.join(', ')||'—')+'</p><h4>Изъяны</h4><p>'+esc(profile.hinds.join(', ')||'—')+'</p>'+'<h4>Основные сведения</h4><p>'+esc(profile.identity.join(' · ')||'—')+'</p><h4>Силы</h4><p>'+esc(profile.powers.join(', ')||'—')+'</p>'+(profile.powerSkillName?'<p>Навык применения: '+esc(profile.powerSkillName)+'</p>':'')+'<h4>Состояния</h4><p>'+esc(profile.states.join(', ')||'—')+'</p><h4>Дополнительные показатели</h4><p>'+esc(profile.resources.join(' · ')||'—')+'</p>'+(profile.partial?'<p class="sub">Сокращённый снимок (лимит пакета).</p>':'');
+      out+='<h4>Деньги: '+esc(String(profile.money))+'</h4><h4>Навыки</h4><div class="net-right-grid">'+profile.skills.map(function(x){return '<span>'+esc(x[0])+' <b>'+esc(x[1])+'</b></span>';}).join('')+'</div><h4>Черты</h4><p>'+esc(profile.edges.join(', ')||'—')+'</p><h4>Изъяны</h4><p>'+esc(profile.hinds.join(', ')||'—')+'</p>'+'<h4>Основные сведения</h4><p>'+esc(profile.identity.join(' · ')||'—')+'</p><h4>Силы</h4><p>'+esc(profile.powers.join(', ')||'—')+'</p>'+(profile.powerSkillName?'<p>Параметр применения: '+esc(profile.powerSkillName)+'</p>':'')+'<h4>Состояния</h4><p>'+esc(profile.states.join(', ')||'—')+'</p><h4>Дополнительные показатели</h4><p>'+esc(profile.resources.join(' · ')||'—')+'</p>'+(profile.partial?'<p class="sub">Сокращённый снимок (лимит пакета).</p>':'');
     }else out+='<p class="sub">Расширенное досье ещё не получено или старая версия игрока не предоставила доступ.</p>';
     return out;
   }
@@ -1460,10 +1461,10 @@
     netSubModal(D.mh('Досье · '+(pl.heroName||pl.name||'Игрок'),'<div id="net-profile-live">'+netProfileHtml(room,pl)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
   };
   A.netprofilerefresh=function(did){var api=netOnlApi();if(api&&api.requestHero&&api.requestHero(did))D.toast('Запрос снимка отправлен','ok');else D.toast('Герой сейчас не в сети','i');};
-  A.netpowerskill=function(did){
+  A.netpowerskill=function(did,el){
     var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;}),pr=pl&&D.netProfile(pl.heroProfile),api=netOnlApi();
     if(!pr||!api||!api.powerSkillQueue||!netNoticeCan(room))return;
-    var r=api.powerSkillQueue(did,pr.powerSkill,D.val('net-power-skill'));D.toast(r.ok?'Настройка отправлена':r.why,r.ok?'ok':'err');
+    var r=api.powerSkillQueue(did,pr.powerSkill,el&&el.dataset.value);D.toast(r.ok?'Настройка отправлена':r.why,r.ok?'ok':'err');
   };
   A.netquillopen=function(did){
     var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;}),s=pl&&D.netHeroStats(pl.heroStats);
@@ -2127,7 +2128,11 @@
     var gs = document.getElementById('net-online-status'); if (gs) gs.textContent = netGuestOnlStatus();
     function updateCampaign(id, html) {
       var el = document.getElementById(id);
-      if (el && el._netHtml !== html) { el.innerHTML = html; el._netHtml = html; }
+      if (el && el._netHtml !== html) {
+        var oldPick=id==='net-profile-live'&&el.querySelector('.power-picker[open]'),oldScroll=oldPick&&oldPick.querySelector('.power-pick-scroll'),y=oldScroll?oldScroll.scrollTop:0;
+        el.innerHTML = html; el._netHtml = html;
+        var pick=oldPick&&el.querySelector('.power-picker');if(pick){pick.open=true;pick.querySelector('.power-pick-scroll').scrollTop=y;}
+      }
     }
     if(document.getElementById('net-profile-live')&&profileCompose){var pr=netRoomGet(profileCompose.roomId),pp=pr&&(pr.players||[]).find(function(x){return x&&x.did===profileCompose.did;});if(pp)updateCampaign('net-profile-live',netProfileHtml(pr,pp));else updateCampaign('net-profile-live','<p class="sub">Игрок больше не в кампании.</p>');}
     if(document.getElementById('net-resource-history') && cr)updateCampaign('net-resource-history',resourceHistory(cr));

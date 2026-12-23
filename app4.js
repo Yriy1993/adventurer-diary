@@ -706,7 +706,7 @@
         '<td>' + (g.free ? '—' : D.mn((t.p || 0) * g.qty)) + '</td></tr>';
     }).join('');
     var powers = d.arc ? '<div class="shs"><h3>✦ Силы · ' + esc(d.arc.n) +
-      '<small>' + esc(D.skName(c, d.arc.sk)) + ' ' + D.skTxt(c, d.arc.sk) + '</small></h3><ul class="ul">' +
+      '<small>' + esc(D.powerParamName(c, d.arc.sk)) + ' ' + D.powerParamTxt(c, d.arc.sk) + '</small></h3><ul class="ul">' +
       c.pw.map(function (x) {
         var f = D.pwr(x.id);
         return f ? '<li><b>' + esc(f.n) + '</b> <span style="font-family:var(--mo);font-size:10.5px;color:#6a4bb0">' +
