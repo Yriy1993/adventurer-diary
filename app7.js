@@ -5715,7 +5715,7 @@ if (!g && slot === 'hand2') {
       gps.map(function (pid) { var p = D.pwr(pid); return '<option value="' + pid + '"' + ((act.gangpw || '') === pid ? ' selected' : '') + '>' + esc(p ? p.n : pid) + '</option>'; }).join('') + '</select></label>' +
       '<div class="qty"><span class="sub">Поддержка</span><button class="sb" data-a="gang" data-n="-1">' + ic('minus') + '</button><b>' + (act.gang || 0) + '</b><button class="sb" data-a="gang" data-n="1">' + ic('plus') + '</button></div>' +
       '<div class="fr" style="margin:6px 0 0;gap:4px"><button class="btn bv sm" data-a="gangpw"' + (noAct ? ' disabled' : '') + '>Применить силу союзника</button></div>'
-      : '<p class="sub">Силы для объединения не отмечены: «Правила стола» → «Силы для совместного использования».</p>') + '</div>';
+      : '<p class="sub">Силы для объединения не отмечены: «Правила стола» → «Силы для совместного использования».</p>') + (D.netAlliesButton?D.netAlliesButton(c):'') + '</div>';
 
     var mdef = D.find(D.MAN, c.cmb.mn);
     /* плитки эффектов и состояний: только показ, без интерфейса добавления */
