@@ -615,7 +615,7 @@
     if (!e.multi && have) return { ok: false, why: 'уже взята', have: have };
     /* перо рассказчика: требования, единственность дара и 2 очка изъянов не мешают */
     if (c.quillMode) return { ok: true, why: 'перо рассказчика · без ограничений', have: have };
-    if (e.ab && d.arc && d.arc.id !== e.id) return { ok: false, why: 'дар уже есть', have: have };
+    if (e.ab && d.arc && !d.arc.extra && d.arc.id !== e.id) return { ok: false, why: 'дар уже есть', have: have };
     var r = D.req(e, c);
     if (!r.ok) return { ok: false, why: 'требования не выполнены', have: have };
     var free = d.free && (e.r || 0) === 0;
@@ -712,8 +712,8 @@
         '<button class="btn bh sm" data-a="pwinfo" data-id="' + p.id + '">' + ic('book') + ' Описание</button>' +
         (!c.locked ? '<button class="ib" data-a="pw" data-id="' + p.id + '">' + ic('x') + '</button>' : '') + '</div>';
     }).join('');
-    return head + '<div class="ps">' +
-      '<div class="pst"><span>Арканный навык</span><b>' + esc(D.skName(c, d.arc.sk)) + '</b>' +
+    return head + (D.powerSkillHtml?D.powerSkillHtml(c):'') + '<div class="ps">' +
+      '<div class="pst"><span>'+(d.arc.extra?'Навык применения силы':'Арканный навык')+'</span><b>' + esc(d.arc.sk?D.skName(c, d.arc.sk):'Не выбран') + '</b>' +
       '<div style="display:flex;align-items:center;gap:8px;margin-top:4px">' + D.die(D.sv(c, d.arc.sk), 'v', 33, D.sb(c, d.arc.sk)) + '</div></div>' +
       '<div class="pst"><span>Пункты силы</span><b>' + c.res.pp + ' / ' + d.ppM + '</b>' +
       '<div class="rq2"><button data-a="ppq" data-n="-1">−1</button><button data-a="ppq" data-n="1">+1</button><button data-a="ppfull">Полный</button></div></div>' +

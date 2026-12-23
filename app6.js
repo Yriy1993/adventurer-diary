@@ -1300,7 +1300,11 @@
   D.netNoticeToast=function(rec){
     D.toast((rec.sender?'Сообщение игрока':noticeTitle(rec.kind))+': '+rec.text,rec.kind==='bad'?'err':rec.kind==='good'?'ok':'i');
     var box=document.getElementById('ts'),el=box && box.lastElementChild;
-    if(el)el.classList.add('net-notice-toast','net-notice-'+(['good','bad','story'].indexOf(rec.kind)>=0?rec.kind:'normal'));
+    if(el){el.classList.add('net-notice-toast','net-notice-'+(['good','bad','story'].indexOf(rec.kind)>=0?rec.kind:'normal'));
+      clearTimeout(el._t);var life=Math.min(24000,Math.max(8000,3500+String(rec.text||'').length*50));
+      var bar=el.querySelector('.tb');if(bar)bar.style.setProperty('--life',life+'ms');
+      el._t=setTimeout(function(){D.closeToast(el);},life);
+    }
     if(noticeSound && D.SND && D.SND.on) D.SND.play(({good:'coin',bad:'err',story:'ok',normal:'tick'})[rec.kind]||'tick');
   };
   A.netnoticesound=function(){
@@ -1415,7 +1419,7 @@
     var wasQuill=p.quill||p.progress;resourceCompose=null;if(wasQuill)A.netprofileback();else A.netnoticereturn();D.toast('Действие отправлено в очередь; результат в журнале.','ok');
   };
   function resourceHistory(room){
-    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок',quill:'Перо рассказчика',xp:'Опыт',money:'Деньги',gear:'Инвентарь'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
+    var labels={wo:'Раны',fa:'Усталость',ben:'Фишки',sh:'Шок',quill:'Перо рассказчика',xp:'Опыт',money:'Деньги',gear:'Инвентарь',powerSkill:'Навык применения силы'},results={applied:'Применено',denied:'Игрок не разрешил',hero:'Герой недоступен',conflict:'Параметр изменился',special:'Особое состояние, нужна ручная правка',cancelled:'Отменено'};
     return (room.resourceOutbox||[]).slice().reverse().map(function(x){return '<div class="net-notice-log"><b>'+esc(x.name||'Герой')+' · '+esc(labels[x.field]||'Параметр')+'</b><p>'+
       (x.field==='gear'?esc(x.label||'Изменение инвентаря'):esc(String(x.expected))+' → '+esc(String(x.value)))+'</p><small>'+esc(results[x.result]||'Ожидает подтверждения')+' · '+esc(netRoomFmtTime(x.at))+'</small></div>';}).join('')||'<p class="sub">Действий пока нет.</p>';
   }
@@ -1427,8 +1431,12 @@
     var s=D.netHeroStats&&D.netHeroStats(pl.heroStats),rights=pl.heroRights,profile=D.netProfile&&D.netProfile(pl.heroProfile);
     var out=D.netHeroStatsHtml(pl,!!netPeerByDid(pl.did));
     out+='<div class="net-campaign-actions"><button class="btn bo sm" data-a="netprofilerefresh" data-id="'+esc(pl.did)+'"'+(!netNoticeCan(room)||!netPeerByDid(pl.did)?' disabled':'')+'>Запросить свежий снимок</button></div><p class="sub">Снимок обновляется при действиях героя и автоматически в сети. Вне сети показаны последние полученные данные.</p>';
+    if(pl.heroFullWanted&&pl.heroFullWanted!==pl.heroFullHave)out+='<p class="sub">'+(pl.heroFullTooLarge?'Снимок превышает предел передачи.':'Ожидается полный снимок; ниже последние сохранённые данные.')+'</p>';
     out+='<h4>Доступные действия</h4><div class="net-right-grid">'+Object.keys(netRightNames).map(function(k){return '<span>'+esc(netRightNames[k])+': <b>'+(!rights?'не получено':rights[k]?'да':'нет')+'</b></span>';}).join('')+'</div>';
     out+='<h4>Перо рассказчика</h4><div class="net-campaign-actions"><button class="btn bg sm" data-a="netquillopen" data-id="'+esc(pl.did)+'"'+(!s||!(s.locked||s.quill)||!rights||!rights.quill||!netNoticeCan(room)?' disabled':'')+'>'+(s&&s.quill?'Завершить правку':'Разрешить правку')+'</button></div>';
+    if(profile&&profile.extraPower&&rights&&rights.quill&&s&&s.quill){
+      out+='<div class="fld"><label>Навык применения силы</label><select id="net-power-skill"><option value="none"'+(profile.powerSkill==='none'?' selected':'')+'>Не назначен</option><option value="choice"'+(profile.powerSkill==='choice'?' selected':'')+'>Разрешить выбор игроку</option>'+profile.skillIds.map(function(x){return '<option value="fixed:'+esc(x[0])+'"'+(profile.powerSkill==='fixed:'+x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select><button class="btn bg sm" data-a="netpowerskill" data-id="'+esc(pl.did)+'"'+(!netNoticeCan(room)||pl.heroFullWanted!==pl.heroFullHave?' disabled':'')+'>Назначить</button></div>';
+    }
     out+='<p class="sub">Перо разблокирует создание на устройстве игрока, не переносит его в другой раздел принудительно.</p>';
     out+='<h4>Награды и казна</h4><div class="net-campaign-actions">'+['xp','money'].map(function(k){
       return '<button class="btn bo sm" data-a="netprogressopen" data-id="'+esc(pl.did)+'" data-field="'+k+'"'+(!s||!s.locked||!rights||!rights[k]||!netNoticeCan(room)||!Number.isFinite(s[k])?' disabled':'')+'>'+netRightNames[k]+(s&&Number.isFinite(s[k])?' · '+esc(String(s[k])):'')+'</button>';
@@ -1437,11 +1445,11 @@
     out+='<h4>Инвентарь</h4>';
     if(rights&&rights.gear&&inventory){
       out+='<div class="net-campaign-actions"><button class="btn bg sm" data-a="netgearopen" data-id="'+esc(pl.did)+'" data-op="give"'+(!s||!s.locked||!netNoticeCan(room)?' disabled':'')+'>Выдать предмет</button></div>'+
-        (inventory.rows.length?inventory.rows.map(function(g){return '<div class="net-gear-row"><span>'+esc(g.name)+' ×'+g.qty+(g.place?'<small> · '+esc(g.place)+'</small>':'')+'</span><button class="btn bo sm" data-a="netgearopen" data-op="take" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'"'+(!g.take||!s||!s.locked||!netNoticeCan(room)?' disabled title="Недоступно: экипировка, защищённый предмет или неактивная сессия"':'')+'>'+(g.take?'Изъять 1':'Защищён')+'</button></div>';}).join(''):'<p class="sub">Список пуст.</p>')+
+        (inventory.rows.length?inventory.rows.map(function(g){return '<div class="net-gear-row"><span>'+esc(g.name)+' ×'+g.qty+(g.place?'<small> · '+esc(g.place)+'</small>':'')+(!g.take&&g.why?'<small> · '+esc(g.why)+'</small>':'')+'</span><button class="btn bo sm" data-a="netgearopen" data-op="take" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'"'+(!g.take||!s||!s.locked||!netNoticeCan(room)||(pl.heroFullWanted&&pl.heroFullWanted!==pl.heroFullHave)?' disabled title="'+esc(g.why||'Недоступно: защищённый предмет или ожидается актуальный снимок')+'"':'')+'>'+(g.take?'Изъять 1':'Защищён')+'</button></div>';}).join(''):'<p class="sub">Список пуст.</p>')+
         '<p class="sub">Изъятие доступно для свободных вещей, включая оружие в переноске. Экипировка, боевые наборы, заряженные и изменённые вещи, расходники и контейнеры защищены.'+(inventory.partial?' Показана часть инвентаря.':'')+'</p>';
     }else out+='<p class="sub">Снимок ещё не получен или старая версия игрока не предоставила доступ.</p>';
     if(profile&&rights&&rights.profile){
-      out+='<h4>Деньги: '+esc(String(profile.money))+'</h4><h4>Навыки</h4><div class="net-right-grid">'+profile.skills.map(function(x){return '<span>'+esc(x[0])+' <b>'+esc(x[1])+'</b></span>';}).join('')+'</div><h4>Черты</h4><p>'+esc(profile.edges.join(', ')||'—')+'</p><h4>Изъяны</h4><p>'+esc(profile.hinds.join(', ')||'—')+'</p>'+(profile.partial?'<p class="sub">Сокращённый снимок (лимит пакета).</p>':'');
+      out+='<h4>Деньги: '+esc(String(profile.money))+'</h4><h4>Навыки</h4><div class="net-right-grid">'+profile.skills.map(function(x){return '<span>'+esc(x[0])+' <b>'+esc(x[1])+'</b></span>';}).join('')+'</div><h4>Черты</h4><p>'+esc(profile.edges.join(', ')||'—')+'</p><h4>Изъяны</h4><p>'+esc(profile.hinds.join(', ')||'—')+'</p>'+'<h4>Основные сведения</h4><p>'+esc(profile.identity.join(' · ')||'—')+'</p><h4>Силы</h4><p>'+esc(profile.powers.join(', ')||'—')+'</p>'+(profile.powerSkillName?'<p>Навык применения: '+esc(profile.powerSkillName)+'</p>':'')+'<h4>Состояния</h4><p>'+esc(profile.states.join(', ')||'—')+'</p><h4>Дополнительные показатели</h4><p>'+esc(profile.resources.join(' · ')||'—')+'</p>'+(profile.partial?'<p class="sub">Сокращённый снимок (лимит пакета).</p>':'');
     }else out+='<p class="sub">Расширенное досье ещё не получено или старая версия игрока не предоставила доступ.</p>';
     return out;
   }
@@ -1452,6 +1460,11 @@
     netSubModal(D.mh('Досье · '+(pl.heroName||pl.name||'Игрок'),'<div id="net-profile-live">'+netProfileHtml(room,pl)+'</div>','<button class="btn bo" data-a="netnoticereturn">Назад</button>'));
   };
   A.netprofilerefresh=function(did){var api=netOnlApi();if(api&&api.requestHero&&api.requestHero(did))D.toast('Запрос снимка отправлен','ok');else D.toast('Герой сейчас не в сети','i');};
+  A.netpowerskill=function(did){
+    var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;}),pr=pl&&D.netProfile(pl.heroProfile),api=netOnlApi();
+    if(!pr||!api||!api.powerSkillQueue||!netNoticeCan(room))return;
+    var r=api.powerSkillQueue(did,pr.powerSkill,D.val('net-power-skill'));D.toast(r.ok?'Настройка отправлена':r.why,r.ok?'ok':'err');
+  };
   A.netquillopen=function(did){
     var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;}),s=pl&&D.netHeroStats(pl.heroStats);
     if(!s||!pl.heroRights||!pl.heroRights.quill||!netNoticeCan(room)||!(s.locked||s.quill))return;

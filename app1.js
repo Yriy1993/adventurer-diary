@@ -199,7 +199,7 @@
          Поле обязано быть в шаблоне: D.norm собирает героя по ключам D.mk и иначе теряет его при загрузке. */
       summoned: [],
       sp: { at: 0, sk: 0, fu: 0 },
-      xp: 0, advSpent: 0, attrUpRanks: [], locked: false, quillMode: false, money: 0, chaMod: 0,
+      xp: 0, advSpent: 0, attrUpRanks: [], locked: false, quillMode: false, powerSkillMode: 'none', powerSkill: '', money: 0, chaMod: 0,
       ge: [], presets: [null, null, null], vehicles: [], vehActive: 0,
       res: { ben: 3, wo: 0, fa: 0, sh: false, pp: 0, card: null, extra: [], effects: [], log: [] },
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
@@ -258,6 +258,8 @@
     if (obj(c.sp)) for (k in m.sp) m.sp[k] = c.sp[k] || 0;
     m.xp = c.xp || 0; m.advSpent = c.advSpent || 0;
     m.attrUpRanks = arr(c.attrUpRanks).slice();
+    m.powerSkillMode=['fixed','choice'].indexOf(c.powerSkillMode)>=0?c.powerSkillMode:'none';
+    m.powerSkill=typeof c.powerSkill==='string'?c.powerSkill.slice(0,80):'';
     m.quillMode = c.quillMode === true; m.locked = !!c.locked && !m.quillMode; m.money = c.money || 0; m.chaMod = c.chaMod || 0;
     m.ge = arr(c.ge).map(function (g) {
       var o = {
@@ -595,6 +597,25 @@
       f = { id: e.id, type: d.ab, n: b.n || d.n, sk: b.sk || 'spellcasting', pp: b.pp || 10, pw: b.pw || 3 };
     });
     return f;
+  };
+  /* b160: отдельный источник ПС, не мистический дар и не выполнение требований дара. */
+  D.extraPowerPoints=function(c){
+    return (c.ed||[]).reduce(function(n,x){var e=x.id==='powerPoints'&&D.ed(x.id);return n+(e&&e.fx&&Number(e.fx.pp)>0?Number(e.fx.pp)*(x.count||1):0);},0);
+  };
+  D.powerSkillPolicy=function(c){return c.powerSkillMode==='choice'?'choice':c.powerSkillMode==='fixed'&&c.powerSkill?'fixed:'+c.powerSkill:'none';};
+  D.powerSkillIds=function(c){return D.allSkillIds(c).filter(function(k){return typeof k==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(k);});};
+  D.setPowerSkillPolicy=function(c,value){
+    if(!c.quillMode||D.arcane(c)||!D.extraPowerPoints(c))return false;
+    if(value==='none'){c.powerSkillMode='none';c.powerSkill='';return true;}
+    if(value==='choice'){c.powerSkillMode='choice';c.powerSkill='';return true;}
+    if(typeof value==='string'&&value.indexOf('fixed:')===0&&D.powerSkillIds(c).indexOf(value.slice(6))>=0){c.powerSkillMode='fixed';c.powerSkill=value.slice(6);return true;}
+    return false;
+  };
+  D.powerSource=function(c){
+    var a=D.arcane(c);if(a)return a;
+    var pp=D.extraPowerPoints(c);if(!pp)return null;
+    var k=(c.powerSkillMode==='fixed'||c.powerSkillMode==='choice')&&D.powerSkillIds(c).indexOf(c.powerSkill)>=0?c.powerSkill:'';
+    return {id:'',type:'extra',extra:true,n:'Без мистического дара',sk:k,pp:pp,pw:c.pw.length};
   };
   D.arcSkillVisible = function (c, id) {
     var s = D.SK[id];
@@ -974,8 +995,9 @@
     c.ed.forEach(function (e) { if (e.src === 'paid') paid += (e.count || 1); });
     var spent = 2 * paid + 2 * c.sp.at + c.sp.sk + c.sp.fu;
     var arc = D.arcane(c);
-    var ppM = arc ? arc.pp + D.fxSum(c, 'pp') : 0;
-    var slots = arc ? arc.pw + D.fxSum(c, 'powers') : 0;
+    var ppM = arc ? arc.pp + D.fxSum(c, 'pp') : D.extraPowerPoints(c);
+    var slots = arc ? arc.pw + D.fxSum(c, 'powers') : (ppM?c.pw.length:0);
+    if(!arc&&ppM)arc=D.powerSource(c);
     var fmul = 1;
     c.ed.forEach(function (e) { var d = D.ed(e.id); if (d && d.fx && d.fx.funds) fmul = Math.max(fmul, d.fx.funds); });
     D.allHindIds(c).forEach(function (id) { var d = D.hd(id); if (d && d.fx && d.fx.funds) fmul = Math.min(fmul, d.fx.funds); });
@@ -1192,7 +1214,7 @@
     if (!e) return { ok: false, why: 'нет такой черты' };
     var d = D.dv(c);
     /* перо рассказчика: требования, эксклюзивность дара и цена черты не мешают */
-    if (!c.quillMode && e.ab && d.arc) return { ok: false, why: 'дар может быть только один' };
+    if (!c.quillMode && e.ab && D.arcane(c)) return { ok: false, why: 'дар может быть только один' };
     if (!e.multi && D.hs(c, id)) return { ok: false, why: 'уже взята' };
     var r = D.req(e, c);
     if (!c.quillMode && !r.ok) return { ok: false, why: 'нужно: ' + r.m.join(', ') };
@@ -1204,11 +1226,12 @@
     if (e.multi && ex) ex.count = (ex.count || 1) + 1;
     else c.ed.push({ id: id, src: src, count: 1, note: '' });
     /* перо рассказчика при уже взятом даре: числа ОС и арканный навык не перезаписываем */
-    if (e.ab && (!c.quillMode || !d.arc)) {
+    if (e.ab && (!c.quillMode || !d.arc || d.arc.extra)) {
       var a = D.AB[e.ab];
       c.res.pp = a ? a.pp : 10;
       D.grantArcSkill(c);
     }
+    if(c.quillMode&&!D.arcane(c)&&id==='powerPoints')c.res.pp=Math.min(D.extraPowerPoints(c),c.res.pp+Math.max(0,Number(e.fx&&e.fx.pp)||0));
     return { ok: true, src: src };
   };
   D.oEdDel = function (c, id) {
@@ -1219,7 +1242,7 @@
     var e = c.ed[i];
     if (e.src === 'racial') return false;
     if ((e.count || 1) > 1) e.count--; else c.ed.splice(i, 1);
-    if (!D.arcane(c)) { c.pw = []; c.res.pp = 0; }
+    if (!D.arcane(c)) { var pp=D.extraPowerPoints(c); if(!pp){c.pw=[];c.res.pp=0;c.powerSkillMode='none';c.powerSkill='';}else c.res.pp=Math.min(c.res.pp,pp); }
     return true;
   };
   D.oPw = function (c, id) {

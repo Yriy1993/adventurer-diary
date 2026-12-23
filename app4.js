@@ -1143,6 +1143,7 @@
   A.castpw = function (id) {
     var c = D.cur(), d = D.dv(c), p = D.pwr(id);
     if (!p) return;
+    if(d.arc&&d.arc.extra){D.castModal(id,'');return;}
     /* R60: в облике силы недоступны; форма снимается своей карточкой, таймером или гибелью зверя */
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R52/R55/R59: призыв и «Превращение» — не наложение, а свой механизм; кнопка ✦ в списке сил

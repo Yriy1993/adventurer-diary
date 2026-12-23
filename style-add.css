@@ -1751,3 +1751,23 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .net-public-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:8px 0;color:var(--tx)}
 
 .net-chronicle-entry{border-left:2px solid var(--gold);padding:8px 10px;margin:9px 0;background:rgba(127,127,127,.06);border-radius:0 8px 8px 0}.net-chronicle-entry>small{display:block;color:var(--dim);font-size:11px}
+
+/* b160: сетевой боец имеет единственное тело, не ячейку обычного трёхколоночного gbody. */
+.gcard.net-battle-card{min-width:0;max-width:100%}
+.gcard.net-battle-card:not(.collapsed)>.gbody{display:block;min-width:0;width:100%}
+.net-battle-card .net-battle-live,.net-battle-card .net-battle-grid>*{min-width:0;max-width:100%;box-sizing:border-box}
+.net-battle-card .net-battle-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%}
+.net-battle-card .net-battle-grid>.gleft{grid-column:1;grid-row:1}
+.net-battle-card .net-battle-grid>.gright{grid-column:2;grid-row:1}
+.net-battle-card .net-battle-grid>.dmgbox-full{grid-column:1/-1;grid-row:2;min-width:0;width:100%}
+.net-battle-card .ghead,.net-battle-card .gstatus,.net-battle-card .gats,.net-battle-card .gskills{flex-wrap:wrap}
+.net-battle-card .gname,.net-battle-card .gsk{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.net-battle-card .net-quick .gw,.net-battle-card .net-quick .gbtns{flex-wrap:wrap;min-width:0}
+.net-battle-card .dmgbox-full .fr>label{min-width:0;overflow-wrap:anywhere}
+@media(max-width:520px){.net-battle-card .net-battle-grid{grid-template-columns:minmax(0,1fr)}.net-battle-card .net-battle-grid>.gleft,.net-battle-card .net-battle-grid>.gright,.net-battle-card .net-battle-grid>.dmgbox-full{grid-column:1;grid-row:auto}}
+#ts{right:12px;width:min(350px,calc(100vw - 24px))}
+#ts .net-notice-toast{width:100%;box-sizing:border-box;align-items:flex-start}
+#ts .net-notice-toast>.m{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.4}
+#ts .net-notice-toast>.ic,#ts .net-notice-toast>.ib{flex-shrink:0}
+
+#ts .net-notice-toast>.m{max-height:calc(100dvh - 110px);overflow-y:auto}

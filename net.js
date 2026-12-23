@@ -1279,19 +1279,19 @@
     for(var i=0;i<str.length;i++){a=Math.imul(a^str.charCodeAt(i),16777619);b=Math.imul(b,33)^str.charCodeAt(i);}
     return 'g'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');
   }
-  function gearSnapshot(c){
+  function gearSnapshot(c,full){
     var all=SW.netGearRows?SW.netGearRows(c):((c.ge||[]).concat(c.ground||[]).map(function(g){return {g:g,place:''};})),rows=[];
-    all.slice(0,35).forEach(function(row){var g=row.g,it=SW.itemOf(c,g);if(!it||!g.uid||!Number.isInteger(g.qty)||g.qty<1)return;
-      rows.push({uid:onlCampaignText(g.uid,80),name:onlCampaignText(it.n,44),qty:g.qty,place:onlCampaignText(row.place,32),take:!!(SW.netGearCanTake&&SW.netGearCanTake(c,g))});
+    all.slice(0,full?2000:35).forEach(function(row){var g=row.g,it=SW.itemOf(c,g);if(!it||!g.uid||!Number.isInteger(g.qty)||g.qty<1)return;
+      rows.push({uid:onlCampaignText(g.uid,80),name:onlCampaignText(it.n,full?160:44),qty:g.qty,place:onlCampaignText(row.place,full?160:32),take:!!(SW.netGearCanTake&&SW.netGearCanTake(c,g)),why:full&&SW.netGearTakeWhy?SW.netGearTakeWhy(c,g):undefined});
     });
-    return {v:1,sig:gearSig(c),rows:rows,partial:all.length>35};
+    return {v:1,sig:gearSig(c),rows:rows,partial:rows.length!==all.length};
   }
   function onlInventory(raw){
     if(!raw||raw.v!==1||typeof raw.sig!=='string'||!/^g[0-9a-f]{16}$/.test(raw.sig)||!Array.isArray(raw.rows))return null;
-    return {v:1,sig:raw.sig,partial:raw.partial===true,rows:raw.rows.slice(0,35).filter(function(x){return x&&typeof x.uid==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.uid)&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000;}).map(function(x){return {uid:x.uid,name:onlCampaignText(x.name,44),qty:x.qty,place:onlCampaignText(x.place,32),take:x.take===true};})};
+    return {v:1,sig:raw.sig,partial:raw.partial===true||raw.rows.length>2000,rows:raw.rows.slice(0,2000).filter(function(x){return x&&typeof x.uid==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.uid)&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000;}).map(function(x){return {uid:x.uid,name:onlCampaignText(x.name,160),qty:x.qty,place:onlCampaignText(x.place,160),take:x.take===true,why:onlCampaignText(x.why,100)};})};
   }
   SW.netInventory=onlInventory;
-  function onlGuestHeroText() {
+  function onlGuestHeroText(full) {
     var r = onlCampaignList().find(function (x) { return x.code === onl.code; });
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
     var data = {hero:1, build:onlCampaignText(String(window.SW_BUILD||''),12), name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
@@ -1307,31 +1307,89 @@
         data.stats = onlHeroStats({v:1, locked:!!c.locked, quill:!!c.quillMode, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
           armor:d.arm, wounds:c.res.wo, fatigue:c.res.fa, shaken:!!c.res.sh, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
           form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs,money:data.rights.money||data.rights.profile?c.money:undefined});
-        if(data.rights.gear)data.inventory=gearSnapshot(c);
+        if(data.rights.gear)data.inventory=gearSnapshot(c,full);
         if(data.rights.profile){
-          var prof={v:1,money:Number.isFinite(c.money)?c.money:0,skills:[],edges:[],hinds:[]};
-          Object.keys(c.sk||{}).filter(function(k){return c.sk[k]>0;}).slice(0,30).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),48),onlCampaignText(SW.traitTxt(SW.sv(c,k),(c.skB||{})[k]||0),16)]);});
-          (c.ed||[]).slice(0,24).forEach(function(x){var e=SW.ed(x.id);if(e)prof.edges.push(onlCampaignText(e.n,48));});
-          (c.hi||[]).slice(0,24).forEach(function(x){var h=SW.hd(x.id);if(h)prof.hinds.push(onlCampaignText(h.n,48));});
+          var prof={v:1,money:Number.isFinite(c.money)?c.money:0,skills:[],edges:[],hinds:[],powers:[],states:[],skillIds:[],identity:[]};
+          var keys=full?SW.allSkillIds(c):Object.keys(c.sk||{}).filter(function(k){return c.sk[k]>0;}).slice(0,30);
+          keys.slice(0,1000).forEach(function(k){prof.skills.push([onlCampaignText(SW.skName(c,k),100),onlCampaignText(SW.skTxt(c,k),24)]);if(full)prof.skillIds.push([k,onlCampaignText(SW.skName(c,k),100)]);});
+          if(full)(c.ks||[]).forEach(function(x){prof.skills.push([onlCampaignText(x.name,100),SW.traitTxt(x.v,x.b||0)]);});
+          (c.ed||[]).slice(0,full?1000:24).forEach(function(x){var e=SW.ed(x.id);if(e)prof.edges.push(onlCampaignText(e.n+(x.count>1?' ×'+x.count:''),100));});
+          (c.hi||[]).slice(0,full?1000:24).forEach(function(x){var h=SW.hd(x.id);if(h)prof.hinds.push(onlCampaignText(h.n+(x.s==='major'?' (тяж.)':x.s==='minor'?' (лег.)':''),100));});
+          if(full){
+            prof.identity=[c.concept,SW.RC[c.race]&&SW.RC[c.race].n,c.wild?'Дикая карта':'Статист'].filter(Boolean).map(function(x){return onlCampaignText(x,160);});
+            prof.powers=(c.pw||[]).slice(0,1000).map(function(x){var p=SW.pwr(x.id);return p?onlCampaignText(p.n+' · '+p.pp+' ОС',160):'';}).filter(Boolean);
+            prof.states=(c.states||[]).slice(0,1000).map(function(x){return onlCampaignText(SW.stateDef?SW.stateDef(x).n:String(x),100);});
+            (c.res.effects||[]).slice(0,1000).forEach(function(x){if(x.name)prof.states.push(onlCampaignText(x.name+(x.remain?' · '+x.remain+' рнд':''),160));});
+            prof.resources=['Харизма: '+d.cha,'Размер: '+d.size,'Бег: '+d.run].concat((c.res.extra||[]).slice(0,1000).map(function(x){return onlCampaignText(x.name,100)+': '+x.cur+'/'+x.max;}));
+            SW.allHindIds(c).forEach(function(k){if(!(c.hi||[]).some(function(x){return x.id===k;})){var h=SW.hd(k);if(h)prof.hinds.push(onlCampaignText(h.n,100));}});
+            prof.powerSkill=onlCampaignText(c.powerSkillMode==='choice'?'choice':c.powerSkillMode==='fixed'?'fixed:'+c.powerSkill:'none',100);
+            prof.powerSkillName=onlCampaignText(d.arc&&d.arc.sk?SW.skName(c,d.arc.sk):'',100);
+            prof.extraPower=!!(SW.extraPowerPoints&&SW.extraPowerPoints(c)>0&&!SW.arcane(c));
+            prof.partial=keys.length>1000||(c.ed||[]).length>1000||(c.hi||[]).length>1000||(c.pw||[]).length>1000||(c.states||[]).length>1000;
+          }
           data.profile=prof;
-          while(encodeURIComponent(JSON.stringify(data)).length>2450 && (prof.skills.length||prof.edges.length||prof.hinds.length)){
+          while(!full && encodeURIComponent(JSON.stringify(data)).length>2450 && (prof.skills.length||prof.edges.length||prof.hinds.length)){
             prof.partial=true;var lists=[prof.skills,prof.edges,prof.hinds].sort(function(a,b){return b.length-a.length;});lists[0].pop();
           }
         }
-        if(data.inventory){while(encodeURIComponent(JSON.stringify(data)).length>2450&&data.inventory.rows.length){data.inventory.rows.pop();data.inventory.partial=true;}}
+        if(!full&&data.inventory){while(encodeURIComponent(JSON.stringify(data)).length>2450&&data.inventory.rows.length){data.inventory.rows.pop();data.inventory.partial=true;}}
       });
     } catch (e) { /* Name-only fallback keeps join/presence working even on an unusual sheet. */ }
     return JSON.stringify(data);
   }
   function onlProfile(raw){
     if(!raw||raw.v!==1||!Number.isFinite(raw.money))return null;
-    return {v:1,money:raw.money,partial:raw.partial===true,
-      skills:(Array.isArray(raw.skills)?raw.skills:[]).slice(0,30).filter(function(x){return Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string';}).map(function(x){return [onlCampaignText(x[0],48),onlCampaignText(x[1],16)];}),
-      edges:(Array.isArray(raw.edges)?raw.edges:[]).slice(0,24).map(function(x){return onlCampaignText(x,48);}).filter(Boolean),
-      hinds:(Array.isArray(raw.hinds)?raw.hinds:[]).slice(0,24).map(function(x){return onlCampaignText(x,48);}).filter(Boolean)};
+    function strings(k,max){return (Array.isArray(raw[k])?raw[k]:[]).slice(0,1000).map(function(x){return onlCampaignText(x,max);}).filter(Boolean);}
+    function pairs(k){return (Array.isArray(raw[k])?raw[k]:[]).slice(0,2000).filter(function(x){return Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string';}).map(function(x){return [onlCampaignText(x[0],100),onlCampaignText(x[1],100)];});}
+    return {v:1,money:raw.money,partial:raw.partial===true,skills:pairs('skills'),edges:strings('edges',100),hinds:strings('hinds',100),powers:strings('powers',160),states:strings('states',160),resources:strings('resources',160),identity:strings('identity',160),skillIds:pairs('skillIds'),powerSkill:onlCampaignText(raw.powerSkill,100),powerSkillName:onlCampaignText(raw.powerSkillName,100),extraPower:raw.extraPower===true};
   }
   SW.netProfile=onlProfile;
-  function onlRememberHero(p,m) {
+  var heroTx=null,heroRx=Object.create(null),heroSerial=0;
+  function sendHeroPresence(id,sid){
+    var r=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===onl.masterDid;});
+    if(!r||!(Number(r.masterBuild)>=160)||!r.roomId){onlSendOne('presence',onl.masterDid,{id:id,name:onl.name,text:onlGuestHeroText(false)},1,sid,true);return;}
+    var full=onlGuestHeroText(true),data=JSON.parse(full);
+    if(!data.heroId){heroTx=null;onlSendOne('presence',onl.masterDid,{name:onl.name,text:full},1,sid,true);return;}
+    if(!heroTx||heroTx.sid!==sid||heroTx.roomId!==r.roomId||heroTx.full!==full){
+      heroSerial=Math.max(Date.now(),heroSerial+1);
+      heroTx={sid:sid,roomId:r.roomId,full:full,rev:heroSerial,wire:onlB64(onlU8(full))};
+    }
+    var tx=heroTx,compact={hero:1,build:data.build,name:data.name,heroId:data.heroId,rights:data.rights,fullRev:tx.rev},n=Math.ceil(tx.wire.length/1800);
+    if(!n||n>128)compact.fullTooLarge=true;
+    onlSendOne('presence',onl.masterDid,{name:onl.name,text:JSON.stringify(compact)},1,sid,true).then(function(ok){
+      if(!ok||compact.fullTooLarge||heroTx!==tx||tx.sending||tx.acked)return;
+      tx.sending=true;
+      var job=Promise.resolve(true);
+      for(var i=0;i<n;i++)(function(j){job=job.then(function(ok){
+        if(!ok||heroTx!==tx||sid!==onl.sid)return false;
+        return onlSendOne('heroPart',onl.masterDid,{text:JSON.stringify({roomId:tx.roomId,heroId:data.heroId,rev:tx.rev,i:j,n:n,part:tx.wire.slice(j*1800,(j+1)*1800)})},1,sid,true);
+      });})(i);
+      job.then(function(){tx.sending=false;},function(){tx.sending=false;});
+    });
+  }
+  function receiveHeroPart(p,m){
+    var room=onlCampaignHostRoom(),o;
+    if(!room||!p||p.kicked||p.status!=='open'||m.to!==deviceId())return;
+    try{o=JSON.parse(m.text);}catch(e){return;}
+    var pl=(room.players||[]).find(function(x){return x&&x.did===p.did;});
+    if(!pl||!o||o.roomId!==room.id||o.heroId!==pl.heroId||!Number.isSafeInteger(o.rev)||o.rev<(pl.heroFullWanted||0)||o.rev<=(pl.heroFullHave||0)||!Number.isInteger(o.n)||o.n<1||o.n>128||!Number.isInteger(o.i)||o.i<0||o.i>=o.n||typeof o.part!=='string'||o.part.length>1800||!/^[A-Za-z0-9+/=]+$/.test(o.part))return;
+    var rx=heroRx[p.did];
+    if(rx&&rx.sid===onl.sid&&rx.rev>o.rev)return;
+    if(!rx||rx.sid!==onl.sid||rx.roomId!==room.id||rx.heroId!==o.heroId||rx.rev!==o.rev)rx=heroRx[p.did]={sid:onl.sid,roomId:room.id,heroId:o.heroId,rev:o.rev,n:o.n,parts:new Array(o.n),count:0};
+    if(rx.n!==o.n)return;
+    if(rx.parts[o.i]===undefined){rx.parts[o.i]=o.part;rx.count++;}
+    else if(rx.parts[o.i]!==o.part){delete heroRx[p.did];return;}
+    if(rx.count!==rx.n)return;
+    delete heroRx[p.did];
+    try{
+      var data=JSON.parse(new TextDecoder().decode(onlUnb64(rx.parts.join(''))));
+      if(!data||data.heroId!==pl.heroId||data.hero!==1||!onlHeroStats(data.stats)||JSON.stringify(netRights(data.rights,false))!==JSON.stringify(pl.heroRights))return;
+      if((pl.heroRights.profile&&!onlProfile(data.profile))||(pl.heroRights.gear&&!onlInventory(data.inventory)))return;
+      onlRememberHero(p,{text:JSON.stringify(data),ts:Math.max(Number(m.ts)||0,pl.heroAt||0)},o.rev);
+      if(pl.heroFullHave===o.rev)onlSendOne('heroAck',p.did,{text:JSON.stringify({roomId:room.id,rev:o.rev})},1,onl.sid,true);
+    }catch(e){}
+  }
+  function onlRememberHero(p,m,fullRev) {
     var room = onlCampaignHostRoom(), data;
     if (!room || !p || p.kicked || !Array.isArray(room.players)) return;
     try { data = JSON.parse(m.text || ''); } catch(e) { return; }
@@ -1342,6 +1400,21 @@
     var id = onlCampaignText(data.heroId,80), stats = name && id ? onlHeroStats(data.stats) : null;
     var changed = pl.heroName !== name, build=onlCampaignText(data.build,12), same = name && (id ? id === pl.heroId : !changed);
     if((pl.build||'')!==build){pl.build=build;changed=true;}
+    if(Number.isSafeInteger(data.fullRev)&&data.fullRev>0){
+      if(same&&data.fullRev<(pl.heroFullWanted||0))return;
+      if(!same){delete pl.heroStats;delete pl.heroStatsAt;delete pl.heroProfile;delete pl.heroInventory;delete pl.heroFullHave;delete heroRx[p.did];}
+      var nr=netRights(data.rights,false);
+      if(!nr.profile&&pl.heroProfile){delete pl.heroProfile;changed=true;}if(!nr.gear&&pl.heroInventory){delete pl.heroInventory;changed=true;}if(JSON.stringify(pl.heroRights)!==JSON.stringify(nr))changed=true;
+      pl.heroId=id;pl.heroName=name;pl.heroRights=nr;pl.heroAt=ts;pl.heroReceivedAt=Date.now();
+      var wanted=pl.heroFullWanted;
+      pl.heroFullWanted=data.fullRev;pl.heroFullTooLarge=data.fullTooLarge===true;
+      if(!same||wanted!==data.fullRev||changed){SW.save();onlNotify();}
+      if(pl.heroFullHave===data.fullRev)onlSendOne('heroAck',p.did,{text:JSON.stringify({roomId:room.id,rev:data.fullRev})},1,onl.sid,true);
+      return;
+    }
+    if(fullRev){if(fullRev<(pl.heroFullWanted||0))return;pl.heroFullWanted=fullRev;pl.heroFullHave=fullRev;pl.heroFullTooLarge=false;changed=true;}
+    else {delete pl.heroFullWanted;delete pl.heroFullHave;delete pl.heroFullTooLarge;delete heroRx[p.did];}
+
     if (stats) {
       if (!same || JSON.stringify(pl.heroStats) !== JSON.stringify(stats)) {
         pl.heroStats = stats; pl.heroStatsAt = Date.now(); changed = true;
@@ -1371,7 +1444,7 @@
     var ids = Object.keys(st.peers), i, p, n = 0;
     if (onl.role === 'guest') {
       guestChatFlush();
-      if (onl.masterDid) onlSendOne('presence', onl.masterDid, { id: id, name: onl.name, text: onlGuestHeroText() }, 1, sid, true);
+      if (onl.masterDid) sendHeroPresence(id,sid);
       return;
     }
     var info = onlCampaignHostText();
@@ -1524,6 +1597,7 @@
   function resourceQueue(did,field,delta,mode,text,kind){
     var r=onlCampaignHostRoom(),p=r && (r.players||[]).find(function(x){return x && x.did===did;}),s=p&&onlHeroStats(p.heroStats);
     if(!onl.active||onl.role!=='host'||!s||(!s.locked&&!(field==='quill'&&s.quill))||!p.heroId||!Object.prototype.hasOwnProperty.call(resourceFields,field))return {ok:false,why:'Нет готового героя в активной кампании'};
+    if(p.heroFullWanted&&p.heroFullWanted!==p.heroFullHave)return {ok:false,why:'Ожидается актуальный снимок героя'};
     if(p.heroRights&&!netRights(p.heroRights,false)[field])return {ok:false,why:'Игрок не разрешил это действие'};
     if(['silent','auto','custom','both'].indexOf(mode)<0)return {ok:false,why:'Выберите уведомление'};
     text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
@@ -1533,13 +1607,20 @@
   }
   function inventoryQueue(did,expected,value,mode,text,kind){
     var r=onlCampaignHostRoom(),p=r&&(r.players||[]).find(function(x){return x&&x.did===did;}),s=p&&onlHeroStats(p.heroStats),inv=p&&onlInventory(p.heroInventory);
-    if(!onl.active||onl.role!=='host'||!s||!s.locked||!p.heroId||!p.heroRights||!p.heroRights.gear||!inv||inv.sig!==expected)return {ok:false,why:'Нужен актуальный снимок инвентаря и разрешение игрока'};
+    if(!onl.active||onl.role!=='host'||!s||!s.locked||!p.heroId||!p.heroRights||!p.heroRights.gear||!inv||inv.sig!==expected||(p.heroFullWanted&&p.heroFullWanted!==p.heroFullHave))return {ok:false,why:'Нужен актуальный снимок инвентаря и разрешение игрока'};
     if(!gearValue(value)||['silent','auto','custom','both'].indexOf(mode)<0)return {ok:false,why:'Недопустимое действие'};
     var id=value.slice(5);
     if(value.indexOf('give:')===0&&(!SW.find(SW.GE,id)||!SW.gd(id)||(SW.S.custom.gear||[]).some(function(x){return x.id===id;})))return {ok:false,why:'Можно выдавать только стандартные предметы'};
     if(value.indexOf('take:')===0&&!inv.rows.some(function(x){return x.uid===id&&x.take;}))return {ok:false,why:'Предмет нельзя изъять дистанционно'};
     text=onlCampaignText(text,340);if((mode==='custom'||mode==='both')&&!text)return {ok:false,why:'Введите текст'};
     var label=value.indexOf('give:')===0?'Выдать: '+SW.gd(id).n:'Изъять: '+(inv.rows.find(function(x){return x.uid===id;})||{}).name;return resourceEnqueue(r,p,'gear',expected,value,mode,text,kind,label);
+  }
+  function powerPolicyValid(v){return typeof v==='string'&&/^(none|choice|fixed:[a-zA-Z0-9_-]{1,80})$/.test(v);}
+  function powerSkillQueue(did,expected,value){
+    var r=onlCampaignHostRoom(),p=r&&(r.players||[]).find(function(x){return x&&x.did===did;}),s=p&&onlHeroStats(p.heroStats),pr=p&&onlProfile(p.heroProfile);
+    if(!onl.active||onl.role!=='host'||!s||!s.quill||!p.heroRights||!p.heroRights.quill||!pr||!pr.extraPower||!p.heroFullHave||p.heroFullWanted!==p.heroFullHave||pr.powerSkill!==expected)return {ok:false,why:'Откройте Перо и дождитесь актуального досье'};
+    if(!powerPolicyValid(value)||value===expected||(value.indexOf('fixed:')===0&&!pr.skillIds.some(function(x){return x[0]===value.slice(6);})))return {ok:false,why:'Недопустимый навык или настройка не изменена'};
+    return resourceEnqueue(r,p,'powerSkill',expected,value,'auto','','normal','Навык применения силы');
   }
   function gearValue(v){return typeof v==='string'&&/^(give|take):[a-zA-Z0-9_-]{1,80}$/.test(v);}
   function resourceEnqueue(r,p,field,prev,value,mode,text,kind,label){
@@ -1555,7 +1636,7 @@
     var r=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===onl.masterDid;}),v;
     try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||!v||v.roomId!==r.roomId||typeof v.id!=='string'||!v.id||v.id.length>80||typeof v.heroId!=='string'||
-      (v.field==='gear'?typeof v.expected!=='string'||!/^g[0-9a-f]{16}$/.test(v.expected)||!gearValue(v.value):
+      (v.field==='powerSkill'?(!powerPolicyValid(v.expected)||!powerPolicyValid(v.value)||v.expected===v.value):v.field==='gear'?typeof v.expected!=='string'||!/^g[0-9a-f]{16}$/.test(v.expected)||!gearValue(v.value):
       !resourceValid(v.field,v.expected)||!resourceValid(v.field,v.value)||v.expected===v.value||
       !resourceDeltaOK(v.field,(v.field==='sh'||v.field==='quill')?(v.value?1:0):v.value-v.expected))||['silent','auto','custom','both'].indexOf(v.mode)<0||
       typeof v.text!=='string'||v.text.length>340)return;
@@ -1563,14 +1644,15 @@
     function ack(result){onlSendOne('resourceAck',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:v.id,result:result})},1,onl.sid,true);}
     if(old){ack(old.result);return;}
     var c=SW.campaignHero(r),result='applied',before=null,record={id:v.id,roomId:r.roomId,masterDid:r.masterDid,at:Date.now()};
-    if(!campaignRights()[v.field])result='denied';
-    else if(!c||(!c.locked&&!(v.field==='quill'&&c.quillMode))||c.id!==v.heroId)result='hero';
-    else if((v.field==='gear'?gearSig(c):v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
+    if(!campaignRights()[v.field==='powerSkill'?'quill':v.field])result='denied';
+    else if(!c||(!c.locked&&!((v.field==='quill'||v.field==='powerSkill')&&c.quillMode))||c.id!==v.heroId)result='hero';
+    else if((v.field==='powerSkill'?SW.powerSkillPolicy(c):v.field==='gear'?gearSig(c):v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
     else if(['wo','fa','sh'].indexOf(v.field)>=0 && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';
     if(result==='applied'){
       before=JSON.parse(JSON.stringify(c));
       var gearMsg='';
       if(v.field==='gear'){try{gearMsg=SW.withHeroRules(c,function(){return v.value.indexOf('give:')===0?SW.netGearGrant(c,v.value.slice(5)):SW.netGearTake(c,v.value.slice(5));});}catch(e){gearMsg='';}if(!gearMsg){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);result='special';}}
+      else if(v.field==='powerSkill'){if(!SW.withHeroRules(c,function(){return SW.setPowerSkillPolicy(c,v.value);}))result='special';else gearMsg='Навык применения силы: '+(v.value==='choice'?'выбирает игрок':v.value==='none'?'не назначен':SW.skName(c,c.powerSkill));}
       else if(v.field==='quill'){if(!SW.setQuill||!SW.setQuill(c,v.value))result='special';}else if(v.field==='xp'||v.field==='money'){SW.progressAdjust(c,v.field,v.value-v.expected);}else c.res[v.field]=v.value;
       if(v.field==='sh'){
         c.states=(c.states||[]).filter(function(x){return x!=='shaken';});if(v.value)c.states.push('shaken');
@@ -1579,7 +1661,7 @@
       if((v.field==='wo'||v.field==='fa')&&SW.injHealCheck)SW.withHeroRules(c,function(){SW.injHealCheck(c,false,true);});
       if(result==='applied')c.ut=Date.now();
       if(result==='applied'&&v.mode!=='silent'){
-        var auto=v.field==='gear'?gearMsg:resourceText(v.field,v.expected)+' → '+resourceText(v.field,v.value),msg=v.mode==='auto'?auto:v.mode==='both'?v.text+' · '+auto:v.text;
+        var auto=(v.field==='gear'||v.field==='powerSkill')?gearMsg:resourceText(v.field,v.expected)+' → '+resourceText(v.field,v.value),msg=v.mode==='auto'?auto:v.mode==='both'?v.text+' · '+auto:v.text;
         record.notice={id:v.id,roomId:r.roomId,masterDid:r.masterDid,text:msg,kind:noticeKind(v.kind),at:record.at};
       }
     }
@@ -1616,7 +1698,7 @@
       if (p.status !== 'open') { p.status = 'open'; dmark(p, 'join: снова в сети'); onlHello(p); }
       else if (jren) onlHello(p);
       if (p.kicked) { onlSendOne('kick', did, { by: String(st.name || 'Мастер') }, 1, sid, true); return; }
-      onlRememberHero(p,m);
+      try{if(Number(JSON.parse(m.text||'{}').build)<160)onlRememberHero(p,m);}catch(e){}
       if (!p.welcomeDue || Date.now() >= p.welcomeDue) {
         p.welcomeDue = Date.now() + 5000;
         onlSendOne('welcome', did, { name: (st.name || onl.name || 'Мастер'), text: onlCampaignHostText() }, 2, sid, true);
@@ -1636,6 +1718,7 @@
       onlRememberHero(p,m);noticeFlush(p);resourceFlush(p);
       return;
     }
+    if(m.t==='heroPart'){receiveHeroPart(p,m);return;}
     if(m.t==='guestChat'){hostGuestChat(p,m);return;}
     if (m.t === 'noticeAck'){noticeAck(p,m);return;}
     if (m.t === 'resourceAck'){resourceAck(p,m);return;}
@@ -1705,7 +1788,8 @@
     if (!onl.masterDid || did !== onl.masterDid) return;
     p = onlPeer(did);
     if (p) { p.lastSeen = Date.now(); onl.lastPeerMsg = p.lastSeen; }
-    if(m.t==='snapshotReq'&&m.to===deviceId()){var rr=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===did;});if(rr&&rr.roomId===m.text)onlHeroChanged();return;}
+    if(m.t==='snapshotReq'&&m.to===deviceId()){var rr=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===did;});if(rr&&rr.roomId===m.text){heroTx=null;onlHeroChanged();}return;}
+    if(m.t==='heroAck'&&m.to===deviceId()){try{var ha=JSON.parse(m.text);if(heroTx&&ha.roomId===heroTx.roomId&&ha.rev===heroTx.rev)heroTx.acked=true;}catch(e){}return;}
     if(m.t==='guestChatAck'){guestChatAck(m);return;}
     if(m.t==='notice'){noticeReceive(m);return;}
     if(m.t==='resource'){resourceReceive(m);return;}
@@ -1779,7 +1863,7 @@
     onl.joinBusy = true;
     onl.joinTries++;
     onl.lastJoinAt = Date.now();
-    onlSendOne('join', '', { name: onl.name, text:onlGuestHeroText() }, 2, sid, true).then(function (ok) {
+    onlSendOne('join', '', { name: onl.name, text:JSON.stringify({hero:1,build:String(window.SW_BUILD||''),name:''}) }, 2, sid, true).then(function (ok) {
       if (sid !== onl.sid) return;
       onl.joinBusy = false;
       if (!ok) { onl.errText = 'Сервис связи недоступен'; onlNotify(); }
@@ -2074,7 +2158,7 @@
     heroChanged: onlHeroChanged,requestHero:requestHero,
     noticeQueue:noticeQueue,guestChatQueue:guestChatQueue,selfDid:deviceId,
     notices:noticeList,
-    resourceQueue:resourceQueue,resourcePermission:resourcePermission,inventoryQueue:inventoryQueue,
+    resourceQueue:resourceQueue,resourcePermission:resourcePermission,inventoryQueue:inventoryQueue,powerSkillQueue:powerSkillQueue,
     forgetCampaign: onlCampaignForget
   };
   var net = SW.net = {
