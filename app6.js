@@ -1687,9 +1687,59 @@
     if(other)D.gmSetCard(e,other.card||null);
     var active=list[D.S.gm.turn||0];D.gmCluster(list);D.S.gm.turn=Math.max(0,list.indexOf(active));
   }
+  /* b167: requests carry rolled damage/AP only; damage calculations stay on the master. */
+  function damageMode(r){return ['manual','approval','auto'].indexOf(r.battleDamageMode)>=0?r.battleDamageMode:'approval';}
+  function damageRows(r){return Array.isArray(r.battleDamageRequests)?r.battleDamageRequests:[];}
+  function damageNumbers(d,ap){return Number.isInteger(d)&&d>=0&&d<=10000&&Number.isInteger(ap)&&ap>=0&&ap<=1000;}
+  function damageTarget(r,id){return (D.S.gm.combat||[]).find(function(e){return e.id===id&&battleRoomOf(e)===r.id&&!e.battleHidden&&!e.dead&&!e.netRef&&e.side==='foe';});}
+  function damageSender(r,did,heroId){
+    var p=(r.players||[]).find(function(x){return x&&x.did===did&&x.heroId===heroId;}),hero=p&&netBattleEntry(r,p);
+    var stats=p&&D.netHeroStats&&D.netHeroStats(p.heroStats);return p&&hero&&!hero.dead&&stats&&stats.locked?p:null;
+  }
+  D.netBattleDamageApply=function(r,did,v){
+    if(!r.battleVisible||!damageSender(r,did,v.heroId)||!damageNumbers(v.damage,v.ap))return 'denied';
+    var e=damageTarget(r,v.target);if(!e)return 'denied';
+    var rows=damageRows(r),old=rows.find(function(x){return x.requestId===v.id&&x.did===did;});if(old)return old.status==='pending'?'queued':old.status;
+    if(rows.filter(function(x){return x.status==='pending';}).length>=100)return 'denied';
+    var p=damageSender(r,did,v.heroId),mode=damageMode(r),row={id:D.uid(),requestId:v.id,did:did,heroId:v.heroId,sender:p.heroName||p.name,target:e.id,name:e.name,damage:v.damage,ap:v.ap,mode:mode,status:'pending',at:Date.now()};
+    if(mode==='auto'){if(!D.gmApplyDamage(e,v.damage,v.ap))return 'denied';row.status='applied';row.finished=Date.now();}
+    r.battleDamageRequests=rows.filter(function(x){return x.status==='pending';}).concat(rows.filter(function(x){return x.status!=='pending';}).slice(-200),row);
+    return row.status==='pending'?'queued':'applied';
+  };
+  function damageDecision(r,id,apply,d,ap){
+    var row=damageRows(r).find(function(x){return x.id===id&&x.status==='pending';});if(!row)return false;
+    var e=damageTarget(r,row.target);
+    if(apply&&(!r.battleVisible||!e||!damageSender(r,row.did,row.heroId)||!damageNumbers(d,ap)))return false;
+    if(apply){if(!D.gmApplyDamage(e,d,ap))return false;row.appliedDamage=d;row.appliedAP=ap;}
+    row.status=apply?'applied':'rejected';row.finished=Date.now();return true;
+  }
+  function damageCommit(r,id,apply,d,ap){
+    var before=D.cp(D.S);if(!damageDecision(r,id,apply,d,ap)){D.toast('Цель, отправитель или запрос больше недоступны','err');return false;}
+    D.npcSyncCombat();
+    try{localStorage.setItem(D.KEY,JSON.stringify(D.S));}catch(e){D.S=before;D.toast('Не удалось сохранить действие','err');return false;}
+    if(D.netCommandBarrier)D.netCommandBarrier();D.save();D.render(true);D.netRefresh();D.toast(apply?'Урон учтён':'Запрос отклонён','ok');return true;
+  }
+  A.netdamagemode=function(id){
+    var r=netRoomGet(id);if(!r)return;
+    D.modal(D.mh('Сетевой урон','<div class="fld"><label>Режим обработки</label><select id="net-damage-mode">'+[['manual','Ручной — мастер может исправить числа'],['approval','Подтверждение — принять или отклонить'],['auto','Автоматически — сразу применить']].map(function(x){return '<option value="'+x[0]+'"'+(damageMode(r)===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div><p class="sub">Игроки не получают скрытые показатели цели. Впитывание остаётся под контролем мастера.</p>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netdamagemodeok" data-id="'+esc(id)+'">Сохранить</button>'));
+  };
+  A.netdamagemodeok=function(id){var r=netRoomGet(id),m=D.val('net-damage-mode');if(!r||['manual','approval','auto'].indexOf(m)<0)return;r.battleDamageMode=m;D.mc();D.save();D.render(true);D.netRefresh();};
+  function damageMasterHtml(r){
+    var rows=damageRows(r),pending=rows.filter(function(x){return x.status==='pending';});
+    return '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netdamagemode" data-id="'+esc(r.id)+'">Урон: '+({manual:'ручной',approval:'подтверждение',auto:'авто'}[damageMode(r)])+'</button></div>'+
+      (pending.map(function(x){return '<div class="net-campaign-card"><b>'+esc(x.sender)+' → '+esc(x.name)+'</b><small>Урон '+x.damage+' · ББ '+x.ap+'</small><div class="net-campaign-actions"><button class="btn bg sm" data-a="netdamageaccept" data-room="'+esc(r.id)+'" data-id="'+esc(x.id)+'">'+(x.mode==='manual'?'Проверить числа':'Применить')+'</button><button class="btn bd sm" data-a="netdamagereject" data-room="'+esc(r.id)+'" data-id="'+esc(x.id)+'">Отклонить</button></div></div>';}).join('')||'<p class="sub">Нет заявок урона.</p>')+
+      rows.filter(function(x){return x.status!=='pending';}).slice(-5).reverse().map(function(x){return '<p class="sub">'+esc(x.sender)+' → '+esc(x.name)+' · '+(x.status==='applied'?'Учтён':'Отклонён')+'</p>';}).join('');
+  }
+  A.netdamageaccept=function(id,el){
+    var r=netRoomGet(el.dataset.room),row=r&&damageRows(r).find(function(x){return x.id===id&&x.status==='pending';});if(!row)return;
+    if(row.mode!=='manual'){damageCommit(r,id,true,row.damage,row.ap);return;}
+    D.modal(D.mh('Проверить урон · '+row.name,'<div class="fg"><div class="fld"><label>Урон</label><input id="net-dmg-u" type="number" min="0" max="10000" value="'+row.damage+'"></div><div class="fld"><label>Бронебойность</label><input id="net-dmg-ap" type="number" min="0" max="1000" value="'+row.ap+'"></div></div>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netdamageok" data-room="'+esc(r.id)+'" data-id="'+esc(id)+'">Применить</button>'));
+  };
+  A.netdamageok=function(id,el){var r=netRoomGet(el.dataset.room);if(r&&damageCommit(r,id,true,Number(D.val('net-dmg-u')),Number(D.val('net-dmg-ap'))))D.mc();};
+  A.netdamagereject=function(id,el){var r=netRoomGet(el.dataset.room);if(r)damageCommit(r,id,false,0,0);};
   function battleMasterControls(r){
     return '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netbattlepublish" data-id="'+esc(r.id)+'">'+(r.battleVisible?'Скрыть порядок хода':'Показать порядок хода игрокам')+'</button>'+
-      (r.battleVisible?'<button class="btn bo sm" data-a="netbattleinclude" data-id="'+esc(r.id)+'">Добавить свободных бойцов в кампанию</button>':'')+'</div>';
+      (r.battleVisible?'<button class="btn bo sm" data-a="netbattleinclude" data-id="'+esc(r.id)+'">Добавить свободных бойцов в кампанию</button>':'')+'</div>'+netFold(JSON.stringify(['damage',r.id]),'Заявки урона','<div data-damage-room="'+esc(r.id)+'">'+damageMasterHtml(r)+'</div>',true);
   }
   A.netbattlepublish=function(id){
     var r=netRoomGet(id);if(!r)return;var root=netRootBody(),pos=root?root.scrollTop:null;
@@ -1755,7 +1805,7 @@
         skills:(e.sk||[]).slice(0,24).map(function(s){return {n:String(s.n).slice(0,60),v:s.v};}),
         attacks:(e.atk||[]).slice(0,8).map(function(a){return {n:String(a.n).slice(0,60),dmg:String(a.dmg).slice(0,60)};}),states:(e.states||[]).slice(0,20).map(function(k){var st=D.stateDef(k);return String(st&&st.n||k).slice(0,60);})};
     }).filter(Boolean).slice(0,5);
-    return {allies:allies,order:battleOrder(r,did),published:!!r.battleVisible};
+    var p=(r.players||[]).find(function(x){return x.did===did;});return {allies:allies,order:battleOrder(r,did),published:!!r.battleVisible,canDamage:!!(p&&damageSender(r,did,p.heroId)),myDamage:damageRows(r).filter(function(x){return x.did===did&&p&&x.heroId===p.heroId;}).sort(function(a,b){return a.at-b.at;}).slice(-5).map(function(x){return {name:x.name,status:x.status,damage:x.damage,ap:x.ap};})};
   };
   D.netAllyApply=function(r,did,v){
     var n=npcFind(r,v.target),live=n&&npcLive(r,n.id),e=n&&(live||n.fighter),p=allyOwner(r,n,e);
@@ -1789,8 +1839,19 @@
     var api=netOnlApi(),b=r&&api&&api.battleView(r.code);
     if(!b||!b.data.published)return '<p class="sub">Мастер пока не открыл порядок хода.</p>';
     return (b.fresh?'':'<p class="sub">Последний полученный снимок.</p>')+
-      ((b.data.order||[]).map(function(e,i){return '<div class="net-campaign-card"><div class="net-campaign-actions"><b>'+String(i+1)+'. '+esc(e.name)+'</b><span>'+esc(e.card||'—')+'</span><span class="sub">'+(e.dead?'Выбыл':e.active?'Ходит':e.side==='hero'?'Союзник':e.side==='neutral'?'Нейтральный':'Враг')+'</span></div>'+((e.stats||[]).length?'<div class="net-hero-statgrid">'+e.stats.map(function(z){return '<span>'+esc(z.name)+'<b>'+esc(z.value)+'</b></span>';}).join('')+'</div>':'')+'</div>';}).join('')||'<p class="sub">Нет видимых бойцов.</p>');
+      ((b.data.order||[]).map(function(e,i){return '<div class="net-campaign-card"><div class="net-campaign-actions"><b>'+String(i+1)+'. '+esc(e.name)+'</b><span>'+esc(e.card||'—')+'</span><span class="sub">'+(e.dead?'Выбыл':e.active?'Ходит':e.side==='hero'?'Союзник':e.side==='neutral'?'Нейтральный':'Враг')+'</span></div>'+((e.stats||[]).length?'<div class="net-hero-statgrid">'+e.stats.map(function(z){return '<span>'+esc(z.name)+'<b>'+esc(z.value)+'</b></span>';}).join('')+'</div>':'')+(b.fresh&&b.data.canDamage&&!e.dead&&e.side==='foe'?'<button class="btn bo sm" data-a="netdamageopen" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Нанести урон</button>':'')+'</div>';}).join('')||'<p class="sub">Нет видимых бойцов.</p>')+((b.data.myDamage||[]).map(function(x){return '<p class="sub">'+esc(x.name)+' · '+esc(String(x.damage))+' / ББ '+esc(String(x.ap))+' · '+(x.status==='pending'?'Ожидает мастера':x.status==='applied'?'Учтён':'Отклонён')+'</p>';}).join(''));
   }
+  var damageCompose=null;
+  A.netdamageopen=function(id,el){
+    var r=guestBattleRow(el.dataset.code),api=netOnlApi(),b=r&&api.battleView(r.code),e=b&&(b.data.order||[]).find(function(x){return x.id===id;});
+    if(!b||!b.fresh||!b.data.canDamage||!e||e.dead||e.side!=='foe')return;
+    damageCompose={code:r.code,id:id};D.modal(D.mh('Нанести урон · '+e.name,'<div class="fg"><div class="fld"><label>Итог броска урона</label><input id="guest-damage-u" type="number" min="0" max="10000" value="0"></div><div class="fld"><label>Бронебойность (ББ)</label><input id="guest-damage-ap" type="number" min="0" max="1000" value="0"></div></div><p class="sub">Стойкость и броню учитывает мастер.</p>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netdamagesend">Отправить</button>'));
+  };
+  A.netdamagesend=function(){
+    var p=damageCompose,r=p&&guestBattleRow(p.code),api=netOnlApi(),b=r&&api.battleView(r.code),c=r&&D.campaignHero(r),d=Number(D.val('guest-damage-u')),ap=Number(D.val('guest-damage-ap'));
+    if(!c||!b||!b.fresh||!b.data.canDamage||!damageNumbers(d,ap)||!(b.data.order||[]).some(function(e){return e.id===p.id&&!e.dead&&e.side==='foe';})){D.toast('Проверьте числа и подключение','err');return;}
+    damageCompose=null;D.mc();api.battleCommand({type:'damage',target:p.id,heroId:c.id,damage:d,ap:ap});
+  };
   var battleGuestCode='';
   A.netbattleopen=function(id){
     var api=netOnlApi(),r=api&&api.campaigns().find(function(x){return x.code===id||D.campaignHero(x)===D.cur();});if(!r)return;
@@ -2343,6 +2404,7 @@
         var pick=oldPick&&el.querySelector('.power-picker');if(pick){pick.open=true;pick.querySelector('.power-pick-scroll').scrollTop=y;}
       }
     }
+    document.querySelectorAll('[data-damage-room]').forEach(function(el){var r=netRoomGet(el.dataset.damageRoom);if(r){var h=damageMasterHtml(r);if(el._netHtml!==h){el.innerHTML=h;el._netHtml=h;}}});
     if(document.getElementById('net-guest-order'))updateCampaign('net-guest-order',battleGuestHtml(guestBattleRow(battleGuestCode)));
     if(document.getElementById('net-my-allies'))updateCampaign('net-my-allies',allyGuestHtml(guestBattleRow(allyGuestCode)));
     if(document.getElementById('net-profile-live')&&profileCompose){var pr=netRoomGet(profileCompose.roomId),pp=pr&&(pr.players||[]).find(function(x){return x&&x.did===profileCompose.did;});if(pp)updateCampaign('net-profile-live',netProfileHtml(pr,pp));else updateCampaign('net-profile-live','<p class="sub">Игрок больше не в кампании.</p>');}

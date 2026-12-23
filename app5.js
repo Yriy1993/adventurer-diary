@@ -1090,10 +1090,9 @@
     else e.states = e.states.filter(function (s) { return s !== 'shaken'; });
     D.save(); D.SND.play('thud'); D.patchCard(id);
   };
-  A.gdapply = function (id) {
-    var e = D.find(D.S.gm.combat, id);
-    if (!e) return;
-    e.dmg = e.dmg || { u: 12, ap: 0 };
+  D.gmApplyDamage=function(e,damage,ap){
+    if(!e||e.netRef)return null;
+    e.dmg={u:damage,ap:ap};e.states=e.states||[];
     /* R45: если «Потрясён» стоит чипом/галочкой, а флаг отстал — подтягиваем флаг,
        иначе счётчик отмечает на одну рану меньше (повторное попадание по потрясённой цели) */
     if (D.isShaken(e) && !e.sh) e.sh = true;
@@ -1109,6 +1108,13 @@
       e.log.unshift('Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : ''));
     }
     e.log = e.log.slice(0, 3);
+    return res;
+  };
+  A.gdapply = function (id) {
+    var e = D.find(D.S.gm.combat, id);
+    if (!e) return;
+    var res=D.gmApplyDamage(e,e.dmg?e.dmg.u||0:12,e.dmg&&e.dmg.ap||0);
+    if(!res)return;
     D.save(); D.SND.play(res.hit ? 'thud' : 'down'); D.render(true);
     D.toast(e.name + ': ' + (res.hit ? 'шок' + (res.wounds ? ' и ' + res.wounds + ' ран' : '') : 'урон не пробил'), res.hit ? 'ok' : 'i');
   };

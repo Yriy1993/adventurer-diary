@@ -1790,3 +1790,6 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
   .swcr-quill .quillbar{grid-column:1/-1;grid-row:2;margin:0;padding:6px 9px;min-width:0;gap:5px}
   .swcr-quill .quillbar span{flex:1 1 auto;min-width:0}
 }
+
+/* b167: combat controls may include disclosure, visibility and group actions. */
+.gcard .gstatus .gtools{min-width:0;max-width:100%}.gcard .gstatus .gtools>.btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
