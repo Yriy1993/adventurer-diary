@@ -436,8 +436,17 @@
     var list = D.S.gm.combat, f = -1, t = -1;
     list.forEach(function (x, i) { if (x.id === from) f = i; if (x.id === to) t = i; });
     if (f < 0 || t < 0) return;
-    var it = list.splice(f, 1)[0];
-    list.splice(t, 0, it);
+    var src=list[f],dest=list[t];
+    if(D.gmSameTurn&&D.gmSameTurn(src,dest))return;
+    if(D.gmSameTurn&&!src.dead){
+      var moving=list.filter(function(x){return D.gmSameTurn(x,src);});
+      var rest=list.filter(function(x){return moving.indexOf(x)<0;});
+      var at=rest.indexOf(dest);if(at<0)return;
+      if(f<t){while(at+1<rest.length&&D.gmSameTurn(rest[at+1],dest))at++;at++;}
+      else while(at>0&&D.gmSameTurn(rest[at-1],dest))at--;
+      rest.splice(at,0,...moving);list.splice(0,list.length,...rest);
+    }else{var it=list.splice(f,1)[0];list.splice(t,0,it);}
+    if(D.gmCluster)D.gmCluster(list);
     D.S.gm.turn = 0;
     D.save(); D.SND.play('down'); D.render(true);
   });

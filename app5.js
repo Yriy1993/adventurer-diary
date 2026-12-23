@@ -83,6 +83,42 @@
     var e=D.gmMake(name,player,mid,wild,fromChar);D.S.gm.combat.push(e);D.save();return e;
   };
 
+  /* b163: independent combatants, optional common initiative card. */
+  D.gmGroupKey=function(e){return e&&e.initGroup?'g:'+e.initGroup:'e:'+(e&&e.id);};
+  D.gmSameTurn=function(e,active){return !!(e&&active&&!e.dead&&!active.dead&&D.gmGroupKey(e)===D.gmGroupKey(active));};
+  D.gmCluster=function(list){
+    var groups=new Map(),dead=[];
+    list.forEach(function(e){if(e.dead){dead.push(e);return;}var k=D.gmGroupKey(e);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e);});
+    list.splice(0,list.length,...Array.from(groups.values()).flat(),...dead);
+  };
+  D.gmSetCard=function(e,card){
+    D.S.gm.combat.forEach(function(x){if(x===e||(!x.dead&&!e.dead&&D.gmSameTurn(x,e)))x.card=cp(card);});
+  };
+  D.gmBulkAdd=function(name,player,mid,wild,count,group){
+    if(!Number.isInteger(count)||count<1||count>30)return [];
+    var list=D.S.gm.combat,added=[],gid=group&&count>1?D.uid():'';
+    var used=new Set(list.map(function(e){return e.name;})),number=1;
+    for(var i=0;i<count;i++){
+      var label=name;
+      if(count>1){do{label=name+' '+number++;}while(used.has(label));}
+      var e=D.gmMake(label,player,mid,wild,'');if(gid){e.initGroup=gid;e.initGroupName=name;}
+      used.add(label);added.push(e);
+    }
+    list.push.apply(list,added);D.save();return added;
+  };
+  A.gdetach=function(id){
+    var e=D.find(D.S.gm.combat,id);if(!e||!e.initGroup)return;
+    delete e.initGroup;delete e.initGroupName;D.save();D.render(true);
+  };
+  A.gbgroup=function(id){
+    var m=D.mon(id);if(!m)return;
+    D.modal(D.mh('Добавить противников · '+m.n,'<div class="fg"><div class="fld"><label>Количество (1–30)</label><input id="gb-count" type="number" min="1" max="30" value="3"></div><div class="fld"><label>Инициатива</label><select id="gb-init"><option value="group">Общая карта</option><option value="solo">Отдельные карты</option></select></div></div>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="gbgroupok" data-id="'+esc(id)+'">В бой</button>'));
+  };
+  A.gbgroupok=function(id){
+    var m=D.mon(id),n=Number(D.val('gb-count'));if(!m||!Number.isInteger(n)||n<1||n>30){D.toast('Введите от 1 до 30 бойцов','err');return;}
+    D.gmBulkAdd(m.n,'',id,false,n,D.val('gb-init')==='group');D.mc();D.ui.gmTab='combat';D.render(true);
+  };
+
   /* ---------- индивидуальный счётчик урона бойца ---------- */
   function gmDmgBox(e) {
     var res = D.calcDamage(e.dmg && e.dmg.u != null ? e.dmg.u : 12, e.tgh || 4,
@@ -170,10 +206,11 @@
     if (!e) return;
     var turnId = list[D.S.gm.turn || 0] ? list[D.S.gm.turn || 0].id : '';
     e.dead = !e.dead;
+    if(!e.dead&&e.initGroup){var peer=list.find(function(x){return x!==e&&D.gmSameTurn(x,e);});if(peer)e.card=cp(peer.card||null);}
     var alive = [], gone = [];
     list.forEach(function (x) { (x.dead ? gone : alive).push(x); });
     list.length = 0;
-    Array.prototype.push.apply(list, alive.concat(gone));
+    Array.prototype.push.apply(list, alive.concat(gone));D.gmCluster(list);
     var o = gccRead();
     if (e.dead) o[e.id] = true; else delete o[e.id];
     gccWrite(o);
@@ -254,7 +291,7 @@
   }
   D.gmCard = function (e, i) {
     if(e.netRef)return netBattleCard(e,i);
-    var active = (D.S.gm.turn || 0) === i, hero = e.side === 'hero';
+    var active = D.gmSameTurn(e,D.S.gm.combat[D.S.gm.turn||0]), hero = e.side === 'hero';
     var border = active ? 'var(--gold)' : hero ? 'rgba(121,207,106,.55)' : 'rgba(224,69,44,.5)';
     var bg = active ? 'rgba(238,176,60,.12)' : hero ? 'rgba(121,207,106,.07)' : 'rgba(224,69,44,.07)';
     /* R29: состояния меняют ПОКАЗЫВАЕМЫЕ Скор/Парир; базовые e.pace/e.par не мутируем */
@@ -340,6 +377,7 @@
       '<b class="gname">' + esc(e.name) + '</b>' +
       '<span class="b ' + (e.wild ? 'g' : '') + '">' + (e.wild ? '★ дикий' : 'статист') + '</span>' +
       (e.npcRef?'<span class="b bl">NPC кампании</span>':'')+
+      (e.initGroup?'<span class="b bl">Группа: '+esc(e.initGroupName||'')+'</span>':'')+
       '<span class="b ' + (hero ? 'g' : 'r') + '">' + (hero ? 'герой' : 'враг') + '</span>' +
       '<span class="gcar" aria-hidden="true">' + ic('chev') + '</span></div>' +
       /* R25: строка состояния (БР, ХОДИТ, мини-карта, иконки) — второй ряд под шапкой */
@@ -355,6 +393,7 @@
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */
       '<button class="ib gstbtn" data-a="gststate" data-id="' + e.id + '" title="Состояния">' + ic('warn') + '</button>' +
       '<span class="gtools">' + miniCard(e.card, e.id) +
+      (e.initGroup?'<button class="btn bo sm" data-a="gdetach" data-id="'+e.id+'">Отделить</button>':'') +
       '<button class="ib" data-a="gpick" data-id="' + e.id + '" title="Карта вручную">' + ic('cards') + '</button>' +
       '<button class="ib" data-a="gwild" data-id="' + e.id + '" title="Дикий / статист"' + (e.fromChar ? ' disabled' : '') + '>' + ic('star') + '</button>' +
       '<button class="ib" data-a="gmside" data-id="' + e.id + '" title="Герой / враг">' + ic('users') + '</button>' +
@@ -424,6 +463,8 @@
       '<input id="gc-name" placeholder="или своё имя…" style="flex:1;min-width:120px">' +
       '<input id="gc-player" placeholder="игрок" style="flex:0 0 90px">' +
       '<label class="tg"><input type="checkbox" id="gc-wild"> дикий</label>' +
+      '<label class="sub">Количество <input id="gc-count" type="number" min="1" max="30" value="1" style="width:65px"></label>'+
+      '<label class="tg"><input type="checkbox" id="gc-group"> Общая карта</label>'+
       '<button class="btn bg sm" data-a="gcadd">' + ic('plus') + ' В бой</button>' +
       ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button><button class="btn bo sm" data-a="netnpcpick">NPC кампании</button>':'')+'</div>' +
       (list.length ? list.map(function (e, i) { return D.gmCard(e, i); }).join('')
@@ -489,6 +530,7 @@
           }).join('') + '</div>' : '') +
           (m.sp ? '<p>' + esc(m.sp) + '</p>' : '') +
           '<div class="cf2"><button class="btn bo sm" data-a="gbadd" data-id="' + m.id + '">' + ic('cards') + ' В бой</button>' +
+          '<button class="btn bo sm" data-a="gbgroup" data-id="'+esc(m.id)+'">Несколько</button>'+
           '<button class="btn bh sm" data-a="gbaddw" data-id="' + m.id + '">' + ic('star') + ' Диким</button>' +
           (D.isCust(m.id) ? '<button class="ib" data-a="editcust" data-kind="monsters" data-id="' + m.id + '">' + ic('edit') + '</button>' +
             '<button class="ib" data-a="delcust" data-kind="monsters" data-id="' + m.id + '">' + ic('trash') + '</button>' : '') +
@@ -917,10 +959,12 @@
     if (!n) { D.SND.play('err'); return; }
     /* R28: выбывшие бойцы ход не получают — ищем ближайшего живого по кругу */
     var cur = D.S.gm.turn || 0, next = -1;
+    var current=list[cur],fallback=-1;
     for (var k = 1; k <= n; k++) {
       var c = (cur + k) % n;
-      if (!list[c].dead) { next = c; break; }
+      if (!list[c].dead) { if(fallback<0)fallback=c;if(!D.gmSameTurn(list[c],current)){next=c;break;} }
     }
+    if(next<0)next=fallback;
     if (next < 0) { D.SND.play('err'); D.toast('В бою не осталось живых бойцов', 'err'); return; }
     D.S.gm.turn = next;
     /* R29: тик таймеров состояний у ЖИВЫХ бойцов; истёкшие снимаются (R28 dead не тронут) */
@@ -947,16 +991,18 @@
   A.gcadd = function () {
     var chId = D.val('gc-char'), mid = D.val('gc-mon');
     var nm = D.val('gc-name').trim(), pl = D.val('gc-player').trim(), wild = D.chk('gc-wild');
+    var count=Number(D.val('gc-count')||1),group=D.chk('gc-group');
+    if(!Number.isInteger(count)||count<1||count>30||(chId&&count>1)){D.toast('Количество 1–30; герой добавляется по одному','err');return;}
     if (chId) {
       var c = D.get(chId);
       D.gmAdd(c ? c.name : nm, pl, '', true, chId);
       D.toast('Герой в бою: дикая карта, счётчик урона свой', 'ok');
     } else if (mid) {
       var m = D.mon(mid);
-      D.gmAdd(nm || (m ? m.n : 'Монстр'), pl, mid, wild, '');
+      D.gmBulkAdd(nm || (m ? m.n : 'Монстр'), pl, mid, wild,count,group);
       D.toast('Монстр в бою', 'ok');
     } else if (nm) {
-      D.gmAdd(nm, pl, '', wild, '');
+      D.gmBulkAdd(nm, pl, '', wild,count,group);
       D.toast('Боец добавлен', 'ok');
     } else { D.SND.play('err'); D.toast('Выберите героя, монстра или впишите имя', 'err'); return; }
     D.ui.gmTab = 'combat'; D.SND.play('ok'); D.render(true);
@@ -964,7 +1010,7 @@
   A.gcard = function (id) {
     var e = D.find(D.S.gm.combat, id);
     if (!e) return;
-    e.card = D.drawCard();
+    D.gmSetCard(e,D.drawCard());
     D.save(); D.SND.play('flip'); D.render(true);
     if (e.card.j) D.toast(e.name + ': джокер! +2 к проверкам и урону', 'ok');
   };
@@ -977,8 +1023,8 @@
   }
   A.gmdeal = function () {
     /* карту тянет только живой: у выбывших прежняя карта не меняется */
-    D.S.gm.combat.forEach(function (e) { if (!e.dead) e.card = D.drawCard(); });
-    D.S.gm.combat.sort(gmByCard);
+    var dealt=new Map();D.S.gm.combat.forEach(function(e){if(e.dead)return;var k=D.gmGroupKey(e);if(!dealt.has(k))dealt.set(k,D.drawCard());e.card=cp(dealt.get(k));});
+    D.S.gm.combat.sort(gmByCard);D.gmCluster(D.S.gm.combat);
     D.S.gm.turn = 0;
     D.save(); D.SND.play('flip'); D.render(true);
     D.toast('Карты розданы и порядок отсортирован', 'ok');
@@ -986,11 +1032,11 @@
   A.gpick = function (id) { D.gmPickCard(id); };
   A.pcok = function (id) {
     var e = D.find(D.S.gm.combat, id);
-    if (e) { e.card = { r: D.val('pc-r'), s: +D.val('pc-s') }; D.mc(); D.save(); D.SND.play('flip'); D.render(true); }
+    if (e) { D.gmSetCard(e,{ r: D.val('pc-r'), s: +D.val('pc-s') }); D.mc(); D.save(); D.SND.play('flip'); D.render(true); }
   };
   A.pcjoker = function (id) {
     var e = D.find(D.S.gm.combat, id);
-    if (e) { e.card = { j: true }; D.mc(); D.save(); D.SND.play('flip'); D.render(true); D.toast('Джокер!', 'ok'); }
+    if (e) { D.gmSetCard(e,{ j: true }); D.mc(); D.save(); D.SND.play('flip'); D.render(true); D.toast('Джокер!', 'ok'); }
   };
   A.gwild = function (id) {
     var e = D.find(D.S.gm.combat, id);
@@ -1145,12 +1191,14 @@
   };
   A.gdel = function (id) {
     if(D.npcSyncCombat)D.npcSyncCombat();
+    var active=D.S.gm.combat[D.S.gm.turn||0];
     D.S.gm.combat = D.S.gm.combat.filter(function (x) { return x.id !== id; });
-    if ((D.S.gm.turn || 0) >= D.S.gm.combat.length) D.S.gm.turn = 0;
+    var pos=D.S.gm.combat.findIndex(function(x){return x===active||D.gmSameTurn(x,active);});
+    if(pos>=0)D.S.gm.turn=pos;else if ((D.S.gm.turn || 0) >= D.S.gm.combat.length) D.S.gm.turn = 0;
     D.save(); D.SND.play('down'); D.render(true);
   };
   A.gmsort = function () {
-    D.S.gm.combat.sort(gmByCard);
+    D.S.gm.combat.sort(gmByCard);D.gmCluster(D.S.gm.combat);
     D.S.gm.turn = 0;
     D.save(); D.SND.play('flip'); D.render(true);
     D.toast('Отсортировано по картам: пики старшие', 'ok');

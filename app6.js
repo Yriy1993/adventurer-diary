@@ -1588,7 +1588,7 @@
   function npcList(room){return Array.isArray(room.npcs)?room.npcs.filter(function(x){return x&&x.id&&x.fighter&&typeof x.fighter==='object';}):[];}
   function npcFind(room,id){return room&&npcList(room).find(function(n){return n.id===id;});}
   function npcLive(room,id){return D.S.gm.combat.find(function(e){return e.npcRef&&e.npcRef.roomId===room.id&&e.npcRef.npcId===id;});}
-  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
+  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;delete x.initGroup;delete x.initGroupName;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
   /* b162: the sheet and combat counters share changes, not initialization.
      Existing divergent b161 values are preserved until an actual edit. */
   var npcCounterKeys=['wo','fa','sh','ben'],npcStatKeys=['at','sk','par','tgh','pace','arm','size','sp','ico','pw','edges','atk'];
