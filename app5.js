@@ -80,11 +80,11 @@
     return e;
   };
   D.gmAdd=function(name,player,mid,wild,fromChar){
-    var e=D.gmMake(name,player,mid,wild,fromChar);D.S.gm.combat.push(e);D.save();return e;
+    var e=D.gmMake(name,player,mid,wild,fromChar);e.combatRoomId=D.netBattleRoomId&&D.netBattleRoomId()||'';D.S.gm.combat.push(e);D.save();return e;
   };
 
   /* b163: independent combatants, optional common initiative card. */
-  D.gmGroupKey=function(e){return e&&e.initGroup?'g:'+e.initGroup:'e:'+(e&&e.id);};
+  D.gmGroupKey=function(e){var owner=D.netAllyTurnKey&&D.netAllyTurnKey(e);if(owner)return owner;return e&&e.initGroup?'g:'+e.initGroup:'e:'+(e&&e.id);};
   D.gmSameTurn=function(e,active){return !!(e&&active&&!e.dead&&!active.dead&&D.gmGroupKey(e)===D.gmGroupKey(active));};
   D.gmCluster=function(list){
     var groups=new Map(),dead=[];
@@ -101,7 +101,7 @@
     for(var i=0;i<count;i++){
       var label=name;
       if(count>1){do{label=name+' '+number++;}while(used.has(label));}
-      var e=D.gmMake(label,player,mid,wild,'');if(gid){e.initGroup=gid;e.initGroupName=name;}
+      var e=D.gmMake(label,player,mid,wild,'');e.combatRoomId=D.netBattleRoomId&&D.netBattleRoomId()||'';if(gid){e.initGroup=gid;e.initGroupName=name;}
       used.add(label);added.push(e);
     }
     list.push.apply(list,added);D.save();return added;
@@ -280,12 +280,12 @@
     card.querySelector('.net-battle-live').innerHTML=D.netBattleBody(e);
   };
   function netBattleCard(e,i){
-    var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=(D.S.gm.turn||0)===i;
+    var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=D.gmSameTurn(e,D.S.gm.combat[D.S.gm.turn||0]);
     return '<div class="gcard net-battle-card'+(fold?' collapsed':'')+'" data-gcard="'+id+'" style="border-color:'+(active?'var(--gold)':'rgba(121,207,106,.55)')+'">'+
       '<div class="ghead" data-a="gfold" data-id="'+id+'" aria-expanded="'+(!fold)+'"><span class="grip" data-gdrag="'+id+'">'+ic('grip')+'</span>'+
       '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">★ Сетевой герой</span><span class="gcar">'+ic('chev')+'</span></div>'+
       '<div class="gstatus">'+(active?'<span class="b g">ХОДИТ</span>':'')+'<span class="b">'+esc(e.player||'Игрок')+'</span>'+
-      '<span class="gtools">'+miniCard(e.card,id)+'<button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
+      '<span class="gtools">'+miniCard(e.card,id)+(D.netBattleHideButton?D.netBattleHideButton(e):'')+'<button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
       '<button class="ib" data-a="gdel" data-id="'+id+'" title="Убрать из боя">'+ic('x')+'</button></span></div>'+
       '<div class="gcollapsed-stats net-battle-mini">'+D.netBattleMini(e)+'</div><div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
   }
@@ -392,7 +392,7 @@
       /* R30: кнопка «Состояния» перенесена из .gtools влево — сразу после «ХОДИТ»;
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */
       '<button class="ib gstbtn" data-a="gststate" data-id="' + e.id + '" title="Состояния">' + ic('warn') + '</button>' +
-      '<span class="gtools">' + miniCard(e.card, e.id) +
+      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') +
       (e.initGroup?'<button class="btn bo sm" data-a="gdetach" data-id="'+e.id+'">Отделить</button>':'') +
       '<button class="ib" data-a="gpick" data-id="' + e.id + '" title="Карта вручную">' + ic('cards') + '</button>' +
       '<button class="ib" data-a="gwild" data-id="' + e.id + '" title="Дикий / статист"' + (e.fromChar ? ' disabled' : '') + '>' + ic('star') + '</button>' +

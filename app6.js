@@ -1540,7 +1540,7 @@
     if(netBattleEntry(r,pl)){D.toast('Герой уже в бою','i');return;}
     D.S.gm.combat.push({id:D.uid(),name:pl.heroName,player:pl.name||'',side:'hero',wild:true,card:null,dead:false,
       netRef:{roomId:r.id,did:pl.did,heroId:pl.heroId}});
-    D.save();netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('Герой добавлен в порядок хода','ok');
+    alignAllyTurn(D.S.gm.combat[D.S.gm.combat.length-1]);D.save();netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('Герой добавлен в порядок хода','ok');
   };
   A.netgmopen=function(){if(D.net && D.net.state.room)netGmRoomChoice=D.net.state.room;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);};
   /* R82-W6: read-only party in the GM initiative screen. No copy into the local combat model. */
@@ -1588,7 +1588,7 @@
   function npcList(room){return Array.isArray(room.npcs)?room.npcs.filter(function(x){return x&&x.id&&x.fighter&&typeof x.fighter==='object';}):[];}
   function npcFind(room,id){return room&&npcList(room).find(function(n){return n.id===id;});}
   function npcLive(room,id){return D.S.gm.combat.find(function(e){return e.npcRef&&e.npcRef.roomId===room.id&&e.npcRef.npcId===id;});}
-  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;delete x.initGroup;delete x.initGroupName;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
+  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;delete x.initGroup;delete x.initGroupName;delete x.combatRoomId;delete x.battleHidden;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
   /* b162: the sheet and combat counters share changes, not initialization.
      Existing divergent b161 values are preserved until an actual edit. */
   var npcCounterKeys=['wo','fa','sh','ben'],npcStatKeys=['at','sk','par','tgh','pace','arm','size','sp','ico','pw','edges','atk'];
@@ -1623,6 +1623,7 @@
       var live=npcLive(r,n.id),e=live||n.fighter;
       if(n.heroId&&npcReady){try{npcSyncSheet(n,e,!!live);}catch(err){console.warn('NPC sync:',err);}}
       if(live)n.fighter=npcSnapshot(e);
+      if(n.ownerDid&&!allyOwner(r,n,e)){n.ownerDid='';n.ownerHeroId='';n.ownerToken=D.uid();}
     });});
   };
   // app7 installs the last calculation wrappers after its initial D.load().
@@ -1669,8 +1670,50 @@
     if(did&&!pl)return;
     if(pl&&npcList(r).filter(function(x){return x!==n&&allyOwner(r,x,npcLive(r,x.id)||x.fighter)===pl;}).length>=5){D.toast('У игрока уже пять союзников','err');return;}
     n.ownerDid=pl?pl.did:'';n.ownerHeroId=pl?pl.heroId:'';n.ownerToken=D.uid();
+    if(npcLive(r,n.id)){e.card=null;alignAllyTurn(e);}
     D.save();allyAssign=null;A.netnoticereturn();D.netRefresh();D.toast('Управление сохранено','ok');
   };
+  function battleRoomOf(e){return e.netRef&&e.netRef.roomId||e.npcRef&&e.npcRef.roomId||e.combatRoomId||'';}
+  D.netBattleRoomId=function(){var api=netOnlApi();return api&&api.state.active&&api.state.role==='host'&&D.net.state.room||'';};
+  D.netAllyTurnKey=function(e){
+    if(!e)return '';
+    var ref=e.netRef,r=netRoomGet(battleRoomOf(e)),p=ref&&r&&(r.players||[]).find(function(pl){return pl.did===ref.did&&pl.heroId===ref.heroId;});
+    if(!ref&&e.npcRef&&r){var n=npcFind(r,e.npcRef.npcId);p=allyOwner(r,n,e);}
+    return p?'owner:'+JSON.stringify([r.id,p.did,p.heroId]):'';
+  };
+  function alignAllyTurn(e){
+    if(!e||!D.netAllyTurnKey(e))return;
+    var list=D.S.gm.combat,other=list.find(function(x){return x!==e&&D.gmSameTurn(x,e)&&x.netRef;})||list.find(function(x){return x!==e&&D.gmSameTurn(x,e);});
+    if(other)D.gmSetCard(e,other.card||null);
+    var active=list[D.S.gm.turn||0];D.gmCluster(list);D.S.gm.turn=Math.max(0,list.indexOf(active));
+  }
+  function battleMasterControls(r){
+    return '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netbattlepublish" data-id="'+esc(r.id)+'">'+(r.battleVisible?'Скрыть порядок хода':'Показать порядок хода игрокам')+'</button>'+
+      (r.battleVisible?'<button class="btn bo sm" data-a="netbattleinclude" data-id="'+esc(r.id)+'">Добавить свободных бойцов в кампанию</button>':'')+'</div>';
+  }
+  A.netbattlepublish=function(id){
+    var r=netRoomGet(id);if(!r)return;var root=netRootBody(),pos=root?root.scrollTop:null;
+    if(r.battleVisible){r.battleVisible=false;D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.render(true);return;}
+    D.conf('Показать порядок хода?','Игроки увидят имена, карты и стороны участников боя этой кампании. Свободные бойцы текущего порядка хода будут привязаны к кампании; характеристики остаются закрыты.', 'Показать',function(){
+      r.battleVisible=true;D.S.gm.combat.forEach(function(e){if(!battleRoomOf(e))e.combatRoomId=r.id;});D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.render(true);
+    });
+  };
+  A.netbattleinclude=function(id){
+    var r=netRoomGet(id);if(!r||!r.battleVisible)return;var root=netRootBody(),pos=root?root.scrollTop:null;
+    D.conf('Привязать свободных бойцов?','Только бойцы без другой кампании будут добавлены в этот порядок хода.','Добавить',function(){D.S.gm.combat.forEach(function(e){if(!battleRoomOf(e))e.combatRoomId=r.id;});D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.render(true);});
+  };
+  D.netBattleHideButton=function(e){
+    return battleRoomOf(e)?'<button class="btn bo sm" data-a="netbattlehide" data-id="'+esc(e.id)+'">'+(e.battleHidden?'Показать игрокам':'Скрыть от игроков')+'</button>':'';
+  };
+  A.netbattlehide=function(id){var e=D.find(D.S.gm.combat,id);if(!e||!battleRoomOf(e))return;e.battleHidden=!e.battleHidden;D.save();D.render(true);};
+  function battleOrder(r){
+    var list=D.S.gm.combat,active=list[D.S.gm.turn||0];
+    if(!r.battleVisible)return [];
+    return list.filter(function(e){return battleRoomOf(e)===r.id&&!e.battleHidden&&(!e.netRef||D.netBattleInfo(e));}).slice(0,120).map(function(e){
+      var info=e.netRef&&D.netBattleInfo(e);return {id:e.id,name:String(info?info.player.heroName:e.name||'').slice(0,80),
+        side:e.side==='hero'?'hero':e.side==='neutral'?'neutral':'foe',card:e.card?D.cardLabel(e.card):'',active:D.gmSameTurn(e,active),dead:!!e.dead};
+    });
+  }
   function allyState(e){return {wo:e.wo||0,fa:e.fa||0,sh:!!e.sh};}
   D.netBattleSnapshot=function(r,did){
     var allies=npcList(r).map(function(n){
@@ -1680,7 +1723,7 @@
         skills:(e.sk||[]).slice(0,24).map(function(s){return {n:String(s.n).slice(0,60),v:s.v};}),
         attacks:(e.atk||[]).slice(0,8).map(function(a){return {n:String(a.n).slice(0,60),dmg:String(a.dmg).slice(0,60)};}),states:(e.states||[]).slice(0,20).map(function(k){var st=D.stateDef(k);return String(st&&st.n||k).slice(0,60);})};
     }).filter(Boolean).slice(0,5);
-    return {allies:allies};
+    return {allies:allies,order:battleOrder(r),published:!!r.battleVisible};
   };
   D.netAllyApply=function(r,did,v){
     var n=npcFind(r,v.target),live=n&&npcLive(r,n.id),e=n&&(live||n.fighter),p=allyOwner(r,n,e);
@@ -1710,8 +1753,19 @@
       (st.fa>0?btn('fa',st.fa-1,'− усталость'):'')+'<span>Усталость '+st.fa+'/2</span>'+(st.fa<2?btn('fa',st.fa+1,'+ усталость'):'')+'</div></div>';
     }).join('')||'<p class="sub">Мастер пока не назначил вам союзников.</p>');
   }
+  function battleGuestHtml(r){
+    var api=netOnlApi(),b=r&&api&&api.battleView(r.code);
+    if(!b||!b.data.published)return '<p class="sub">Мастер пока не открыл порядок хода.</p>';
+    return (b.fresh?'':'<p class="sub">Последний полученный снимок.</p>')+
+      ((b.data.order||[]).map(function(e,i){return '<div class="net-campaign-card"><div class="net-campaign-actions"><b>'+String(i+1)+'. '+esc(e.name)+'</b><span>'+esc(e.card||'—')+'</span><span class="sub">'+(e.dead?'Выбыл':e.active?'Ходит':e.side==='hero'?'Союзник':e.side==='neutral'?'Нейтральный':'Враг')+'</span></div></div>';}).join('')||'<p class="sub">Нет видимых бойцов.</p>');
+  }
+  var battleGuestCode='';
+  A.netbattleopen=function(id){
+    var api=netOnlApi(),r=api&&api.campaigns().find(function(x){return x.code===id||D.campaignHero(x)===D.cur();});if(!r)return;
+    battleGuestCode=r.code;netSubModal(D.mh('Порядок хода','<div id="net-guest-order">'+battleGuestHtml(r)+'</div>','<button class="btn bo" data-a="netnoticereturn">Закрыть</button>'));api.battleRequest(true);
+  };
   var allyGuestCode='';
-  D.netAlliesButton=function(c){return c&&c.campaign&&c.campaign.key?'<button class="btn bo sm" data-a="netallyopen" data-id="'+esc(c.campaign.key)+'">Мои союзники</button>':'';};
+  D.netAlliesButton=function(c){return c&&c.campaign&&c.campaign.key?'<button class="btn bo sm" data-a="netallyopen" data-id="'+esc(c.campaign.key)+'">Мои союзники</button><button class="btn bo sm" data-a="netbattleopen" data-id="'+esc(c.campaign.key)+'">Порядок хода</button>':'';};
   A.netallyopen=function(id){
     var api=netOnlApi(),r=api&&api.campaigns().find(function(x){var c=D.campaignHero(x);return x.code===id||(c&&c===D.cur());});if(!r)return;
     allyGuestCode=r.code;netSubModal(D.mh('Мои союзники','<div id="net-my-allies">'+allyGuestHtml(r)+'</div>','<button class="btn bo" data-a="netnoticereturn">Закрыть</button>'));api.battleRequest(true);
@@ -1721,7 +1775,7 @@
     if(!x||!b.fresh||!c||x.heroId!==c.id)return;
     api.battleCommand({type:'ally',target:id,token:x.token,heroId:c.id,field:f,expected:x.state[f],value:f==='sh'?el.dataset.value==='true':Number(el.dataset.value)});
   };
-  function npcSection(room){return netFold(JSON.stringify(['npcs',room.id]),'<b>NPC кампании</b><span>'+npcList(room).length+'</span>','<div data-npc-room="'+esc(room.id)+'">'+npcCards(room)+'</div>',false);}
+  function npcSection(room){return battleMasterControls(room)+netFold(JSON.stringify(['npcs',room.id]),'<b>NPC кампании</b><span>'+npcList(room).length+'</span>','<div data-npc-room="'+esc(room.id)+'">'+npcCards(room)+'</div>',false);}
   var npcCompose=null;
   function npcEligible(c){return c&&c.locked&&!c.quillMode&&!(c.campaign&&c.campaign.key);}
   function npcSourceLinked(id){return (D.S.rooms||[]).some(function(r){return npcList(r).some(function(n){return n.heroId===id;});});}
@@ -1793,7 +1847,7 @@
   };
   A.netnpcadd=function(id,el){
     var r=npcRoomFrom(el),n=npcFind(r,id);if(!n||npcLive(r,id))return;
-    var e=npcSnapshot(n.fighter);e.id=D.uid();e.npcRef={roomId:r.id,npcId:id};if(n.heroId){var c=npcLocalSheet(n);if(c){e.card=D.cp(c.res.card||null);n.lastCard=D.cp(e.card);}}D.S.gm.combat.push(e);
+    var e=npcSnapshot(n.fighter);e.id=D.uid();e.npcRef={roomId:r.id,npcId:id};if(n.heroId){var c=npcLocalSheet(n);if(c){e.card=D.cp(c.res.card||null);n.lastCard=D.cp(e.card);}}D.S.gm.combat.push(e);alignAllyTurn(e);
     D.save();netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('NPC добавлен в бой','ok');
   };
   A.netnpcdelete=function(id,el){
@@ -1976,7 +2030,7 @@
     var root=netRootBody(),pos=root?root.scrollTop:null;D.conf('Удалить событие хроники?',x.title||'Событие','Удалить',function(){chroniclePublish(r,chronicleRows(r).filter(function(a){return a.id!==id;}));if(pos!==null)D.netModal(pos);D.netRefresh();D.toast('Событие удалено','ok');});
   };
   function netGuestSections(r){
-    return netFold(JSON.stringify(['guest-allies',r.code]),'Мои союзники',allyGuestHtml(r),false)+netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+
+    return netFold(JSON.stringify(['guest-hero',r.code]),'Персонаж кампании',netGuestHeroHtml(r),true)+netFold(JSON.stringify(['guest-order',r.code]),'Порядок хода',battleGuestHtml(r),true)+netFold(JSON.stringify(['guest-allies',r.code]),'Мои союзники',allyGuestHtml(r),false)+
       netFold(JSON.stringify(['guest-rules',r.code]),'Правила кампании',netGuestRulesHtml(r),false)+
       netFold(JSON.stringify(['guest-party',r.code]),'Участники кампании',netGuestParty(r),true)+
       netFold(JSON.stringify(['guest-public',r.code]),'Общие заметки кампании',((r.publicRev&&r.publicHave!==r.publicRev)?'<p class="sub">Ожидаем обновление…</p>':'')+publicText(r.publicData&&r.publicData.notes),false)+
@@ -2257,6 +2311,7 @@
         var pick=oldPick&&el.querySelector('.power-picker');if(pick){pick.open=true;pick.querySelector('.power-pick-scroll').scrollTop=y;}
       }
     }
+    if(document.getElementById('net-guest-order'))updateCampaign('net-guest-order',battleGuestHtml(guestBattleRow(battleGuestCode)));
     if(document.getElementById('net-my-allies'))updateCampaign('net-my-allies',allyGuestHtml(guestBattleRow(allyGuestCode)));
     if(document.getElementById('net-profile-live')&&profileCompose){var pr=netRoomGet(profileCompose.roomId),pp=pr&&(pr.players||[]).find(function(x){return x&&x.did===profileCompose.did;});if(pp)updateCampaign('net-profile-live',netProfileHtml(pr,pp));else updateCampaign('net-profile-live','<p class="sub">Игрок больше не в кампании.</p>');}
     if(document.getElementById('net-resource-history') && cr)updateCampaign('net-resource-history',resourceHistory(cr));
