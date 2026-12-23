@@ -1716,7 +1716,7 @@
     if(!battleRx||battleRx.id!==v.id||battleRx.n!==v.n)battleRx={id:v.id,n:v.n,parts:new Array(v.n),count:0};
     if(battleRx.parts[v.i]===undefined)battleRx.count++;battleRx.parts[v.i]=v.part;if(battleRx.count!==v.n)return;
     try{var data=JSON.parse(new TextDecoder().decode(onlUnb64(battleRx.parts.join(''))));if(!data||!Array.isArray(data.allies)||data.allies.length>5||!data.allies.every(function(x){return x&&typeof x.id==='string'&&typeof x.token==='string'&&typeof x.heroId==='string'&&typeof x.name==='string'&&x.state&&Number.isInteger(x.state.wo)&&Number.isInteger(x.state.fa)&&typeof x.state.sh==='boolean'&&['at','skills','attacks','states'].every(function(k){return Array.isArray(x[k])&&x[k].length<=30;});}))return;
-      if(data.order!==undefined&&(!Array.isArray(data.order)||data.order.length>120||!data.order.every(function(x){return x&&typeof x.id==='string'&&typeof x.name==='string'&&typeof x.card==='string'&&typeof x.active==='boolean'&&typeof x.dead==='boolean';})))return;
+      if(data.order!==undefined&&(!Array.isArray(data.order)||data.order.length>120||!data.order.every(function(x){return x&&typeof x.id==='string'&&typeof x.name==='string'&&typeof x.card==='string'&&typeof x.active==='boolean'&&typeof x.dead==='boolean'&&(x.stats===undefined||Array.isArray(x.stats)&&x.stats.length<=9&&x.stats.every(function(z){return z&&typeof z.name==='string'&&typeof z.value==='string';}));})))return;
       battleViews[r.code]={sid:onl.sid,at:Date.now(),data:data};battleRx=null;battleReq=null;onlNotify();
     }catch(e){}
   }

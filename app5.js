@@ -392,7 +392,7 @@
       /* R30: кнопка «Состояния» перенесена из .gtools влево — сразу после «ХОДИТ»;
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */
       '<button class="ib gstbtn" data-a="gststate" data-id="' + e.id + '" title="Состояния">' + ic('warn') + '</button>' +
-      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') +
+      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') +
       (e.initGroup?'<button class="btn bo sm" data-a="gdetach" data-id="'+e.id+'">Отделить</button>':'') +
       '<button class="ib" data-a="gpick" data-id="' + e.id + '" title="Карта вручную">' + ic('cards') + '</button>' +
       '<button class="ib" data-a="gwild" data-id="' + e.id + '" title="Дикий / статист"' + (e.fromChar ? ' disabled' : '') + '>' + ic('star') + '</button>' +

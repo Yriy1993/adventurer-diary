@@ -43,7 +43,7 @@ color:var(--g2);font:17px var(--sf);text-align:center;padding:24px;overflow:auto
 .loadbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#d5951f,#ffd67e);transition:width .25s}
 #bm{font:13px/1.65 var(--sn);color:var(--dim);max-width:900px;width:100%}
 .diag{width:min(920px,96vw);text-align:left;border:1px solid rgba(255,122,85,.5);border-radius:15px;
-background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+background:linear-gradient(166deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding:18px 20px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .diag h3{font:19px var(--sf);color:#ffb1a3;margin-bottom:8px}
 .diag p{font:13px/1.65 var(--sn);color:#e8dcc4;margin-bottom:9px}
 .diag code{font:12px var(--mo);background:rgba(0,0,0,.4);padding:2px 7px;border-radius:5px;color:var(--g2)}
@@ -69,7 +69,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <div id="boot">
   <div class="bs">⚜</div>
   <div class="bt">Дневник Авантюриста · Deluxe</div>
-  <div class="stamp">загрузчик · сборка <b>165</b></div>
+  <div class="stamp">загрузчик · сборка <b>166</b></div>
   <div class="loadbar"><i id="lbar"></i></div>
   <div id="bm">Определяем состав папки…</div>
 </div>
@@ -131,7 +131,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '165';
+  var BUILD = '166';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;

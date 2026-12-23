@@ -1588,7 +1588,7 @@
   function npcList(room){return Array.isArray(room.npcs)?room.npcs.filter(function(x){return x&&x.id&&x.fighter&&typeof x.fighter==='object';}):[];}
   function npcFind(room,id){return room&&npcList(room).find(function(n){return n.id===id;});}
   function npcLive(room,id){return D.S.gm.combat.find(function(e){return e.npcRef&&e.npcRef.roomId===room.id&&e.npcRef.npcId===id;});}
-  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;delete x.initGroup;delete x.initGroupName;delete x.combatRoomId;delete x.battleHidden;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
+  function npcSnapshot(e){var x=JSON.parse(JSON.stringify(e));delete x.npcRef;delete x.netRef;delete x.initGroup;delete x.initGroupName;delete x.combatRoomId;delete x.battleHidden;delete x.battleReveal;x.card=null;x.fromChar='';x.log=(x.log||[]).slice(0,40);return x;}
   /* b162: the sheet and combat counters share changes, not initialization.
      Existing divergent b161 values are preserved until an actual edit. */
   var npcCounterKeys=['wo','fa','sh','ben'],npcStatKeys=['at','sk','par','tgh','pace','arm','size','sp','ico','pw','edges','atk'];
@@ -1706,12 +1706,44 @@
     return battleRoomOf(e)?'<button class="btn bo sm" data-a="netbattlehide" data-id="'+esc(e.id)+'">'+(e.battleHidden?'Показать игрокам':'Скрыть от игроков')+'</button>':'';
   };
   A.netbattlehide=function(id){var e=D.find(D.S.gm.combat,id);if(!e||!battleRoomOf(e))return;e.battleHidden=!e.battleHidden;D.save();D.render(true);};
-  function battleOrder(r){
+  /* b166: disclosure is a field allowlist, not a redacted copy of a statblock. */
+  function revealFields(){return D.AT.map(function(a){return {key:'at:'+a.id,label:a.n};}).concat([{key:'pace',label:'Шаг'},{key:'par',label:'Защита'},{key:'tgh',label:'Стойкость'},{key:'arm',label:'Броня'}]);}
+  function revealKeys(e,did){
+    var valid=revealFields().map(function(f){return f.key;});
+    return Array.from(new Set((Array.isArray(e.battleReveal)?e.battleReveal:[]).filter(function(row){return row&&(row.did==='all'||row.did===did)&&Array.isArray(row.keys);}).reduce(function(a,row){return a.concat(row.keys);},[]))).filter(function(k){return valid.indexOf(k)>=0;});
+  }
+  function revealStats(e,did){
+    var keys=revealKeys(e,did);
+    return revealFields().filter(function(f){return keys.indexOf(f.key)>=0;}).map(function(f){
+      var v=f.key.indexOf('at:')===0?e.at&&e.at[f.key.slice(3)]:e[f.key];
+      return Number.isFinite(v)?{name:f.label,value:(f.key.indexOf('at:')===0?'d':'')+String(v)}:null;
+    }).filter(Boolean);
+  }
+  D.netBattleRevealButton=function(e){
+    return battleRoomOf(e)&&!e.netRef?'<button class="btn bo sm" data-a="netrevealopen" data-id="'+esc(e.id)+'">Показать статы</button>':'';
+  };
+  var revealCompose=null;
+  A.netrevealopen=function(id,el){
+    var e=D.find(D.S.gm.combat,id),r=e&&netRoomGet(battleRoomOf(e));if(!r||e.netRef)return;
+    var did=el&&el.dataset.did||'all',p=(r.players||[]).find(function(pl){return pl.did===did;});if(did!=='all'&&!p)return;
+    revealCompose={room:r.id,id:id,did:did};
+    var rows=Array.isArray(e.battleReveal)?e.battleReveal:[],row=rows.find(function(x){return x.did===did;}),own=row&&Array.isArray(row.keys)?row.keys:[];
+    var audiences=[{did:'all',name:'Всем'}].concat((r.players||[]).filter(function(pl){return pl&&pl.did;}).map(function(pl){return {did:pl.did,name:pl.heroName||pl.name};}));
+    D.modal(D.mh('Открыть характеристики · '+e.name,'<div class="net-campaign-actions">'+audiences.map(function(a){return '<button class="btn '+(a.did===did?'bg':'bo')+' sm" data-a="netrevealopen" data-id="'+esc(id)+'" data-did="'+esc(a.did)+'">'+esc(a.name)+'</button>';}).join('')+'</div><p class="sub">'+(did==='all'?'Видно каждому участнику кампании.':'Личный доступ дополнительно к общему.')+'</p><div class="fg">'+revealFields().map(function(f){return '<label class="tg"><input type="checkbox" data-reveal-key="'+esc(f.key)+'"'+(own.indexOf(f.key)>=0?' checked':'')+'> '+esc(f.label)+'</label>';}).join('')+'</div>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netrevealok">Сохранить</button>'));
+  };
+  A.netrevealok=function(){
+    var p=revealCompose,e=p&&D.find(D.S.gm.combat,p.id),r=p&&netRoomGet(p.room);if(!e||!r||battleRoomOf(e)!==r.id||e.netRef||p.did!=='all'&&!(r.players||[]).some(function(x){return x.did===p.did;}))return;
+    var selected=Array.from(document.querySelectorAll('[data-reveal-key]:checked')).map(function(x){return x.dataset.revealKey;}),keys=revealFields().map(function(f){return f.key;}).filter(function(k){return selected.indexOf(k)>=0;});
+    e.battleReveal=(Array.isArray(e.battleReveal)?e.battleReveal:[]).filter(function(x){return x&&x.did!==p.did;});
+    if(keys.length)e.battleReveal.push({did:p.did,keys:keys});
+    revealCompose=null;D.mc();D.save();D.render(true);D.toast('Видимость характеристик обновлена','ok');
+  };
+  function battleOrder(r,did){
     var list=D.S.gm.combat,active=list[D.S.gm.turn||0];
     if(!r.battleVisible)return [];
     return list.filter(function(e){return battleRoomOf(e)===r.id&&!e.battleHidden&&(!e.netRef||D.netBattleInfo(e));}).slice(0,120).map(function(e){
       var info=e.netRef&&D.netBattleInfo(e);return {id:e.id,name:String(info?info.player.heroName:e.name||'').slice(0,80),
-        side:e.side==='hero'?'hero':e.side==='neutral'?'neutral':'foe',card:e.card?D.cardLabel(e.card):'',active:D.gmSameTurn(e,active),dead:!!e.dead};
+        side:e.side==='hero'?'hero':e.side==='neutral'?'neutral':'foe',card:e.card?D.cardLabel(e.card):'',active:D.gmSameTurn(e,active),dead:!!e.dead,stats:e.netRef?[]:revealStats(e,did)};
     });
   }
   function allyState(e){return {wo:e.wo||0,fa:e.fa||0,sh:!!e.sh};}
@@ -1723,7 +1755,7 @@
         skills:(e.sk||[]).slice(0,24).map(function(s){return {n:String(s.n).slice(0,60),v:s.v};}),
         attacks:(e.atk||[]).slice(0,8).map(function(a){return {n:String(a.n).slice(0,60),dmg:String(a.dmg).slice(0,60)};}),states:(e.states||[]).slice(0,20).map(function(k){var st=D.stateDef(k);return String(st&&st.n||k).slice(0,60);})};
     }).filter(Boolean).slice(0,5);
-    return {allies:allies,order:battleOrder(r),published:!!r.battleVisible};
+    return {allies:allies,order:battleOrder(r,did),published:!!r.battleVisible};
   };
   D.netAllyApply=function(r,did,v){
     var n=npcFind(r,v.target),live=n&&npcLive(r,n.id),e=n&&(live||n.fighter),p=allyOwner(r,n,e);
@@ -1757,7 +1789,7 @@
     var api=netOnlApi(),b=r&&api&&api.battleView(r.code);
     if(!b||!b.data.published)return '<p class="sub">Мастер пока не открыл порядок хода.</p>';
     return (b.fresh?'':'<p class="sub">Последний полученный снимок.</p>')+
-      ((b.data.order||[]).map(function(e,i){return '<div class="net-campaign-card"><div class="net-campaign-actions"><b>'+String(i+1)+'. '+esc(e.name)+'</b><span>'+esc(e.card||'—')+'</span><span class="sub">'+(e.dead?'Выбыл':e.active?'Ходит':e.side==='hero'?'Союзник':e.side==='neutral'?'Нейтральный':'Враг')+'</span></div></div>';}).join('')||'<p class="sub">Нет видимых бойцов.</p>');
+      ((b.data.order||[]).map(function(e,i){return '<div class="net-campaign-card"><div class="net-campaign-actions"><b>'+String(i+1)+'. '+esc(e.name)+'</b><span>'+esc(e.card||'—')+'</span><span class="sub">'+(e.dead?'Выбыл':e.active?'Ходит':e.side==='hero'?'Союзник':e.side==='neutral'?'Нейтральный':'Враг')+'</span></div>'+((e.stats||[]).length?'<div class="net-hero-statgrid">'+e.stats.map(function(z){return '<span>'+esc(z.name)+'<b>'+esc(z.value)+'</b></span>';}).join('')+'</div>':'')+'</div>';}).join('')||'<p class="sub">Нет видимых бойцов.</p>');
   }
   var battleGuestCode='';
   A.netbattleopen=function(id){
