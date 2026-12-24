@@ -1793,3 +1793,15 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 
 /* b167: combat controls may include disclosure, visibility and group actions. */
 .gcard .gstatus .gtools{min-width:0;max-width:100%}.gcard .gstatus .gtools>.btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* b168: same combat card family for master and player; initiative stays gold. */
+.gcard.combat-pc{--combat-accent:#58a6ec;--combat-tint:rgba(65,145,230,.12)}
+.gcard.combat-ally{--combat-accent:#66c978;--combat-tint:rgba(62,170,85,.12)}
+.gcard.combat-foe{--combat-accent:#e76a60;--combat-tint:rgba(226,65,57,.12)}
+.gcard.combat-neutral{--combat-accent:#a6a6b0;--combat-tint:rgba(130,130,145,.13)}
+.gcard[class*="combat-"]{border-color:var(--combat-accent)!important;background:var(--combat-tint)!important;border-left:4px solid var(--combat-accent)!important}
+.gcard.combat-active{border-color:var(--gold)!important;box-shadow:inset 4px 0 var(--combat-accent)}
+.gcard[class*="combat-"] .gname{color:var(--combat-accent)}
+.guest-battle-card .gstatus .minicard{display:inline-flex;align-items:center;justify-content:center;min-width:42px}
+.guest-battle-card .gstatus .gtools{margin-left:auto}
+.gcard .gtools .net-campaign-actions{margin:0;display:inline-flex;align-items:center}

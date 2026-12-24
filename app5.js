@@ -279,9 +279,11 @@
     e.netDamage={u:Math.max(0,Math.min(10000,u)),ap:Math.max(0,Math.min(1000,ap))};
     card.querySelector('.net-battle-live').innerHTML=D.netBattleBody(e);
   };
+  D.gmCombatKind=function(e){return e.netRef||e.fromChar?'pc':e.side==='hero'?'ally':e.side==='neutral'?'neutral':'foe';};
+  function combatClass(e,active){return ' combat-'+D.gmCombatKind(e)+(active?' combat-active':'');}
   function netBattleCard(e,i){
     var info=D.netBattleInfo && D.netBattleInfo(e), id=esc(e.id),fold=gccHas(e.id),active=D.gmSameTurn(e,D.S.gm.combat[D.S.gm.turn||0]);
-    return '<div class="gcard net-battle-card'+(fold?' collapsed':'')+'" data-gcard="'+id+'" style="border-color:'+(active?'var(--gold)':'rgba(121,207,106,.55)')+'">'+
+    return '<div class="gcard net-battle-card'+combatClass(e,active)+(fold?' collapsed':'')+'" data-gcard="'+id+'" style="border-color:'+(active?'var(--gold)':'rgba(121,207,106,.55)')+'">'+
       '<div class="ghead" data-a="gfold" data-id="'+id+'" aria-expanded="'+(!fold)+'"><span class="grip" data-gdrag="'+id+'">'+ic('grip')+'</span>'+
       '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">★ Сетевой герой</span><span class="gcar">'+ic('chev')+'</span></div>'+
       '<div class="gstatus">'+(active?'<span class="b g">ХОДИТ</span>':'')+'<span class="b">'+esc(e.player||'Игрок')+'</span>'+
@@ -370,7 +372,7 @@
     var ccol = gccHas(e.id);
     /* R28: выбывший боец всегда показан свёрнутым и погашенным (.dead) */
     var dead = !!e.dead, dcol = ccol || dead;
-    return '<div class="gcard' + (dcol ? ' collapsed' : '') + (dead ? ' dead' : '') + '" style="border-color:' + border + ';background:' + bg + '" data-gcard="' + e.id + '">' +
+    return '<div class="gcard' + combatClass(e,active) + (dcol ? ' collapsed' : '') + (dead ? ' dead' : '') + '" style="border-color:' + border + ';background:' + bg + '" data-gcard="' + e.id + '">' +
       '<div class="ghead" data-a="gfold" data-id="' + e.id + '" aria-expanded="' + (dcol ? 'false' : 'true') + '" title="Свернуть / развернуть"><span class="grip" data-gdrag="' + e.id + '">' + ic('grip') + '</span>' +
       '<span class="ord">' + (i + 1) + '</span>' +
       (e.ico ? '<span class="gico">' + e.ico + '</span>' : '') +
@@ -378,7 +380,7 @@
       '<span class="b ' + (e.wild ? 'g' : '') + '">' + (e.wild ? '★ дикий' : 'статист') + '</span>' +
       (e.npcRef?'<span class="b bl">NPC кампании</span>':'')+
       (e.initGroup?'<span class="b bl">Группа: '+esc(e.initGroupName||'')+'</span>':'')+
-      '<span class="b ' + (hero ? 'g' : 'r') + '">' + (hero ? 'герой' : 'враг') + '</span>' +
+      '<span class="b ' + (hero ? 'g' : 'r') + '">' + (D.gmCombatKind(e)==='pc'?'герой':hero?'союзник':e.side==='neutral'?'нейтральный':'враг') + '</span>' +
       '<span class="gcar" aria-hidden="true">' + ic('chev') + '</span></div>' +
       /* R25: строка состояния (БР, ХОДИТ, мини-карта, иконки) — второй ряд под шапкой */
       '<div class="gstatus">' +
@@ -392,7 +394,7 @@
       /* R30: кнопка «Состояния» перенесена из .gtools влево — сразу после «ХОДИТ»;
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */
       '<button class="ib gstbtn" data-a="gststate" data-id="' + e.id + '" title="Состояния">' + ic('warn') + '</button>' +
-      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') +
+      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') + (D.netAllyAssignButton?D.netAllyAssignButton(e):'') +
       (e.initGroup?'<button class="btn bo sm" data-a="gdetach" data-id="'+e.id+'">Отделить</button>':'') +
       '<button class="ib" data-a="gpick" data-id="' + e.id + '" title="Карта вручную">' + ic('cards') + '</button>' +
       '<button class="ib" data-a="gwild" data-id="' + e.id + '" title="Дикий / статист"' + (e.fromChar ? ' disabled' : '') + '>' + ic('star') + '</button>' +
@@ -436,7 +438,13 @@
   }
 
   /* ---------- порядок хода ---------- */
+  D.gmGuestCard=function(e,i,r,b){
+    var id='guest:'+r.code+':'+e.id,fold=gccHas(id),kind=['pc','ally','foe','neutral'].includes(e.kind)?e.kind:e.side==='hero'?'ally':e.side==='neutral'?'neutral':'foe';
+    var label={pc:'Герой',ally:'Союзник',foe:'Враг',neutral:'Нейтральный'}[kind],stats=(e.stats||[]).map(function(z){return '<span>'+esc(z.name)+'<b>'+esc(z.value)+'</b></span>';}).join(''),card=e.card||'?',red=/[♥♦]/.test(card);
+    return '<div class="gcard guest-battle-card combat-'+kind+(e.active?' combat-active':'')+(fold?' collapsed':'')+(e.dead?' dead':'')+'" data-gcard="'+esc(id)+'"><div class="ghead" data-a="gfold" data-id="'+esc(id)+'" aria-expanded="'+(!fold)+'"><span class="ord">'+(i+1)+'</span><b class="gname">'+esc(e.name)+'</b><span class="b">'+label+'</span><span class="gcar">'+ic('chev')+'</span></div><div class="gstatus">'+(e.active?'<span class="b g">ХОДИТ</span>':'')+(e.dead?'<span class="b r">ВЫБЫЛ</span>':'')+'<span class="gtools"><span class="minicard'+(red?' red':'')+'"><span class="r">'+esc(card)+'</span></span>'+(b.fresh&&b.data.canDamage&&!e.dead&&e.side==='foe'?'<button class="btn bo sm" data-a="netdamageopen" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Нанести урон</button>':'')+'</span></div><div class="gbody">'+(stats?'<div class="net-hero-statgrid">'+stats+'</div>':'<p class="sub">Характеристики не раскрыты.</p>')+'</div></div>';
+  };
   function gmCombat() {
+    if(D.netIsGuest&&D.netIsGuest())return D.netGuestCombatHtml();
     var list = D.S.gm.combat, sd = D.sceneDiff(), dOpen = gchRead();
     return '<div class="gmbar cmp"><button class="btn bg" data-a="gnext">' + ic('chev') + ' Следующий ход</button>' +
       '<button class="btn bo sm" data-a="gmsort">' + ic('cards') + ' По картам</button>' +
@@ -768,13 +776,13 @@
   D.findTable = function (n) { return D.find(D.TBL, n) || D.TBL.filter(function (t) { return t.t === n; })[0]; };
 
   D.views.gm = function () {
-    var tab = D.ui.gmTab;
+    var guest=D.netIsGuest&&D.netIsGuest(),tab = D.ui.gmTab;if(guest&&tab!=='combat'&&tab!=='tables')tab=D.ui.gmTab='combat';
     var nav = [['combat', 'Порядок хода', 'cards'], ['best', 'Бестиарий', 'skull'], ['gen', 'Генератор', 'spark'], ['tables', 'Таблицы боя', 'book']];
-    var body = tab === 'combat' ? (D.netGmRoster ? D.netGmRoster() : '') + gmCombat() : tab === 'best' ? gmBest() : tab === 'gen' ? gmGen() : gmTables();
-    return '<div class="lh in" data-layout-id="gm-screen"><div><h1 class="big">Окно мастера</h1>' +
-      '<p class="sub">Порядок хода с индивидуальными счётчиками урона, боевой рейтинг и сложность сцены, ' +
-      'бестиарий с особенностями типов, два генератора и все таблицы</p></div></div>' +
-      '<div class="gmwrap" data-layout-id="gm-wrap"><aside class="gmnav in" data-layout-id="gm-nav">' + nav.map(function (x) {
+    if(guest)nav=nav.filter(function(x){return x[0]==='combat'||x[0]==='tables';});
+    var body = tab === 'combat' ? (guest?D.netGuestGmRoster():D.netGmRoster ? D.netGmRoster() : '') + gmCombat() : tab === 'best' ? gmBest() : tab === 'gen' ? gmGen() : gmTables();
+    return '<div class="lh in" data-layout-id="gm-screen"><div><h1 class="big">'+(guest?'Порядок хода':'Окно мастера')+'</h1>' +
+      (guest?'':'<p class="sub">Порядок хода с индивидуальными счётчиками урона, боевой рейтинг и сложность сцены, бестиарий с особенностями типов, два генератора и все таблицы</p>')+'</div></div>' +
+      '<div class="gmwrap" data-gm-role="'+(guest?'guest':'master')+'" data-layout-id="gm-wrap"><aside class="gmnav in" data-layout-id="gm-nav">' + nav.map(function (x) {
         return '<button class="' + (tab === x[0] ? 'on' : '') + '" data-a="gmtab" data-id="' + x[0] + '">' + ic(x[2]) + x[1] + '</button>';
       }).join('') + '</aside><div class="gmsec in" data-layout-id="gm-sec">' + body + '</div></div>';
   };
@@ -947,6 +955,7 @@
 
   /* ---------- действия мастера ---------- */
   A.gmtab = function (id) {
+    if(D.netIsGuest&&D.netIsGuest()&&id!=='combat'&&id!=='tables')return;
     /* R36g: уходим из «Таблиц боя» — снимаем возможную заморозку страницы */
     if (document.body.classList.contains('filters-open')) A.tblfilt('tblfilt', document.querySelector('.gmsec > .filttog'));
     D.ui.gmTab = id; D.SND.play('tab'); D.render(true);

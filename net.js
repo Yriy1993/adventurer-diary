@@ -1731,11 +1731,11 @@
   }
   function battleHostCommand(p,m){
     var r=onlCampaignHostRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}
-    if(!battleAuthorized(p,m,r)||!v||v.roomId!==r.id||typeof v.id!=='string'||!v.id||v.id.length>80||typeof v.target!=='string'||v.target.length>80||!Number.isFinite(v.at)||Math.abs(Date.now()-v.at)>120000||['ally','damage'].indexOf(v.type)<0)return;
+    if(!battleAuthorized(p,m,r)||!v||v.roomId!==r.id||typeof v.id!=='string'||!v.id||v.id.length>80||typeof v.target!=='string'||v.target.length>80||!Number.isFinite(v.at)||Math.abs(Date.now()-v.at)>120000||['ally','allyJoin','damage'].indexOf(v.type)<0)return;
     function ack(result){onlSendOne('battleAck',p.did,{text:JSON.stringify({roomId:r.id,id:v.id,result:result})},1,onl.sid,true);}
     var logs=r.battleReceipts||[],old=logs.find(function(x){return x.id===v.id&&x.did===p.did;});if(old){ack(old.result);return;}
     var before=JSON.parse(JSON.stringify(SW.S)),result='denied';
-    try{if(v.type==='ally'&&SW.netAllyApply)result=SW.netAllyApply(r,p.did,v);else if(v.type==='damage'&&SW.netBattleDamageApply)result=SW.netBattleDamageApply(r,p.did,v);if(SW.npcSyncCombat)SW.npcSyncCombat();}catch(e){SW.S=before;return;}
+    try{if(v.type==='ally'&&SW.netAllyApply)result=SW.netAllyApply(r,p.did,v);else if(v.type==='allyJoin'&&SW.netAllyJoin)result=SW.netAllyJoin(r,p.did,v);else if(v.type==='damage'&&SW.netBattleDamageApply)result=SW.netBattleDamageApply(r,p.did,v);if(SW.npcSyncCombat)SW.npcSyncCombat();}catch(e){SW.S=before;return;}
     r.battleReceipts=logs.concat([{id:v.id,did:p.did,result:result,at:Date.now()}]).slice(-2000);
     try{localStorage.setItem(SW.KEY,JSON.stringify(SW.S));}catch(e){SW.S=before;return;}
     if(result==='applied'||result==='queued'){if(SW.netCommandBarrier)SW.netCommandBarrier();SW.save();if(SW.ui.v==='gm')SW.render(true);}
@@ -1744,7 +1744,7 @@
   function battleAck(m){
     var r=battleRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||m.from!==r.masterDid||m.to!==deviceId()||!v||v.roomId!==r.roomId||!battlePending||battlePending.sid!==onl.sid||battlePending.id!==v.id)return;
-    battlePending=null;delete battleViews[r.code];toast(v.result==='applied'?'Мастер сохранил изменение':v.result==='queued'?'Заявка передана мастеру':'Изменение не принято; обновляем данные',['applied','queued'].indexOf(v.result)>=0?'ok':'i');battleRequest(true);onlNotify();
+    battlePending=null;delete battleViews[r.code];battleReq=null;battleRx=null;toast(v.result==='applied'?'Мастер сохранил изменение':v.result==='queued'?'Заявка передана мастеру':'Изменение не принято; обновляем данные',['applied','queued'].indexOf(v.result)>=0?'ok':'i');battleRequest(true);onlNotify();
   }
   var battleDirtyTimer=null;
   function battleChanged(){
@@ -1867,7 +1867,7 @@
     if(m.t==='heroAck'&&m.to===deviceId()){try{var ha=JSON.parse(m.text);if(heroTx&&ha.roomId===heroTx.roomId&&ha.rev===heroTx.rev)heroTx.acked=true;}catch(e){}return;}
     if(m.t==='battlePart'){battleReceive(m);return;}
     if(m.t==='battleAck'){battleAck(m);return;}
-    if(m.t==='battleDirty'){var br=battleRoom();if(br&&m.to===deviceId()&&m.text===br.roomId){delete battleViews[br.code];battleRequest(true);onlNotify();}return;}
+    if(m.t==='battleDirty'){var br=battleRoom();if(br&&m.to===deviceId()&&m.text===br.roomId){delete battleViews[br.code];battleReq=null;battleRx=null;battleRequest(true);onlNotify();}return;}
     if(m.t==='guestChatAck'){guestChatAck(m);return;}
     if(m.t==='notice'){noticeReceive(m);return;}
     if(m.t==='resource'){resourceReceive(m);return;}

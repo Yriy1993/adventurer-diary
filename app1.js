@@ -205,6 +205,7 @@
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
       ct: Date.now(), ut: Date.now(),
       rulesSig: '', /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
+      npcOrigin: null, /* b168: source and campaign of an independent NPC sheet */
       campaign: null, /* 140: привязка и независимый снимок правил для автономной игры */
       ammoSel: {} /* 125: выбранный основной вид боезапаса по семействам { <family>: <ammoId> } */
     };
@@ -227,6 +228,7 @@
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
     m.desc = c.desc || ''; m.notes = c.notes || ''; m.folder = c.folder || '';
     m.avatar = typeof c.avatar === 'string' ? c.avatar : '';
+    var origin=obj(c.npcOrigin);if(origin&&typeof origin.sourceId==='string'&&typeof origin.roomId==='string')m.npcOrigin={sourceId:origin.sourceId.slice(0,100),roomId:origin.roomId.slice(0,100)};
     m.rulesSig = typeof c.rulesSig === 'string' ? c.rulesSig : '';
     var camp = obj(c.campaign), snap = camp && D.campaignData(camp.data);
     if (snap) {
