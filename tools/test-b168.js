@@ -9,7 +9,9 @@ slice(a,'  function allyEligible','  function allyPlayerOptions'),
 slice(a,'  function battleRoomOf','  D.netBattleRoomId'),
 slice(a,'  function battlePublicName','  D.netBattleRevealButton'),
 slice(a,'  function roundRoom','  D.netAllyApply'),
-slice(a,'  function npcAddToCombat','  A.netnpcadd'),
+slice(a,'  function guestBattleRow','  function allyGuestHtml'),
+  slice(g,'  function combatSummary','  D.netBattleBody'),
+  slice(a,'  function npcAddToCombat','  A.netnpcadd'),
 slice(a,'  function npcEligible','  A.netnpcfromhero'),
 slice(a,'  function npcCopyCandidates','  var npcReuse'),
 slice(g,'  D.gmCombatKind','  function netBattleCard'),
@@ -48,7 +50,7 @@ check(D.netBattleRevealApply(r,'a',{target:owned.id,heroId:'h',show:true})==='ap
 check(D.netBattleRevealApply(r,'a',{target:owned.id,heroId:'h',show:false})==='applied','owner can revoke');
 D.netBattleRoomId=()=>r.id;D.cardVal=c=>c?c.value:0;D.gmGroupKey=e=>e.group||e.id;D.save=()=>{};D.render=()=>{};D.toast=()=>{};D.gmSetCard=(e,c)=>e.card=c;
 let p1={id:'p1',netRef:{roomId:'r',did:'a',heroId:'h'},card:{value:10},wild:true},p2={id:'p2',netRef:{roomId:'r',did:'b',heroId:'j'},card:{value:5},wild:true};
-D.netBattleInfo=e=>({player:{heroName:e.id},stats:{wounds:0,fatigue:0,shaken:false,states:[]}});
+D.netBattleInfo=e=>({player:{heroName:e.id},stats:{wounds:0,fatigue:0,shaken:false,states:[],attrs:{agility:'d6'}}});
 let enemy={id:'enemy',combatRoomId:'r',card:{value:8},wild:false,wo:0,stTimers:{shaken:2},states:['shaken']};
 D.S.gm.combat=[p2,enemy,p1];r.npcs=[];r.battleRound=null;
 check(D.netRoundNext()&&r.battleRound.current==='p1','round starts in card order');
@@ -73,4 +75,23 @@ check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.re
 check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.rev})==='applied'&&r.battleRound.current==='p1','interrupted turn restored');
 check(D.netRoundApply(r,'a',{target:'p1',heroId:'h',round:2,rev:r.battleRound.rev,action:'prepare',note:'When the gate opens'})==='applied'&&r.battleRound.phase==='finished','prepared action defers');
 check(D.netRoundNext()&&r.battleRound.held.includes('p1')&&r.battleRound.prepared.p1==='When the gate opens','prepared action persists to next round');
+check(p2.netTurnSerial===2&&p1.netTurnSerial===1,'host records each completed personal turn, not holds');
+let js=fs.readFileSync(path.join(root,'app7.js'),'utf8'),tick=slice(js,'  D.combatTick = function','  A.combatendturn=function');
+let begin=slice(js,'  D.combatBegin = function','  A.combatstart=function');
+let hero={id:'h',res:{card:null,pp:3,effects:[{name:'Buff',remain:2,maintain:1}]},combat:{active:true,round:2,actions:1,log:[]},cmb:{atks:2,plan:{attacks:2,left:1},mn:'defend'},states:['shaken'],stTimers:{shaken:2},summoned:[{name:'Spirit',remain:2}],ge:[]};
+D.cur=()=>null;D.campaignHero=()=>hero;D.withHeroRules=(c,f)=>f();D.addBattleLogEntry=()=>{};D.stateDef=k=>({n:k});D.touch=()=>{};D.STATE_TURNS={shaken:2};D.SND={play:()=>{}};
+new Function('D','log',begin+tick)(D,()=>{});
+let snap={battleEpoch:'epoch',round:{number:2,phase:'active'},order:[{id:'p1',kind:'pc',owned:true,turnSerial:1,cardValue:{j:true}}]};
+check(D.netCombatSnapshot(r,snap)&&hero.res.card.j&&hero.res.effects[0].remain===2,'first snapshot selects card, no replay');
+snap.order[0].turnSerial=2;
+check(D.netCombatSnapshot(r,snap)&&hero.res.effects[0].remain===1&&hero.summoned[0].remain===1&&hero.cmb.plan.left===2,'confirmed turn ticks existing effects and action plan once');
+check(!D.netCombatSnapshot(r,snap)&&hero.summoned[0].remain===1&&hero.res.pp===3,'duplicate snapshot does not tick or spend');
+hero=JSON.parse(JSON.stringify(hero));
+check(!D.netCombatSnapshot(r,snap)&&hero.res.effects[0].remain===1,'persisted marker survives reload');
+snap.order[0].turnSerial=3;snap.round={number:3,phase:'active'};snap.order[0].cardValue={r:'Т',s:0};
+check(D.netCombatSnapshot(r,snap)&&hero.res.pp===2&&hero.summoned.length===0&&hero.combat.round===3&&!hero.res.card.j,'next confirmed tick uses original upkeep and expiry logic');
+snap.order[0].turnSerial=2;check(!D.netCombatSnapshot(r,snap)&&hero.res.pp===2,'older snapshot never rolls back card or repeats tick');
+let projection=D.netBattleSnapshot(r,'b').order.find(e=>e.id==='p1');check(!projection||projection.turnSerial===undefined&&projection.combat===undefined,'personal combat metadata absent for other guest');
+foe.sk=[{n:'Fighting',v:8}];foe.battleReveal=[{did:'a',keys:['skills']}];D.S.gm.combat.push(foe);
+check(D.netBattleSnapshot(r,'a').order.find(e=>e.id===foe.id).skills[0].value==='d8'&&D.netBattleSnapshot(r,'b').order.find(e=>e.id===foe.id).skills.length===0,'skills disclosure respects recipient');
 console.log(count+' checks passed');

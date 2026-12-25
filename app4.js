@@ -1071,6 +1071,7 @@
   };
   A.card = function () {
     var c = D.cur();
+    if(D.netCombatManaged&&D.netCombatManaged(c)){D.netRoundCardPick(c);return;}
     c.res.card = D.drawCard();
     D.touch(c); D.SND.play('flip'); D.render(true);
     if (c.res.card.j) {

@@ -3039,8 +3039,8 @@
     return true;
   };
   D.blockMsg = 'Действия хода исчерпаны · «Конец хода»';
-  A.combatstart = function () {
-    var c = D.cur(); c.combat.active = true; c.combat.round = 1; c.combat.actions = 0; c.combat.log = [];
+  D.combatBegin = function (c,quiet) {
+    if(!c)return; c.combat.active = true; c.combat.round = 1; c.combat.actions = 0; c.combat.log = [];
     /* TASK 7: журнал боя начинается заново на «К бою!» */
     c.cmb.battleLog = [];
     c.cmb.lastDefense = null;
@@ -3055,7 +3055,7 @@
     c.cmb.dyingShown = false;
     /* Прилив адреналина, взятый вне боя: действует только до «К бою!» */
     c.cmb.adren = false; c.cmb.adrenLeft = 0;
-    D.addBattleLogEntry('Бой начат. Раунд 1.', 'info');
+    D.addBattleLogEntry('Бой начат. Раунд 1.', 'info',c,quiet);
     if (!c.cmb.plan) c.cmb.plan = { attacks: Math.max(1, c.cmb.atks || 1), left: Math.max(1, c.cmb.atks || 1), frozen: false, frozenVal: null, blocked: false };
     else if (!(c.cmb.plan.attacks > 0)) c.cmb.plan.attacks = Math.max(1, c.cmb.atks || 1);
     if (c.cmb.plan) { c.cmb.plan.frozen = false; c.cmb.plan.blocked = false; c.cmb.plan.frozenVal = null; c.cmb.plan.left = c.cmb.plan.attacks; }
@@ -3064,10 +3064,11 @@
     /* манёвр общий (c.cmb.mn), сохраняется до «К бою!»; счётчик длительности начинается заново */
     c.cmb.manRound = 0; c.cmb.manPhase = c.cmb.mn ? 'active' : '';
     if (typeof D.syncFreeze === 'function') D.syncFreeze(c);
-    log(c, 'Бой начат'); D.touch(c); D.SND.play('ok'); D.render(true);
+    log(c, 'Бой начат'); if(!quiet){D.touch(c); D.SND.play('ok'); D.render(true);}
   };
-  A.combatendturn = function () {
-    var c = D.cur(); if (!c.combat.active) return;
+  A.combatstart=function(){var c=D.cur();if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Начало сетевого раунда определяет мастер','i');return;}D.combatBegin(c,false);};
+  D.combatTick = function (c,quiet) {
+    if (!c||!c.combat.active) return;
     var keep = [];
     c.res.effects.forEach(function (e) {
       if (e.remain === 0) { keep.push(e); return; } /* RUN 47: без таймера (мгновенно/особая) — не тикает, снимается вручную */
@@ -3103,7 +3104,7 @@
       });
       c.summoned = smKeep;
       if (smDrop.length && D.formRestoreWeapons) smDrop.forEach(function (s) { D.formRestoreWeapons(c, s); });
-      if (smGone) D.save();
+      if (smGone&&!quiet) D.save();
     }
     var mnWas = c.cmb.mn;
     c.combat.actions = 0; c.cmb.extraActions = 0; c.cmb.mn = ''; c.cmb.sw = false; c.combat.round++;
@@ -3117,17 +3118,17 @@
     c.cmb.bleedShown = false;
     /* При смерти: «Конец хода» и начало своего хода — окно открывается сразу, персонаж не может действовать */
     c.cmb.dyingShown = false;
-    if (c.states && c.states.indexOf('dying') >= 0) setTimeout(function () { D.dyingMaybe(c); }, 0);
+    if (D.cur()===c&&c.states && c.states.indexOf('dying') >= 0) setTimeout(function () { D.dyingMaybe(c); }, 0);
     /* Прилив адреналина: в бою живёт текущий и следующий свой ход (adrenLeft = 2 на клике) */
     if (c.cmb.adren && c.cmb.adrenLeft > 0) {
       c.cmb.adrenLeft--;
       if (c.cmb.adrenLeft <= 0) {
         c.cmb.adren = false; c.cmb.adrenLeft = 0;
-        D.addBattleLogEntry('Прилив адреналина прошёл', 'info');
+        D.addBattleLogEntry('Прилив адреналина прошёл', 'info',c,quiet);
         D.toast('Прилив адреналина прошёл', 'i');
       }
     }
-    D.addBattleLogEntry('Новый ход · раунд ' + c.combat.round, 'turn');
+    D.addBattleLogEntry('Новый ход · раунд ' + c.combat.round, 'turn',c,quiet);
     if (c.cmb.plan) { c.cmb.plan.frozen = false; c.cmb.plan.blocked = false; c.cmb.plan.frozenVal = null; c.cmb.plan.left = c.cmb.plan.attacks; }
     if (c.cmb.arm1) c.cmb.arm1.frozenVal = null;
     if (c.cmb.arm2) c.cmb.arm2.frozenVal = null;
@@ -3135,8 +3136,9 @@
        атакующие бонусы, остаётся только защитный модификатор (парирование) */
     if (mnWas) { c.cmb.manPhase = 'lingering'; c.cmb.lingeringMn = mnWas; }
     else { c.cmb.manPhase = ''; c.cmb.lingeringMn = ''; }
-    D.touch(c); D.SND.play('tick'); D.render(true);
+    if(!quiet){D.touch(c); D.SND.play('tick'); D.render(true);}
   };
+  A.combatendturn=function(){var c=D.cur();if(D.netCombatEndTurn&&D.netCombatEndTurn(c))return;D.combatTick(c,false);};
   A.combatend = function () {
     var c = D.cur();
     c.ge.forEach(function (g) { if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { var it = D.gd(g.id); var t = freeSlot(c, it); g.slot = t; g.instance = !!t; if (!t) D.mergeInto(c, g); } });
@@ -3607,13 +3609,13 @@
     D.touch(c); D.SND.play('tick'); D.render(true);
   };
   /* журнал боя: добавляет запись и перерисовывает панель */
-  D.addBattleLogEntry = function (text, type) {
-    var c = D.cur();
+  D.addBattleLogEntry = function (text, type, c, quiet) {
+    c=c||D.cur();
     if (!c) return;
     if (!Array.isArray(c.cmb.battleLog)) c.cmb.battleLog = [];
     c.cmb.battleLog.push({ t: Date.now(), type: type || 'paramChange', text: String(text) });
     if (c.cmb.battleLog.length > 200) c.cmb.battleLog = c.cmb.battleLog.slice(-200);
-    var box = document.querySelector('.battle-log-panel');
+    var box = !quiet&&D.cur()===c&&document.querySelector('.battle-log-panel');
     if (box) box.outerHTML = D.blPanel(c);
   };
   D.blPanel = function (c) {
@@ -4258,7 +4260,7 @@ if (!g && slot === 'hand2') {
     D.toast(res.hit ? 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') : 'Не пробил', res.hit ? 'ok' : 'i');
   };
   A.dccalc = function () { D.render(true); };
-  A.cardclear = function () { var c = D.cur(); c.res.card = null; D.touch(c); D.render(true); };
+  A.cardclear = function () { var c = D.cur(); if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Карта сетевого боя определяется порядком хода','i');return;} c.res.card = null; D.touch(c); D.render(true); };
   A.mn = function (id) {
     var c = D.cur(), H = D.hands(c), w = null;
     H.list.forEach(function (x) { if (c.cmb.wpn === x.g.uid) w = x.i; });
@@ -4922,7 +4924,7 @@ if (!g && slot === 'hand2') {
 
   /* ---------- конец боя: возврат по домам ---------- */
   A.combatend = function () {
-    var c = D.cur(), displaced = [];
+    var c = D.cur(), displaced = [];if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Герой ещё участвует в сетевом бою','i');return;}
     c.ge.filter(function (g) { return ['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0; }).forEach(function (g) {
       var it = D.gd(g.id), home = g.homeSlot || '';
       var z = D.ZONES.filter(function (x) { return x.id === home; })[0];
@@ -5394,7 +5396,7 @@ if (!g && slot === 'hand2') {
     return '<div class="rc" data-layout-id="combat-quick" style="border-color:rgba(111,201,95,.4)"><h4>' + ic('bag') + ' Быстрый доступ</h4>' + zones +
       '<div class="gt" style="margin:8px 0 4px;font-size:12px">Надето</div><div class="bds">' + (worn || '<span class="sub">пусто</span>') + '</div></div>';
   }
-  function ammoBlock(c) {
+  function combatAmmoMap(c) {
     var ext = D.setOn('carryRules'), map = {};
     c.ge.forEach(function (g) {
       var i = D.gd(g.id);
@@ -5426,6 +5428,10 @@ if (!g && slot === 'hand2') {
         });
       });
     }
+    return map;
+  }
+  D.combatPresence=function(c){var p=c.cmb.plan||{},m=D.find(D.MAN,c.cmb.mn),map=combatAmmoMap(c);return {active:!!c.combat.active,round:c.combat.round||0,total:p.attacks||c.cmb.atks||1,left:D.stateNoActs(c)?0:p.left==null?c.cmb.atks||1:p.left,maneuver:m?m.n:'',effects:(c.res.effects||[]).slice(0,12).map(function(x){return {name:x.name,count:x.remain||0};}),ammo:Object.keys(map).slice(0,15).map(function(k){var x=map[k];return {name:x.n,count:x.quick+x.pack};}),weapons:D.hands(c).list.filter(function(x){return x.i.c==='ranged'&&x.i.sh;}).map(function(x){return {name:x.i.n,count:x.g.mag||0,max:x.g.magMax||x.i.sh};}).slice(0,4)};};
+  function ammoBlock(c){var ext=D.setOn('carryRules'),map=combatAmmoMap(c);
     var keys = Object.keys(map);
     if (!keys.length) return '<div class="rc" data-layout-id="combat-ammo" style="margin-top:8px"><h4>Боезапас</h4><p class="sub">' + (ext ? 'В быстром доступе нет боезапаса.' : 'Боезапаса нет.') + '</p></div>';
     /* build 125: семейства с двумя и более видами — выбор основного боезапаса */
@@ -5526,7 +5532,7 @@ if (!g && slot === 'hand2') {
 
   /* ---------- вкладка ---------- */
   D.tabs.cmb.f = function (c, d) {
-    var cb = c.combat;
+    var cb = c.combat,netControls=D.netCombatControlHtml?D.netCombatControlHtml(c):null;
     /* R58: набор «Выбрать силы» возвращается из localStorage при открытии вкладки */
     pwfLoad(c);
     /* GROUP-ACTIONS: actFree (+действие без штрафа) и actCap (потолок действий) из эффектов сил */
@@ -5568,7 +5574,7 @@ if (!g && slot === 'hand2') {
     /* STAGE 10.1b: карта в памятке кликабельна — открывает ручной выбор карты */
     var cardHtml = !cd ? '<div class="minicard" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r" style="color:#8a6a30">?</span></div>'
       : cd.j ? '<div class="minicard jok" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r" style="font-size:9px">ДЖОКЕР</span><span class="s">🃏</span></div>'
-      : '<div class="minicard ' + ((cd.s === 0 || cd.s === 1) ? 'red' : '') + '" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r">' + cd.r + '</span><span class="s">' + D.SUITS[cd.s] + '</span></div>';
+      : '<div class="minicard ' + ((cd.s === 2 || cd.s === 1) ? 'red' : '') + '" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r">' + cd.r + '</span><span class="s">' + D.SUITS[cd.s] + '</span></div>';
 
     var top = '<div class="ph" data-layout-id="combat-head"><h2>Бой</h2><span class="lft">Защита ' + d.parry + ' · Стойкость ' + d.tough + (d.arm > 0 ? ' <span class="armchip" style="color:var(--gold)">' + D.ic('shield') + d.arm + '</span>' : '') + ' · Шаг ' + d.pace + D.flawBadge(c, 'pace', 'font-size:9px;padding:1px 4px') + '</span></div>' +
       '<div class="fr"><div class="presetbar" style="margin:0">' + [0, 1, 2].map(function (i) {
@@ -5590,10 +5596,10 @@ if (!g && slot === 'hand2') {
         return '<div class="preset' + (okp ? '' : ' empty') + '" data-layout-id="combat-kit-' + (i + 1) + '"><button class="btn ' + (okp ? 'bo' : 'bh') + ' sm' + (isAct ? ' preset-active' : '') + '" data-a="presetuse" data-n="' + i + '"' + (okp ? '' : ' disabled') + '>' + ic('sword') + ' ' + (p ? esc(p.n) : 'Набор ' + (i + 1)) + (pIco ? ' <span class="preset-ico">' + pIco + '</span>' : '') + '</button>' +
           '<button class="ib" data-a="presetedit" data-n="' + i + '">' + ic('edit') + '</button></div>';
       }).join('') + '</div><div class="fr" style="margin:0 0 0 auto">' +
-      '<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +
+      (netControls!==null?'<span class="fr" id="net-personal-combat">'+netControls+'</span>':('<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +
       '<button class="btn ' + (cb.active ? 'bh' : 'bp') + ' sm" data-a="combatstart"' + (cb.active ? ' disabled' : '') + '>К бою!</button>' +
       '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
-      '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>' +
+      '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>')) +
       '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>' +
       '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (D.stateNoActs(c) ? 0 : ((c.combat && c.combat.active && c.cmb.plan) ? c.cmb.plan.left : (c.cmb.atks || 1))) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       

@@ -206,6 +206,7 @@
       ct: Date.now(), ut: Date.now(),
       rulesSig: '', /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
       npcOrigin: null, /* b168: source and campaign of an independent NPC sheet */
+      netCombatSync: null, /* b172: last confirmed network turn */
       campaign: null, /* 140: привязка и независимый снимок правил для автономной игры */
       ammoSel: {} /* 125: выбранный основной вид боезапаса по семействам { <family>: <ammoId> } */
     };
@@ -236,6 +237,7 @@
         name:typeof camp.name === 'string' ? camp.name.slice(0,120) : 'Кампания', rev:Number(camp.rev) || 0, data:snap };
       m.rulesSig = snap.sig;
     }
+    var ns=obj(c.netCombatSync);if(ns&&typeof ns.epoch==='string'&&typeof ns.fighter==='string'&&Number.isSafeInteger(ns.serial)&&ns.serial>=0)m.netCombatSync={epoch:ns.epoch.slice(0,100),fighter:ns.fighter.slice(0,80),serial:ns.serial};
     m.ammoSel = obj(c.ammoSel) ? cp(c.ammoSel) : {}; /* build 125: основной вид боезапаса по семействам { <family>: <ammoId> } */
     m.at = {};
     D.AT.forEach(function (a) { m.at[a.id] = (obj(c.at) && c.at[a.id]) || 4; });
