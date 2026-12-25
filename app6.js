@@ -690,6 +690,7 @@
         }
       } else if (o.t === 'rules') {
         D.S.rules = Object.assign(D.S.rules, o.d.rules || {});
+        D.S.rules.jointpw = (Array.isArray(o.d.rules && o.d.rules.jointpw) ? o.d.rules.jointpw : []).filter(function (id) { return typeof id === 'string'; });
         D.S.states = o.d.states || D.S.states;
         D.toast('Правила стола приняты', 'ok');
       } else if (o.t === 'veh') {

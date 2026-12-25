@@ -77,7 +77,7 @@
         return;
       }
       if (k === 'stateeff') { D.S.states[t.dataset.id] = t.value; D.save(); return; }
-      if (k === 'gfsp') { if (D.S.gm.full) { D.S.gm.full.sp = t.value; D.save(); } return; }
+      if (['gn-name','gf-n','gf-sk','gf-atk','gfsp'].indexOf(k) >= 0) { D.gmDraftInput(k, t.value); return; }
       if (k === 'ntitle') {
         D.S.notes.forEach(function (x) { if (x.id === t.dataset.id) { x.title = t.value; x.ut = Date.now(); } });
         D.save();
@@ -6075,9 +6075,8 @@ A.mn = function (id) {
     if (k === 'cmbmod') { var arm = D.armOf(c); arm.mods = arm.mods || {}; arm.mods[t.dataset.k] = parseFloat(t.dataset.n != null ? t.dataset.n : t.value) || 0; D.touch(c); D.render(true); return; }
     if (k === 'gangpw') { D.armOf(c).gangpw = t.value; D.touch(c); D.render(true); return; }
   });
-  /* R58: выбор «Выбрать силы» (c.cmb.quickPowers) зеркалим в localStorage.
-     Поле живёт в c.cmb, а D.norm переносит только ключи шаблона D.mk (app1.js:186),
-     поэтому после перезагрузки набор терялся и подставлялись первые четыре силы. */
+  /* R58: зеркало для старых сейвов. b188: основной снимок имеет приоритет;
+     D.norm восстанавливает зеркало только при отсутствии поля. */
   var PWF_KEY = 'sw.powersFilter.v1';
   function pwfAll() {
     try {
@@ -6093,8 +6092,6 @@ A.mn = function (id) {
   }
   function pwfLoad(c) {
     if (!c || !c.cmb) return;
-    var v = pwfAll()[c.id];
-    if (Array.isArray(v)) c.cmb.quickPowers = v.filter(function (id) { return !!D.pwr(id); });
     /* старый сейв без поля и без записи в хранилище — прежний дефолт */
     if (!Array.isArray(c.cmb.quickPowers)) c.cmb.quickPowers = (c.pw || []).slice(0, 4).map(function (p) { return p.id; });
   }

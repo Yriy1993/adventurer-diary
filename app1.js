@@ -18,7 +18,7 @@
     rooms: [], netReceipts: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
-      loadMult: 2.5, pockets: 6, humanEdge: true, setting: {}, sp: {}, carrierOv: {}
+      loadMult: 2.5, pockets: 6, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
     pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop'] }
   };
@@ -38,18 +38,30 @@
   var undoStack = [], saveTimer = null;
 
   D.save = function () {
+    // b188: commit before returning; only the visual indicator is delayed.
     clearTimeout(saveTimer);
+    var ok = true;
+    try {
+      localStorage.setItem(D.KEY, JSON.stringify(D.S));
+      D.ui.saved = Date.now();
+    } catch (e) {
+      ok = false; D.ui.saved = 0;
+      console.warn('Не удалось сохранить данные', e);
+    }
+    function indicator() {
+      var a = document.getElementById('sv'), b = document.getElementById('nsave');
+      var t = ok ? '✓ сохранено ' + new Date(D.ui.saved).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '⚠ не сохранено';
+      if (a) { a.textContent = t; a.className = ok ? 'sv p' : 'sv'; }
+      if (b) b.textContent = t;
+      return a;
+    }
+    indicator();
+    // Rendering immediately after save may replace these DOM nodes.
     saveTimer = setTimeout(function () {
-      try {
-        localStorage.setItem(D.KEY, JSON.stringify(D.S));
-        D.ui.saved = Date.now();
-        var t = new Date(D.ui.saved).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-        var a = document.getElementById('sv');
-        if (a) { a.textContent = '✓ сохранено ' + t; a.className = 'sv p'; setTimeout(function () { if (a) a.className = 'sv'; }, 800); }
-        var b = document.getElementById('nsave');
-        if (b) b.textContent = '✓ сохранено ' + t;
-      } catch (e) { /* хранилище недоступно — работаем в памяти */ }
-    }, 220);
+      var a = indicator();
+      if (ok && a) saveTimer = setTimeout(function () { a.className = 'sv'; }, 800);
+    }, 0);
+    return ok;
   };
 
   /* R82-W3: the personal table remains global; character calculations use their own snapshot. */
@@ -90,7 +102,8 @@
     var rules = cp(v.rules);
     Object.keys(RULES_DEF).forEach(function (k) {
       var def = RULES_DEF[k];
-      if (typeof def === 'object') { if (!obj(rules[k])) rules[k] = cp(def); }
+      if (Array.isArray(def)) rules[k] = stringList(rules[k]);
+      else if (typeof def === 'object') { if (!obj(rules[k])) rules[k] = cp(def); }
       else if (typeof rules[k] !== typeof def || (typeof def === 'number' && !isFinite(rules[k]))) rules[k] = def;
     });
     return { rules: rules, states: cp(v.states), sig: v.sig.slice(0,80) };
@@ -202,6 +215,8 @@
       xp: 0, advSpent: 0, attrUpRanks: [], locked: false, quillMode: false, powerSkillMode: 'none', powerSkill: '', money: 0, chaMod: 0,
       ge: [], presets: [null, null, null], vehicles: [], vehActive: 0,
       res: { ben: 3, wo: 0, fa: 0, sh: false, pp: 0, card: null, extra: [], effects: [], log: [] },
+      combat: { active: false, round: 0, actions: 0, log: [], memoOpen: false, mnOpen: false },
+      stTimers: {},
       cmb: { wpn: 'none', mn: '', gang: 0, atks: 1, other: 0, mode: 'melee', tpar: 6, tn: 4, range: '0', cover: '0', light: '0', size: '0', sw: false, starred: [], bleedShown: false, dyingShown: false, adren: false, adrenLeft: 0 },
       ct: Date.now(), ut: Date.now(),
       rulesSig: '', /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
@@ -214,6 +229,107 @@
 
   function obj(v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : null; }
   function arr(v) { return Array.isArray(v) ? v : []; }
+  function stringList(v) { return arr(v).filter(function (x) { return typeof x === 'string'; }); }
+  function count(v) { return Number.isSafeInteger(v) && v >= 0 ? v : 0; }
+  function num(v, fallback) { return Number.isFinite(v) ? v : fallback; }
+  function numberMap(v) {
+    var out = {};
+    Object.keys(obj(v) || {}).forEach(function (k) {
+      if (k !== '__proto__' && k !== 'constructor' && Number.isFinite(v[k])) out[k] = v[k];
+    });
+    return out;
+  }
+  function combatLog(v, key, limit) {
+    var rows = arr(v).filter(function (x) { return obj(x) && typeof x[key] === 'string'; });
+    return cp(key === 'txt' ? rows.slice(0, limit) : rows.slice(-limit));
+  }
+  function frozenSnap(v) {
+    if (!obj(v)) return null;
+    return { a1: String(v.a1 == null ? '' : v.a1), a2: String(v.a2 == null ? '' : v.a2) };
+  }
+  function combatArm(v) {
+    if (!obj(v)) return null;
+    var a = { type: typeof v.type === 'string' ? v.type : '', mods: numberMap(v.mods),
+      gang: num(v.gang, 0), frozenVal: frozenSnap(v.frozenVal), tnBase: num(v.tnBase, null) };
+    // These are still read by app7's migration of older per-hand manoeuvres.
+    if (typeof v.man === 'string') a.man = v.man;
+    if (typeof v.gangpw === 'string') a.gangpw = v.gangpw;
+    return a;
+  }
+  function restoreCombat(m, c, cb) {
+    var bc = obj(c.combat);
+    if (bc) {
+      m.combat = { active: !!bc.active, round: count(bc.round), actions: count(bc.actions),
+        log: combatLog(bc.log, 'txt', 6), memoOpen: !!bc.memoOpen, mnOpen: !!bc.mnOpen };
+    }
+    var timers = numberMap(c.stTimers);
+    Object.keys(timers).forEach(function (sid) {
+      if (Number.isSafeInteger(timers[sid]) && timers[sid] > 0 && m.states.indexOf(sid) >= 0) m.stTimers[sid] = timers[sid];
+    });
+    // Preserve known extensions added by the combat modules. Absent fields
+    // are left absent so the existing app7 migrations still initialize old saves.
+    var b = m.cmb;
+    ['extraActions','manRound','actHand','dmgU','dmgAP','dmgT','dmgArm','lastDefense','activePreset'].forEach(function (k) {
+      if (Number.isFinite(cb[k]) || cb[k] === null) b[k] = cb[k];
+    });
+    ['showExtraSegs','turnDone','standUpFlag','frozen'].forEach(function (k) {
+      if (typeof cb[k] === 'boolean') b[k] = cb[k];
+    });
+    ['manPhase','lingeringMn','frozenBy'].forEach(function (k) {
+      if (typeof cb[k] === 'string') b[k] = cb[k];
+    });
+    if (cb.handMode === 'one' || cb.handMode === 'both') b.handMode = cb.handMode;
+    if (cb.handUsed === 'hand1' || cb.handUsed === 'hand2' || cb.handUsed === null) b.handUsed = cb.handUsed;
+    if (Array.isArray(cb.quickPowers)) b.quickPowers = stringList(cb.quickPowers);
+    else {
+      // Legacy R58 mirror is a fallback only; the main save is authoritative.
+      try {
+        var old = JSON.parse(localStorage.getItem('sw.powersFilter.v1') || 'null');
+        if (obj(old) && Array.isArray(old[m.id])) b.quickPowers = stringList(old[m.id]);
+      } catch (e) { /* default migration below */ }
+    }
+    if (obj(cb.handPower)) {
+      b.handPower = {};
+      ['hand1','hand2'].forEach(function (k) { b.handPower[k] = typeof cb.handPower[k] === 'string' ? cb.handPower[k] : null; });
+    }
+    if (obj(cb.handItemMode)) b.handItemMode = cp(cb.handItemMode);
+    if (obj(cb.plan)) b.plan = { attacks: count(cb.plan.attacks), left: count(cb.plan.left),
+      frozen: !!cb.plan.frozen, frozenVal: frozenSnap(cb.plan.frozenVal), blocked: !!cb.plan.blocked, grant: count(cb.plan.grant) };
+    ['arm1','arm2'].forEach(function (k) { var a = combatArm(cb[k]); if (a) b[k] = a; });
+    if (Array.isArray(cb.battleLog)) b.battleLog = combatLog(cb.battleLog, 'text', 200);
+  }
+  function generatorDraft(v, full) {
+    if (!obj(v)) return null;
+    var g = cp(v);
+    ['pws','edges','ge','tr'].forEach(function (k) { if (g[k] != null || full) g[k] = stringList(g[k]); });
+    if (full) {
+      var def = { agility: 6, smarts: 4, spirit: 4, strength: 6, vigor: 6 }, a = obj(g.at) || {};
+      g.at = {};
+      Object.keys(def).forEach(function (k) { g.at[k] = num(a[k], def[k]); });
+      g.sk = arr(g.sk).filter(function (x) { return obj(x) && typeof x.n === 'string'; });
+      g.atk = arr(g.atk).filter(function (x) { return obj(x) && typeof x.n === 'string'; });
+      ['par','tgh','arm','pace','size'].forEach(function (k) { g[k] = num(g[k], {par:5,tgh:5,arm:0,pace:6,size:0}[k]); });
+      ['n','sp','skDraft','atkDraft'].forEach(function (k) { if (g[k] != null && typeof g[k] !== 'string') delete g[k]; });
+    } else {
+      // Older quick drafts stored a bare size number instead of the selected card.
+      if (Number.isFinite(g.size)) {
+        var idx = D.GEN.size.findIndex(function (r) { return r[2].size === g.size; });
+        if (idx >= 0) g.size = { idx: idx, card: D.GEN.size[idx][0], label: D.GEN.size[idx][1], note: '', data: cp(D.GEN.size[idx][2]) };
+        else delete g.size;
+      }
+      ['type','role','size','spec'].forEach(function (k) {
+        if (g[k] == null) return;
+        var v = g[k], row = obj(v) && Number.isSafeInteger(v.idx) && D.GEN[k] && D.GEN[k][v.idx];
+        if (!row) { delete g[k]; return; }
+        // Recreate the statblock from the selected catalogue row, not possibly incomplete draft data.
+        g[k] = { idx: v.idx, card: typeof v.card === 'string' ? v.card : row[0], label: row[1],
+          note: k === 'type' || k === 'spec' ? row[2] : '', data: k === 'role' || k === 'size' ? cp(row[2]) : null };
+      });
+      if (g.name != null && typeof g.name !== 'string') delete g.name;
+    }
+    return g;
+  }
+
 
   /* R82-W14: shared existing local XP and money arithmetic. */
   D.progressAdjust=function(c,field,delta){
@@ -374,7 +490,7 @@
         if (obj(e.bonuses)) ['dmg', 'actFree', 'actCap'].forEach(function (b) { if (e.bonuses[b] != null) e.bonuses[b] = +e.bonuses[b] || 0; });
         return e;
       }).filter(function (e) { return !!e; }),
-      log: arr(r.log).slice(0, 5)
+      log: arr(r.log).slice(0, 6)
     };
     var cb = obj(c.cmb) || {};
     for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];
@@ -383,6 +499,7 @@
     m.cmb.starred = arr(m.cmb.starred).slice();
     m.cmb.bleedShown = !!m.cmb.bleedShown; m.cmb.dyingShown = !!m.cmb.dyingShown; m.cmb.adren = !!m.cmb.adren;
     m.cmb.adrenLeft = Math.max(0, +m.cmb.adrenLeft || 0);
+    restoreCombat(m, c, cb);
     m.wild = true;
     m.ct = c.ct || Date.now(); m.ut = c.ut || Date.now();
     return m;
@@ -408,6 +525,8 @@
       if (obj(d.custom)) for (var k in D.S.custom) if (Array.isArray(d.custom[k])) D.S.custom[k] = d.custom[k];
       if (obj(d.gm)) {
         if (Array.isArray(d.gm.combat)) D.S.gm.combat = d.gm.combat;
+        D.S.gm.gen = generatorDraft(d.gm.gen, false);
+        D.S.gm.full = generatorDraft(d.gm.full, true);
         if (d.gm.turn != null) D.S.gm.turn = d.gm.turn;
         if (d.gm.ben != null) D.S.gm.ben = d.gm.ben;
       }
@@ -421,6 +540,7 @@
         if (obj(d.rules.setting)) D.S.rules.setting = d.rules.setting;
         if (obj(d.rules.sp)) D.S.rules.sp = d.rules.sp;
         if (obj(d.rules.carrierOv)) D.S.rules.carrierOv = d.rules.carrierOv;
+        D.S.rules.jointpw = stringList(d.rules.jointpw);
       }
       if (obj(d.pf)) for (var p in D.S.pf) if (d.pf[p] !== undefined) D.S.pf[p] = d.pf[p];
       if (!Array.isArray(D.S.pf.tabOrder) || !D.S.pf.tabOrder.length) {

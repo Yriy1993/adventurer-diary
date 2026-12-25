@@ -640,6 +640,17 @@
       '<div class="fr" style="margin:8px 0 0"><button class="btn bh sm" data-a="genpicknone" data-kind="' + kind + '">Снять всё</button>' +
       '<span class="sub">Список закрыт в компактный блок: отметьте нужное, выбранное остаётся сверху.</span></div></div>';
   }
+  function draftInput(id, value) {
+    return '<input id="' + id + '" data-i="' + id + '" type="text" value="' + esc(value) + '">';
+  }
+  D.gmDraftInput = function (key, value) {
+    var g = key === 'gn-name' ? D.S.gm.gen : D.S.gm.full;
+    var field = { 'gn-name': 'name', 'gf-n': 'n', 'gf-sk': 'skDraft', 'gf-atk': 'atkDraft', gfsp: 'sp' }[key];
+    if (!g || !field || typeof value !== 'string') return false;
+    g[field] = value;
+    D.save();
+    return true;
+  };
   function gmGenQuick() {
     var g = D.S.gm.gen || (D.S.gm.gen = {});
     function box(key, title, rows, cur) {
@@ -679,7 +690,7 @@
       pickerBlock('edges', 'Черты', g, 'edges') +
       genPreview(g) +
       '<div class="genstep"><h4>Шаг 6 · Финальные штрихи</h4><div class="fr" style="margin:0">' +
-      '<input id="gn-name" placeholder="Имя чудовища…" value="' + esc(g.name || '') + '" style="flex:1;min-width:160px">' +
+      '<input id="gn-name" data-i="gn-name" placeholder="Имя чудовища…" value="' + esc(g.name || '') + '" style="flex:1;min-width:160px">' +
       '<button class="btn bg sm" data-a="gsave">' + ic('check') + ' В бестиарий</button>' +
       '<button class="btn bo sm" data-a="gtocombat">' + ic('cards') + ' Сразу в бой</button></div></div>';
   }
@@ -692,7 +703,7 @@
     var autoTr = mt ? mt.tr : [];
     var allTr = autoTr.concat((g.tr || []).filter(function (t) { return autoTr.indexOf(t) < 0; }));
     var str = g.at.strength || 6;
-    var atk = (g.atk && g.atk.length) ? g.atk : [{ n: 'Атака', sk: 'fighting', dmg: 'Сила+d6' }];
+    var atk = (g.atk && g.atk.length) ? g.atk.slice() : [{ n: 'Атака', sk: 'fighting', dmg: 'Сила+d6' }];
     (g.ge || []).forEach(function (x) {
       var it = D.gd(x);
       if (it && it.dmg) atk.push({ n: it.n, sk: it.c === 'melee' ? 'fighting' : 'shooting', dmg: it.dmg });
@@ -702,7 +713,7 @@
       'Тип существа подставляет свои особенности из бестиария, размер меняет Стойкость и модификатор атаки по нему. ' +
       'Черты, силы и снаряжение отмечаются галочками, атаки собираются из оружия автоматически и правятся вручную.</p>' +
       '<div class="fg">' +
-      D.fld('Имя *', D.inp('gf-n', g.n || ''), true) +
+      D.fld('Имя *', draftInput('gf-n', g.n || ''), true) +
       D.fld('Тип существа', '<select data-c="gftype">' + D.MTYPES.map(function (t) {
         return '<option value="' + t.id + '"' + ((g.t || 'beast') === t.id ? ' selected' : '') + '>' + t.n + '</option>';
       }).join('') + '</select>') +
@@ -723,8 +734,8 @@
         return '<option value="' + s.v + '"' + ((g.size || 0) === s.v ? ' selected' : '') + '>' +
           D.sgn(s.v) + ' ' + s.n + ' · атака по нему ' + D.sgn(s.atk) + '</option>';
       }).join('') + '</select>') +
-      D.fld('Навыки: Название:кость через запятую', D.inp('gf-sk', (g.sk || []).map(function (s) { return s.n + ':' + s.v; }).join(', ')), true) +
-      D.fld('Атаки: название|навык|урон через ;', D.inp('gf-atk', (g.atk || []).map(function (a) { return a.n + '|' + a.sk + '|' + a.dmg; }).join('; ')), true) +
+      D.fld('Навыки: Название:кость через запятую', draftInput('gf-sk', typeof g.skDraft === 'string' ? g.skDraft : (g.sk || []).map(function (s) { return s.n + ':' + s.v; }).join(', ')), true) +
+      D.fld('Атаки: название|навык|урон через ;', draftInput('gf-atk', typeof g.atkDraft === 'string' ? g.atkDraft : (g.atk || []).map(function (a) { return a.n + '|' + a.sk + '|' + a.dmg; }).join('; ')), true) +
       '<div class="fld full"><label>Особенности и слабости</label><textarea data-i="gfsp" placeholder="Регенерация кроме огня; ужас −2; захват…">' + esc(g.sp || '') + '</textarea></div>' +
       '<div class="fld full"><label class="tg"><input type="checkbox" data-c="gfwild"' + (g.wild ? ' checked' : '') +
       '> дикая карта: дикий кубик, три монеты, три раны</label></div></div>' +
@@ -818,7 +829,6 @@
       if (pm) g.pace = parseInt(pm[1], 10);
     }
     if (key === 'size' && data) {
-      g.size = data.size;
       var sm = D.SIZES.filter(function (s) { return s.v === data.size; })[0];
       if (sm && data.size >= 4) g.arm = Math.max(g.arm || 0, 2);
     }
