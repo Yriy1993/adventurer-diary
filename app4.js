@@ -1085,6 +1085,7 @@
   /* STAGE 10.1b: ручной выбор карты (кнопка в памятке / клик по карте) */
   A.cardpick = function () {
     var c = D.cur();
+    if(D.netRoundCardPick&&D.netRoundCardPick(c))return;
     if (!c) return;
     if (!D.modal || typeof D.modal.cardSelect !== 'function') return;
     D.modal.cardSelect(c, function (picked) {

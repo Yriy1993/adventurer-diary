@@ -3772,7 +3772,7 @@
       '<p style="font-size:12px;color:var(--dim)">Карта действия вручную: выберите достоинство и масть или сразу возьмите джокера.</p>' +
       '<button class="btn bo" data-a="cardjoker" style="display:block;width:100%;margin:0 0 10px;border:2px solid #a5834a;color:#7a4a16;font-size:15px;font-weight:700;padding:9px 12px;letter-spacing:.6px">🃏 Джокер (+2)</button>' +
       '<div class="fg">' +
-      D.fld('Достоинство', D.sel('cs-rank', ranks, cur ? cur.r : 12)) +
+      D.fld('Достоинство', D.sel('cs-rank', ranks, cur ? Math.max(0,D.CARDS.indexOf(cur.r)) : 12)) +
       D.fld('Масть', D.sel('cs-suit', suits, cur ? cur.s : 1)) +
       '</div>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
