@@ -984,7 +984,7 @@
       '<p>Успех и каждый подъём снимают одно ранение. Если сняты все — герой автоматически выходит из шока. ' +
       'Штрафы за ещё не полученные раны не учитываются. Монет сейчас: ' + c.res.ben + '.</p><div class="fg">' +
       D.fld('Ранений от атаки', D.inp('sk-w', 1, 'number')) +
-      D.fld('Результат проверки Выносливости', D.inp('sk-r', 4, 'number')) + '</div>',
+      D.fld('Результат проверки '+D.rollParamLabel(c,'attr:vigor'), D.inp('sk-r', 4, 'number')) + '</div>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bg" data-a="soakok">' + ic('shield') + ' Применить</button>'));
   };
@@ -1012,7 +1012,7 @@
     D.modal(D.mh('Естественное лечение',
       '<p>Проверка Выносливости раз в пять дней, −1 за каждую рану. Успех снимает рану, подъём — две. ' +
       'Черта «Быстрое исцеление» даёт +2 и сокращает интервал до трёх дней.</p><div class="fg">' +
-      D.fld('Результат проверки', D.inp('nh-r', 4, 'number')) +
+      D.fld('Результат проверки '+D.rollParamLabel(c,'attr:vigor'), D.inp('nh-r', 4, 'number')) +
       D.fld('Ран сейчас', D.inp('nh-w', c.res.wo, 'number')) + '</div>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bg" data-a="nathealok">' + ic('check') + ' Применить</button>'));

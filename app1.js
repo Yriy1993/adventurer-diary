@@ -615,6 +615,21 @@
   D.powerParamDie=function(c,k){var id=D.powerAttrId(k);return id?D.atBase(c,id):D.sv(c,k);};
   D.powerParamBonus=function(c,k){var id=D.powerAttrId(k);return id?((c.atB||{})[id]||0):D.sb(c,k);};
   D.powerParamTxt=function(c,k){return D.traitTxt(D.powerParamDie(c,k),D.powerParamBonus(c,k));};
+  /* b179: labels use the current hero's die and permanent die bonus, not roll penalties. */
+  D.rollParamDieTxt=function(c,k){var id=D.powerAttrId(k),v=id&&D.formAt?D.formAt(c,id):null;
+    if(v!=null)return D.traitTxt(v,0);
+    return D.powerParamTxt(c,k);
+  };
+  D.rollParamLabel=function(c,k){return D.powerParamName(c,k)+' ('+D.rollParamDieTxt(c,k)+')';};
+  D.rollFormula=function(c,formula){
+    var t=String(formula==null?'':formula);
+    if(!c||!c.at)return t;
+    var names={'сила':'strength','ловкость':'agility','смекалка':'smarts','характер':'spirit','выносливость':'vigor'};
+    return t.replace(/(^|[^А-Яа-яЁё])(Сила|Ловкость|Смекалка|Характер|Выносливость)(?=$|[^А-Яа-яЁё])/gi,function(_,pre,name,offset,all){
+      if(/^\s*\(/.test(all.slice(offset+_.length)))return _;
+      return pre+name+' ('+D.rollParamDieTxt(c,'attr:'+names[name.toLowerCase()])+')';
+    });
+  };
   D.setPowerSkillPolicy=function(c,value){
     if(!c.quillMode||D.arcane(c)||!D.extraPowerPoints(c))return false;
     if(value==='none'){c.powerSkillMode='none';c.powerSkill='';return true;}

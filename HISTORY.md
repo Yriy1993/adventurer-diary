@@ -339,3 +339,5 @@ NPC мастера — отдельная локальная коллекция 
 - b177: preserve party after battle, default collapsed combat cards, deduplicate hero shortcut, scope combat journal to scene, default hand mode, selected target labels.
 
 - b178: optional hit totals and host-resolved melee Parry; per-roll targeting including repeated targets, variable ammo consumption for rapid/auto; master damage delivery and attack toasts; separate hand actions. Power-effect audit and automation settings deferred.
+
+- b179: private discovery of Parry, Toughness and target size on successful checks; host resolves hidden difficulty, ranged base 4. Current hero dice in attack/damage/power and check labels. Release to main authorized after b178 acceptance, syntax check only.
