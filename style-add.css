@@ -1805,3 +1805,7 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .guest-battle-card .gstatus .minicard{display:inline-flex;align-items:center;justify-content:center;min-width:42px}
 .guest-battle-card .gstatus .gtools{margin-left:auto}
 .gcard .gtools .net-campaign-actions{margin:0;display:inline-flex;align-items:center}
+
+/* b170: завершённый ход отличается от выбывшего бойца. */
+.gcard.combat-done:not(.dead){opacity:.62;filter:saturate(.6)}
+.gcard.combat-active{outline:2px solid var(--gold);outline-offset:1px}

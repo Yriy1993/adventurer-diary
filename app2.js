@@ -340,6 +340,7 @@
     var e = null, idx = 0;
     D.S.gm.combat.forEach(function (x, i) { if (x.id === id) { e = x; idx = i; } });
     if (!e || !D.gmCard) return;
+    if(D.netRoundManaged&&D.netRoundManaged(e)){D.render(true);return;}
     var el = document.querySelector('[data-gcard="' + id + '"]');
     if (el) {
       var tmp = document.createElement('div');
