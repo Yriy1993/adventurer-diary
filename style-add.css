@@ -1809,3 +1809,6 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 /* b170: завершённый ход отличается от выбывшего бойца. */
 .gcard.combat-done:not(.dead){opacity:.62;filter:saturate(.6)}
 .gcard.combat-active{outline:2px solid var(--gold);outline-offset:1px}
+
+/* b186 — единая форма правил кампании, в том числе на узком экране. */
+.net-campaign-rules h4{margin:12px 0 6px}.net-campaign-checks{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.net-campaign-checks .tg{display:flex;min-height:36px;overflow-wrap:anywhere}.net-campaign-checks input{flex:none;width:18px;height:18px}.net-campaign-rules select{max-width:100%;min-width:0}.net-gm-heading{flex-wrap:wrap}.net-gm-heading>.net-campaign-actions{margin-top:0}

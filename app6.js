@@ -1564,7 +1564,7 @@
         esc(x.id) + '" aria-pressed="' + (x.id === r.id ? 'true' : 'false') + '">' + esc(x.name || 'Партия') + '</button>'; }).join('') + '</div>';
     return '<div class="net-gm-heading"><div><h3>' + esc(r.name || 'Партия') + '</h3><span class="sub">' +
       (active ? 'Активная сетевая комната' : 'Сохранённые данные кампании') + '</span></div>' +
-      '<button class="btn bo sm" data-a="netopen">Комнаты</button></div>' + choices +
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netcampaignrules" data-id="'+esc(r.id)+'">Правила кампании</button><button class="btn bo sm" data-a="netopen">Комнаты</button></div></div>' + choices +
       '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnoticeopen" data-id="all"'+(active?'':' disabled')+'>Оповестить всех</button><button class="btn bo sm" data-a="netnoticehistory" data-id="host"'+(active?'':' disabled')+'>История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory"'+(active?'':' disabled')+'>Журнал действий</button></div>'+
       '<div class="net-gm-cards">' + (players.length ? players.map(function (pl) {
         var online = !!(active && netPeerByDid(pl.did));
@@ -1880,16 +1880,29 @@
     try{localStorage.setItem(D.KEY,JSON.stringify(D.S));}catch(e){D.S=before;D.toast('Не удалось сохранить действие','err');return false;}
     if(D.netCommandBarrier)D.netCommandBarrier();D.save();D.render(true);D.netRefresh();D.toast(apply?'Заявка учтена':'Запрос отклонён','ok');return true;
   }
-  A.netdamagemode=function(id){
-    var r=netRoomGet(id);if(!r)return;
-    var a=automation(r),checks=[['damage','Передавать и применять урон'],['hits','Проверять попадание автоматически'],['effects','Применять сетевые эффекты и лечение сил']].map(function(x){return '<label class="fld"><span><input type="checkbox" id="net-auto-'+x[0]+'"'+(a[x[0]]?' checked':'')+'> '+x[1]+'</span></label>';}).join('');
-    D.modal(D.mh('Автоматизация кампании',checks+'<p class="sub">Выключенный урон и эффекты учитываются за столом; заявки остаются для мастера. Карты, сообщения, состояния и локальные расчёты продолжают работать. Призыв сохраняет обычную сетевую синхронизацию.</p><div class="fld"><label>Режим обработки</label><select id="net-damage-mode">'+[['manual','Ручной — мастер может исправить числа'],['approval','Подтверждение — принять или отклонить'],['auto','Автоматически — сразу применить']].map(function(x){return '<option value="'+x[0]+'"'+(damageMode(r)===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div><p class="sub">Игроки не получают скрытые показатели цели. Впитывание остаётся под контролем мастера.</p>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netdamagemodeok" data-id="'+esc(id)+'">Сохранить</button>'));
+  /* b186: campaign-wide rules live in one shared panel, independent of combat and connection. */
+  function campaignRulesHtml(r){
+    var a=automation(r),checks=[['damage','Передавать и применять урон'],['hits','Проверять попадание автоматически'],['effects','Применять сетевые эффекты и лечение сил']].map(function(x){return '<label class="tg"><input type="checkbox" id="net-auto-'+x[0]+'"'+(a[x[0]]?' checked':'')+'> '+x[1]+'</label>';}).join('');
+    return '<div class="net-campaign-rules"><h4>Правила стола</h4>'+
+      (r.rulesData?netRulesSummary(r.rulesData):'<div class="sub">Снимок ещё не создан.</div>')+
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture" data-id="'+esc(r.id)+'">Обновить из правил стола</button></div>'+
+      '<h4>Заявки урона и сил</h4><div class="fld"><label for="net-damage-mode">Режим обработки</label><select id="net-damage-mode">'+[['manual','Ручной — мастер может исправить числа'],['approval','Подтверждение — принять или отклонить'],['auto','Автоматически — сразу применить']].map(function(x){return '<option value="'+x[0]+'"'+(damageMode(r)===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
+      '<h4>Автоматизация боя</h4><div class="net-campaign-checks">'+checks+'</div>'+
+      '<p class="sub">Если урон или эффекты выключены, заявки остаются у мастера для учёта за столом. Карты, сообщения, состояния, призыв и локальные расчёты продолжают работать. Скрытые показатели цели не раскрываются автоматически при отключённой проверке попадания.</p>'+
+      '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netdamagemodeok" data-id="'+esc(r.id)+'">Сохранить настройки кампании</button></div></div>';
+  }
+  A.netcampaignrules=function(id){
+    var r=netRoomGet(id);if(!r||D.netIsGuest())return;
+    netSubModal(D.mh('Правила кампании · '+r.name,campaignRulesHtml(r),'<button class="btn bo" data-a="netnoticereturn">Закрыть</button>'));
   };
-  A.netdamagemodeok=function(id){var r=netRoomGet(id),m=D.val('net-damage-mode');if(!r||['manual','approval','auto'].indexOf(m)<0)return;r.battleDamageMode=m;r.battleAutomation={damage:document.getElementById('net-auto-damage').checked,hits:document.getElementById('net-auto-hits').checked,effects:document.getElementById('net-auto-effects').checked};D.mc();D.save();D.render(true);D.netRefresh();};
+  A.netdamagemodeok=function(id){
+    var r=netRoomGet(id),m=D.val('net-damage-mode'),d=document.getElementById('net-auto-damage'),h=document.getElementById('net-auto-hits'),e=document.getElementById('net-auto-effects');
+    if(!r||D.netIsGuest()||['manual','approval','auto'].indexOf(m)<0||!d||!h||!e)return;
+    r.battleDamageMode=m;r.battleAutomation={damage:d.checked,hits:h.checked,effects:e.checked};D.save();D.render(true);D.netRefresh();D.toast('Настройки кампании сохранены','ok');
+  };
   function damageMasterHtml(r){
     var rows=damageRows(r),pending=rows.filter(function(x){return x.status==='pending';});
-    return '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netdamagemode" data-id="'+esc(r.id)+'">Автоматизация · урон: '+(!automation(r).damage?'за столом':({manual:'ручной',approval:'подтверждение',auto:'авто'}[damageMode(r)]))+'</button></div>'+
-      (pending.map(function(x){if(x.delivery)return '<div class="net-campaign-card"><b>'+esc(x.sender)+' → '+esc(x.name)+'</b><small>'+(x.powerId?esc(powerLabel(x)):'Урон '+x.damage)+' · ожидает подтверждения цели</small></div>';return '<div class="net-campaign-card"><b>'+esc(x.sender)+' → '+esc(x.name)+'</b><small>'+(x.powerId?esc(powerLabel(x))+' · бросок '+x.roll+(x.note?' · '+esc(x.note):'')+(x.powerKind==='attack'?' · урон '+x.damage+' · ББ '+x.ap:x.powerKind==='manual'?' · эффект учитывается вручную':''):'Урон '+x.damage+' · ББ '+x.ap)+'</small><div class="net-campaign-actions"><button class="btn bg sm" data-a="netdamageaccept" data-room="'+esc(r.id)+'" data-id="'+esc(x.id)+'">'+(x.manualRecord||x.powerKind==='manual'?'Учтено вручную':x.mode==='manual'&&(!x.powerKind||x.powerKind==='attack')?'Проверить числа':'Применить')+'</button><button class="btn bd sm" data-a="netdamagereject" data-room="'+esc(r.id)+'" data-id="'+esc(x.id)+'">Отклонить</button></div></div>';}).join('')||'<p class="sub">Нет заявок урона и сил.</p>')+
+    return (pending.map(function(x){if(x.delivery)return '<div class="net-campaign-card"><b>'+esc(x.sender)+' → '+esc(x.name)+'</b><small>'+(x.powerId?esc(powerLabel(x)):'Урон '+x.damage)+' · ожидает подтверждения цели</small></div>';return '<div class="net-campaign-card"><b>'+esc(x.sender)+' → '+esc(x.name)+'</b><small>'+(x.powerId?esc(powerLabel(x))+' · бросок '+x.roll+(x.note?' · '+esc(x.note):'')+(x.powerKind==='attack'?' · урон '+x.damage+' · ББ '+x.ap:x.powerKind==='manual'?' · эффект учитывается вручную':''):'Урон '+x.damage+' · ББ '+x.ap)+'</small><div class="net-campaign-actions"><button class="btn bg sm" data-a="netdamageaccept" data-room="'+esc(r.id)+'" data-id="'+esc(x.id)+'">'+(x.manualRecord||x.powerKind==='manual'?'Учтено вручную':x.mode==='manual'&&(!x.powerKind||x.powerKind==='attack')?'Проверить числа':'Применить')+'</button><button class="btn bd sm" data-a="netdamagereject" data-room="'+esc(r.id)+'" data-id="'+esc(x.id)+'">Отклонить</button></div></div>';}).join('')||'<p class="sub">Нет заявок урона и сил.</p>')+
       rows.filter(function(x){return x.status!=='pending'&&x.epoch===r.battleEpoch;}).slice(-5).reverse().map(function(x){return '<p class="sub">'+esc(x.sender)+' → '+esc(x.name)+' · '+(x.attackOutcome?esc(attackLabel(x))+' · ':'')+(x.status==='applied'?'Учтён':'Отклонён')+'</p>';}).join('');
   }
   A.netdamageaccept=function(id,el){
@@ -2803,9 +2816,7 @@
       '<span style="flex:1"></span>' +
       '<button class="btn bh sm" data-a="netroomclose">Закрыть комнату</button></div>' +
       '<div class="fg"><div class="fld full"><label>Название комнаты</label>' + D.inp('rm-name', room.name || 'Партия') + '</div></div>' +
-      netFold(JSON.stringify(['rules',room.id]),'<b>Правила кампании</b>',
-        (room.rulesData ? netRulesSummary(room.rulesData) : '<div class="sub">Снимок ещё не создан.</div>') +
-        '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture">Обновить из правил стола</button></div>',false) +
+      netFold(JSON.stringify(['rules',room.id]),'<b>Правила кампании</b>',campaignRulesHtml(room),false) +
       netFold(JSON.stringify(['players',room.id]),'<b>Игроки комнаты</b><span id="rm-count">' + (room.players||[]).length + '</span>',
         '<div class="net-campaign-actions">'+(netNoticeCan(room)?'<button class="btn bg sm" data-a="netnoticeopen" data-id="all">Оповестить всех</button>':'')+
         '<button class="btn bo sm" data-a="netnoticehistory" data-id="host">История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory">Журнал действий</button></div><div id="rm-players">' + netRoomPlayersHtml(room) + '</div>',true) +
@@ -3345,18 +3356,19 @@
     D.netModal();
     D.toast('Комната переименована: ' + room.name, 'ok');
   };
-  A.netrulescapture = function () {
+  A.netrulescapture = function (id) {
     var net = window.SW && window.SW.net, api = netOnlApi();
-    var room = net && netRoomGet(net.state.room);
-    if (!room) return;
-    D.confirmBox('Обновить правила кампании', 'Заменить снимок текущими правилами стола? Личные правила игроков не изменятся.', function () {
-      if (net.state.room !== room.id || !netRoomGet(room.id)) return;
-      if (netRulesCapture(room)) {
-        if (api && api.campaignChanged) api.campaignChanged();
+    var room = net && netRoomGet(id||net.state.room),root=netRootBody(),pos=root?root.scrollTop:null;
+    if (!room||D.netIsGuest()) return;
+    function restore(){setTimeout(function(){if(pos!==null&&net.state.room===room.id)D.netModal(pos);else A.netcampaignrules(room.id);},0);}
+    D.confirmBox('Обновить правила кампании', 'Заменить снимок текущими правилами стола? Личные правила игроков и настройки автоматизации не изменятся.', function () {
+      var live=netRoomGet(room.id);if(!live||D.netIsGuest())return;
+      if (netRulesCapture(live)) {
+        if (api && api.campaignChanged&&net.state.room===room.id) api.campaignChanged();
         D.toast('Правила кампании обновлены', 'ok');
       }
-      setTimeout(function () { D.netModal(); }, 0);
-    }, function () { setTimeout(function () { D.netModal(); }, 0); }, 'Обновить');
+      restore();
+    }, restore, 'Обновить');
   };
   A.netroomdel = function () {
     var net = window.SW && window.SW.net;

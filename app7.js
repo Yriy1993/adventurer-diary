@@ -1317,14 +1317,14 @@
     if(pid==='boostLower'){var m=/^(boost|lower):(at|sk):([A-Za-z0-9_-]{1,80})$/.exec(choice||'');if(!m)return null;var at=m[2]==='at'&&D.AT.find(function(a){return a.id===m[3];});if(m[2]==='at'&&!at||m[2]==='sk'&&c&&D.allSkillIds(c).indexOf(m[3])<0)return null;return {traitType:m[2],traitId:m[3],direction:m[1]==='boost'?1:-1,label:(m[1]==='boost'?'Усилить: ':'Ослабить: ')+(at?at.n:c?D.skName(c,m[3]):m[3])};}
     return {};
   };
-  function timedChoiceField(c,pid,manual){
+  D.timedChoiceField=function(c,pid,manual){
     if(pid!=='warriorGift'&&pid!=='boostLower')return '';
     var options=[['','Выберите']];
     if(pid==='warriorGift')D.EDGES().filter(function(e){return e.c==='Боевые'&&(manual||D.rankOf(c.xp)>Number(e.r||0));}).forEach(function(e){options.push([e.id,e.n]);});
     else ['boost','lower'].forEach(function(dir){var prefix=dir==='boost'?'Усилить: ':'Ослабить: ';D.AT.forEach(function(a){options.push([dir+':at:'+a.id,prefix+a.n]);});D.allSkillIds(c).forEach(function(id){options.push([dir+':sk:'+id,prefix+D.skName(c,id)]);});});
     return D.fld(pid==='warriorGift'?'Временная боевая черта':'Параметр (ослабление: встречный бросок за столом)',D.sel(manual?'bf-choice':'cp-choice',options,''));
-  }
-  function chosenTimed(c,pid,manual){var choice=pid==='warriorGift'||pid==='boostLower'?D.val(manual?'bf-choice':'cp-choice'):'';return D.timedPowerChoice(pid,choice,manual?null:D.rankOf(c.xp),c)?choice:null;}
+  };
+  D.chosenTimed=function(c,pid,manual){var choice=pid==='warriorGift'||pid==='boostLower'?D.val(manual?'bf-choice':'cp-choice'):'';return D.timedPowerChoice(pid,choice,manual?null:D.rankOf(c.xp),c)?choice:null;};
 
   /* T4: состояния с таймером в ходах (общий механизм c.stTimers): срок в ходах своего персонажа после включения */
   D.STATE_TURNS = { stunned: 2 };
@@ -3782,7 +3782,7 @@
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
        (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
     var selfable = p.cat !== 'attack' && !D.pwRouteable(p), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
-    var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+timedChoiceField(c,pid,false);
+    var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false);
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
       D.fld('Результат проверки ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
@@ -3837,7 +3837,7 @@
     if (pid === 'smite') { var wu = (document.getElementById('cp-wpn') || {}).value || ''; bind = wu ? D.smiteBind(c, wu) : null; if (!bind) { D.SND.play('err'); D.toast('Выберите оружие для Сокрушения', 'err'); return; } hand = bind.hand; }
     /* TASK P: сила одноручная — каст рукой, на которой есть запись увечья (D.handInj), запрещён; до actGate */
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
-    var choice=chosenTimed(c,pid,false);if(D.numv('cp-roll')>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
+    var choice=D.chosenTimed(c,pid,false);if(D.numv('cp-roll')>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     var netRoll=D.numv('cp-roll'),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
       if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(c))return false;
@@ -3909,7 +3909,7 @@
       '<p style="font-size:12px;color:var(--dim)">' + esc(p.full || p.d || '') + '</p>' +
       (pid === 'drainPP' ? '<div class="fg">' + D.fld('Бросок наложившего', D.inp('bf-atk', 0, 'number')) + D.fld('Бросок персонажа', D.inp('bf-def', 0, 'number')) + D.fld('Бросок урона', D.inp('bf-dmg', 0, 'number')) + '</div>' :
         '<div class="fg">' + D.fld('Подъёмов', D.sel('bf-raise', [[0, 'без подъёма'], [1, '1 подъём'], [2, '2 подъёма'], [3, '3 подъёма']], 0)) + '</div>') +
-      (pid === 'smite' ? smiteWpnField(c) : '') +timedChoiceField(c,pid,true)+
+      (pid === 'smite' ? smiteWpnField(c) : '') +D.timedChoiceField(c,pid,true)+
       (['healing', 'greaterHealing', 'succor'].indexOf(pid) >= 0 ? '<div class="fg">' + D.fld('Бросок '+D.rollParamLabel(c,'healing')+' (успех 4, подъём 8)', D.inp('bf-roll', 0, 'number')) + '</div>' : '') +
       '<p class="sub" style="font-size:11px;margin:6px 0 0">' + (pid === 'drainPP' ? 'На персонажа панели, встречная проверка по броскам выше; успех — d6+1, подъём — d8+2' : 'На себя, ' + (['healing', 'greaterHealing', 'succor'].indexOf(pid) >= 0 ? 'проверка по броску выше' : 'без проверки')) + ' и без затрат ОС' + (p.du ? ' · ' + esc(p.du) : '') + '</p>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
@@ -3958,7 +3958,7 @@
     var p = D.pwr(pid);
     if (!p || !p.du) return;
     if (D.stateNoActs(c)) { D.mc(); return; }
-    var choice=chosenTimed(c,pid,true);if(choice===null){D.toast('Выберите черту или параметр','err');return;}
+    var choice=D.chosenTimed(c,pid,true);if(choice===null){D.toast('Выберите черту или параметр','err');return;}
     var raises = +D.val('bf-raise'); if (!(raises >= 0 && raises <= 3)) raises = 0;
     /* RUN 57: Сокрушение без выбранного оружия не накладывается; привязка по uid */
     var bind = null;
