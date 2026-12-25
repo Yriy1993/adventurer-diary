@@ -21,7 +21,7 @@ slice(g,'  D.views.gm =','  /* ---------- сборка монстра'),
 ];
 const D={S:{gm:{combat:[],turn:0},rooms:[],chars:[]},AT:[{id:'agility',n:'Ловкость'}],ui:{gmTab:'best'},views:{},cp:x=>JSON.parse(JSON.stringify(x)),uid:(()=>{let i=0;return()=>String(++i)})(),gmSameTurn:(a,b)=>a===b,gmGroupKey:e=>e.id,cardVal:()=>0,CARDS:['2','3','4','5','6','7','8','9','10','В','Д','К','Т'],cardLabel:()=>'',stateDef:()=>null,netIsGuest:()=>true,netGuestGmRoster:()=>'<div>party</div>',get(id){return this.S.chars.find(c=>c.id===id)}};
 const esc=x=>String(x).replaceAll('<','&lt;').replaceAll('"','&quot;'),ic=()=>'',gccHas=()=>false,alignAllyTurn=()=>{},damageRows=r=>r.battleDamageRequests||[],damageSender=()=>true,gmCombat=()=>'<div>common</div>',gmBest=()=>'<div>best</div>',gmGen=()=>'<div>gen</div>',gmTables=()=>'<div>tables</div>';
-const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)} function netBattleEntry(r,p){return D.S.gm.combat.find(e=>e.netRef&&e.netRef.did===p.did&&e.netRef.heroId===p.heroId)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName};');
+const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function npcLocalSheet(n){return n.heroId&&D.get(n.heroId)} function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)} function netBattleEntry(r,p){return D.S.gm.combat.find(e=>e.netRef&&e.netRef.did===p.did&&e.netRef.heroId===p.heroId)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName};');
 const x=f(D,esc,ic,gccHas,alignAllyTurn,damageRows,damageSender,gmCombat,gmBest,gmGen,gmTables);
 let count=0;function check(v,label){assert(v,label);count++;console.log('PASS',label);}
 const r={id:'r',code:'r',players:[{did:'a',heroId:'h'},{did:'b',heroId:'j'}],battleVisible:true,npcs:[]};D.S.rooms=[r];
@@ -42,7 +42,7 @@ D.S.chars=[c,old,tracked,other];check(x.npcCopyCandidates(r,c).map(h=>h.id).join
 let card=D.gmGuestCard(bb.order[0],0,r,{fresh:true,data:{canDamage:true}});check(card.includes('gcard')&&card.includes('ghead')&&card.includes('combat-foe')&&card.includes('netdamageopen')&&!card.includes('gpick')&&!card.includes('Secret Wolf'),'guest common card, approved damage only');
 let html=D.views.gm();check(D.ui.gmTab==='combat'&&html.includes('data-gm-role="guest"')&&!html.includes('data-id="best"')&&!html.includes('data-id="gen"'),'guest screen excludes master tabs');
 D.netIsGuest=()=>false;html=D.views.gm();check(html.includes('data-gm-role="master"')&&html.includes('data-id="best"')&&html.includes('data-id="gen"'),'master tabs retained');
-check(n.includes("v.type==='allyJoin'&&SW.netAllyJoin")&&n.includes("['ally','allyJoin','damage','reveal','turn','card','damageBatch']"),'host dispatch present');
+check(n.includes("v.type==='allyJoin'&&SW.netAllyJoin")&&n.includes("['ally','allyJoin','damage','reveal','turn','card','damageBatch','powerBatch']"),'host dispatch present');
 check(aa.order[0].state.wo===0&&aa.order[0].state.sh===false,'public combat state');
 let owned=D.netBattleSnapshot(r,'a').order.find(e=>e.owned);check(owned&&owned.stats.some(z=>z.value==='d6'),'own ally projected');
 let otherView=D.netBattleSnapshot(r,'b').order.find(e=>e.id===owned.id);check(otherView&&!otherView.owned&&otherView.stats.length===0,'other ally stats private');
@@ -111,4 +111,20 @@ check(!D.netBattleDamageResult(r,'a',{id:row.id,heroId:'j',result:'applied'}),'f
 check(D.netBattleDamageResult(r,'b',{id:row.id,heroId:'j',result:'applied'})&&row.status==='applied','target acknowledges delivery');
 check(D.netBattleBatchDamage(r,'a',{id:'bad',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,targets:[{id:'companion',damage:1,ap:0},{id:'bad',damage:1,ap:0}]})==='denied'&&applied===1,'invalid batch rejected before mutation');
 check(D.netBattleBatchDamage(r,'a',bat)==='applied'&&applied===1,'duplicate batch does not damage again');
+D.pwr=id=>({id,n:id,cat:id==='bolt'?'attack':'support',rg:'касание'});D.pwRouteable=()=>false;
+r.players.forEach(p=>p.build=174);r.battleDamageRequests=[];companionReset();
+function companionReset(){ally.wo=1;ally.fa=2;ally.sh=true;ally.states=['shaken'];}
+let power={id:'heal',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,powerId:'healing',roll:4,note:'',targets:[{id:'companion',damage:0,ap:0}]};
+check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===0,'power heals local fighter');
+ally.wo=1;check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===1,'duplicate power does not heal twice');
+check(D.netBattlePowerBatch(r,'a',{...power,id:'heal2',targets:[{id:'p2',damage:0,ap:0}]})==='queued','healing remote hero queues delivery');
+check(D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='heal'&&x.powerId==='healing'),'target receives healing metadata');
+check(D.netBattlePowerBatch(r,'a',{...power,id:'manual',powerId:'armor',targets:[{id:'companion',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='manual:0'&&x.mode==='manual'),'unsupported effect requires explicit manual adjudication even in auto mode');
+check(D.netBattlePowerBatch(r,'a',{...power,id:'bad-power',roll:3})==='denied','failed cast is not delivered');
+check(D.netBattlePowerBatch(r,'b',{...power,id:'foreign-power'})==='denied','foreign power cast denied');
+check(D.netBattlePowerBatch(r,'a',{...power,id:'bolt',powerId:'bolt',targets:[{id:'companion',damage:7,ap:0},{id:'p2',damage:8,ap:0}]})==='queued','attack power feeds damage pipeline');
+D.injHealCheck=()=>{};new Function('D',slice(fs.readFileSync(path.join(root,'app7.js'),'utf8'),'  D.netPowerHeal=function','  /* RUN 46: единая сборка эффекта'))(D);
+let patient={res:{wo:3,fa:2,sh:true},states:['shaken'],stTimers:{shaken:1}};
+check(D.netPowerHeal(patient,'healing',8)&&patient.res.wo===1,'target healing raise uses existing two wounds');
+check(D.netPowerHeal(patient,'succor',4)&&patient.res.fa===1&&!patient.res.sh&&!patient.stTimers.shaken,'target succor clears shock and fatigue');
 console.log(count+' checks passed');

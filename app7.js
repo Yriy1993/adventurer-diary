@@ -2150,10 +2150,10 @@
       '<p>' + esc(p.d || '') + '</p>' +
       '<div class="fg">' +
       D.fld('Результат проверки ' + D.skName(c, D.arcane(c).sk), D.inp('cp-roll', 4, 'number')) +
-      (p.cat === 'attack' ? D.fld('Урон', D.inp('cp-dmg', D.dmgMax(p.d || '2d6', D.atBase(c, 'smarts')), 'number')) +
+      (p.cat === 'attack' && !network ? D.fld('Урон', D.inp('cp-dmg', D.dmgMax(p.d || '2d6', D.atBase(c, 'smarts')), 'number')) +
         D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
       '</div>' +
-      (selfCast ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '') +
+      (selfCast ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self"'+(network&&(p.cat==='control'||D.isEmptyPower(p))?'':' checked')+'> На себя</label>' : '') +
       '<div class="out" id="cp-out">Введите результат броска.</div>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '">' + ic('spark') + ' Применить</button>'));
@@ -3761,14 +3761,14 @@
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
        (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
-    var selfable = p.cat !== 'attack' && !D.pwRouteable(p);
+    var selfable = p.cat !== 'attack' && !D.pwRouteable(p), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     var wpnBox = pid === 'smite' ? smiteWpnField(c) : '';
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
       D.fld('Результат проверки ' + D.powerParamName(c, arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон', D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
-      '</div>' + wpnBox + (p.cat === 'attack' ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
-      '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '">' + ic('spark') + ' Применить</button>'));
+      '</div>' + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
+      '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '">' + ic('spark') + ' Применить</button>'));
   };
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
   D.modal.cardSelect = function (c, callback) {
@@ -3817,6 +3817,12 @@
     if (pid === 'smite') { var wu = (document.getElementById('cp-wpn') || {}).value || ''; bind = wu ? D.smiteBind(c, wu) : null; if (!bind) { D.SND.play('err'); D.toast('Выберите оружие для Сокрушения', 'err'); return; } hand = bind.hand; }
     /* TASK P: сила одноручная — каст рукой, на которой есть запись увечья (D.handInj), запрещён; до actGate */
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
+    var netRoll=D.numv('cp-roll'),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
+    if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
+      if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(c))return false;
+      if(!D.setOn('noPP'))c.res.pp-=cost;D.addAction(c,'Сила: '+p.n);log(c,p.n+': заявка на сетевые цели');D.touch(c);if(hand)D.setHandRes(c,hand,'Сетевая заявка');D.render(true);return true;
+    }))return;
+    if(!D.setOn('noPP')&&c.res.pp<(p.ppN||1)){D.toast('Не хватает ОС','err');return;}
     if (!D.actGate(c)) return;
     // Для применения силы всегда 1 действие
     if (D.addAction) {
@@ -3846,6 +3852,10 @@
     if (hand) D.setHandRes(c, hand, out);
     D.render(true);
     if (!hand) D.toast(out, 'ok');
+  };
+  D.netPowerHeal=function(c,pid,roll){if(!c||!c.res||!Number.isInteger(roll)||roll<4)return false;var count=roll>=8?2:1;
+    if(pid==='healing'||pid==='greaterHealing'){c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
+    else if(pid==='succor'){c.res.fa=Math.max(0,c.res.fa-count);c.res.sh=false;c.states=(c.states||[]).filter(function(k){return k!=='shaken';});if(c.stTimers)delete c.stTimers.shaken;}else return false;return true;
   };
   /* RUN 46: единая сборка эффекта наложенной силы — единственный путь push в c.res.effects */
   function pushBuff(c, pid, raises, bind) {
@@ -4045,7 +4055,7 @@
     if (D.formOf && D.formOf(qc)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R59: призыв и «Превращение» — до проверки пустой силы открывается то же окно каста, что и у руки */
     if (D.pwRouteable(p)) { D.castModal(pid, ''); return; }
-    if (D.isEmptyPower(p)) { D.SND.play('err'); D.powerEmptyModal(pid); return; }
+    if (D.isEmptyPower(p) && !(D.netPowerAvailable&&D.netPowerAvailable(qc,p))) { D.SND.play('err'); D.powerEmptyModal(pid); return; }
     D.castModal(pid, '');
   };
   A.effextend = function (id) {
