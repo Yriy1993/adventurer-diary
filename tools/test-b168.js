@@ -31,6 +31,14 @@ let aa=D.netBattleSnapshot(r,'a'),bb=D.netBattleSnapshot(r,'b');
 check(aa.order[0].name==='Secret Wolf'&&aa.order[0].stats.length===1,'per-recipient disclosure');
 check(aa.order[0].targetParry===6&&bb.order[0].targetParry===undefined,'only authorized recipients see parry');
 check(bb.order[0].name==='Unknown'&&!JSON.stringify(bb).includes('Secret Wolf'),'concealed name absent from guest snapshot and damage log');
+// b180: exercise the real b179 projection, not only a hand-built wire packet.
+const oldAT=D.AT,oldReveal=foe.battleReveal;
+D.AT=['agility','smarts','spirit','strength','vigor'].map(id=>({id,n:id}));
+Object.assign(foe,{at:Object.fromEntries(D.AT.map(a=>[a.id,6])),pace:6,tgh:7,arm:1,size:0});
+foe.battleReveal=[{did:'a',keys:D.AT.map(a=>'at:'+a.id).concat(['pace','par','tgh','arm','size'])}];
+check(D.netBattleSnapshot(r,'a').order[0].stats.length===10,'full five attributes and five derived stats projected');
+check(D.netBattleSnapshot(r,'b').order[0].stats.length===0&&D.netBattleSnapshot(r,'b').order[0].targetSize===undefined,'full disclosure stays private');
+D.AT=oldAT;foe.battleReveal=oldReveal;
 foe.battleHidden=true;check(D.netBattleSnapshot(r,'b').order.length===0&&!JSON.stringify(D.netBattleSnapshot(r,'b')).includes('Secret Wolf'),'hidden fighter and damage log');foe.battleHidden=false;
 let fighter={id:'f',name:'Scout',side:'hero',wild:false,wo:0,fa:0,sh:false,at:{agility:6},log:[]},npc={id:'n',fighter,ownerDid:'a',ownerHeroId:'h',ownerToken:'token'};r.npcs=[npc];let cmd={target:'n',heroId:'h',token:'token'};
 check(D.netAllyJoin(r,'b',cmd)==='denied','foreign owner denied');
@@ -122,6 +130,9 @@ check(D.netBattleAttackBatch(r,'a',{...attack,id:'doubletap',man:'doubletap'})==
 check(D.netBattleAttackBatch(r,'a',{...attack,id:'melee',kind:'melee',man:'',targets:[{id:'companion',roll:5,damage:10,ap:0,delta:0}]})==='applied'&&applied===beforeAttack+1,'melee uses target parry');
 check(D.netAttackOutcome(8,4,0)==='raise'&&D.netAttackOutcome(null,4,0)==='manual'&&D.netAttackOutcome(5,4,2)==='miss','optional attack, raise, and target modifiers');
 check(D.netBattleSnapshot(r,'a').myDamage.some(x=>x.attackOutcome==='miss'&&x.noDamage),'attack outcome delivered to sender');
+// A previous build could omit numeric fields on a shot against an already defeated target.
+r.battleDamageRequests.push({did:'a',heroId:'h',target:'companion',epoch:r.battleEpoch,status:'applied',attackOutcome:'gone',noDamage:true,at:Date.now()});
+check(D.netBattleSnapshot(r,'a').myDamage.some(x=>x.attackOutcome==='gone'&&x.damage===0&&x.ap===0),'legacy defeated target receipt serializes numeric fields');
 check(D.netBattleAttackBatch(r,'b',{...attack,id:'foreign'})==='denied','foreign attack denied');
 let oldInfo=D.netBattleInfo;D.netBattleInfo=e=>({room:r,player:r.players[1],stats:{locked:true}});global.localStorage={setItem(){}};
 D.netRefresh=()=>{};check(D.netMasterDamageApply(p2,12,2),'master applies damage via existing delivery');
