@@ -1296,16 +1296,16 @@
   /* R82-W9: локальная настройка звуков независимо от кампании и общих правил. */
   var noticeSound=false;
   try{noticeSound=localStorage.getItem('sw.net.noticeSound')==='1';}catch(e){}
-  function noticeTitle(kind){return ({normal:'Сообщение мастера',good:'Благословение',bad:'Проклятие',story:'Событие истории'})[kind]||'Сообщение мастера';}
+  function noticeTitle(kind){return ({normal:'Сообщение мастера',good:'Благословение',bad:'Проклятие',story:'Событие истории',combat:'Полученный урон'})[kind]||'Сообщение мастера';}
   D.netNoticeToast=function(rec){
-    D.toast((rec.sender?'Сообщение игрока':noticeTitle(rec.kind))+': '+rec.text,rec.kind==='bad'?'err':rec.kind==='good'?'ok':'i');
+    D.toast((rec.sender?'Сообщение игрока':noticeTitle(rec.kind))+': '+rec.text,rec.kind==='bad'||rec.kind==='combat'?'err':rec.kind==='good'?'ok':'i');
     var box=document.getElementById('ts'),el=box && box.lastElementChild;
-    if(el){el.classList.add('net-notice-toast','net-notice-'+(['good','bad','story'].indexOf(rec.kind)>=0?rec.kind:'normal'));
+    if(el){el.classList.add('net-notice-toast','net-notice-'+(rec.kind==='combat'?'bad':['good','bad','story'].indexOf(rec.kind)>=0?rec.kind:'normal'));
       clearTimeout(el._t);var life=Math.min(24000,Math.max(8000,3500+String(rec.text||'').length*50));
       var bar=el.querySelector('.tb');if(bar)bar.style.setProperty('--life',life+'ms');
       el._t=setTimeout(function(){D.closeToast(el);},life);
     }
-    if(noticeSound && D.SND && D.SND.on) D.SND.play(({good:'coin',bad:'err',story:'ok',normal:'tick'})[rec.kind]||'tick');
+    if(noticeSound && D.SND && D.SND.on) D.SND.play(({good:'coin',bad:'err',story:'ok',normal:'tick',combat:'err'})[rec.kind]||'tick');
   };
   A.netnoticesound=function(){
     noticeSound=!noticeSound;
@@ -1319,7 +1319,7 @@
   }
   function noticeHistoryHtml(rows,host){
     return rows.length?rows.slice().reverse().map(function(x){
-      return '<div class="net-notice-log net-notice-'+(['good','bad','story'].indexOf(x.kind)>=0?x.kind:'normal')+'"><b>'+
+      return '<div class="net-notice-log net-notice-'+(x.kind==='combat'?'bad':['good','bad','story'].indexOf(x.kind)>=0?x.kind:'normal')+'"><b>'+
         esc(x.outgoing?'Исходящее':x.incoming||x.sender?'Сообщение игрока':noticeTitle(x.kind))+'</b><p>'+esc(x.text)+'</p><small>'+esc(netRoomFmtTime(x.at))+(x.outgoing?' · '+(x.rejected?'Отклонено':x.acked?'Принято мастером':'Ожидает передачи'):host?' · '+esc(x.name||'Игрок')+' · '+(x.incoming?'Принято':x.acked?'Доставлено':'Ожидает доставки'):'')+'</small></div>';
     }).join(''):'<p class="sub">Уведомлений пока нет.</p>';
   }
@@ -1749,11 +1749,41 @@
     }else{var result=D.gmApplyDamage(e,row.damage,row.ap);if(!result)return false;if(result.hit)grantBattleStat(r,e,row.did,'tgh');}row.status='applied';row.finished=Date.now();return true;}var p=battleOwner(r,e);if(!p)return false;
     row.delivery={did:p.did,heroId:p.heroId};return true;}
   D.netBattleDamageResult=function(r,did,v){var row=damageRows(r).find(function(x){return x.id===v.id&&x.status==='pending'&&x.delivery&&x.delivery.did===did&&x.delivery.heroId===v.heroId;});if(!row||['applied','rejected'].indexOf(v.result)<0)return false;row.status=v.result;row.finished=Date.now();if(v.result==='applied'&&v.penetrated===true&&row.powerKind!=='heal'&&row.powerKind!=='manual'){var e=D.S.gm.combat.find(function(x){return x.id===row.target&&battleRoomOf(x)===r.id;});if(e)grantBattleStat(r,e,row.did,'tgh');}delete row.delivery;return true;};
-  D.netBattleIncomingApply=function(r,x){var c=D.campaignHero(r),rows=D.S.netReceipts||[],id='battle:'+x.id,old=rows.find(function(a){return a.id===id&&a.masterDid===r.masterDid&&a.roomId===r.roomId;});if(old)return old.result;
+  /* b181: one private receipt/notification for each committed incoming damage event. */
+  D.netBattleIncomingApply=function(r,x){
+    var c=D.campaignHero(r),rows=D.S.netReceipts||[],id='battle:'+x.id,old=rows.find(function(a){return a.id===id&&a.masterDid===r.masterDid&&a.roomId===r.roomId;});if(old)return old.result;
     if(!c||!c.locked||c.id!==x.heroId)return 'rejected';
-    var before=D.cp(c),result='applied',penetrated=false;try{D.withHeroRules(c,function(){if(x.powerKind==='heal'){if(!D.netPowerHeal||!D.netPowerHeal(c,x.powerId,x.roll))throw Error('unknown healing power');}else{var d=D.dv(c),res=D.calcDamage(x.damage,d.tough,x.ap,d.arm,D.isShaken(c));D.applyDamage(c,res,true);penetrated=!!res.hit;}});c.ut=Date.now();}catch(e){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);result='rejected';}
-    D.S.netReceipts=rows.concat([{id:id,masterDid:r.masterDid,roomId:r.roomId,result:result,penetrated:result==='applied'&&penetrated,at:Date.now()}]).slice(-2000);try{localStorage.setItem(D.KEY,JSON.stringify(D.S));}catch(e){D.S.netReceipts=rows;Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);return null;}
-    if(result==='applied'){if(D.netCommandBarrier)D.netCommandBarrier();D.touch(c);if(D.cur()===c){D.render(true);if(D.dyingMaybe)D.dyingMaybe(c);}}return result;
+    var before=D.cp(c),result='applied',penetrated=false,message='';
+    try{D.withHeroRules(c,function(){
+      if(x.powerKind==='heal'){
+        if(!D.netPowerHeal||!D.netPowerHeal(c,x.powerId,x.roll))throw Error('unknown healing power');
+      }else{
+        var d=D.dv(c),res=D.calcDamage(x.damage,d.tough,x.ap,d.arm,D.isShaken(c)),fm=D.formOf&&D.formOf(c),wo=fm?(+fm.wounds||0):c.res.wo;
+        D.applyDamage(c,res,true);penetrated=!!res.hit;
+        var parts=['Урон: '+x.damage];
+        if(!res.hit)parts.push('Не пробил Стойкость');
+        else if(fm){
+          var fw=Math.max(0,(+fm.wounds||0)-wo);
+          if(fw)parts.push('Раны формы: +'+fw);
+          if(!D.formOf(c))parts.push('Форма повержена');
+          else if(!fw)parts.push('Без новых ран формы');
+        }else{
+          var wounds=Math.max(0,c.res.wo-wo);
+          if(wounds)parts.push('Раны: +'+wounds);
+          if(D.isShaken(c))parts.push('Шок');
+          if(c.res.wo>3||(c.states||[]).indexOf('dying')>=0)parts.push('При смерти');
+        }
+        message=parts.join(' · ');
+      }
+    });c.ut=Date.now();}catch(e){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);result='rejected';}
+    var record={id:id,masterDid:r.masterDid,roomId:r.roomId,result:result,penetrated:result==='applied'&&penetrated,at:Date.now()};
+    if(result==='applied'&&message)record.notice={id:id,roomId:r.roomId,masterDid:r.masterDid,text:message,kind:'combat',at:record.at};
+    D.S.netReceipts=rows.concat([record]).slice(-2000);try{localStorage.setItem(D.KEY,JSON.stringify(D.S));}catch(e){D.S.netReceipts=rows;Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);return null;}
+    if(result==='applied'){
+      if(D.netCommandBarrier)D.netCommandBarrier();
+      if(record.notice&&D.netNoticeToast){try{D.netNoticeToast(record.notice);}catch(e){console.warn('Battle damage notification:',e);}}
+      D.touch(c);if(D.cur()===c){D.render(true);if(D.dyingMaybe)D.dyingMaybe(c);}
+    }return result;
   };
   D.netBattleIncomingPenetrated=function(r,x){var row=(D.S.netReceipts||[]).find(function(a){return a.id==='battle:'+x.id&&a.masterDid===r.masterDid&&a.roomId===r.roomId;});return !!(row&&row.result==='applied'&&row.penetrated);};
   function damageSender(r,did,heroId){
