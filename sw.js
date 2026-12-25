@@ -1,4 +1,4 @@
-var CACHE = 'swdeluxe172';
+var CACHE = 'swdeluxe173';
 var SHELL = [
   './index.html', './reset.html', './manifest.webmanifest',
   './style.css', './style-add.css', './icon.svg', './icon-192.png', './icon-512.png',

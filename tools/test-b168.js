@@ -7,6 +7,7 @@ const fragments=[
 slice(a,'  function npcList','  /* b162:'),
 slice(a,'  function allyEligible','  function allyPlayerOptions'),
 slice(a,'  function battleRoomOf','  D.netBattleRoomId'),
+slice(a,'  function damageMode','  function damageCommit'),
 slice(a,'  function battlePublicName','  D.netBattleRevealButton'),
 slice(a,'  function roundRoom','  D.netAllyApply'),
 slice(a,'  function guestBattleRow','  function allyGuestHtml'),
@@ -20,7 +21,7 @@ slice(g,'  D.views.gm =','  /* ---------- сборка монстра'),
 ];
 const D={S:{gm:{combat:[],turn:0},rooms:[],chars:[]},AT:[{id:'agility',n:'Ловкость'}],ui:{gmTab:'best'},views:{},cp:x=>JSON.parse(JSON.stringify(x)),uid:(()=>{let i=0;return()=>String(++i)})(),gmSameTurn:(a,b)=>a===b,gmGroupKey:e=>e.id,cardVal:()=>0,CARDS:['2','3','4','5','6','7','8','9','10','В','Д','К','Т'],cardLabel:()=>'',stateDef:()=>null,netIsGuest:()=>true,netGuestGmRoster:()=>'<div>party</div>',get(id){return this.S.chars.find(c=>c.id===id)}};
 const esc=x=>String(x).replaceAll('<','&lt;').replaceAll('"','&quot;'),ic=()=>'',gccHas=()=>false,alignAllyTurn=()=>{},damageRows=r=>r.battleDamageRequests||[],damageSender=()=>true,gmCombat=()=>'<div>common</div>',gmBest=()=>'<div>best</div>',gmGen=()=>'<div>gen</div>',gmTables=()=>'<div>tables</div>';
-const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName};');
+const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)} function netBattleEntry(r,p){return D.S.gm.combat.find(e=>e.netRef&&e.netRef.did===p.did&&e.netRef.heroId===p.heroId)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName};');
 const x=f(D,esc,ic,gccHas,alignAllyTurn,damageRows,damageSender,gmCombat,gmBest,gmGen,gmTables);
 let count=0;function check(v,label){assert(v,label);count++;console.log('PASS',label);}
 const r={id:'r',code:'r',players:[{did:'a',heroId:'h'},{did:'b',heroId:'j'}],battleVisible:true,npcs:[]};D.S.rooms=[r];
@@ -41,7 +42,7 @@ D.S.chars=[c,old,tracked,other];check(x.npcCopyCandidates(r,c).map(h=>h.id).join
 let card=D.gmGuestCard(bb.order[0],0,r,{fresh:true,data:{canDamage:true}});check(card.includes('gcard')&&card.includes('ghead')&&card.includes('combat-foe')&&card.includes('netdamageopen')&&!card.includes('gpick')&&!card.includes('Secret Wolf'),'guest common card, approved damage only');
 let html=D.views.gm();check(D.ui.gmTab==='combat'&&html.includes('data-gm-role="guest"')&&!html.includes('data-id="best"')&&!html.includes('data-id="gen"'),'guest screen excludes master tabs');
 D.netIsGuest=()=>false;html=D.views.gm();check(html.includes('data-gm-role="master"')&&html.includes('data-id="best"')&&html.includes('data-id="gen"'),'master tabs retained');
-check(n.includes("v.type==='allyJoin'&&SW.netAllyJoin")&&n.includes("['ally','allyJoin','damage','reveal','turn','card']"),'host dispatch present');
+check(n.includes("v.type==='allyJoin'&&SW.netAllyJoin")&&n.includes("['ally','allyJoin','damage','reveal','turn','card','damageBatch']"),'host dispatch present');
 check(aa.order[0].state.wo===0&&aa.order[0].state.sh===false,'public combat state');
 let owned=D.netBattleSnapshot(r,'a').order.find(e=>e.owned);check(owned&&owned.stats.some(z=>z.value==='d6'),'own ally projected');
 let otherView=D.netBattleSnapshot(r,'b').order.find(e=>e.id===owned.id);check(otherView&&!otherView.owned&&otherView.stats.length===0,'other ally stats private');
@@ -69,8 +70,8 @@ check(D.netRoundCardApply(r,'a',v)==='applied','manual player card accepted');
 check(D.netRoundCardApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.rev,card:{r:'Т',s:0}})==='conflict','duplicate physical card rejected');
 check(D.netRoundCardApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.rev,card:{j:true}})==='applied','manual joker accepted');
 D.cardVal=c=>c?c.j?100:10:0;
-check(D.netRoundNext()&&r.battleRound.current==='p2','joker acts first by default');
-check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.rev,action:'hold'})==='applied'&&r.battleRound.current==='p1','joker may defer');
+check(D.netRoundNext()&&r.battleRound.current==='p1'&&r.battleRound.held.includes('p2'),'joker waits automatically');
+check(!D.netRoundDone(p2),'waiting joker not completed');
 check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.rev,action:'resume'})==='applied'&&r.battleRound.current==='p2','joker interrupts without approval');
 check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.rev})==='applied'&&r.battleRound.current==='p1','interrupted turn restored');
 check(D.netRoundApply(r,'a',{target:'p1',heroId:'h',round:2,rev:r.battleRound.rev,action:'prepare',note:'When the gate opens'})==='applied'&&r.battleRound.phase==='finished','prepared action defers');
@@ -94,4 +95,20 @@ snap.order[0].turnSerial=2;check(!D.netCombatSnapshot(r,snap)&&hero.res.pp===2,'
 let projection=D.netBattleSnapshot(r,'b').order.find(e=>e.id==='p1');check(!projection||projection.turnSerial===undefined&&projection.combat===undefined,'personal combat metadata absent for other guest');
 foe.sk=[{n:'Fighting',v:8}];foe.battleReveal=[{did:'a',keys:['skills']}];D.S.gm.combat.push(foe);
 check(D.netBattleSnapshot(r,'a').order.find(e=>e.id===foe.id).skills[0].value==='d8'&&D.netBattleSnapshot(r,'b').order.find(e=>e.id===foe.id).skills.length===0,'skills disclosure respects recipient');
+let ally={id:'companion',group:'p1',npcRef:{roomId:'r',npcId:'ally'},card:{r:'Т',s:0},wild:false};
+p1.group='p1';p1.card={r:'Т',s:0};p2.card={r:'К',s:0};D.S.gm.combat=[p1,ally,p2];r.npcs=[{id:'ally',fighter:ally,ownerDid:'a',ownerHeroId:'h',ownerToken:'t'}];r.battleRound=null;
+check(D.netRoundNext()&&D.netRoundActive(p1)&&D.netRoundActive(ally),'owner group shares initiative');
+let serial=p1.netTurnSerial;
+check(D.netRoundApply(r,'a',{target:'p1',heroId:'h',round:1,rev:r.battleRound.rev,action:'finish'})==='applied'&&D.netRoundDone(p1)&&!D.netRoundDone(ally)&&D.netRoundActive(ally)&&p1.netTurnSerial===serial+1,'hero completion does not finish ally');
+check(D.netRoundApply(r,'a',{target:'p1',heroId:'h',round:1,rev:r.battleRound.rev,action:'finish'})==='conflict','completed hero cannot tick again');
+check(D.netRoundNext()&&D.netRoundDone(ally)&&D.netRoundActive(p2)&&p1.netTurnSerial===serial+1,'GM completes only remaining group members');
+D.netHeroStats=x=>x;r.players.forEach(p=>{p.build=173;p.heroStats={locked:true};p.heroRights={wo:true,sh:true};});
+r.battleRound={number:1,rev:1,phase:'active',current:'p1',done:[],held:[],memberDone:[]};let applied=0;D.gmApplyDamage=(e,d,ap)=>{applied++;e.damage=d;return {};};r.battleDamageRequests=[];r.battleDamageMode='auto';let bat={id:'batch',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,targets:[{id:'companion',damage:7,ap:0},{id:'p2',damage:9,ap:1}]};
+check(D.netBattleBatchDamage(r,'a',bat)==='queued'&&applied===1,'batch applies local ally and queues remote hero');
+let row=r.battleDamageRequests.find(x=>x.target==='p2');
+check(D.netBattleSnapshot(r,'b').incoming.some(x=>x.id===row.id)&&D.netBattleSnapshot(r,'a').incoming.length===0,'damage delivery only to intended hero');
+check(!D.netBattleDamageResult(r,'a',{id:row.id,heroId:'j',result:'applied'}),'foreign delivery receipt denied');
+check(D.netBattleDamageResult(r,'b',{id:row.id,heroId:'j',result:'applied'})&&row.status==='applied','target acknowledges delivery');
+check(D.netBattleBatchDamage(r,'a',{id:'bad',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,targets:[{id:'companion',damage:1,ap:0},{id:'bad',damage:1,ap:0}]})==='denied'&&applied===1,'invalid batch rejected before mutation');
+check(D.netBattleBatchDamage(r,'a',bat)==='applied'&&applied===1,'duplicate batch does not damage again');
 console.log(count+' checks passed');

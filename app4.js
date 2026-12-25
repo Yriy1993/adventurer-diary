@@ -36,21 +36,21 @@
     var flag = x.sh || (x.res && x.res.sh);
     return !!(flag || (st.indexOf && st.indexOf('shaken') >= 0));
   };
-  D.applyDamage = function (c, res) {
+  D.applyDamage = function (c, res, quiet) {
     /* R56c: активная форма — урон идёт в счётчик ЗВЕРЯ (form.wounds). Раны, усталость и шок
        героя в форме заморожены: D.formHit ниже не трогает c.res.wo/c.res.fa/c.res.sh. */
     var fm = (typeof D.formOf === 'function') ? D.formOf(c) : null;
-    if (fm && typeof D.formHit === 'function') return D.formHit(c, fm, res);
+    if (fm && typeof D.formHit === 'function') return D.formHit(c, fm, res,quiet);
     if (!res.hit) { c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость' }); }
     else {
       c.res.sh = true;
       if (c.states.indexOf('shaken') < 0) c.states.push('shaken');
       c.res.wo = Math.min(4, c.res.wo + res.wounds);
-      D.dyingCheck(c);
+      if(quiet){if(c.res.wo>3&&c.states.indexOf('dying')<0)c.states.push('dying');}else D.dyingCheck(c);
       c.res.log.unshift({ t: Date.now(), txt: 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') });
     }
     c.res.log = c.res.log.slice(0, 4);
-    D.touch(c);
+    if(!quiet)D.touch(c);
     return res;
   };
   D.dmgBlock = function (c, d) {

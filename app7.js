@@ -1354,12 +1354,12 @@
      лишь порог урона. Набрали 3 раны — зверь повержен, форма снимается,
      герой возвращается чистым (без штрафов за раны зверя). */
   D.FORM_W = 3; /* ран у формы — фиксировано 3 (wild card), не от Стойкости */
-  D.formHit = function (c, fm, res) {
+  D.formHit = function (c, fm, res,quiet) {
     var fmax = D.FORM_W;
     if (!res.hit) {
       c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость формы' });
       c.res.log = c.res.log.slice(0, 4);
-      D.touch(c);
+      if(!quiet)D.touch(c);
       return res;
     }
     fm.wounds = Math.max(0, (+fm.wounds || 0) + (res.wounds || 0));
@@ -1367,10 +1367,10 @@
     c.res.log = c.res.log.slice(0, 4);
     if (fm.wounds >= fmax) {
       var nm = fm.name;
-      D.formDrop(c, fm);
-      D.SND.play('err'); D.render(true);
-      D.toast('Форма повержена: ' + nm, 'err');
-    } else D.touch(c);
+      if(quiet){c.summoned=c.summoned.filter(function(x){return x.id!==fm.id;});D.formRestoreWeapons(c,fm);}else D.formDrop(c, fm);
+      if(!quiet){D.SND.play('err'); D.render(true);}
+      if(!quiet)D.toast('Форма повержена: ' + nm, 'err');
+    } else if(!quiet)D.touch(c);
     return res;
   };
   /* R56b: атрибут формы по ДЛИННОМУ id листа (D.AT) из коротких ключей бестиария (D.SHM);
@@ -3499,6 +3499,7 @@
   A.shoot = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
     if (!w) return;
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,w,man,function(){return A.shoot(uid,{dataset:{n:slot,netResolved:true}});}))return;}
     /* TASK A: искалеченная рука не стреляет — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
     if (!D.actGate(c)) return;
@@ -3534,6 +3535,7 @@
     if (fromHand(el)) D.setHandRes(c, slot, txtSh + '\n' + txtH);
     D.SND.play('tick'); D.render(true);
     if (!fromHand(el)) D.toast(txtSh + ' · ' + txtH, 'ok');
+    return true;
   };
 
   /* ---------- режим рук на ход (c.cmb.handMode: 'one' | 'both' | null), журнал боя ---------- */
@@ -3643,6 +3645,7 @@
   A.strike = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
     if (!w || (w.c !== 'melee' && !(w.c === 'shield' && w.dmg))) return;
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,w,hand&&hand.man||c.cmb.mn,function(){return A.strike(uid,{dataset:{n:slot,netResolved:true}});}))return;}
     /* TASK A: искалеченная рука не бьёт — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
     if (!D.actGate(c)) return;
@@ -3656,10 +3659,12 @@
     if (fromHand(el)) D.setHandRes(c, slot, txtS);
     D.SND.play('tick'); D.render(true);
     if (!fromHand(el)) D.toast(txtS, 'ok');
+    return true;
   };
   /* TASK 4: безоружная атака пустой рукой — «Удар» кулаком */
   A.unarmed = function (id, el) {
     var c = D.cur(); if (!c) return;
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,{n:'Удар кулаком'},c.cmb.mn,function(){return A.unarmed(id,{dataset:{n:slot,netResolved:true}});}))return;}
     var want = (el && el.dataset && el.dataset.n === 'hand2') ? 'hand2' : 'hand1';
     /* TASK A: искалеченная рука не бьёт кулаком — проверка до actGate */
     if (!D.handAtkCheck(c, { slot: want })) return;
@@ -3677,6 +3682,7 @@
     if (fromHand(el)) D.setHandRes(c, slot, txtU);
     D.touch(c); D.SND.play('tick'); D.render(true);
     if (!fromHand(el)) D.toast(txtU, 'ok');
+    return true;
   };
 
 
