@@ -458,7 +458,7 @@
     return '<div class="gmbar cmp"><button class="btn bg" data-a="gnext">' + ic('chev') + ' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundBar?D.netRoundBar():'') +
       '<button class="btn bo sm" data-a="gmsort">' + ic('cards') + ' По картам</button>' +
       '<button class="btn bo sm" data-a="gmdeal">' + ic('cards') + (D.netBattleRoomId&&D.netBattleRoomId()?' Раздать недостающие':' Раздать всем')+'</button>' +
-      '<button class="btn bo sm" data-a="gmclear">' + ic('trash') + ' Очистить бой</button>' +
+      '<button class="btn bo sm" data-a="gmclear">' + ic('trash') + ' Очистить бой</button>' + (D.netRoundFinishButton?D.netRoundFinishButton():'') +
       '<span class="gbr">Герои <b>' + sd.hero + '</b> · Враги <b>' + sd.foe + '</b> · ' +
       (list.some(function(e){return e.netRef;}) ? '<i>БР только локальных бойцов</i>' : '<i>' + sd.label + '</i> (×' + sd.ratio + ')') + '</span>' +
       '<span class="gbr">Монеты ведущего <b>' + (D.S.gm.ben || 0) + '</b>' +
@@ -484,7 +484,7 @@
       '<label class="tg"><input type="checkbox" id="gc-group"> Общая карта</label>'+
       '<button class="btn bg sm" data-a="gcadd">' + ic('plus') + ' В бой</button>' +
       ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button><button class="btn bo sm" data-a="netnpcpick">NPC кампании</button>':'')+'</div>' +
-      (list.length ? list.map(function (e, i) { return D.gmCard(e, i); }).join('')
+      (list.length ? (D.netCombatSections?D.netCombatSections(list,false,D.gmCard):list.map(function (e, i) { return D.gmCard(e, i); }).join(''))
         : '<div class="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-cards"/></svg>' +
           '<h3>В бою пока никого</h3><p>Добавьте героя группы, монстра из бестиария или своего бойца.</p></div>');
   }

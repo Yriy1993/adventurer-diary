@@ -3499,7 +3499,7 @@
   A.shoot = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
     if (!w) return;
-    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,w,man,function(){return A.shoot(uid,{dataset:{n:slot,netResolved:true}});}))return;}
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(){return A.shoot(uid,{dataset:{n:slot,netResolved:true}});},slot||g.slot,uid))return;}
     /* TASK A: искалеченная рука не стреляет — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
     if (!D.actGate(c)) return;
@@ -3645,7 +3645,7 @@
   A.strike = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
     if (!w || (w.c !== 'melee' && !(w.c === 'shield' && w.dmg))) return;
-    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,w,hand&&hand.man||c.cmb.mn,function(){return A.strike(uid,{dataset:{n:slot,netResolved:true}});}))return;}
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,D.itemOf(c,g)||w,hand&&hand.man||c.cmb.mn,function(){return A.strike(uid,{dataset:{n:slot,netResolved:true}});},slot||g.slot,uid))return;}
     /* TASK A: искалеченная рука не бьёт — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
     if (!D.actGate(c)) return;
@@ -3664,7 +3664,7 @@
   /* TASK 4: безоружная атака пустой рукой — «Удар» кулаком */
   A.unarmed = function (id, el) {
     var c = D.cur(); if (!c) return;
-    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,{n:'Удар кулаком'},c.cmb.mn,function(){return A.unarmed(id,{dataset:{n:slot,netResolved:true}});}))return;}
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,{n:'Удар кулаком',c:'melee',sk:'fighting',dmg:D.hs(c,'martialArtist')?'Сила+d4':'Сила'},c.cmb.mn,function(){return A.unarmed(id,{dataset:{n:slot,netResolved:true}});},slot,null))return;}
     var want = (el && el.dataset && el.dataset.n === 'hand2') ? 'hand2' : 'hand1';
     /* TASK A: искалеченная рука не бьёт кулаком — проверка до actGate */
     if (!D.handAtkCheck(c, { slot: want })) return;
@@ -4939,8 +4939,8 @@ if (!g && slot === 'hand2') {
   };
 
   /* ---------- конец боя: возврат по домам ---------- */
-  A.combatend = function () {
-    var c = D.cur(), displaced = [];if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Герой ещё участвует в сетевом бою','i');return;}
+  D.combatReset = function (c,quiet) {
+    if(!c)return;var displaced = [];
     c.ge.filter(function (g) { return ['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0; }).forEach(function (g) {
       var it = D.gd(g.id), home = g.homeSlot || '';
       var z = D.ZONES.filter(function (x) { return x.id === home; })[0];
@@ -4970,7 +4970,7 @@ if (!g && slot === 'hand2') {
     c.cmb.adren = false; c.cmb.adrenLeft = 0;
     /* T4: таймеры состояний сбрасываются в конце боя; сами состояния остаются (снимаются вручную) */
     c.stTimers = {};
-    D.touch(c); D.SND.play('down'); D.render(true);
+    c.res.card=null;if(quiet)return;D.touch(c); D.SND.play('down'); D.render(true);
     D.toast(displaced.length ? 'Бой завершён · ' + displaced.join(', ') : 'Бой завершён · всё вернулось на места', displaced.length ? 'i' : 'ok');
   };
 
@@ -5051,6 +5051,7 @@ if (!g && slot === 'hand2') {
     D.toast('Возвращено в рюкзак: ' + n, 'ok');
   };
 
+  A.combatend=function(){var c=D.cur();if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Герой ещё участвует в сетевом бою','i');return;}D.combatReset(c,false);};
   /* ---------- модификаторы сложности ---------- */
   var MODS = {
     cover: [['0', 'Укрытие: нет', 0], ['-1', 'лёгкое', -1], ['-2', 'среднее', -2], ['-4', 'надёжное', -4], ['-6', 'почти полное', -6]],
@@ -5140,14 +5141,15 @@ if (!g && slot === 'hand2') {
   /* сложность руки: база (arm.tnBase, иначе 4) минус бонусы руки.
      Моды и штраф плана хранятся со знаком минус, манёвр — со знаком плюс,
      вычитание даёт ту же семантику, что у старого счётчика (минусы усложняют) */
-  D.tnArm = function (c, arm) {
+  D.tnArm = function (c, arm, sizeOverride) {
     var base = (arm.tnBase != null && arm.tnBase !== '') ? +arm.tnBase : 4;
     var off = (arm === c.cmb.arm2 && !(D.hs && D.hs(c, 'ambidextrous'))) ? 2 : 0;
     /* бонус к атаке из эффектов сил (boostLower, warriorGift и т.п.) снижает сложность
        так же, как бонус манёвра: без него шапка счётчика занижала TN */
     var eff = (typeof D.effectBonuses === 'function') ? ((D.effectBonuses(c) || {}).atk || 0) : 0;
     var jk = (c.res.card && c.res.card.j) ? 2 : 0;
-    return base + off - (armSum(arm) + armMan(c, arm) + planPen(c) + eff) - jk;
+    var auto=Number.isFinite(sizeOverride)?{modifier:sizeOverride}:D.netTargetSize&&D.netTargetSize(c,arm),sizeDelta=auto?auto.modifier-(+((arm.mods||{}).size)||0):0;
+    return base + off - (armSum(arm) + sizeDelta + armMan(c, arm) + planPen(c) + eff) - jk;
   };
   function gangPowers(c) {
     var jp = D.rulesFor(c).jointpw || [];
@@ -5334,6 +5336,7 @@ if (!g && slot === 'hand2') {
         '<div class="fr" style="margin:6px 0 0;gap:4px">' +
         (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Выстрел −' + cost + '</button>' : '') +
         ((base.c === 'melee' || (base.c === 'shield' && it.dmg)) ? '<button class="btn bp sm" data-a="strike" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Удар −1</button>' : '') +
+        ((base.c==='ranged'||base.c==='melee'||base.c==='shield'&&it.dmg)&&D.netTargetButton?D.netTargetButton(c,slot):'') +
         (canLoad(base) ? '<button class="btn bo sm" data-a="reload" data-id="' + g.uid + '"' + hb + '>Перезарядка</button>' : '') +
         (it.cons ? '<button class="btn bv sm" data-a="quickuse" data-id="' + g.uid + '"' + hb + '>Использовать</button>' : '') +
         '<button class="btn bh sm" data-a="handback" data-id="' + g.uid + '">Убрать</button></div>');
@@ -5345,7 +5348,7 @@ if (!g && slot === 'hand2') {
       h += '<p class="sub" style="margin:0 0 5px;font-size:11px">' + (ico ? ico + ' ' : '') + 'Рука пуста.</p>' +
         '<div class="hrow"><span>Урон/эффект</span><b>' + esc(unDmg) + (c.res.card && c.res.card.j ? ' <span style="background:linear-gradient(160deg,#ffe9a8,#f0c860);color:#7a4a16;border-radius:6px;font-size:9px;padding:0 5px;margin-left:4px">+2</span>' : '') + '</b></div>' +
         '<div class="fr" style="margin:6px 0 0;gap:4px">' +
-        '<button class="btn bp sm" data-a="unarmed" data-n="' + slot + '"' + ((blk || fz) ? ' disabled' : D.hmBtnAttr(c, slot)) + '>Удар −1</button>' +
+        '<button class="btn bp sm" data-a="unarmed" data-n="' + slot + '"' + ((blk || fz) ? ' disabled' : D.hmBtnAttr(c, slot)) + '>Удар −1</button>' + (D.netTargetButton?D.netTargetButton(c,slot):'') +
         '</div>';
     }
     /* результат атаки/силы этой руки — последний; зона сразу под кнопками «Удар»/«Убрать» */
@@ -5634,6 +5637,7 @@ if (!g && slot === 'hand2') {
       }).join('') + '</div></div>';
     }
     function segSelect(name, k, list) {
+      var auto=k==='size'&&D.netTargetSize&&D.netTargetSize(c,act);if(auto)return '<div class="seg-select-row"><label class="seg-label">Размер:</label><span class="sub">'+esc(auto.name)+' · '+D.sgn(auto.modifier)+' (авто'+(auto.count>1?', первая цель':'')+(auto.stale?', обновляется':'')+')</span></div>';
       var cur = (act.mods && act.mods[k] != null) ? String(act.mods[k]) : '0';
       return '<div class="seg-select-row"><label class="seg-label">' + name + ':</label><select data-c="cmbmod" data-k="' + k + '" class="seg-select">' + list.map(function (o) {
         return '<option value="' + o[0] + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';

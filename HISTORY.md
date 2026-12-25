@@ -333,3 +333,5 @@ NPC мастера — отдельная локальная коллекция 
 - b174: targeted network powers, per-target damage and healing, manual adjudication for complex effects; existing physical rolls and combat layout preserved.
 
 - b175: synchronized bestiary summons with combat initiative and owner controls, corpse selection for zombie/skeleton; caster retains original duration and upkeep, host retains wound counters.
+
+- b176: round memo card refresh, confirmed combat end/leave, distinct defeated/completed sections, per-hand target drafts and automatic visible size/AP.
