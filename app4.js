@@ -1185,7 +1185,7 @@
      Элементаля в бестиарии нет как отдельного союзника — в списке он не появится, пока его не заведут.
      Двойник (Легенда) бестиария не требует: он собирается копией героя в `A.summonDoppel`. */
   var TSUMMON_RANK = { bodyguard: 0, veteran: 0, direwolf: 1, ogre: 1, warden: 3 };
-  D.summonOpts = function (p, id) {
+  D.summonOpts = function (p, id, rank) {
     var out = [], seen = {}, fromBuilt = false;
     /* R62: встроенный список «Призыва союзника» — все существа таблицы подряд, ранг режет фильтр
        ниже. Без `veteran` здесь «Бывалый солдат» Новичку не показывался, а без `ogre` Закалённому
@@ -1205,7 +1205,7 @@
     /* R61: фильтр по рангу — только для встроенного списка «Призыва союзника».
        Выбор мастера (effects[].mid / p.mid) не фильтруем: его задаёт он сам. */
     if (fromBuilt && id === 'summonAlly') {
-      var c0 = D.cur(), rk = (c0 && D.rankOf) ? D.rankOf(c0.xp) : 0;
+      var c0 = D.cur(), rk = Number.isInteger(rank) ? rank : (c0 && D.rankOf) ? D.rankOf(c0.xp) : 0;
       out = out.filter(function (o) {
         var k = TSUMMON_RANK[o.id];
         return k != null && k <= rk && !!o.m;
@@ -1274,7 +1274,8 @@
     if (!m) { D.SND.play('err'); D.toast('Существо не найдено в бестиарии', 'err'); return; }
     var cost = p.ppN || 3;
     if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает пунктов силы','err');return;}
-    if(D.netSummonBeforeCast&&!D.netSummonBeforeCast(c,p))return;
+    if (!D.summonOpts(p,id).some(function(o){return o.id===mid;})) { D.toast('Существо недоступно для этой силы или ранга','err');return; }
+    if(D.netSummonBeforeCast&&!D.netSummonBeforeCast(c,p,corpseId))return;
     if (D.setOn('noPP')) {
       D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
     } else {

@@ -192,8 +192,10 @@ check(D.netSummonReconcile(r,r.players[0],{summons:[]})&&!D.S.gm.combat.includes
 let corpse={id:'corpse',name:'Fallen',combatRoomId:r.id,dead:true,side:'foe',wild:false};D.S.gm.combat.push(corpse);
 let undead={id:'undead1',mid:'zombieM',powerId:'zombie',corpseId:'corpse',remain:0,wounds:0};
 check(D.netSummonReconcile(r,r.players[0],{summons:[undead]})&&D.S.gm.combat.filter(e=>e.id==='corpse').length===1&&D.S.gm.combat.find(e=>e.id==='corpse').side==='hero','raising replaces existing corpse with controlled undead');
-check(!D.netSummonReconcile(r,r.players[0],{summons:[undead,{...undead,id:'second'}]})&&D.S.gm.combat.filter(e=>e.id==='corpse').length===1,'same corpse cannot be raised twice');
+check(D.netSummonReconcile(r,r.players[0],{summons:[undead,{...undead,id:'second'}]})&&D.S.gm.combat.filter(e=>e.id==='corpse').length===1,'same corpse cannot be raised twice');
+check(D.netBattleSnapshot(r,'a').summonIssues[0].reason==='corpse'&&!D.netBattleSnapshot(r,'b').summonIssues.length,'corpse rejection private to caster');
 check(D.netSummonReconcile(r,r.players[0],{summons:[]})&&D.S.gm.combat.find(e=>e.id==='corpse').dead,'release restores corpse, not another live fighter');
+r.players[0].build=184;D.summonOpts=()=>[{id:'bodyguard'}];check(D.netSummonReconcile(r,r.players[0],{rank:0,summons:[{...summ,mid:'ogre'}]})&&r.players[0].summonIssues[0].reason==='invalid','master validates summon options');delete D.summonOpts;D.netSummonReconcile(r,r.players[0],{summons:[]});
 check(D.netSizeModifier(-2)===-4&&D.netSizeModifier(-1)===-2&&D.netSizeModifier(0)===0&&D.netSizeModifier(9)===6&&D.netSizeModifier(null)===null,'public size converted to existing difficulty bands');
 let section=D.netCombatSections([{id:'dead',dead:true},{id:'done',completed:true},{id:'active'},{id:'incap',state:{incap:true}}],true,x=>x.id);
 check(section.indexOf('active')<section.indexOf('Ход завершён')&&section.indexOf('done')<section.indexOf('Выбыли')&&section.indexOf('incap')<section.indexOf('Мёртвые'),'completed, incapacitated and dead grouped separately');
