@@ -29,6 +29,7 @@ let foe={id:'secret1',name:'Secret Wolf',side:'foe',combatRoomId:'r',battleNameH
 D.S.gm.combat=[foe];r.battleDamageRequests=[{did:'b',heroId:'j',target:foe.id,name:foe.name,status:'applied',damage:7,ap:0}];
 let aa=D.netBattleSnapshot(r,'a'),bb=D.netBattleSnapshot(r,'b');
 check(aa.order[0].name==='Secret Wolf'&&aa.order[0].stats.length===1,'per-recipient disclosure');
+check(aa.order[0].targetParry===6&&bb.order[0].targetParry===undefined,'only authorized recipients see parry');
 check(bb.order[0].name==='Unknown'&&!JSON.stringify(bb).includes('Secret Wolf'),'concealed name absent from guest snapshot and damage log');
 foe.battleHidden=true;check(D.netBattleSnapshot(r,'b').order.length===0&&!JSON.stringify(D.netBattleSnapshot(r,'b')).includes('Secret Wolf'),'hidden fighter and damage log');foe.battleHidden=false;
 let fighter={id:'f',name:'Scout',side:'hero',wild:false,wo:0,fa:0,sh:false,at:{agility:6},log:[]},npc={id:'n',fighter,ownerDid:'a',ownerHeroId:'h',ownerToken:'token'};r.npcs=[npc];let cmd={target:'n',heroId:'h',token:'token'};
@@ -42,7 +43,7 @@ D.S.chars=[c,old,tracked,other];check(x.npcCopyCandidates(r,c).map(h=>h.id).join
 let card=D.gmGuestCard(bb.order[0],0,r,{fresh:true,data:{canDamage:true}});check(card.includes('gcard')&&card.includes('ghead')&&card.includes('combat-foe')&&card.includes('netdamageopen')&&!card.includes('gpick')&&!card.includes('Secret Wolf'),'guest common card, approved damage only');
 let html=D.views.gm();check(D.ui.gmTab==='combat'&&html.includes('data-gm-role="guest"')&&!html.includes('data-id="best"')&&!html.includes('data-id="gen"'),'guest screen excludes master tabs');
 D.netIsGuest=()=>false;html=D.views.gm();check(html.includes('data-gm-role="master"')&&html.includes('data-id="best"')&&html.includes('data-id="gen"'),'master tabs retained');
-check(n.includes("v.type==='allyJoin'&&SW.netAllyJoin")&&n.includes("['ally','allyJoin','damage','reveal','turn','card','damageBatch','powerBatch','leaveBattle']"),'host dispatch present');
+check(n.includes("v.type==='allyJoin'&&SW.netAllyJoin")&&n.includes("['ally','allyJoin','damage','reveal','turn','card','damageBatch','powerBatch','leaveBattle','attackBatch']"),'host dispatch present');
 check(aa.order[0].state.wo===0&&aa.order[0].state.sh===false,'public combat state');
 let owned=D.netBattleSnapshot(r,'a').order.find(e=>e.owned);check(owned&&owned.stats.some(z=>z.value==='d6'),'own ally projected');
 let otherView=D.netBattleSnapshot(r,'b').order.find(e=>e.id===owned.id);check(otherView&&!otherView.owned&&otherView.stats.length===0,'other ally stats private');
@@ -111,6 +112,24 @@ check(!D.netBattleDamageResult(r,'a',{id:row.id,heroId:'j',result:'applied'}),'f
 check(D.netBattleDamageResult(r,'b',{id:row.id,heroId:'j',result:'applied'})&&row.status==='applied','target acknowledges delivery');
 check(D.netBattleBatchDamage(r,'a',{id:'bad',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,targets:[{id:'companion',damage:1,ap:0},{id:'bad',damage:1,ap:0}]})==='denied'&&applied===1,'invalid batch rejected before mutation');
 check(D.netBattleBatchDamage(r,'a',bat)==='applied'&&applied===1,'duplicate batch does not damage again');
+// b178: host checks hit/parry without revealing hidden stats; per-shot results share the damage pipeline.
+let beforeAttack=applied;ally.par=6;r.battleDamageRequests=[];
+let attack={id:'shots',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,kind:'ranged',man:'auto',rof:3,targets:[{id:'companion',roll:3,damage:12,ap:0,delta:0},{id:'companion',roll:8,damage:9,ap:0,delta:0},{id:'p2',roll:null,damage:8,ap:1,delta:0}]};
+check(D.netBattleAttackBatch(r,'a',attack)==='queued'&&applied===beforeAttack+1,'miss cannot apply damage; separate repeated targets and optional roll');
+check(r.battleDamageRequests[0].attackOutcome==='miss'&&r.battleDamageRequests[1].attackOutcome==='raise','miss and raise recorded separately');
+check(D.netBattleAttackBatch(r,'a',attack)==='queued'&&applied===beforeAttack+1,'repeat attack command does not apply damage twice');
+check(D.netBattleAttackBatch(r,'a',{...attack,id:'doubletap',man:'doubletap'})==='denied','double tap is one attack roll');
+check(D.netBattleAttackBatch(r,'a',{...attack,id:'melee',kind:'melee',man:'',targets:[{id:'companion',roll:5,damage:10,ap:0,delta:0}]})==='applied'&&applied===beforeAttack+1,'melee uses target parry');
+check(D.netAttackOutcome(8,4,0)==='raise'&&D.netAttackOutcome(null,4,0)==='manual'&&D.netAttackOutcome(5,4,2)==='miss','optional attack, raise, and target modifiers');
+check(D.netBattleSnapshot(r,'a').myDamage.some(x=>x.attackOutcome==='miss'&&x.noDamage),'attack outcome delivered to sender');
+check(D.netBattleAttackBatch(r,'b',{...attack,id:'foreign'})==='denied','foreign attack denied');
+let oldInfo=D.netBattleInfo;D.netBattleInfo=e=>({room:r,player:r.players[1],stats:{locked:true}});global.localStorage={setItem(){}};
+D.netRefresh=()=>{};check(D.netMasterDamageApply(p2,12,2),'master applies damage via existing delivery');
+let masterRow=r.battleDamageRequests.find(x=>x.sender==='Мастер');
+check(masterRow&&masterRow.delivery.did==='b'&&masterRow.damage===12&&masterRow.ap===2,'master delivery targets correct hero');
+check(!D.netMasterDamageApply(p2,-1,0),'invalid master damage rejected');
+check(D.netBattleDamageResult(r,'b',{id:masterRow.id,heroId:'j',result:'applied'}),'master damage delivery acknowledgement');
+D.netBattleInfo=oldInfo;delete global.localStorage;
 D.pwr=id=>({id,n:id,cat:id==='bolt'?'attack':'support',rg:'касание'});D.pwRouteable=()=>false;
 r.players.forEach(p=>p.build=174);r.battleDamageRequests=[];companionReset();
 function companionReset(){ally.wo=1;ally.fa=2;ally.sh=true;ally.states=['shaken'];}
@@ -161,6 +180,11 @@ new Function('D','view','var A={};function personalBattle(){return view;}'+targe
 D.gd=id=>({ap:id==='special'?2:0});D.pools=()=>[{id:'special',left:3}];D.shotCost=()=>1;
 check(D.netWeaponAP(draftHero,{c:'ranged',sh:24},'').value===''&&D.netWeaponAP(draftHero,{c:'ranged',ap:3,sh:24},'').value===3,'AP blank for no weapon AP, prefilled for weapon AP');
 check(D.netWeaponAP(draftHero,{c:'ranged',ammo:'arrows'},'').value===2&&D.netWeaponAP(draftHero,{c:'ranged',ammo:'bolts',ap:2},'').value===2,'ammo AP available, weapon/standard ammo not counted twice');
+check(D.netAttackSlots({c:'ranged',rof:3},'doubletap')===1&&D.netAttackSlots({c:'ranged',rof:3},'burst3')===1&&D.netAttackSlots({c:'ranged',rof:3},'auto')===3,'Deluxe burst and autofire attack counts');
+check(D.netAttackSlots({c:'ranged'},'rapid')===6&&D.netAttackSlots({c:'melee'},'rapid')===3,'rapid attack limits differ by weapon type');
+check(D.netAttackShotCost({rof:3},'auto',2)===6&&D.netAttackShotCost({},'rapid',2)===2,'ammo scales to actual rolls');
+let foldStore={};const folds=new Function('localStorage','var A={};'+slice(g,'  var GCC_KEY','  /* тап по .ghead')+'return {has:gccHas,write:gccWrite};')({getItem:k=>foldStore[k],setItem:(k,v)=>foldStore[k]=v});
+check(folds.has('new'),'new combat card collapsed');folds.write({new:false});check(!folds.has('new'),'explicit expanded preference retained');
 let draft=D._draft(draftHero,pview,'hand1',null,true);draft.selected=['t'];draft.values.t={damage:'9',ap:''};
 check(D.netTargetSize(draftHero,draftHero.cmb.arm1).modifier===-4&&D.netTargetSize(draftHero,draftHero.cmb.arm2)===null,'automatic size scoped to selected hand');
 check(D._draft(draftHero,pview,'hand1',null,true).values.t.damage==='9','draft persists when reopened');

@@ -337,3 +337,5 @@ NPC мастера — отдельная локальная коллекция 
 - b176: round memo card refresh, confirmed combat end/leave, distinct defeated/completed sections, per-hand target drafts and automatic visible size/AP.
 
 - b177: preserve party after battle, default collapsed combat cards, deduplicate hero shortcut, scope combat journal to scene, default hand mode, selected target labels.
+
+- b178: optional hit totals and host-resolved melee Parry; per-roll targeting including repeated targets, variable ammo consumption for rapid/auto; master damage delivery and attack toasts; separate hand actions. Power-effect audit and automation settings deferred.

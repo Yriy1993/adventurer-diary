@@ -271,7 +271,7 @@
     return '<div class="net-battle-grid"><div class="gleft"><div class="sub">'+esc(info.room.name||'Партия')+' · '+(info.online?'В сети':'Не в сети')+'</div>'+D.netBattleMini(e)+combatSummary(s.combat)+'<div class="gder">ОС <b>'+s.pp+'/'+s.ppMax+'</b></div>'+
       (prof?'<div class="ged">'+prof.edges.map(function(x){return '<span class="b g">'+esc(x)+'</span>';}).join('')+'</div>':'')+'</div><div class="gright">'+netQuick(e,info)+'</div>'+
       '<div class="dmgbox dmgbox-full"><h4>'+ic('target')+' Счётчик урона</h4><div class="fr"><label class="sub">Урон<input class="net-dmg-u" type="number" value="'+d.u+'"></label><label class="sub">ББ<input class="net-dmg-ap" type="number" value="'+d.ap+'"></label><label class="sub">Стойкость <b>'+s.tough+'</b></label></div>'+
-      '<div class="out">'+esc(res.text)+'</div><button class="btn bo sm" data-a="netdamagecalc" data-id="'+esc(e.id)+'">Рассчитать</button><small class="sub">Результат примените кнопками ран и шока; впитывание выполняется игроком.</small></div></div>'+
+      '<div class="out">'+esc(res.text)+'</div><button class="btn bo sm" data-a="netdamagecalc" data-id="'+esc(e.id)+'">Рассчитать</button><button class="btn bg sm" data-a="netmasterdamage" data-id="'+esc(e.id)+'"'+(info.player.build>=173&&info.player.heroRights&&info.player.heroRights.wo&&info.player.heroRights.sh?'':' disabled')+'>Применить</button><small class="sub">Впитывание выполняется игроком.</small></div></div>'+
       (D.netPlayerActions?D.netPlayerActions(info.room,info.player,false):'');
   };
   A.netdamagecalc=function(id,el){
@@ -281,6 +281,7 @@
     e.netDamage={u:Math.max(0,Math.min(10000,u)),ap:Math.max(0,Math.min(1000,ap))};
     card.querySelector('.net-battle-live').innerHTML=D.netBattleBody(e);
   };
+  A.netmasterdamage=function(id,el){var e=D.find(D.S.gm.combat,id),card=el&&el.closest('.gcard');if(!e||!card)return;var u=Number(card.querySelector('.net-dmg-u').value),ap=Number(card.querySelector('.net-dmg-ap').value);if(!D.netMasterDamageApply||!D.netMasterDamageApply(e,u,ap))D.toast('Не удалось отправить урон: проверьте числа и разрешения','err');};
   D.gmCombatKind=function(e){return e.netRef||e.fromChar?'pc':e.side==='hero'?'ally':e.side==='neutral'?'neutral':'foe';};
   function combatClass(e,active){return ' combat-'+D.gmCombatKind(e)+(active?' combat-active':'')+(D.netRoundDone&&D.netRoundDone(e)?' combat-done':'');}
   function netBattleCard(e,i){

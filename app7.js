@@ -3499,13 +3499,13 @@
   A.shoot = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
     if (!w) return;
-    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(){return A.shoot(uid,{dataset:{n:slot,netResolved:true}});},slot||g.slot,uid))return;}
+    if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(count){return A.shoot(uid,{dataset:{n:slot,netResolved:true,netShots:count}});},slot||g.slot,uid))return;}
     /* TASK A: искалеченная рука не стреляет — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
     if (!D.actGate(c)) return;
     var slot = D.hmGate(c, g); if (!slot) return;
     var hand = (g.slot === 'hand2' && c.cmb.arm2) ? c.cmb.arm2 : c.cmb.arm1;
-    var cost = D.shotCost(w, (hand && hand.man) || c.cmb.mn) || 1;
+    var mode=(hand&&hand.man)||c.cmb.mn,count=el&&el.dataset&&Number(el.dataset.netShots),cost=(count&&D.netAttackShotCost?D.netAttackShotCost(w,mode,count):D.shotCost(w,mode))||1;
     if (w.sh) {
       if ((g.mag || 0) < cost) { D.SND.play('err'); D.toast('Мало патронов в магазине · перезарядка', 'err'); return; }
       g.mag -= cost;
@@ -3568,7 +3568,6 @@
   D.hmBtnAttr = function (c, slot) {
     if (D.hmTwoHanded(c)) return '';
     if (!c.cmb.handMode) return ' title="' + HM_MSG + '"';
-    if (c.combat && c.combat.active && c.cmb.handMode === 'one' && c.cmb.handUsed && c.cmb.handUsed !== slot) return ' disabled title="Режим «Одна рука»: ход отдан другой руке"';
     return '';
   };
   /* проверка перед атакой: возвращает слот руки или null (атака запрещена, сообщение показано) */
@@ -3576,10 +3575,9 @@
     var slot = (g && g.slot === 'hand2') ? 'hand2' : 'hand1';
     /* TASK A: гейт по записи увечья руки (резерв для любого будущего вызова hmGate) */
     if (!D.handAtkCheck(c, g)) return null;
-    if (D.hmTwoHanded(c)) return slot;
+    if (D.hmTwoHanded(c)) return slot==='hand1'?slot:null;
     if (!c.cmb.handMode) { D.SND.play('err'); D.toast(HM_MSG, 'err'); return null; }
     if (c.cmb.handMode === 'both' && !D.hmBothOk(c)) { D.SND.play('err'); D.toast('Режим «Обе руки» недоступен: двуручное оружие', 'err'); return null; }
-    if (c.combat && c.combat.active && c.cmb.handMode === 'one' && c.cmb.handUsed && c.cmb.handUsed !== slot) { D.SND.play('err'); D.toast('Режим «Одна рука»: эта рука неактивна до конца хода', 'err'); return null; }
     return slot;
   };
   /* запись атаки в журнал; в режиме «одна рука» запоминает руку, после которой вторая неактивна */
@@ -3605,7 +3603,7 @@
     } else {
       if (m === 'both' && !D.hmBothOk(c)) { D.SND.play('err'); D.toast('«Обе руки» недоступно: двуручное оружие', 'err'); return; }
       c.cmb.handMode = m;
-      D.addBattleLogEntry(m === 'one' ? "Режим 'Одна рука' — вторая рука неактивна после атаки" : "Режим 'Обе руки' — −2 многослож, −2 непривычная (без Амбидекстра)", 'handMode');
+      D.addBattleLogEntry(m === 'one' ? "Режим 'Одна рука' — отдельные действия" : "Режим 'Обе руки' — −2 многослож, −2 непривычная (без Амбидекстра)", 'handMode');
     }
     c.cmb.handUsed = null;
     D.touch(c); D.SND.play('tick'); D.render(true);
@@ -5141,8 +5139,9 @@ if (!g && slot === 'hand2') {
   /* сложность руки: база (arm.tnBase, иначе 4) минус бонусы руки.
      Моды и штраф плана хранятся со знаком минус, манёвр — со знаком плюс,
      вычитание даёт ту же семантику, что у старого счётчика (минусы усложняют) */
-  D.tnArm = function (c, arm, sizeOverride) {
-    var base = (arm.tnBase != null && arm.tnBase !== '') ? +arm.tnBase : 4;
+  D.tnArm = function (c, arm, sizeOverride, baseOverride) {
+    var selection=D.netTargetSelection&&D.netTargetSelection(c,arm);
+    var base = Number.isFinite(baseOverride)?baseOverride:selection&&selection.kind==='melee'&&Number.isFinite(selection.parry)?selection.parry:(arm.tnBase != null && arm.tnBase !== '') ? +arm.tnBase : 4;
     var off = (arm === c.cmb.arm2 && !(D.hs && D.hs(c, 'ambidextrous'))) ? 2 : 0;
     /* бонус к атаке из эффектов сил (boostLower, warriorGift и т.п.) снижает сложность
        так же, как бонус манёвра: без него шапка счётчика занижала TN */
@@ -5307,6 +5306,7 @@ if (!g && slot === 'hand2') {
         '<div class="fr" style="margin:6px 0 0;gap:4px"><button class="btn bh sm" data-a="handback" data-id="' + g.uid + '">Убрать</button></div>';
     } else if (it) {
       var sk2 = D.weaponSkill(base), cost = D.shotCost(base, c.cmb.mn) || 1;
+      var netP=D.netTargetRows&&D.netTargetRows(c),netMan=((slot==='hand2'?c.cmb.arm2:c.cmb.arm1)||{}).man||c.cmb.mn,variableCost=netP&&Number(netP.room.masterBuild)>=178&&(netMan==='auto'||netMan==='rapid');if(variableCost&&D.netAttackShotCost)cost=D.netAttackShotCost(base,netMan,1)||1;
       /* единый манёвр (c.cmb.mn) для обеих рук: метка урона на строку урона, метка атаки на строку броска */
       var mm = (c.cmb.mn && D.MAN) ? D.find(D.MAN, c.cmb.mn) : null,
         mfx = (mm && mm.fx) ? mm.fx : null,
@@ -5334,7 +5334,7 @@ if (!g && slot === 'hand2') {
         (smBound ? '<div class="hrow"><span>Сокрушение</span><b>осталось ' + (20 - smBound.shots) + ' снарядов</b></div>' : '') +
         (mirror ? '<p class="sub" style="margin:6px 0 0;font-size:11px">' + (itWpn ? 'Занята двуручным оружием основной руки.' : 'Занята вещью основной руки.') + '</p>' :
         '<div class="fr" style="margin:6px 0 0;gap:4px">' +
-        (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Выстрел −' + cost + '</button>' : '') +
+        (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Выстрел −' + cost + (variableCost?' / бросок':'') + '</button>' : '') +
         ((base.c === 'melee' || (base.c === 'shield' && it.dmg)) ? '<button class="btn bp sm" data-a="strike" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Удар −1</button>' : '') +
         ((base.c==='ranged'||base.c==='melee'||base.c==='shield'&&it.dmg)&&D.netTargetButton?D.netTargetButton(c,slot):'') +
         (canLoad(base) ? '<button class="btn bo sm" data-a="reload" data-id="' + g.uid + '"' + hb + '>Перезарядка</button>' : '') +
@@ -5653,7 +5653,7 @@ if (!g && slot === 'hand2') {
       called: [['0', 'нет'], ['-2', 'конечность'], ['-4', 'голова'], ['-6', 'крошечная']]
     };
     var targetName=D.netTargetSelection&&D.netTargetSelection(c,act);
-    var modSegs = (targetName?'<p class="sub">Цель: '+esc(targetName.name)+(targetName.count>1?' (+'+(targetName.count-1)+')':'')+'</p>':'')+'<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>' +
+    var modSegs = (targetName?'<p class="sub">Цель: '+esc(targetName.name)+(targetName.count>1?' (+'+(targetName.count-1)+')':'')+(targetName.kind==='melee'?(Number.isFinite(targetName.parry)?' · Защита '+targetName.parry:' · Защита скрыта, сложность предварительная'):'')+'</p>':'')+'<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>' +
       seg('cover', 'Укрытие', SEGS.cover, true) +
       (type === 'ranged' ? seg('range', 'Дистанция', SEGS.range, true) + segSelect('Свет', 'light', SEGS.light) : '') +
       segSelect('Размер', 'size', SEGS.size) +
