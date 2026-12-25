@@ -21,7 +21,7 @@ slice(g,'  D.views.gm =','  /* ---------- сборка монстра'),
 ];
 const D={S:{gm:{combat:[],turn:0},rooms:[],chars:[]},AT:[{id:'agility',n:'Ловкость'}],ui:{gmTab:'best'},views:{},cp:x=>JSON.parse(JSON.stringify(x)),uid:(()=>{let i=0;return()=>String(++i)})(),gmSameTurn:(a,b)=>a===b,gmGroupKey:e=>e.id,cardVal:()=>0,CARDS:['2','3','4','5','6','7','8','9','10','В','Д','К','Т'],cardLabel:()=>'',stateDef:()=>null,netIsGuest:()=>true,netGuestGmRoster:()=>'<div>party</div>',get(id){return this.S.chars.find(c=>c.id===id)}};
 const esc=x=>String(x).replaceAll('<','&lt;').replaceAll('"','&quot;'),ic=()=>'',gccHas=()=>false,alignAllyTurn=()=>{},damageRows=r=>r.battleDamageRequests||[],damageSender=()=>true,gmCombat=()=>'<div>common</div>',gmBest=()=>'<div>best</div>',gmGen=()=>'<div>gen</div>',gmTables=()=>'<div>tables</div>';
-const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function npcLocalSheet(n){return n.heroId&&D.get(n.heroId)} function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)} function netBattleEntry(r,p){return D.S.gm.combat.find(e=>e.netRef&&e.netRef.did===p.did&&e.netRef.heroId===p.heroId)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName};');
+const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function npcLocalSheet(n){return n.heroId&&D.get(n.heroId)} function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)} function netBattleEntry(r,p){return D.S.gm.combat.find(e=>e.netRef&&e.netRef.did===p.did&&e.netRef.heroId===p.heroId)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName,damageDecision};');
 const x=f(D,esc,ic,gccHas,alignAllyTurn,damageRows,damageSender,gmCombat,gmBest,gmGen,gmTables);
 let count=0;function check(v,label){assert(v,label);count++;console.log('PASS',label);}
 const r={id:'r',code:'r',players:[{did:'a',heroId:'h'},{did:'b',heroId:'j'}],battleVisible:true,npcs:[]};D.S.rooms=[r];
@@ -176,6 +176,15 @@ r.players.forEach(p=>{p.build=174;});delete D.netTimedPower;delete D.timedPowerC
 check(D.netBattlePowerBatch(r,'a',{...power,id:'bad-power',roll:3})==='denied','failed cast is not delivered');
 check(D.netBattlePowerBatch(r,'b',{...power,id:'foreign-power'})==='denied','foreign power cast denied');
 check(D.netBattlePowerBatch(r,'a',{...power,id:'bolt',powerId:'bolt',targets:[{id:'companion',damage:7,ap:0},{id:'p2',damage:8,ap:0}]})==='queued','attack power feeds damage pipeline');
+r.battleAutomation={damage:false,hits:false,effects:false};let manualBefore=applied;
+check(D.netBattleAttackBatch(r,'a',{...attack,id:'manual-settings',man:'',targets:[{id:'companion',roll:3,damage:12,ap:0,delta:0}]})==='queued'&&applied===manualBefore,'automation disabled records attack without calculating or applying');
+let manualRow=r.battleDamageRequests.find(z=>z.requestId==='manual-settings:0');
+check(manualRow.manualRecord&&manualRow.attackOutcome==='manual'&&x.damageDecision(r,manualRow.id,true,12,0)&&applied===manualBefore,'manual acknowledgement never applies damage');
+ally.wo=1;check(D.netBattlePowerBatch(r,'a',{...power,id:'manual-heal'})==='queued'&&ally.wo===1,'disabled effect automation leaves wounds unchanged');
+check(D.netBattleSnapshot(r,'b').automation.effects===false,'automation shared with guests');
+r.battleAutomation={damage:false,hits:false,effects:true};check(D.netBattlePowerBatch(r,'a',{...power,id:'effect-enabled'})==='applied'&&ally.wo===0,'effects remain independent of attack automation');
+delete r.battleAutomation;check(D.netAutomation(r).damage&&D.netAutomation(r).hits&&D.netAutomation(r).effects,'legacy campaign defaults preserve automation');
+
 D.injHealCheck=()=>{};new Function('D',slice(fs.readFileSync(path.join(root,'app7.js'),'utf8'),'  D.netPowerHeal=function','  /* RUN 46: единая сборка эффекта'))(D);
 let patient={res:{wo:3,fa:2,sh:true},states:['shaken'],stTimers:{shaken:1}};
 check(D.netPowerHeal(patient,'healing',8)&&patient.res.wo===1,'target healing raise uses existing two wounds');
