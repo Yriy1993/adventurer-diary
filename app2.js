@@ -366,7 +366,7 @@
 
   /* ---------- навигация ---------- */
   D.nav = function () {
-    var items = [['list', 'Персонажи', 'users'], ['ref', 'Справочник', 'compass'], ['rules', 'Правила стола', 'gear'], ['gm', D.netIsGuest&&D.netIsGuest()?'Порядок хода':'Мастер', 'cards']];
+    var items = [['list', 'Персонажи', 'users'], ['ref', 'Справочник', 'compass'], ['rules', 'Лок. правила', 'gear'], ['gm', D.netIsGuest&&D.netIsGuest()?'Порядок хода':'Мастер', 'cards']];
     $('#nav').innerHTML = items.map(function (x) {
       return '<button class="nv' + (x[0] === 'gm' ? ' gm' : '') + (D.ui.v === x[0] ? ' on' : '') +
         '" data-a="go" data-v="' + x[0] + '">' + ic(x[2]) + '<span>' + x[1] + '</span></button>';

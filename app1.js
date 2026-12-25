@@ -18,6 +18,7 @@
     rooms: [], netReceipts: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
+      // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
       loadMult: 2.5, pockets: 6, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
     pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop'] }
@@ -253,6 +254,7 @@
       gang: num(v.gang, 0), frozenVal: frozenSnap(v.frozenVal), tnBase: num(v.tnBase, null) };
     // These are still read by app7's migration of older per-hand manoeuvres.
     if (typeof v.man === 'string') a.man = v.man;
+    // b189: preserve the old selection on import/round-trip only; no action reads it.
     if (typeof v.gangpw === 'string') a.gangpw = v.gangpw;
     return a;
   }

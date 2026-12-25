@@ -136,13 +136,6 @@
       }
       if (k === 'ruleb') { D.S.rules[t.dataset.k] = t.checked; D.save(); D.SND.play('tick'); D.render(true); return; }
       if (k === 'setting') { D.S.rules.setting[t.dataset.k] = t.checked; if (t.dataset.k === 'carryRules' && t.checked) D.recheckCarry(D.cur()); D.save(); D.SND.play('tick'); D.render(true); return; }
-      if (k === 'jointpw') { /* patch7: силы для совместного использования */
-        D.S.rules.jointpw = D.S.rules.jointpw || [];
-        var jpi = D.S.rules.jointpw.indexOf(t.dataset.id);
-        if (t.checked && jpi < 0) D.S.rules.jointpw.push(t.dataset.id);
-        if (!t.checked && jpi >= 0) D.S.rules.jointpw.splice(jpi, 1);
-        D.save(); D.SND.play('tick'); D.render(true); return;
-      }
       if (k === 'sparam') {
         var sid = t.dataset.s;
         D.S.rules.sp[sid] = D.S.rules.sp[sid] || {};
@@ -5107,7 +5100,7 @@ if (!g && slot === 'hand2') {
     speed: [['0', 'Цель: обычная', 0], ['-1', 'быстрая 10+', -1], ['-2', 'очень быстрая 20+', -2]],
     called: [['0', 'Прицел: нет', 0], ['-2', 'конечность', -2], ['-4', 'голова / малая', -4], ['-6', 'крошечная', -6]]
   };
-  /* patch7: per-руки — активная рука, оружие, тип, модификаторы, силы союза */
+  /* patch7: per-руки — активная рука, оружие, тип, модификаторы, ручная поддержка */
   function armOf(c) { return c.cmb.actHand === 1 ? c.cmb.arm2 : c.cmb.arm1; }
   D.armOf = armOf;
   function armW(c) {
@@ -5197,11 +5190,15 @@ if (!g && slot === 'hand2') {
     var auto=Number.isFinite(sizeOverride)?{modifier:sizeOverride}:D.netTargetSize&&D.netTargetSize(c,arm),sizeDelta=auto?auto.modifier-(+((arm.mods||{}).size)||0):0;
     return base + off - (armSum(arm) + sizeDelta + armMan(c, arm) + planPen(c) + eff) - jk;
   };
-  function gangPowers(c) {
-    var jp = D.rulesFor(c).jointpw || [];
-    return jp.filter(function (pid) { return (c.pw || []).some(function (x) { return x.id === pid; }); });
+  /* b189: manual gang-up is independent of powers; keep the saved layout block
+     and the modern campaign shortcuts, never spend actions or power points here. */
+  function supportAlliesHtml(c, act) {
+    var netButtons = D.netAlliesButton ? D.netAlliesButton(c) : '';
+    return '<div class="rc" style="margin-top:8px" data-layout-id="combat-allies"><h4>Союзники</h4>' +
+      '<div class="qty"><span class="sub">Ручная поддержка</span><button class="sb" data-a="gang" data-n="-1">' + ic('minus') + '</button><b>' + (act.gang || 0) + '</b><button class="sb" data-a="gang" data-n="1">' + ic('plus') + '</button></div>' +
+      '<p class="sub">Манёвр «Объединение сил»: +1 за союзника рядом с целью, до +4. Счётчик для выбранной руки.</p>' +
+      (netButtons ? '<div class="fr" style="flex-wrap:wrap;gap:4px"><span class="sub">Кампания:</span>' + netButtons + '</div>' : '') + '</div>';
   }
-  D.gangPowers = gangPowers;
   D.freezeSnap = function (c) {
     return { a1: String(D.tnArm(c, c.cmb.arm1)), a2: String(D.tnArm(c, c.cmb.arm2)) };
   };
@@ -5783,15 +5780,7 @@ if (!g && slot === 'hand2') {
         '<div>' + nsRows(c) + '</div></div></div>';
     }
 
-    /* patch7: союзники — силы для совместного использования */
-    var gps = D.gangPowers(c);
-    var allies = '<div class="rc" style="margin-top:8px" data-layout-id="combat-allies"><h4>Союзники</h4>' + (gps.length ?
-      '<div class="gchips">' + gps.map(function (pid) { var p = D.pwr(pid); return '<span class="gchip">' + esc(p ? p.n : pid) + '</span>'; }).join('') + '</div>' +
-      '<label class="mf"><span>Сила союзника</span><select data-c="gangpw"><option value="">— не выбрана —</option>' +
-      gps.map(function (pid) { var p = D.pwr(pid); return '<option value="' + pid + '"' + ((act.gangpw || '') === pid ? ' selected' : '') + '>' + esc(p ? p.n : pid) + '</option>'; }).join('') + '</select></label>' +
-      '<div class="qty"><span class="sub">Поддержка</span><button class="sb" data-a="gang" data-n="-1">' + ic('minus') + '</button><b>' + (act.gang || 0) + '</b><button class="sb" data-a="gang" data-n="1">' + ic('plus') + '</button></div>' +
-      '<div class="fr" style="margin:6px 0 0;gap:4px"><button class="btn bv sm" data-a="gangpw"' + (noAct ? ' disabled' : '') + '>Применить силу союзника</button></div>'
-      : '<p class="sub">Силы для объединения не отмечены: «Правила стола» → «Силы для совместного использования».</p>') + (D.netAlliesButton?D.netAlliesButton(c):'') + '</div>';
+    var allies = supportAlliesHtml(c, act);
 
     var mdef = D.find(D.MAN, c.cmb.mn);
     /* плитки эффектов и состояний: только показ, без интерфейса добавления */
@@ -5993,16 +5982,6 @@ A.mn = function (id) {
     c.cmb.gang = arm.gang;
     D.touch(c); D.SND.play('tick'); D.render(true);
   };
-  A.gangpw = function (id, t) {
-    var c = D.cur(); if (!c) return;
-    if (!D.actGate(c)) return;
-    var arm = D.armOf(c), pid = arm.gangpw || (t.dataset.n || '');
-    if (!pid) { D.SND.play('err'); D.toast('Выберите силу союзника', 'err'); return; }
-    if (D.gangPowers(c).indexOf(pid) < 0) { D.SND.play('err'); D.toast('Сила не разрешена в правилах стола', 'err'); return; }
-    arm.gangpw = pid;
-    D.addAction(c, 'Сила союзника: ' + ((D.pwr(pid) || {}).n || pid));
-    D.castModal(pid, '');
-  };
   A.cmbx = function () {
     var c = D.cur(); if (!c) return;
     c.cmb.showExtraSegs = !c.cmb.showExtraSegs;
@@ -6073,7 +6052,6 @@ A.mn = function (id) {
     /* TASK 1: манёвр общий (c.cmb.mn) — при смене активной руки список НЕ сбрасывается */
     if (k === 'selhand') { c.cmb.actHand = (+t.dataset.n === 1) ? 1 : 0; c.cmb.gang = D.armOf(c).gang || 0; D.touch(c); D.render(true); return; }
     if (k === 'cmbmod') { var arm = D.armOf(c); arm.mods = arm.mods || {}; arm.mods[t.dataset.k] = parseFloat(t.dataset.n != null ? t.dataset.n : t.value) || 0; D.touch(c); D.render(true); return; }
-    if (k === 'gangpw') { D.armOf(c).gangpw = t.value; D.touch(c); D.render(true); return; }
   });
   /* R58: зеркало для старых сейвов. b188: основной снимок имеет приоритет;
      D.norm восстанавливает зеркало только при отсутствии поля. */

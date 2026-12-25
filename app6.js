@@ -493,7 +493,7 @@
       '<button class="btn bo" data-a="exp" data-id="' + id + '">' + ic('down') + ' JSON</button>');
   };
   D.rulesShare = function () {
-    D.shareModal('Код правил стола', pack(JSON.stringify({ t: 'rules', d: { rules: D.S.rules, states: D.S.states } })));
+    D.shareModal('Код локальных правил стола', pack(JSON.stringify({ t: 'rules', d: { rules: D.S.rules, states: D.S.states } })));
   };
   D.vehShare = function () {
     var c = D.cur();
@@ -654,7 +654,7 @@
     var can = scanReady();
     D.modal('<div class="mh"><h3>Принять по коду</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
       '<div class="mb"><p>Вставьте строку или ссылку' + (can ? ' или наведите камеру на QR-код' : '') +
-      ': персонаж, правила стола, транспорт или предмет. ' +
+      ': персонаж, локальные правила стола, транспорт или предмет. ' +
       'Персонаж с совпадающим именем обновится, остальные добавятся новыми.</p>' +
       '<textarea id="qr-in" style="min-height:112px;font:11px var(--mo)" placeholder="http://…#p=eyJ0… или eyJ0…"></textarea>' +
       (can ? '<div class="fr" style="margin-top:8px"><button class="btn bo sm" data-a="qrscanstart">' + ic('search') + ' Сканировать</button></div>' +
@@ -690,9 +690,10 @@
         }
       } else if (o.t === 'rules') {
         D.S.rules = Object.assign(D.S.rules, o.d.rules || {});
+        // b189: legacy value is imported solely for backward-compatible rule fingerprints.
         D.S.rules.jointpw = (Array.isArray(o.d.rules && o.d.rules.jointpw) ? o.d.rules.jointpw : []).filter(function (id) { return typeof id === 'string'; });
         D.S.states = o.d.states || D.S.states;
-        D.toast('Правила стола приняты', 'ok');
+        D.toast('Локальные правила стола приняты', 'ok');
       } else if (o.t === 'veh') {
         var c2 = D.cur();
         if (!c2) { D.toast('Откройте персонажа-получателя транспорта', 'err'); return; }
@@ -853,7 +854,7 @@
         var on = D.setOn(s.id);
         return '<div class="row"><div class="rm"><b>' + esc(s.n) + '</b><small>' + esc(s.d) + '</small></div>' +
           '<span class="b ' + (on ? 'g' : '') + '">' + (on ? 'включено' : 'выключено') + '</span></div>';
-      }).join('') + '</div><div class="rnote">Переключатели и параметры — в разделе «Правила стола».</div>';
+      }).join('') + '</div><div class="rnote">Переключатели и параметры — в разделе «Локальные правила стола».</div>';
     }
     if (b.t === 'aspects') {
       return D.ASPECTS.map(function (a) {
@@ -945,13 +946,14 @@
         '<input type="number" min="0" step="' + (step || 1) + '" max="' + max + '" value="' + R[k] +
         '" data-c="rule" data-k="' + k + '" data-fk="r' + k + '"></div>';
     }
-    return '<div class="lh in" data-layout-id="rules-screen"><div><h1 class="big">Правила стола</h1>' +
+    return '<div class="lh in" data-layout-id="rules-screen"><div><h1 class="big">Локальные правила стола</h1>' +
       '<p class="sub">Отпечаток правил: <b>' + D.rulesSig() + '</b></p>' +
-      '<p class="sub">Базовые лимиты создания, правила игровых миров, переноски грузов, тексты состояний и обмен с игроками</p></div>' +
+      '<p class="sub">Базовые лимиты создания, правила игровых миров, переноски грузов и тексты состояний. Действуют здесь для героев без собственного снимка правил.</p></div>' +
       '<div style="display:flex;gap:9px;flex-wrap:wrap">' +
       '<button class="btn bo sm" data-a="preset" data-v="deluxe">Пресет Deluxe</button>' +
       '<button class="btn bo sm" data-a="preset" data-v="home">Домашний 15 / 15</button>' +
       '<button class="btn bg sm" data-a="rulesshare">' + ic('share') + ' Поделиться правилами</button></div></div>' +
+      '<div class="rnote">Изменения не обновляют правила существующих кампаний. Мастер может отдельно перенести этот набор в разделе «Правила кампании» нужной комнаты.</div>' +
       '<div class="setg in">' +
       num('attrPts', 'Очки атрибутов', 'Deluxe: 5.', 30) +
       num('skillPts', 'Очки навыков', 'Deluxe: 15.', 40) +
@@ -967,22 +969,17 @@
       '</div>' +
       '<div class="gt">Правила игровых миров · неконфликтующие включаются вместе</div>' +
       '<div class="setg">' + D.SETTING.map(function (s) {
-        var on = D.setOn(s.id);
+        var on = R.setting[s.id] === true;
         return '<div class="setc' + (on ? ' on' : '') + '"><b>' + esc(s.n) + '</b><small>' + esc(s.d) + '</small>' +
           '<label class="tg"><input type="checkbox" data-c="setting" data-k="' + s.id + '"' + (on ? ' checked' : '') + '> включить</label>' +
           (s.params.length && on ? '<div class="fg" style="margin-top:9px;grid-template-columns:1fr">' +
             s.params.map(function (p) {
               return D.fld(p.label, '<input type="' + (p.type === 'num' ? 'number' : 'text') +
                 '" step="0.5" data-c="sparam" data-s="' + s.id + '" data-k="' + p.k +
-                '" value="' + esc(D.spv(s.id, p.k, p.def)) + '">');
+                '" value="' + esc(R.sp[s.id] && R.sp[s.id][p.k] != null ? R.sp[s.id][p.k] : p.def) + '">');
             }).join('') + '</div>' : '') + '</div>';
       }).join('') + '</div>' +
-'<div class="box"><h4>Силы для совместного использования</h4><div class="rc">' +
-      (D.cur() && D.cur().pw ? D.cur().pw.map(function (p) {
-        return '<label style="display:block;margin:4px 0"><input type="checkbox" data-c="jointpw" data-id="' + p.id + '"' + ((D.S.rules.jointpw || []).indexOf(p.id) >= 0 ? ' checked' : '') + '> ' + esc(p.n) + '</label>';
-      }).join('') : '<span class="sub">Выберите персонажа</span>') +
-      '</div></div>' +
-      (D.setOn('carryRules') ? '' :
+      (R.setting.carryRules === true ? '' :
         '<div class="rnote">Расширенные переноски выключены: действуют базовые правила книги — нагрузка Сила×2,5 кг, ' +
         'штраф −1 за каждую кратность максимума, без сумки только мелочь по карманам. ' +
         'Включите правило выше; вместимость переносок задаётся в карточке каждой переноски.</div>') +
@@ -1884,9 +1881,10 @@
   /* b186: campaign-wide rules live in one shared panel, independent of combat and connection. */
   function campaignRulesHtml(r){
     var a=automation(r),checks=[['damage','Передавать и применять урон'],['hits','Проверять попадание автоматически'],['effects','Применять сетевые эффекты и лечение сил']].map(function(x){return '<label class="tg"><input type="checkbox" id="net-auto-'+x[0]+'"'+(a[x[0]]?' checked':'')+'> '+x[1]+'</label>';}).join('');
-    return '<div class="net-campaign-rules"><h4>Правила стола</h4>'+
+    return '<div class="net-campaign-rules"><h4>Снимок правил этой кампании</h4>'+
+      '<p class="sub">Отдельный набор для участников этой комнаты. Изменения локальных правил сами по себе сюда не передаются.</p>'+
       (r.rulesData?netRulesSummary(r.rulesData):'<div class="sub">Снимок ещё не создан.</div>')+
-      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture" data-id="'+esc(r.id)+'">Обновить из правил стола</button></div>'+
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netrulescapture" data-id="'+esc(r.id)+'">Обновить из локальных правил</button></div>'+
       '<h4>Заявки урона и сил</h4><div class="fld"><label for="net-damage-mode">Режим обработки</label><select id="net-damage-mode">'+[['manual','Ручной — мастер может исправить числа'],['approval','Подтверждение — принять или отклонить'],['auto','Автоматически — сразу применить']].map(function(x){return '<option value="'+x[0]+'"'+(damageMode(r)===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
       '<h4>Автоматизация боя</h4><div class="net-campaign-checks">'+checks+'</div>'+
       '<p class="sub">Если урон или эффекты выключены, заявки остаются у мастера для учёта за столом. Карты, сообщения, состояния, призыв и локальные расчёты продолжают работать. Скрытые показатели цели не раскрываются автоматически при отключённой проверке попадания.</p>'+
@@ -2601,6 +2599,7 @@
     if (!r) return '';
     var pending = r.rulesRev && r.rulesHave !== r.rulesRev;
     return '<div class="net-campaign-rules"><b>Правила кампании</b>' +
+      '<p class="sub">Снимок от мастера для этой кампании. Локальные правила стола не изменяются.</p>' +
       (pending ? '<div class="sub">Ожидаем актуальный снимок от мастера…</div>' :
         !r.rulesData ? '<div class="sub">Мастер пока не передал правила.</div>' : '') +
       (r.rulesData ? netRulesSummary(r.rulesData) : '') +
@@ -3362,7 +3361,7 @@
     var room = net && netRoomGet(id||net.state.room),root=netRootBody(),pos=root?root.scrollTop:null;
     if (!room||D.netIsGuest()) return;
     function restore(){setTimeout(function(){if(pos!==null&&net.state.room===room.id)D.netModal(pos);else A.netcampaignrules(room.id);},0);}
-    D.confirmBox('Обновить правила кампании', 'Заменить снимок текущими правилами стола? Личные правила игроков и настройки автоматизации не изменятся.', function () {
+    D.confirmBox('Обновить правила кампании', 'Заменить снимок этой кампании текущими локальными правилами стола? Другие кампании, локальные правила игроков и настройки автоматизации не изменятся.', function () {
       var live=netRoomGet(room.id);if(!live||D.netIsGuest())return;
       if (netRulesCapture(live)) {
         if (api && api.campaignChanged&&net.state.room===room.id) api.campaignChanged();
