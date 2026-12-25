@@ -134,6 +134,19 @@ check(D.netBattleSnapshot(r,'a').myDamage.some(x=>x.attackOutcome==='miss'&&x.no
 r.battleDamageRequests.push({did:'a',heroId:'h',target:'companion',epoch:r.battleEpoch,status:'applied',attackOutcome:'gone',noDamage:true,at:Date.now()});
 check(D.netBattleSnapshot(r,'a').myDamage.some(x=>x.attackOutcome==='gone'&&x.damage===0&&x.ap===0),'legacy defeated target receipt serializes numeric fields');
 check(D.netBattleAttackBatch(r,'b',{...attack,id:'foreign'})==='denied','foreign attack denied');
+// b182: owned ally may act after the hero in the same initiative group.
+ally.side='hero';ally.name='Союзник';ally.atk=[{n:'Штык',sk:'fighting',dmg:'Сила+d6'},{n:'Винтовка',sk:'shooting',dmg:'2d8'}];D.S.gm.combat.push(foe);foe.dead=false;foe.par=4;
+r.battleRound.memberDone=['p1'];let a0=applied;
+let allyAttack={id:'ally-shot',heroId:'h',allyId:'ally',token:'t',weapon:1,epoch:r.battleEpoch,round:1,rev:1,kind:'ranged',man:'',sizePolicy:'host',targets:[{id:foe.id,roll:8,damage:9,ap:0,delta:0,manualSize:0}]};
+check(D.netBattleAttackBatch(r,'b',{...allyAttack,heroId:'j'})==='denied','foreign ally attack denied');
+check(D.netBattleAttackBatch(r,'a',{...allyAttack,token:'bad'})==='denied','stale ally token denied');
+check(D.netBattleAttackBatch(r,'a',{...allyAttack,kind:'melee'})==='denied','ally weapon kind validated');
+check(D.netBattleAttackBatch(r,'a',allyAttack)==='applied'&&applied===a0+1,'ally acts independently after hero');
+check(D.netBattleAttackBatch(r,'a',{...allyAttack,id:'ally-repeat'})==='denied'&&applied===a0+1,'one ally attack per round');
+let allyProj=D.netBattleSnapshot(r,'a').allies.find(x=>x.id==='ally');
+check(allyProj.fighterId===ally.id&&allyProj.acted&&allyProj.attacks[1].kind==='ranged','ally has live combat reference and weapon metadata');
+check(!D.netBattleSnapshot(r,'b').allies.some(x=>x.id==='ally'),'ally attack details owner-only');
+r.battleRound.memberDone=[];delete r.battleRound.allyAttacks;D.S.gm.combat=D.S.gm.combat.filter(e=>e!==foe);
 let oldInfo=D.netBattleInfo;D.netBattleInfo=e=>({room:r,player:r.players[1],stats:{locked:true}});global.localStorage={setItem(){}};
 D.netRefresh=()=>{};check(D.netMasterDamageApply(p2,12,2),'master applies damage via existing delivery');
 let masterRow=r.battleDamageRequests.find(x=>x.sender==='Мастер');
