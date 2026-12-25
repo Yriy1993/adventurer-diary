@@ -163,6 +163,16 @@ ally.wo=1;check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===1,'dup
 check(D.netBattlePowerBatch(r,'a',{...power,id:'heal2',targets:[{id:'p2',damage:0,ap:0}]})==='queued','healing remote hero queues delivery');
 check(D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='heal'&&x.powerId==='healing'),'target receives healing metadata');
 check(D.netBattlePowerBatch(r,'a',{...power,id:'manual',powerId:'armor',targets:[{id:'companion',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='manual:0'&&x.mode==='manual'),'unsupported effect requires explicit manual adjudication even in auto mode');
+// b183: only supported target versions receive structured effects; manual remains for NPC/older peers.
+D.netTimedPower=id=>['armor','warriorGift','boostLower'].includes(id);D.timedPowerChoice=(id,choice,rank)=>id==='warriorGift'?rank>1&&choice==='block':true;
+r.players.forEach(p=>{p.build=183;p.heroStats.rank=2;});
+check(D.netBattlePowerBatch(r,'a',{...power,id:'armor-remote',powerId:'armor',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='effect'&&x.powerId==='armor'),'supported remote buff queued only to target');
+check(!D.netBattleSnapshot(r,'a').incoming.some(x=>x.powerKind==='effect'),'remote effects private');
+check(D.netBattlePowerBatch(r,'a',{...power,id:'gift-invalid',powerId:'warriorGift',note:'bad',targets:[{id:'p2',damage:0,ap:0}]})==='denied','host rejects invalid edge');
+check(D.netBattlePowerBatch(r,'a',{...power,id:'gift-ok',powerId:'warriorGift',note:'block',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&D.netBattleSnapshot(r,'b').incoming.some(x=>x.note==='block'),'host sends validated edge choice');
+r.players[1].build=182;check(!D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='effect'),'old decoder never receives new effect type');
+r.players[1].build=183;check(D.netBattlePowerBatch(r,'a',{...power,id:'lower',powerId:'boostLower',note:'lower:at:strength',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='lower:0'&&x.mode==='manual'),'opposed lowering stays manual');
+r.players.forEach(p=>{p.build=174;});delete D.netTimedPower;delete D.timedPowerChoice;
 check(D.netBattlePowerBatch(r,'a',{...power,id:'bad-power',roll:3})==='denied','failed cast is not delivered');
 check(D.netBattlePowerBatch(r,'b',{...power,id:'foreign-power'})==='denied','foreign power cast denied');
 check(D.netBattlePowerBatch(r,'a',{...power,id:'bolt',powerId:'bolt',targets:[{id:'companion',damage:7,ap:0},{id:'p2',damage:8,ap:0}]})==='queued','attack power feeds damage pipeline');
