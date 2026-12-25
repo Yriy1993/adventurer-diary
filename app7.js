@@ -1302,7 +1302,12 @@
   D.effectBonuses = effectBonuses;
   /* b183: temporary choices are effect records, never purchased edges or sheet training. */
   function timedEffects(c){return c&&c.locked&&c.res&&Array.isArray(c.res.effects)?c.res.effects:[];}
-  function giftedEdges(c){return Array.from(new Set(timedEffects(c).filter(function(e){return e.powerId==='warriorGift'&&e.edgeId&&D.ed(e.edgeId)&&D.ed(e.edgeId).c==='Боевые';}).map(function(e){return e.edgeId;})));}
+  /* b187: use the same eligibility check for dropdown, local application and master validation. */
+  function giftEdgeRank(e){var r=e&&e.r!=null?Number(e.r):0;return Number.isInteger(r)&&r>=0&&r<=4?r:null;}
+  function isCombatGiftEdge(e){return !!(e&&typeof e.id==='string'&&String(e.c||'').trim()==='Боевые'&&giftEdgeRank(e)!==null);}
+  function giftAllowed(e,rank){return isCombatGiftEdge(e)&&(rank==null||Number.isInteger(rank)&&rank>giftEdgeRank(e)&&rank<=4);}
+  D.warriorGiftEdges=function(rank){return D.EDGES().filter(function(e){return giftAllowed(e,rank);});};
+  function giftedEdges(c){return Array.from(new Set(timedEffects(c).filter(function(e){return e.powerId==='warriorGift'&&e.edgeId&&isCombatGiftEdge(D.ed(e.edgeId));}).map(function(e){return e.edgeId;})));}
   var permanentEC=D.ec,permanentFX=D.fxSum,permanentSV=D.sv,permanentAT=D.atEff,permanentInv=D.invSk,traitCost=false;
   D.ec=function(c,id){var n=permanentEC(c,id);return n|| (giftedEdges(c).indexOf(id)>=0?1:0);};
   D.fxSum=function(c,key){return permanentFX(c,key)+giftedEdges(c).reduce(function(n,id){var e=D.ed(id);return n+(!permanentEC(c,id)&&e.fx&&Number.isFinite(e.fx[key])?e.fx[key]+(id==='improvedBlock'&&key==='parry'&&!D.ec(c,'block')?1:0):0);},0);};
@@ -1313,16 +1318,26 @@
   D.invSk=function(c,id){var prev=traitCost;traitCost=true;try{return permanentInv(c,id);}finally{traitCost=prev;}};
   D.netTimedPower=function(pid){return ['armor','speed','quickness','warriorGift','boostLower'].indexOf(pid)>=0;};
   D.timedPowerChoice=function(pid,choice,rank,c){
-    if(pid==='warriorGift'){var edge=D.ed(choice);return edge&&edge.c==='Боевые'&&(rank==null||rank>Number(edge.r||0))?{edgeId:edge.id,label:edge.n}:null;}
+    if(pid==='warriorGift'){var edge=D.ed(choice);return giftAllowed(edge,rank)?{edgeId:edge.id,label:edge.n}:null;}
     if(pid==='boostLower'){var m=/^(boost|lower):(at|sk):([A-Za-z0-9_-]{1,80})$/.exec(choice||'');if(!m)return null;var at=m[2]==='at'&&D.AT.find(function(a){return a.id===m[3];});if(m[2]==='at'&&!at||m[2]==='sk'&&c&&D.allSkillIds(c).indexOf(m[3])<0)return null;return {traitType:m[2],traitId:m[3],direction:m[1]==='boost'?1:-1,label:(m[1]==='boost'?'Усилить: ':'Ослабить: ')+(at?at.n:c?D.skName(c,m[3]):m[3])};}
     return {};
   };
   D.timedChoiceField=function(c,pid,manual){
     if(pid!=='warriorGift'&&pid!=='boostLower')return '';
     var options=[['','Выберите']];
-    if(pid==='warriorGift')D.EDGES().filter(function(e){return e.c==='Боевые'&&(manual||D.rankOf(c.xp)>Number(e.r||0));}).forEach(function(e){options.push([e.id,e.n]);});
-    else ['boost','lower'].forEach(function(dir){var prefix=dir==='boost'?'Усилить: ':'Ослабить: ';D.AT.forEach(function(a){options.push([dir+':at:'+a.id,prefix+a.n]);});D.allSkillIds(c).forEach(function(id){options.push([dir+':sk:'+id,prefix+D.skName(c,id)]);});});
-    return D.fld(pid==='warriorGift'?'Временная боевая черта':'Параметр (ослабление: встречный бросок за столом)',D.sel(manual?'bf-choice':'cp-choice',options,''));
+    if(pid==='warriorGift'){
+      var rank=manual?null:D.rankOf(c.xp),all=D.warriorGiftEdges(null),allowed=D.warriorGiftEdges(rank),ranks=D.RK||['Новичок','Закалённый','Ветеран','Герой','Легенда'];
+      function giftOption(e,locked){var need=giftEdgeRank(e)+1;return '<option value="'+esc(e.id)+'"'+(locked?' disabled':'')+'>'+esc(e.n+' — '+ranks[giftEdgeRank(e)]+(locked?(need>4?' (недоступно для заклинателя)':' (заклинатель: '+ranks[need]+')'):''))+'</option>';}
+      var blocked=all.filter(function(e){return !giftAllowed(e,rank);});
+      var select='<select id="'+(manual?'bf-choice':'cp-choice')+'"><option value="" selected>'+(!allowed.length?'Нет доступных черт':'Выберите боевую черту')+'</option>'+
+        (allowed.length?'<optgroup label="Доступные">'+allowed.map(function(e){return giftOption(e,false);}).join('')+'</optgroup>':'')+
+        (blocked.length?'<optgroup label="Недоступные по рангу">'+blocked.map(function(e){return giftOption(e,true);}).join('')+'</optgroup>':'')+'</select>';
+      var hint=manual?'Ранг получателя не ограничивает выбор: ранг проверяется у заклинателя за столом.':'Ранг заклинателя: '+(ranks[rank]||'не определён')+' · Доступно черт: '+allowed.length+' из '+all.length+'. Заклинатель должен быть выше ранга черты.';
+      if(!allowed.length&&!manual)hint+=' Сейчас нет подходящих черт. Для черт Новичка нужен как минимум ранг Закалённый (20 опыта).';
+      return D.fld('Временная боевая черта',select)+'<p class="sub">'+esc(hint)+'</p>';
+    }
+    ['boost','lower'].forEach(function(dir){var prefix=dir==='boost'?'Усилить: ':'Ослабить: ';D.AT.forEach(function(a){options.push([dir+':at:'+a.id,prefix+a.n]);});D.allSkillIds(c).forEach(function(id){options.push([dir+':sk:'+id,prefix+D.skName(c,id)]);});});
+    return D.fld('Параметр (ослабление: встречный бросок за столом)',D.sel(manual?'bf-choice':'cp-choice',options,''));
   };
   D.chosenTimed=function(c,pid,manual){var choice=pid==='warriorGift'||pid==='boostLower'?D.val(manual?'bf-choice':'cp-choice'):'';return D.timedPowerChoice(pid,choice,manual?null:D.rankOf(c.xp),c)?choice:null;};
 
@@ -3782,13 +3797,13 @@
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
        (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
     var selfable = p.cat !== 'attack' && !D.pwRouteable(p), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
-    var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false);
+    var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
       D.fld('Результат проверки ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
       '</div>' + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
-      '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '">' + ic('spark') + ' Применить</button>'));
+      '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + ' Применить</button>'));
   };
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
   D.modal.cardSelect = function (c, callback) {
@@ -3837,6 +3852,7 @@
     if (pid === 'smite') { var wu = (document.getElementById('cp-wpn') || {}).value || ''; bind = wu ? D.smiteBind(c, wu) : null; if (!bind) { D.SND.play('err'); D.toast('Выберите оружие для Сокрушения', 'err'); return; } hand = bind.hand; }
     /* TASK P: сила одноручная — каст рукой, на которой есть запись увечья (D.handInj), запрещён; до actGate */
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
+    if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
     var choice=D.chosenTimed(c,pid,false);if(D.numv('cp-roll')>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     var netRoll=D.numv('cp-roll'),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
