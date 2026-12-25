@@ -173,7 +173,7 @@
     if (!o || typeof o !== 'object' || Object.prototype.toString.call(o) === '[object Array]') o = {};
     return o;
   }
-  function gccHas(id) { var o = gccRead(); return !!o[id]; }
+  function gccHas(id) { var o = gccRead(); return o[id] !== false; }
   function gccWrite(o) { try { localStorage.setItem(GCC_KEY, JSON.stringify(o)); } catch (e) { } }
   /* тап по .ghead сворачивает/разворачивает карточку. Без перерисовки:
      только класс на .gcard, чтобы не терять позицию скролла и порядок боя. */
@@ -186,7 +186,7 @@
     var k = card.dataset.gcard || id;
     if (!k) return;
     var o = gccRead();
-    o[k] = !o[k];
+    o[k] = !gccHas(k);
     gccWrite(o);
     card.classList.toggle('collapsed', !!o[k]);
     if (el.setAttribute) el.setAttribute('aria-expanded', o[k] ? 'false' : 'true');

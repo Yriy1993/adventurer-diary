@@ -2568,7 +2568,7 @@
     var cid = D.ui.id || D.ui.lastCharId;
     if (cid && ['ref', 'rules', 'gm', 'notes', 'shop'].indexOf(D.ui.v) >= 0) {
       var c = D.get(cid);
-      if (c) el.innerHTML = '<button class="cb back" data-a="open" data-id="' + cid + '">' + ic('back') + ' ' + esc(c.name || 'Герой') + '</button>' + el.innerHTML;
+      if (c) { var name=c.name||'Герой', guest=D.netIsGuest&&D.netIsGuest(); el.innerHTML = '<button class="cb back" data-a="open" data-id="' + esc(cid) + '" title="'+esc(name)+'" aria-label="'+esc(name)+'">' + ic('back') + ' ' + esc(guest?Array.from(name)[0]:name) + '</button>'; }
     }
   };
 
@@ -2854,7 +2854,7 @@
     if (c.cmb.arm1.tnBase === undefined) c.cmb.arm1.tnBase = null;
     if (c.cmb.arm2.tnBase === undefined) c.cmb.arm2.tnBase = null;
     /* режим рук на ход: 'one' | 'both' | null. Сохраняется до «Конца боя» или смены */
-    if (c.cmb.handMode === undefined) c.cmb.handMode = null;
+    if (!c.cmb.handMode) c.cmb.handMode = 'one';
     /* журнал боя: массив записей {t, type, text} */
     if (!Array.isArray(c.cmb.battleLog)) c.cmb.battleLog = [];
     if (c.cmb.handUsed === undefined) c.cmb.handUsed = null;
@@ -3143,7 +3143,7 @@
     var c = D.cur();
     c.ge.forEach(function (g) { if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { var it = D.gd(g.id); var t = freeSlot(c, it); g.slot = t; g.instance = !!t; if (!t) D.mergeInto(c, g); } });
     c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
-    c.res.effects = []; c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none'; c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode = null; c.cmb.handUsed = null;
+    c.res.effects = []; c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none'; c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode = 'one'; c.cmb.handUsed = null;
     c.cmb.plan = { attacks: 0, left: 0, frozen: false, frozenVal: null, blocked: false };
     c.cmb.arm1 = { type: '', mods: {}, gang: 0, frozenVal: null };
     c.cmb.arm2 = { type: '', mods: {}, gang: 0, frozenVal: null };
@@ -3600,8 +3600,8 @@
     var c = D.cur(), m = el && el.dataset ? el.dataset.m : '';
     if (!c || (m !== 'one' && m !== 'both')) return;
     if (c.cmb.handMode === m) {
-      c.cmb.handMode = null;
-      D.addBattleLogEntry('Режим рук снят', 'handMode');
+      c.cmb.handMode = 'one';
+      D.addBattleLogEntry('Режим «Одна рука»', 'handMode');
     } else {
       if (m === 'both' && !D.hmBothOk(c)) { D.SND.play('err'); D.toast('«Обе руки» недоступно: двуручное оружие', 'err'); return; }
       c.cmb.handMode = m;
@@ -4955,7 +4955,7 @@ if (!g && slot === 'hand2') {
     });
     c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
     c.res.effects = []; c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none';
-    c.cmb.handPower = { hand1: null, hand2: null };
+    c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode='one'; c.cmb.handUsed=null;
     var at = Math.max(1, c.cmb.atks || 1); c.cmb.plan = { attacks: at, left: at, frozen: false, frozenVal: null, blocked: false };
     if (c.cmb.arm1) { c.cmb.arm1.frozenVal = null; c.cmb.arm1.tnBase = null; }
     if (c.cmb.arm2) { c.cmb.arm2.frozenVal = null; c.cmb.arm2.tnBase = null; }
@@ -5652,7 +5652,8 @@ if (!g && slot === 'hand2') {
       speed: [['0', 'обычная'], ['-1', 'быстрая'], ['-2', 'очень быстрая']],
       called: [['0', 'нет'], ['-2', 'конечность'], ['-4', 'голова'], ['-6', 'крошечная']]
     };
-    var modSegs = '<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>' +
+    var targetName=D.netTargetSelection&&D.netTargetSelection(c,act);
+    var modSegs = (targetName?'<p class="sub">Цель: '+esc(targetName.name)+(targetName.count>1?' (+'+(targetName.count-1)+')':'')+'</p>':'')+'<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>' +
       seg('cover', 'Укрытие', SEGS.cover, true) +
       (type === 'ranged' ? seg('range', 'Дистанция', SEGS.range, true) + segSelect('Свет', 'light', SEGS.light) : '') +
       segSelect('Размер', 'size', SEGS.size) +

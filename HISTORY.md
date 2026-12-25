@@ -335,3 +335,5 @@ NPC мастера — отдельная локальная коллекция 
 - b175: synchronized bestiary summons with combat initiative and owner controls, corpse selection for zombie/skeleton; caster retains original duration and upkeep, host retains wound counters.
 
 - b176: round memo card refresh, confirmed combat end/leave, distinct defeated/completed sections, per-hand target drafts and automatic visible size/AP.
+
+- b177: preserve party after battle, default collapsed combat cards, deduplicate hero shortcut, scope combat journal to scene, default hand mode, selected target labels.

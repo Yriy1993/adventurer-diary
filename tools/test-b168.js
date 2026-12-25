@@ -153,7 +153,7 @@ check(!D.netCombatSnapshot(r,{order:[],exit:{epoch:ongoing,fighter:'p1',heroId:'
 hero.netCombatSync={epoch:ongoing,fighter:'p1',serial:1};hero.combat.active=true;
 check(!D.netCombatSnapshot(r,{order:[],battleEpoch:ongoing,published:false})&&hero.combat.active,'hidden order is not battle end');
 let elsewhere={id:'elsewhere',combatRoomId:'other'};D.S.gm.combat.push(elsewhere);
-check(D.netRoundFinish(r)&&D.S.gm.combat.includes(elsewhere)&&!D.S.gm.combat.includes(p2)&&!r.battleRound&&r.battleEndedEpoch===ongoing,'master terminates only selected campaign');
+check(D.netRoundFinish(r)&&D.S.gm.combat.includes(elsewhere)&&D.S.gm.combat.includes(p2)&&!p2.card&&!r.battleRound&&r.battleEndedEpoch===ongoing&&r.battleEpoch!==ongoing,'master terminates only selected campaign');
 check(D.netCombatSnapshot(r,{order:[],endedEpoch:ongoing})&&!hero.combat.active&&reset===2,'confirmed master end resets hero');
 let targetModule=slice(a,'  var targetCompose=null,','  var powerCompose=null;');
 let draftHero={id:'h',ge:[],cmb:{arm1:{mods:{size:2}},arm2:{mods:{}}}},pview={room:{code:'r',masterBuild:176},e:{id:'p1',turnSerial:1},q:{number:1},b:{fresh:true,data:{battleEpoch:'A',order:[{id:'p1'},{id:'t',name:'Target',targetable:true,targetSize:-4}]}}};
