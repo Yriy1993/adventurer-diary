@@ -7,7 +7,7 @@ const fragments=[
 slice(a,'  function npcList','  /* b162:'),
 slice(a,'  function allyEligible','  function allyPlayerOptions'),
 slice(a,'  function battleRoomOf','  D.netBattleRoomId'),
-slice(a,'  function damageMode','  function damageCommit'),
+slice(a,'  D.netSummonReconcile=function','  function damageCommit'),
 slice(a,'  function battlePublicName','  D.netBattleRevealButton'),
 slice(a,'  function roundRoom','  D.netAllyApply'),
 slice(a,'  function guestBattleRow','  function allyGuestHtml'),
@@ -127,4 +127,18 @@ D.injHealCheck=()=>{};new Function('D',slice(fs.readFileSync(path.join(root,'app
 let patient={res:{wo:3,fa:2,sh:true},states:['shaken'],stTimers:{shaken:1}};
 check(D.netPowerHeal(patient,'healing',8)&&patient.res.wo===1,'target healing raise uses existing two wounds');
 check(D.netPowerHeal(patient,'succor',4)&&patient.res.fa===1&&!patient.res.sh&&!patient.stTimers.shaken,'target succor clears shock and fatigue');
+D.pwr=id=>({id,cat:'summon',n:id});D.mon=id=>({id,n:id,wild:false});D.gmMake=(name,player,mid,wild)=>({id:D.uid(),name,mid,wild,wo:0,fa:0,sh:false,states:[],tr:[],log:[]});
+r.players[0].build=175;let summ={id:'summon1',mid:'bodyguard',powerId:'summonAlly',remain:3,wounds:0,ace:true};
+check(D.netSummonReconcile(r,r.players[0],{summons:[summ]})&&r.npcs.some(n=>n.summon&&n.summon.id==='summon1'),'existing summon enters initiative');
+let sn=r.npcs.find(n=>n.summon&&n.summon.id==='summon1'),sf=D.S.gm.combat.find(e=>e.npcRef&&e.npcRef.npcId===sn.id);
+check(sf.side==='hero'&&sf.card.r===p1.card.r&&sf.tr.includes('hardy'),'summon shares card and raise trait');
+check(D.netBattleSnapshot(r,'a').allies.some(x=>x.summonId==='summon1')&&!D.netBattleSnapshot(r,'b').allies.some(x=>x.summonId==='summon1'),'summon control only for caster');
+sf.wo=1;check(!D.netSummonReconcile(r,r.players[0],{summons:[summ]})&&sf.wo===1,'duplicate presence does not reset combat wounds');
+check(D.netSummonReconcile(r,r.players[0],{summons:[{...summ,remain:2}]})&&sn.summon.remain===2&&sf.wo===1,'duration sync preserves wounds');
+check(D.netSummonReconcile(r,r.players[0],{summons:[]})&&!D.S.gm.combat.includes(sf),'dismissal or expiry removes summon');
+let corpse={id:'corpse',name:'Fallen',combatRoomId:r.id,dead:true,side:'foe',wild:false};D.S.gm.combat.push(corpse);
+let undead={id:'undead1',mid:'zombieM',powerId:'zombie',corpseId:'corpse',remain:0,wounds:0};
+check(D.netSummonReconcile(r,r.players[0],{summons:[undead]})&&D.S.gm.combat.filter(e=>e.id==='corpse').length===1&&D.S.gm.combat.find(e=>e.id==='corpse').side==='hero','raising replaces existing corpse with controlled undead');
+check(!D.netSummonReconcile(r,r.players[0],{summons:[undead,{...undead,id:'second'}]})&&D.S.gm.combat.filter(e=>e.id==='corpse').length===1,'same corpse cannot be raised twice');
+check(D.netSummonReconcile(r,r.players[0],{summons:[]})&&D.S.gm.combat.find(e=>e.id==='corpse').dead,'release restores corpse, not another live fighter');
 console.log(count+' checks passed');

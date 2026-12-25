@@ -1228,6 +1228,7 @@
     /* ОС списываются только при фактическом призыве (A.summonDo): отмена окна выбора ничего не стоит */
     var cost = p.ppN || 3;
     if (!D.setOn('noPP') && c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает пунктов силы', 'err'); return; }
+    if(id==='zombie'&&D.netZombieTarget&&D.netZombieTarget(c,ro))return;
     /* R62: Легенда (ранг 4) — «Призыв союзника» зовёт Двойника: копию самого героя на шаг слабее.
        Окно выбора существа в этом случае НЕ открывается вовсе (по заданию волны), зверя не выбираем. */
     if (id === 'summonAlly' && D.rankOf && (+D.rankOf(c.xp) || 0) >= 4) { A.summonDoppel(id, ro); return; }
@@ -1263,7 +1264,7 @@
     A.summonDo(id, mid);
   };
   /* R52: запись призыва в состоянии героя: {id, mid, name, stats, remain, maxRemain, durationType} */
-  A.summonDo = function (id, mid, ro) {
+  A.summonDo = function (id, mid, ro, corpseId) {
     var c = D.cur(), p = D.pwr(id);
     if (!p) return;
     /* R59: исход броска из окна каста (из закрытого окна выбора его добираем из резерва) */
@@ -1272,6 +1273,8 @@
     var m = D.mon ? D.mon(mid) : null;
     if (!m) { D.SND.play('err'); D.toast('Существо не найдено в бестиарии', 'err'); return; }
     var cost = p.ppN || 3;
+    if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает пунктов силы','err');return;}
+    if(D.netSummonBeforeCast&&!D.netSummonBeforeCast(c,p))return;
     if (D.setOn('noPP')) {
       D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
     } else {
@@ -1291,7 +1294,7 @@
     var ace = !!(ro && ro.outcome === 'ace'), trL = (m.tr || []).slice();
     if (ace && trL.indexOf('hardy') < 0) trL.push('hardy');
     c.summoned.push({
-      id: D.uid(), mid: mid, name: m.n, ico: m.ico || '', powerId: id, du: du,
+      id: D.uid(), mid: mid, corpseId:corpseId||null, name: m.n, ico: m.ico || '', powerId: id, du: du,
       /* R59: исход броска окна каста — карточка призыва покажет «Бросок: каст N (успех/подъём)» */
       roll: ro || null,
       /* R61: флаг подъёма — карточка пишет обе особенности (вынослив + Крепкий) */
@@ -1436,6 +1439,7 @@
     var s = null;
     c.summoned.forEach(function (x) { if (x.id === uid) s = x; });
     if (!s) return;
+    if(D.netSummonWound&&D.netSummonWound(c,s,d))return;
     var mx = +s.wmax || 1, old = +s.wounds || 0, w = old + d;
     if (w < 0) w = 0;
     if (w > mx) w = mx;

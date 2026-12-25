@@ -331,3 +331,5 @@ NPC мастера — отдельная локальная коллекция 
 - b173: независимые завершения внутри группы, автоматическое ожидание джокера и возврат прерванного хода, массовая видимость. Цели для атаки/выстрела/кулака в существующем боевом листе сетевого игрока, итог урона/ББ вручную, проверка ревизии, дедупликация и доставка урона цели-игроку через подтверждение. 57 изолированных тестов, живой MQTT и браузер не проверены. main/data неизменны.
 
 - b174: targeted network powers, per-target damage and healing, manual adjudication for complex effects; existing physical rolls and combat layout preserved.
+
+- b175: synchronized bestiary summons with combat initiative and owner controls, corpse selection for zombie/skeleton; caster retains original duration and upkeep, host retains wound counters.

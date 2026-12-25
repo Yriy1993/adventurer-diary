@@ -5845,7 +5845,7 @@ if (!g && slot === 'hand2') {
       return '<div class="smmc">' +
         '<div class="smmh"><b>' + (s.isTransform ? 'Форма: ' : '') + (s.ico ? s.ico + ' ' : '') + esc(s.name) + '</b>' +
         '<span class="r' + (s.durationType === 'особая' ? ' lg' : (s.remain === 1 ? ' warn' : '')) + '">' + esc(rem) + '</span></div>' +
-        rollLine + aceLine +
+        rollLine + aceLine + (D.netSummonStatus&&D.netSummonStatus(c,s)?'<div class="smms">'+esc(D.netSummonStatus(c,s))+'</div>':'') +
         (der ? '<div class="smmp">' + der + '</div>' : '') +
         '<div class="smmattrs">' + attrs + '</div>' +
         (sk ? '<div class="smms"><i>Навыки</i> ' + sk + '</div>' : '') +
