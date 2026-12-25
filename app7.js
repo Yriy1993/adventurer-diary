@@ -2745,15 +2745,16 @@
   /* ---------- утилиты ---------- */
   function unitW(it) { return it && it.uses ? (it.w || 0) / it.uses : (it && it.w) || 0; }
   D.unitW = unitW;
-  function itemOwnWeight(c, g) {
-    var it = D.gd(g.id); if (!it) return 0;
+  function itemOwnWeight(c, g, resolve) {
+    resolve = resolve || D.gd;
+    var it = resolve(g.id); if (!it) return 0;
     if (it.c === 'ammo') return unitW(it) * (g.left != null ? g.left : (it.uses || 1) * g.qty);
     var w = it.w || 0;
     /* R12b: броня внутри переноски не «носится на себе» — двойной вес только для слота вне переноски (carryRules ON).
        R41: щит всегда весит ровно it.w — вне слота worn двойного веса у щитов нет */
     if (it.c === 'armor' && g.slot !== 'worn' && !(g.car && D.setOn('carryRules'))) w *= 2;
     if (it.c === 'ranged' && it.sh && g.mag) {
-      var am = D.gd(it.ammo);
+      var am = resolve(it.ammo);
       w += unitW(am) * g.mag;
     }
     return w * (it.c === 'ammo' ? 1 : g.qty);
@@ -2771,6 +2772,7 @@
     return w;
   }
   D.itemWeight = itemWeight;
+  D.itemOwnWeight = itemOwnWeight; // b190: same rules for stored equipment, with a portable catalogue resolver.
   /* R12b: вещь лежит внутри НАДЕТОЙ переноски — прямо или через вложенную. Её вес идёт в нагрузку героя,
      даже если она запечатана тегом car (carExcluded держит её только вне пула размеров, но не веса).
      Цепочка хостов ограничена: вложенность глубже 8 звеньев считается «вне носки». */
@@ -7037,11 +7039,12 @@ A.mn = function (id) {
   };
   /* R4: надетая переноска — свой объём по размеру (m→capM, l→capL, xl→capO) и тег g.car = uid переноски.
      Считаются только вещи с этим тегом в слоте рюкзака ('' ); self — запись, которую переносим (сама себя не считаем) */
-  D.carUsed = function (c, cr, sz, self) {
+  D.carUsed = function (c, cr, sz, self, resolve) {
+    resolve = resolve || D.gd;
     var n = 0;
     c.ge.forEach(function (x) {
       if (x === self || x.car !== cr.uid || x.slot !== '') return;
-      var i = D.gd(x.id);
+      var i = resolve(x.id, x);
       if (i && (i.sz || 'm') === sz) n += x.qty || 1;
     });
     return n;

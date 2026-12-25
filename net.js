@@ -1700,6 +1700,39 @@
     var x=(r.resourceOutbox||[]).find(function(x){return x.id===v.id&&x.did===p.did;});
     if(x&&!x.result){x.result=v.result;x.finished=Date.now();delete resourceSent[x.id];SW.save();onlNotify();}
   }
+  /* b190: independent campaign property channel, over the existing authenticated envelope.
+     Transfer command IDs and receipts are persisted by party.js, not this transient assembler. */
+  var partyRx=Object.create(null),partyRxSid=-1;
+  function partyWireSend(to,data){
+    if(!onl.active||!onlConnected()||!data||typeof data!=='object')return Promise.resolve(false);
+    var r=onl.role==='host'?onlCampaignHostRoom():battleRoom(),roomId=r&&(onl.role==='host'?r.id:r.roomId);
+    if(!r||!roomId||(onl.role==='host'?!battleAuthorized(onlPeer(to),{to:deviceId()},r):to!==r.masterDid))return Promise.resolve(false);
+    var wire=onlB64(onlU8(JSON.stringify(data))),n=Math.ceil(wire.length/1500),sid=onl.sid,id=uid();
+    if(n<1||n>256)return Promise.resolve(false);
+    var job=Promise.resolve(true);
+    for(var i=0;i<n;i++)(function(j){job=job.then(function(ok){if(!ok||onl.sid!==sid)return false;
+      if(onl.role==='host'&&!battleAuthorized(onlPeer(to),{to:deviceId()},r))return false;
+      return onlSendOne('partyPart',to,{text:JSON.stringify({roomId:roomId,id:id,i:j,n:n,part:wire.slice(j*1500,(j+1)*1500)})},1,sid,true);
+    });})(i);
+    return job;
+  }
+  function partyWireReceive(p,m,host){
+    var r=host?onlCampaignHostRoom():battleRoom(),v;
+    if(!r||m.to!==deviceId()||(host?!battleAuthorized(p,m,r):m.from!==r.masterDid))return;
+    try{v=JSON.parse(m.text||'');}catch(e){return;}
+    if(!v||v.roomId!==(host?r.id:r.roomId)||typeof v.id!=='string'||!v.id||v.id.length>80||!Number.isInteger(v.n)||v.n<1||v.n>256||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||!v.part.length||v.part.length>1500||!/^[A-Za-z0-9+/=]+$/.test(v.part))return;
+    if(partyRxSid!==onl.sid){partyRxSid=onl.sid;partyRx=Object.create(null);}
+    var now=Date.now(),key=JSON.stringify([m.from,v.id]);
+    Object.keys(partyRx).forEach(function(k){if(now-partyRx[k].at>120000)delete partyRx[k];});
+    var x=partyRx[key];if(!x){if(Object.keys(partyRx).length>=32)return;x=partyRx[key]={at:now,n:v.n,parts:new Array(v.n),count:0};}
+    if(x.n!==v.n)return;
+    if(x.parts[v.i]===undefined)x.count++;else if(x.parts[v.i]!==v.part){delete partyRx[key];return;}
+    x.parts[v.i]=v.part;if(x.count!==x.n)return;delete partyRx[key];
+    try{var data=JSON.parse(new TextDecoder().decode(onlUnb64(x.parts.join(''))));
+      if(host&&SW.partyHostMessage)SW.partyHostMessage(r,p.did,data);
+      else if(!host&&SW.partyGuestMessage)SW.partyGuestMessage(r,data);
+    }catch(e){console.warn('Party message:',e);}
+  }
   /* b164: per-recipient combat snapshots; bounded chunks and host-authoritative commands. */
   var battleRx=null,battleReq=null,battleViews=Object.create(null),battlePending=null,battleTimer=null,battleSig='';
   function battleRoom(){return onlCampaignList().find(function(r){return r.code===onl.code&&r.masterDid===onl.masterDid;});}
@@ -1818,7 +1851,7 @@
     p = onlPeer(did);
     if (p&&!p.kicked) {
       var hr=onlCampaignHostRoom(),packetRoom='';try{packetRoom=JSON.parse(m.text||'{}').roomId;}catch(e){}
-      if(p.status!=='open'&&m.to===deviceId()&&hr&&packetRoom===hr.id&&['battleGet','guestChat','noticeAck','heroPart','resourceAck'].indexOf(m.t)>=0&&(hr.players||[]).some(function(x){return x.did===did;}))onlPeerTouch(p,m.name);
+      if(p.status!=='open'&&m.to===deviceId()&&hr&&packetRoom===hr.id&&['battleGet','guestChat','noticeAck','heroPart','resourceAck','partyPart'].indexOf(m.t)>=0&&(hr.players||[]).some(function(x){return x.did===did;}))onlPeerTouch(p,m.name);
       else{p.lastSeen=Date.now();onl.lastPeerMsg=p.lastSeen;}
     }
     if (m.t === 'presence') {
@@ -1828,6 +1861,7 @@
       onlRememberHero(p,m);noticeFlush(p);resourceFlush(p);
       return;
     }
+    if(m.t==='partyPart'){partyWireReceive(p,m,true);return;}
     if(m.t==='battleGet'){battleSend(p,m);return;}
     if(m.t==='battleCmd'){battleHostCommand(p,m);return;}
     if(m.t==='battleResult'){var room=onlCampaignHostRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}if(battleAuthorized(p,m,room)&&v&&v.roomId===room.id&&SW.netBattleDamageResult&&SW.netBattleDamageResult(room,p.did,v)){SW.save();onlNotify();}return;}
@@ -1903,6 +1937,7 @@
     if (p) {if(p.status!=='open'&&m.to===deviceId()&&onl.connectedOnce)onlPeerTouch(p,m.name);else{p.lastSeen=Date.now();onl.lastPeerMsg=p.lastSeen;}}
     if(m.t==='snapshotReq'&&m.to===deviceId()){var rr=onlCampaignList().find(function(x){return x.code===onl.code&&x.masterDid===did;});if(rr&&rr.roomId===m.text){heroTx=null;onlHeroChanged();}return;}
     if(m.t==='heroAck'&&m.to===deviceId()){try{var ha=JSON.parse(m.text);if(heroTx&&ha.roomId===heroTx.roomId&&ha.rev===heroTx.rev)heroTx.acked=true;}catch(e){}return;}
+    if(m.t==='partyPart'){partyWireReceive(p,m,false);return;}
     if(m.t==='battlePart'){battleReceive(m);return;}
     if(m.t==='battleAck'){battleAck(m);return;}
     if(m.t==='battleDirty'){var br=battleRoom();if(br&&m.to===deviceId()&&m.text===br.roomId){if(battleViews[br.code])battleViews[br.code].stale=true;battleRequest(true);onlNotify();}return;}
@@ -2032,6 +2067,7 @@
     if (lost) { onlNotify(); if (onl.role === 'host') onlPresenceGo(); }
     if(onl.role==='guest'&&onlConnected()){if(metadataSid!==onl.sid)onlRefreshMetadata();guestChatFlush();var br=battleRoom(),view=br&&battleViews[br.code];if(!view||view.sid!==onl.sid||view.stale||now-view.at>30000)battleRequest(false);}
     if(onl.role==='host')ids.forEach(function(id){noticeFlush(st.peers[id]);});
+    if(SW.partyTick&&onlConnected())SW.partyTick();
     if (now >= (onl.presDue || 0)) {
       onl.presDue = now + 30000;
       if (onl.role === 'host') onlPresenceGo();
@@ -2274,7 +2310,7 @@
     campaigns: function () { return onlCampaignList().map(function (r) { return JSON.parse(JSON.stringify(r)); }); },
     campaignChanged: onlCampaignChanged,
     heroChanged: onlHeroChanged,requestHero:requestHero,battleView:battleView,battleRequest:battleRequest,battleCommand:battleCommand,battleChanged:battleChanged,
-    noticeQueue:noticeQueue,guestChatQueue:guestChatQueue,selfDid:deviceId,
+    noticeQueue:noticeQueue,guestChatQueue:guestChatQueue,selfDid:deviceId,partySend:partyWireSend,partyConnected:onlConnected,
     notices:noticeList,
     resourceQueue:resourceQueue,resourcePermission:resourcePermission,inventoryQueue:inventoryQueue,powerSkillQueue:powerSkillQueue,
     forgetCampaign: onlCampaignForget

@@ -15,7 +15,7 @@
     custom: { edges: [], hinds: [], powers: [], gear: [], monsters: [], powOv: [], pwHide: [] },
     gm: { combat: [], gen: null, full: null, turn: 0, ben: 3 },
     states: {},
-    rooms: [], netReceipts: [],
+    rooms: [], netReceipts: [], partyLocal: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
@@ -535,6 +535,7 @@
       if (obj(d.states)) D.S.states = d.states;
       if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;
       if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
+      if (Array.isArray(d.partyLocal)) D.S.partyLocal = d.partyLocal;
       if (obj(d.rules)) {
         for (var q in D.S.rules) {
           if (typeof D.S.rules[q] !== 'object' && d.rules[q] !== undefined) D.S.rules[q] = d.rules[q];
@@ -562,9 +563,9 @@
     var s = undoStack.pop();
     if (!s) return;
     var current = new Map(D.S.chars.map(function(c){return [c.id,c.campaign || null];}));
-    var rooms=D.S.rooms, receipts=D.S.netReceipts;
+    var rooms=D.S.rooms, receipts=D.S.netReceipts, partyLocal=D.S.partyLocal;
     D.S = s.snap;
-    D.S.rooms=rooms;D.S.netReceipts=receipts;
+    D.S.rooms=rooms;D.S.netReceipts=receipts;D.S.partyLocal=partyLocal;
     D.S.chars.forEach(function(c){
       /* Network membership is not rolled back by undoing a local dice/item edit. */
       if (current.has(c.id)) c.campaign = current.get(c.id);
@@ -652,8 +653,8 @@
     var m = (ov && ov.mount) || i.mount;
     return m === 'belt' || m === 'stationary' || m === 'mobile' ? m : 'back';
   };
-  D.itemOf = function (c, g) {
-    var base = D.gd(g.id);
+  D.itemOf = function (c, g, resolve) {
+    var base = (resolve || D.gd)(g.id);
     if (!base) return null;
     var o = cp(base);
     if (g.ov) {

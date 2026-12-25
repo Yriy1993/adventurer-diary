@@ -1888,7 +1888,8 @@
       '<h4>Заявки урона и сил</h4><div class="fld"><label for="net-damage-mode">Режим обработки</label><select id="net-damage-mode">'+[['manual','Ручной — мастер может исправить числа'],['approval','Подтверждение — принять или отклонить'],['auto','Автоматически — сразу применить']].map(function(x){return '<option value="'+x[0]+'"'+(damageMode(r)===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></div>'+
       '<h4>Автоматизация боя</h4><div class="net-campaign-checks">'+checks+'</div>'+
       '<p class="sub">Если урон или эффекты выключены, заявки остаются у мастера для учёта за столом. Карты, сообщения, состояния, призыв и локальные расчёты продолжают работать. Скрытые показатели цели не раскрываются автоматически при отключённой проверке попадания.</p>'+
-      '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netdamagemodeok" data-id="'+esc(r.id)+'">Сохранить настройки кампании</button></div></div>';
+      '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netdamagemodeok" data-id="'+esc(r.id)+'">Сохранить настройки кампании</button></div>'+
+      (D.partyRulesHtml?D.partyRulesHtml(r):'')+'</div>';
   }
   A.netcampaignrules=function(id){
     var r=netRoomGet(id);if(!r||D.netIsGuest())return;
@@ -3310,6 +3311,7 @@
     if (!Array.isArray(D.S.rooms)) D.S.rooms = [];
     var nm = String(D.val('rm-new') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
     var room = { id: netRoomUid(), name: nm.slice(0,120), created: Date.now(), stun: !!net.state.useStun, players: [] };
+    if(D.partyInit)D.partyInit(room);
     D.S.rooms.push(room);
     netRulesEnsure(room);
     netRoomsList = false;
