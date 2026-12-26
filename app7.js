@@ -4617,7 +4617,7 @@ if (!g && slot === 'hand2') {
   D.tabs.shop.f = function () { return D.shopH(true); };
 
   document.addEventListener('input', function (e) {
-    if (e.target.id !== 'shopq') return;
+    if (e.target.id !== 'shopq' || D.shopRowsLive) return;
     e.stopImmediatePropagation();
     D.ui.shopQ = e.target.value;
     var box = document.getElementById('shop-list');
@@ -6874,7 +6874,7 @@ A.mn = function (id) {
   D.views.shop = function () { return D.shopH(false); };
   D.tabs.shop.f = function () { return D.shopH(true); };
   document.addEventListener('input', function (e) {
-    if (e.target.id !== 'shopq') return;
+    if (e.target.id !== 'shopq' || D.shopRowsLive) return;
     e.stopImmediatePropagation();
     D.ui.shopQ = e.target.value;
     var box = document.getElementById('shop-list');
@@ -7751,7 +7751,7 @@ A.mn = function (id) {
         (g.qty > 1 ? '<span style="font-size:9px;color:var(--fa)">×' + g.qty + '</span>' : '') +
         (g.left != null ? '<span style="font-size:9px;color:var(--g2);font-family:var(--mo)">' + g.left + '</span>' : '') + '</div>' +
         '<small>' + esc(D.brief(b) || D.gst(b, null)) + '</small>' +
-        '<div class="ia">' + itemBtns(c, g, b, true) + ((g.qty || 1) > 1 && b.c !== 'carrier' ? '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Отделить часть на землю">÷</button>' : '') + '</div></div>';
+        '<div class="ia">' + itemBtns(c, g, b, true) + ((g.qty || 1) > 1 && b.c !== 'carrier' ? '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Разделить стак">÷</button>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function summary(c, d) {
@@ -7996,7 +7996,7 @@ A.mn = function (id) {
       /* R72-W1: колчан (quiverOnly, не боезапас) и контейнер экземпляра — та же кнопка */
       if (D.setOn('carryRules') && (g.isContainer || b.isContainer || (b.quiverOnly && b.c !== 'ammo'))) a += '<button class="btn bh xs" data-a="contview" data-id="' + g.uid + '">Содержимое' + (Array.isArray(g.contents) && g.contents.length ? ' (' + g.contents.length + ')' : '') + '</button>';
       /* R14c: деление стака в рюкзаке — тот же движок (отделённая часть уходит на землю) */
-      if ((g.qty || 1) > 1 && b.c !== 'carrier') a += '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Отделить часть на землю">÷</button>';
+      if ((g.qty || 1) > 1 && b.c !== 'carrier') a += '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Разделить стак">÷</button>';
       a += '<button class="btn bh xs" data-a="iteminfo" data-id="' + g.uid + '">Описание</button>' +
         '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>' +
         '<button class="ib xs" data-a="itemshare" data-id="' + g.uid + '">' + ic('share') + '</button>' +
@@ -8396,7 +8396,7 @@ A.mn = function (id) {
       if (!it || x.slot !== '') return;
       if (D.isGrav(x)) return;
       if (['armor', 'rig', 'carrier', 'shield', 'ranged'].indexOf(it.c) >= 0) return;
-      if (x.ov || x.ench) return;
+      if (x.ov || x.ench || x.cap!=null) return;
       if (refs && refs.indexOf(x.uid) >= 0) return;
       var k = x.id + '|' + (x.free ? 1 : 0) + '|' + (x.car || '');
       (groups[k] = groups[k] || []).push(x);
@@ -8404,7 +8404,7 @@ A.mn = function (id) {
     Object.keys(groups).forEach(function (k) {
       var arr = groups[k];
       if (arr.length < 2) return;
-      var keep = arr[0], drop = arr.slice(1);
+      var keep = arr[0], drop = arr.slice(1);delete keep.splitKeep;
       drop.forEach(function (y) {
         keep.qty = (keep.qty || 1) + (y.qty || 1);
         if (keep.left != null && y.left != null) keep.left += y.left;
@@ -8558,7 +8558,7 @@ A.mn = function (id) {
     if (!it || ['armor', 'rig', 'carrier', 'shield', 'ranged'].indexOf(it.c) >= 0) return [];
     var isCar = dest.indexOf('car:') === 0, crUid = isCar ? dest.slice(4) : '', out = [];
     c.ge.forEach(function (x) {
-      if (x === skip || x.id !== id) return;
+      if (x === skip || x.id !== id || x.splitKeep || skip&&skip.splitKeep) return;
       if (!!x.free !== !!free) return;
       if (x.ov || x.ench) return;
       if (isCar) { if (x.slot !== '' || (x.car || '') !== crUid) return; }
@@ -8799,51 +8799,72 @@ A.mn = function (id) {
      Отделённая порция — новая запись с новым uid; источник остаётся с остатком. Дальше порция уходит
      штатным маршрутом «Забрать» (A.groundtake) — значит вместимость/вес проверяются ровно для неё
      (sizeFits / carWhy / zoneFits на qty = отделённое количество), а не для всего стака. */
-  function splitOpen(uid, src) {
-    var c = D.cur(); if (!c) return;
-    /* R14c: 'bag' — стак в рюкзаке или зоне быстрого доступа (c.ge) */
-    var g = (src === 'car' || src === 'bag') ? D.findU(c.ge, uid) : (c.ground || []).filter(function (x) { return x.uid === uid; })[0];
-    var it = g ? D.gd(g.id) : null;
-    if (!g || !it) { D.SND.play('err'); return; }
-    if ((g.qty || 1) < 2) { D.SND.play('err'); D.toast('Это не стак — делить нечего', 'err'); return; }
-    D.ui.pendSplit = { uid: uid, src: src };
-    D.SND.play('tab');
-    D.modal(D.mh('Отделить: ' + it.n,
-      '<p class="sub" style="margin:0 0 8px">В стаке ' + g.qty + ' шт. ' +
-      (src === 'bag' ? 'Сколько отделить и положить на землю?' : 'Сколько отделить и забрать?') + '</p>' +
-      '<div class="fr" style="gap:8px;align-items:center"><span>Отделить</span>' + D.inp('sl-q', 1, 'number') +
-      '<span class="sub">из ' + g.qty + '</span></div>',
-      '<button class="btn bh" data-a="mclose">Отмена</button>' +
-      '<button class="btn bg" data-a="gsplitok">' + (src === 'bag' ? 'Отделить на землю' : 'Отделить и забрать') + '</button>'));
+  // b192: one strict placement primitive for purchase and divided stacks.
+  // Never use the overflow-to-ground path for a chosen destination.
+  function strictPlace(c,g,dest){
+    var it=D.itemOf(c,g)||D.gd(g.id),base=D.gd(g.id),q=g.qty;if(!it||!base||!Number.isSafeInteger(q)||q<1)return 'Некорректный предмет';
+    g.slot='';g.car='';g.homeSlot='';delete g.landedAt;
+    if(dest==='ground'){if(!D.setOn('carryRules'))return 'Земля недоступна в базовых правилах';g.landedAt=Date.now();D.groundAdd(c,g);return '';}
+    if(dest==='pack'){
+      if(D.setOn('carryRules')&&!D.isGrav(g))return 'Выберите конкретную переноску';
+      c.ge.push(g);return '';
+    }
+    if(dest.indexOf('car:')===0){var cr=D.findU(c.ge,dest.slice(4));if(!D.setOn('carryRules')||!cr)return 'Переноска недоступна';
+      var why=D.carWhy(c,cr,it,q,null);if(why)return why;if(D.sizeFits(c,it,q,'',null,true)<q)return 'Общий предел носки исчерпан';g.car=cr.uid;c.ge.push(g);return '';}
+    if(dest.indexOf('grav:')===0){var gr=D.findU(c.ge,dest.slice(5));if(!gr||!D.isGrav(gr))return 'Гравиконтейнер недоступен';var gw=D.gravWhy(c,gr.uid,g,q);if(gw)return gw;g.car=gr.uid;c.ge.push(g);return '';}
+    if(dest.indexOf('cont:')===0){var ct=D.findContainersFor(base,c).find(function(x){return x.uid===dest.slice(5)&&x.free;});if(!ct||base.c==='carrier'||g.isContainer||(g.contents||[]).length)return 'Контейнер заполнен или предмет не подходит';
+      ct.g.contents=ct.g.contents||[];ct.g.contents.push(g);return '';}
+    if(dest==='worn'){if(q!==1||base.mountOnly||base.c!=='carrier'||!gWearFree(c,base))return 'Крепление недоступно';g.slot='worn';g.instance=true;c.ge.push(g);return '';}
+    if(['hand1','hand2','hands'].includes(dest)){
+      if(q!==1)return 'В руки кладётся по одной штуке';var slots=gDestSlots(c,base,null);if(!slots.some(function(x){return x.id===dest&&x.free;})||D.handSlotBan(c,dest,dest==='hands'||!!base.two))return 'Руки заняты или предмет не подходит';g.slot=dest;g.instance=true;c.ge.push(g);return '';
+    }
+    var z=D.ZONES.find(function(x){return x.id===dest;});
+    if(!z||!D.zoneFits(c,z,base)||D.zoneCount(c,z.id)>=D.zoneCap(c,z))return 'Зона занята или предмет не подходит';g.slot=z.id;g.instance=true;c.ge.push(g);return '';
   }
-  A.gsplit = function (uid) { splitOpen(uid, 'ground'); };
-  A.carsplit = function (uid) { splitOpen(uid, 'car'); };
-  A.bagsplit = function (uid) { splitOpen(uid, 'bag'); };
-  A.gsplitok = function () {
-    var c = D.cur(), p = D.ui.pendSplit;
-    if (!c || !p) return;
-    var g = (p.src === 'car' || p.src === 'bag') ? D.findU(c.ge, p.uid) : (c.ground || []).filter(function (x) { return x.uid === p.uid; })[0];
-    var it = g ? D.gd(g.id) : null;
-    var raw = Math.round(D.numv('sl-q') || 0);
-    D.ui.pendSplit = null;
-    if (D.act.mclose) D.act.mclose('');
-    if (!g || !it || (g.qty || 1) < 2) { D.SND.play('err'); return; }
-    var tot = g.qty || 1, n = Math.max(1, Math.min(tot - 1, raw || 1));
-    var sg = {
-      uid: D.uid(), id: g.id, qty: n, slot: '', free: !!g.free,
-      left: g.left != null ? Math.round(g.left * n / tot) : null,
-      ov: g.ov || null, ench: g.ench || null, instance: !!g.instance, landedAt: Date.now()
-    };
-    if (g.left != null) g.left = Math.max(0, g.left - sg.left);
-    g.qty = tot - n;
-    c.ground = c.ground || [];
-    /* R75-W3: отделённое уходит в гравиконтейнер, если он подходит (тогда «Забрать» не нужно) */
-    var guS = D.groundAdd(c, sg);
-    D.touch(c); D.render(true);
-    /* R14c: из рюкзака/зоны отделённое остаётся на земле; из земли — как раньше, сразу «Забрать» */
-    if (p.src === 'bag') { D.toast(guS ? (it.n + ' ×' + n + ' - в ' + D.gravLabel(c, guS)) : (it.n + ' ×' + n + ' — отделено на землю'), 'ok'); return; }
-    if (guS) { D.toast(it.n + ' ×' + n + ' - в ' + D.gravLabel(c, guS), 'ok'); return; }
-    A.groundtake(sg.uid);
+  function personalDests(c,it){
+    var ds=buyDests(c,it).filter(function(x){return x.id!=='worn'||!it.mountOnly;});
+    if(!D.setOn('carryRules')||D.isGrav(it))ds.unshift({id:'pack',n:'Рюкзак'});
+    D.findContainersFor(it,c).forEach(function(x){if(x.free)ds.push({id:'cont:'+x.uid,n:x.label});});return ds;
+  }
+  function splitRow(c,id){return c&&D.netGearRows(c).find(function(x){return x.g.uid===id;});}
+  function splitOpen(uid, src) {
+    var c=D.cur(),row=splitRow(c,uid),g=row&&row.g,it=g&&D.gd(g.id);
+    if(!g||!it||g.qty<2){D.toast('Это не стак — делить нечего','err');return;}
+    // A copy is used for preview; real quantity and placement are rechecked at commit.
+    if(!D.splitStackRecord(c,D.cp(g),1)){D.toast('Запись с содержимым, магазином или магическими зарядами делить нельзя','err');return;}
+    D.ui.pendSplit={uid:uid,src:src,hero:c.id};
+    var parent=row.list!==c.ge&&row.list!==c.ground&&D.netGearRows(c).find(function(x){return x.g.contents===row.list;}),same=parent?'cont:'+parent.g.uid:row.list===c.ground?'ground':g.car?(D.inGrav(c,g)?'grav:':'car:')+g.car:g.slot||'pack';var ds=personalDests(c,it).filter(function(x){return x.id!=='worn'&&x.id!==same;});
+    var party=D.partyMoveOption&&D.partyMoveOption(c,g);
+    D.modal(D.mh('Отделить: '+D.itemOf(c,g).n,
+      '<label class="fld">Количество (из '+g.qty+')<input id="sl-q" type="number" value="1" min="1" max="'+(g.qty-1)+'" step="1"></label>'+
+      '<label class="fld">Действие<select id="sl-action"><option value="same">Разделить</option>'+(ds.length?'<option value="move">Переместить</option>':'')+(party?party.replace('Сундук отряда','В общий инвентарь'):'')+(D.setOn('carryRules')?'<option value="ground">Бросить на землю</option>':'')+'<option value="discard">Выбросить</option></select></label>'+
+      (ds.length?'<label class="fld">Место при перемещении<select id="sl-dest">'+ds.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.n)+'</option>';}).join('')+'</select></label>':''),
+      '<button class="btn bh" data-a="mclose">Отмена</button><button class="btn bg" data-a="gsplitok">Выполнить</button>'));
+  }
+  A.gsplit=function(uid){splitOpen(uid,'ground');};A.carsplit=function(uid){splitOpen(uid,'car');};A.bagsplit=function(uid){splitOpen(uid,'bag');};
+  function performSplit(c,id,n,action,dest){
+    var row=splitRow(c,id),g=row&&row.g;if(!g||!Number.isSafeInteger(n)||n<=0||n>=g.qty)return {ok:false,why:'Выберите количество меньше размера стака'};
+    if(action==='party:chest'){var ok=D.partySplit&&D.partySplit(c,id,n);return {ok:!!ok,notified:true};}
+    var why='Не удалось сохранить инвентарь',hero=c.id;
+    var success=D.inventoryCommit(function(){var h=D.get(hero),r=splitRow(h,id),old=r&&r.g;if(!old||n>=old.qty){why='Стак изменился';return false;}
+      var it=D.gd(old.id),part=D.splitStackRecord(h,old,n);if(!part){why='Эту запись нельзя безопасно разделить';return false;}
+      if(action==='same'){
+        if(r.list===h.ge&&old.slot){var z=D.ZONES.find(function(x){return x.id===old.slot;});if(!z||D.zoneCount(h,z.id)>=D.zoneCap(h,z)){why='В текущей зоне нет свободной ячейки';return false;}}
+        if(r.list!==h.ge&&r.list!==h.ground){var parent=D.netGearRows(h).find(function(x){return x.g.contents===r.list;}),def=parent&&D.gd(parent.g.id),cap=def&&Math.max(0,Math.round(+def.capacity||0));if(!parent||cap&&r.list.length>=cap){why='Контейнер заполнен';return false;}}
+        r.list.push(part);
+      }else if(action==='move'||action==='ground'){why=strictPlace(h,part,action==='ground'?'ground':dest);if(why)return false;}
+      else if(action!=='discard'){why='Выберите действие';return false;}
+      h.ut=Date.now();return true;
+    });
+    if(success&&D.campaignHeroChanged)D.campaignHeroChanged();
+    return {ok:!!success,why:why||'Не удалось сохранить'};
+  }
+  D.inventorySplit=performSplit;
+  A.gsplitok=function(){
+    var p=D.ui.pendSplit,c=D.cur(),n=Number(D.val('sl-q')),action=D.val('sl-action'),dest=D.val('sl-dest');if(!p||!c||p.hero!==c.id)return;
+    function done(){var live=D.cur();if(!live||live.id!==p.hero)return;var res=performSplit(live,p.uid,n,action,dest);
+      if(res.ok){D.ui.pendSplit=null;A.mclose();D.render(true);if(!res.notified)D.toast(action==='discard'?'Часть стака выброшена':'Стак разделён','ok');}else if(!res.notified)D.toast(res.why,'err');}
+    if(action==='discard'){D.conf('Выбросить предметы?','Будет удалено '+n+' шт. из стака.','Выбросить',done);return;}done();
   };
 
   /* ---------- R49: место стартовых вещей при создании героя ----------
@@ -9092,80 +9113,58 @@ A.mn = function (id) {
           esc(g.uid) + '">' + (g.free ? 'Убрать 1' : 'Вернуть 1') + '</button></div>';
       }).join('') : '<p class="sub">Пока ничего не приобретено.</p>') + '</div>' : '') + '</div>';
   }
-  function shopBuy(id, free) {
-    var c = D.cur();
-    if (!c) { D.toast('Откройте персонажа, чтобы покупать в его казну', 'err'); return; }
-    if(c.quillMode){D.toast('Завершите правку пером перед покупками','i');return;}
-    var it = D.gd(id);
-    if (!it) return;
-    var price = free ? 0 : (it.p || 0);
-    if (creationShop(c)) {
-      var plain = ['armor','rig','carrier','shield','melee','ranged','weapon'].indexOf(it.c) < 0 && id !== 'gravPack' && !it.isContainer && !it.quiverOnly;
-      var ex = plain && c.ge.find(function (g) { return g.id === id && !g.slot && !g.car && !g.instance && !!g.free === !!free && !g.ov && !g.ench; });
-      if (ex) { ex.qty++; if (it.cons) ex.left = (ex.left || 0) + (it.uses || 1); }
-      else c.ge.push({uid:D.uid(),id:id,qty:1,slot:'',free:!!free,left:it.cons?(it.uses || 1):null,ov:null,ench:null,instance:!plain});
-      D.touch(c); D.SND.play('coin'); D.render(true);
-      D.toast((free ? 'Найдено: ' : 'Куплено за ' + D.mn(price) + ': ') + it.n, 'ok');
-      return;
-    }
-    /* R75-W1 (b112): гравиконтейнер — в обоих режимах без диалога места, слота 'worn', зон и земли:
-       всегда отдельной записью в рюкзак (D.oGe не сливает и не проверяет пул), recheckCarry не зовём */
-    if (id === 'gravPack') {
-      if (!free && c.locked && c.money < price) {
-        D.SND.play('err'); D.toast('Не хватает казны: нужно ' + D.mn(price), 'err'); return;
-      }
-      if (!free && c.locked) c.money -= price;
-      D.oGe(c, id, 1, '', free);
-      D.toast((free ? 'Найдено: ' : 'Куплено за ' + D.mn(price) + ': ') + it.n + ' → рюкзак', 'ok');
-      D.touch(c); D.SND.play('coin'); D.render(true);
-      return;
-    }
-    var sel = document.getElementById('shop-veh');
-    var vi = sel && sel.value !== '' ? +sel.value : -1;
-    if (!free && c.locked && c.money < price) {
-      D.SND.play('err'); D.toast('Не хватает казны: нужно ' + D.mn(price), 'err'); return;
-    }
-    var head = free ? 'Найдено: ' : 'Куплено за ' + D.mn(price) + ': ';
-    var toVeh = vi >= 0 && !!c.vehicles[vi];
-    /* R13b: при ON и НЕСКОЛЬКИХ доступных местах — явный выбор назначения (казна ещё не списана).
-       Одно место → сразу туда с тостом, ни одного → на землю с явным тостом (buyPlace). */
-    var dsOn = (D.setOn('carryRules') && !toVeh) ? buyDests(c, it) : [];
-    if (dsOn.length > 1) {
-      D.ui.pendBuy = { id: id, free: !!free, price: price };
-      D.SND.play('tab');
-      D.modal(D.mh('Куда положить: ' + it.n,
-        '<p class="sub" style="margin:0 0 8px">Свободных мест несколько — выберите назначение.</p>' +
-        '<div class="fr" style="gap:6px;flex-wrap:wrap">' +
-        dsOn.map(function (d) { return '<button class="btn bo sm" data-a="buydest" data-v="' + d.id + '">' + d.n + '</button>'; }).join('') +
-        '</div>', '<button class="btn bg" data-a="mclose">Отмена</button>'));
-      return;
-    }
-    if (!free && c.locked) c.money -= price;
-    if (toVeh) {
-      var v = c.vehicles[vi], ex = D.find(v.items, id);
-      if (ex) ex.qty++; else v.items.push({ id: id, qty: 1 });
-      D.toast((free ? 'Найдено' : 'Куплено') + ' прямо в отсек: ' + it.n, 'ok');
-    } else {
-      var r = buyPlace(c, id, it, free);
-      if (r.k === 'ground') D.toast(head + it.n + ' · не помещается — положено на землю', 'err');
-      else D.toast(head + it.n + ' → ' + r.n, 'ok');
-    }
-    D.touch(c); D.SND.play('coin'); D.render(true);
-  }
-  /* R13b: выбор назначения покупки (когда мест несколько); данные — в D.ui.pendBuy, списание — здесь */
-  A.buydest = function (id, el) {
-    var p = D.ui.pendBuy, c = D.cur();
-    D.ui.pendBuy = null;
-    if (!p || !c || !el || !el.dataset || !el.dataset.v) { A.mclose(); return; }
-    var it = D.gd(p.id);
-    if (!it) { A.mclose(); return; }
-    if (!p.free && c.locked) c.money -= p.price;
-    var r = buyApply(c, p.id, it, p.free, el.dataset.v);
-    D.touch(c); D.SND.play('coin'); A.mclose(); D.render(true);
-    D.toast((p.free ? 'Найдено: ' : 'Куплено за ' + D.mn(p.price) + ': ') + it.n + ' → ' + r.n, 'ok');
+  function shopQty(id){var q=D.ui.shopCounts&&D.ui.shopCounts[id];return Number.isSafeInteger(q)&&q>0&&q<=999?q:1;}
+  A.shopqty=function(id,el){if(!D.gd(id))return;var counts=D.ui.shopCounts||(D.ui.shopCounts=Object.create(null));counts[id]=Math.min(999,Math.max(1,shopQty(id)+Number(el.dataset.n||0)));
+    var row=el.closest('.gr2');if(row){var q=row.querySelector('.shop-qty-value'),price=row.querySelector('.shop-total');if(q)q.textContent=shopQty(id);if(price)price.textContent=D.mn((D.gd(id).p||0)*shopQty(id));}
   };
-  A.shopbuy = function (id) { shopBuy(id, false); };
-  A.shopfree = function (id) { shopBuy(id, true); };
+  function separatePurchase(it){return ['armor','rig','carrier','shield','ranged'].includes(it.c)||it.isContainer||it.quiverOnly&&it.c!=='ammo'||D.isGrav(it);}
+  function shopRecords(it,n,free,dest){
+    var separate=separatePurchase(it)||dest==='worn'||['hand1','hand2','hands'].includes(dest),out=[];
+    for(var i=0;i<(separate?n:1);i++){var q=separate?1:n;out.push({uid:D.uid(),id:it.id,qty:q,slot:'',car:'',free:!!free,left:it.cons||it.c==='ammo'?(it.uses||1)*q:null,ov:null,ench:null,instance:separate});}return out;
+  }
+  function shopCost(c,it,q,free){var price=free?0:Number(it.p||0)*q,avail=creationShop(c)?D.dv(c).fl:c.money;return Number.isFinite(price)&&price>=0&&(free||Number.isFinite(avail)&&avail>=price)?price:null;}
+  function shopCommit(c,id,n,free,dest){
+    var it=D.gd(id);if(!c||!it||c.quillMode||!Number.isSafeInteger(n)||n<1||n>999)return {ok:false,why:'Некорректная покупка'};
+    if(shopCost(c,it,n,free)===null)return {ok:false,why:'Недостаточно средств'};
+    if(dest==='party:chest')return {ok:!!D.partyShopBuy(c,id,n,free),notified:true};
+    var hero=c.id,why='Не удалось сохранить покупку',success=D.inventoryCommit(function(){
+      var h=D.get(hero),b=D.gd(id);if(!h||!b||h.quillMode)return false;
+      var cost=shopCost(h,b,n,free);if(cost===null){why='Недостаточно средств';return false;}
+      if(creationShop(h)){if(dest!=='draft')return false;shopRecords(b,n,free,dest).forEach(function(g){var ex=!g.instance&&h.ge.find(function(x){return x.id===g.id&&!x.slot&&!x.car&&!x.instance&&!x.splitKeep&&!x.ov&&!x.ench&&!!x.free===!!free;});if(ex)D.stackPut(ex,g,b,g.qty);else h.ge.push(g);});}
+      else if(dest.indexOf('veh:')===0){
+        var v=h.vehicles.find(function(x){return x.uid===dest.slice(4)||x.id===dest.slice(4);});if(!v){why='Транспорт недоступен';return false;}var def=D.veh(v.vid)||{},cap=Number(v.ov&&v.ov.load!=null?v.ov.load:def.load!=null?def.load:300),used=(v.items||[]).reduce(function(sum,g){var d=D.gd(g.id);return sum+(d?Number(d.w||0)*g.qty:0);},0);
+        if(!Number.isFinite(cap)||used+Number(b.w||0)*n>cap+1e-8){why='Недостаточно места в отсеке транспорта';return false;}v.items=v.items||[];var ex=D.find(v.items,id);if(ex)ex.qty+=n;else v.items.push({id:id,qty:n});
+      }else{
+        var recs=shopRecords(b,n,free,dest);
+        for(var i=0;i<recs.length;i++){var rec=recs[i];why=strictPlace(h,rec,dest);if(why)return false;
+          // Merge only uncomplicated newly purchased stacks, never explicit splits.
+          if(!rec.instance&&!rec.splitKeep&&(dest==='pack'||dest.indexOf('car:')===0)&&!D.isGrav(rec)){var ex=D.stackDest(h,id,b,free,dest==='pack'?'':dest,rec);if(ex&&ex.cap==null){D.stackPut(ex,rec,b,rec.qty);h.ge=h.ge.filter(function(x){return x!==rec;});}}
+        }
+      }
+      if(!creationShop(h))h.money-=cost;h.ut=Date.now();return true;
+    });
+    if(success&&D.campaignHeroChanged)D.campaignHeroChanged();return {ok:!!success,why:why||'Не удалось сохранить'};
+  }
+  D.shopCommitQuantity=shopCommit;
+  function shopDone(c,id,n,free,dest){var res=shopCommit(c,id,n,free,dest);if(res.ok){if(D.ui.shopCounts)delete D.ui.shopCounts[id];D.SND.play('coin');A.mclose();D.render(true);if(!res.notified)D.toast((free?'Найдено: ':'Куплено: ')+D.gd(id).n+' ×'+n,'ok');}else if(!res.notified)D.toast(res.why,'err');return res.ok;}
+  function shopBuy(id,free){
+    var c=D.cur(),it=D.gd(id),n=shopQty(id);if(!c||!it||c.quillMode){D.toast('Откройте готового персонажа для покупок','err');return;}
+    if(shopCost(c,it,n,free)===null){D.toast('Недостаточно средств','err');return;}
+    if(creationShop(c)){shopDone(c,id,n,free,'draft');return;}
+    var sel=document.getElementById('shop-veh'),target=sel&&sel.value||'';
+    if(target==='party:chest'){shopDone(c,id,n,free,target);return;}
+    if(target.indexOf('veh:')===0){shopDone(c,id,n,free,target);return;}
+    if(D.isGrav(it)||!D.setOn('carryRules')){shopDone(c,id,n,free,'pack');return;}
+    var ds=personalDests(c,it);
+    // Retain the existing explicit ground/loot route, never silently divert a failed purchase.
+    ds.push({id:'ground',n:'На землю (явный выбор)'});
+    if(!ds.length){D.toast('Нет подходящего свободного хранилища','err');return;}
+    if(ds.length===1&&ds[0].id!=='ground'){shopDone(c,id,n,free,ds[0].id);return;}
+    D.ui.pendBuy={id:id,hero:c.id,qty:n,free:!!free};
+    D.modal(D.mh('Куда положить: '+it.n+' ×'+n,'<p class="sub">Стоимость: '+D.mn(free?0:(it.p||0)*n)+'</p><div class="fr" style="gap:6px;flex-wrap:wrap">'+ds.map(function(d){return '<button class="btn bo sm" data-a="buydest" data-v="'+esc(d.id)+'">'+esc(d.n)+'</button>';}).join('')+'</div>','<button class="btn bg" data-a="mclose">Отмена</button>'));
+  }
+  A.buydest=function(id,el){var p=D.ui.pendBuy,c=D.cur();if(!p||!c||p.hero!==c.id||!el||!el.dataset.v)return;if(shopDone(c,p.id,p.qty,p.free,el.dataset.v))D.ui.pendBuy=null;};
+  A.shopbuy=function(id){shopBuy(id,false);};A.shopfree=function(id){shopBuy(id,true);};
   /* R39e: код предмета из каталога лавки. D.itemShare (app6) берёт экземпляр по uid из c.ge —
      у вещи на витрине экземпляра нет, поэтому тот же формат `t:'item'` собирается здесь из D.gd,
      а упаковка/окно — прежние D.codePack/D.shareModal. На приёме код попадает в D.applyItem. */
@@ -9231,7 +9230,7 @@ A.mn = function (id) {
       (br ? '<small>' + esc(br) + '</small>' : '') +
       '<small style="color:var(--fa)">' + esc(params) + '</small>' +
       (bought ? '<small class="creation-bought">Куплено: ' + bought + '</small>' : '') + '</div>' +
-      '<span class="gs">' + (g.military ? 'военное' : D.mn(g.p || 0)) + '</span>' +
+      '<div class="shop-quantity"><button class="btn bo xs" data-a="shopqty" data-id="'+esc(g.id)+'" data-n="-1" aria-label="Уменьшить количество">−</button><span class="shop-qty-value">'+shopQty(g.id)+'</span><button class="btn bo xs" data-a="shopqty" data-id="'+esc(g.id)+'" data-n="1" aria-label="Увеличить количество">+</button><span class="gs shop-total">'+D.mn((g.p||0)*shopQty(g.id))+'</span>'+(g.military?'<small class="sub">военное</small>':'')+'</div>' +
       '<button class="btn bo sm" data-a="shopbuy" data-id="' + g.id + '">Купить</button>' +
       (bought ? '<button class="btn bo sm" data-a="draftreturnid" data-id="' + esc(g.id) + '">Вернуть 1</button>' : '') +
       '<button class="btn bh sm" data-a="shopfree" data-id="' + g.id + '">Нашёл</button>' +
@@ -9259,8 +9258,8 @@ A.mn = function (id) {
   D.shopH = function () {
     var c = D.cur();
     var cats = [['all', 'Всё']].concat(D.GEAR_CATS).concat([['thrown', 'Метательное'], ['fantasy', 'Фентези']]);
-    var veh = c && !creationShop(c) && c.vehicles.length ? '<select id="shop-veh" style="max-width:190px;font-size:11px;padding:5px 8px"><option value="">в рюкзак</option>' +
-      c.vehicles.map(function (v, i) { var def = D.veh(v.vid); return '<option value="' + i + '">в отсек: ' + esc(v.name || (def ? def.n : 'транспорт')) + '</option>'; }).join('') + '</select>' : '';
+    var partyOpt=c&&D.partyShopOption?D.partyShopOption(c):'',selected=c&&D.ui.shopTarget&&D.ui.shopTarget.hero===c.id?D.ui.shopTarget.dest:'',veh=c&&!creationShop(c)&&(c.vehicles.length||partyOpt)?'<select id="shop-veh" style="max-width:210px;font-size:11px;padding:5px 8px"><option value="">Личный инвентарь</option>'+
+      c.vehicles.map(function(v){var def=D.veh(v.vid);return '<option value="veh:'+esc(v.uid||v.id)+'"'+(selected==='veh:'+(v.uid||v.id)?' selected':'')+'>в отсек: '+esc(v.name||(def?def.n:'транспорт'))+'</option>';}).join('')+(selected==='party:chest'?partyOpt.replace('value="party:chest"','value="party:chest" selected'):partyOpt)+'</select>':'';
     /* R82-W4: общий расчёт бюджета создания, как в заголовке и A.lock. */
     var budget = '';
     if(c&&c.quillMode)return '<div class="ban v">Перо рассказчика: лавка недоступна до завершения правки. Казна: '+D.mn(c.money)+'</div>';
@@ -9275,7 +9274,7 @@ A.mn = function (id) {
     /* R39e: «Принять» — тот же приём по коду, что в шапке листа (A.qrscan → D.qrReceive) */
     return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>Лавка и трофеи</h2>' +
       '<button class="btn bo sm" data-a="qrscan" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' Принять</button>' +
-      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></div>' + budget +
+      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></div>' + budget +(c&&D.partyShopPending?D.partyShopPending(c):'')+
       '<div class="tl"><label class="sr">' + ic('search') + '<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="' + esc(D.ui.shopQ) + '"></label>' + veh + '</div>' +
       '<div class="chs" data-layout-id="shop-filters">' + ERAS.map(function (x) { return '<button class="ch' + (D.ui.shopEra === x[0] ? ' on' : '') + '" data-a="shopera" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="chs" data-layout-id="shop-cats">' + cats.map(function (x) { return '<button class="ch' + (D.ui.shopCat === x[0] ? ' on' : '') + '" data-a="shopcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
@@ -9283,6 +9282,8 @@ A.mn = function (id) {
       (creationShop(c) ? draftCart(c) : '') +
       '<div id="shop-list" data-layout-id="shop-list">' + shopRows(c) + '</div>';
   };
+  document.addEventListener('change',function(e){if(e.target.id==='shop-veh'&&D.cur())D.ui.shopTarget={hero:D.cur().id,dest:e.target.value};},true);
+  D.shopRowsLive=shopRows;
   D.views.shop = function () { return D.shopH(); };
   D.tabs.shop.f = function () { return D.shopH(); };
   document.addEventListener('input', function (e) {

@@ -1,4 +1,4 @@
-/* b191: campaign property. The master owns the ledger; guests persist an outbox
+/* b192: campaign property. The master owns the ledger; guests persist an outbox
    and delivery receipts with their sheets. Never infer a successful transfer
    from transport delivery. A rejected transfer remains recoverable. */
 (function(){
@@ -14,7 +14,7 @@
   function uid(){return D.uid()+'-'+Math.random().toString(36).slice(2,10);}
   function api(){return D.net&&D.net.online;}
   function say(s,k){if(D.toast)D.toast(s,k||'i');}
-  function repaint(){if(D.ui.v==='editor'&&D.ui.tab==='bag'&&D.cur())D.render(true);}
+  function repaint(){if(D.ui.v==='editor'&&(D.ui.tab==='bag'||D.ui.tab==='shop')&&D.cur())D.render(true);}
   function write(fn,barrier){
     var before=cp(D.S),out;
     try{out=fn();if(out===false){D.S=before;return false;}localStorage.setItem(D.KEY,JSON.stringify(D.S));}
@@ -60,8 +60,9 @@
     allRows(b).forEach(function(g){add(g.id);arr(g.allowItems).forEach(add);});b.defs=defs;return validBundle(b);
   }
   function makeBundle(id,qty){var it=D.gd(id);if(!it||!positive(qty))return null;var g={uid:uid(),id:id,qty:qty,slot:'',car:'',free:true,instance:true,left:it.cons||it.c==='ammo'?(it.uses||1)*qty:null,mag:null,magMax:null,ov:null,ench:null};var b={root:g,flat:[],defs:[]};return collectDefs(b)?b:null;}
-  function splitOK(g,it,q,children){if(!positive(q)||q>g.qty)return false;if(q===g.qty)return true;if(children||arr(g.contents).length||g.mag>0||g.isContainer||it.isContainer||it.c==='carrier'||D.isGrav&&D.isGrav(g))return false;if(g.left!=null&&g.left!==0&&g.left!==g.qty*(it.uses||1))return false;return true;}
-  function splitRec(g,it,q){var x=cp(g);x.qty=q;if(q<g.qty){x.uid=uid();if(g.left!=null)x.left=g.left? q*(it.uses||1):0;g.qty-=q;if(g.left!=null)g.left-=x.left;}return x;}
+  function splitOK(g,it,q,children,proportional){if(!positive(q)||q>g.qty)return false;if(q===g.qty)return true;if(children||arr(g.contents).length||g.mag>0||g.ench&&g.ench.charges||g.isContainer||it.isContainer||it.c==='carrier'||D.isGrav&&D.isGrav(g))return false;if(!proportional&&g.left!=null&&g.left!==0&&g.left!==g.qty*(it.uses||1))return false;return true;}
+  function splitRec(g,it,q,proportional){var x=cp(g);x.qty=q;if(q<g.qty){x.uid=uid();if(g.left!=null)x.left=proportional?Math.round(g.left*q/g.qty):g.left?q*(it.uses||1):0;if(g.cap!=null){x.cap=Math.round(g.cap*q/g.qty);g.cap-=x.cap;}g.qty-=q;if(g.left!=null)g.left-=x.left;}return x;}
+  D.splitStackRecord=function(c,g,q){var it=g&&D.gd(g.id);if(!it||!positive(g.qty)||q>=g.qty||!splitOK(g,it,q,descendants(c,g).length,true))return null;var x=splitRec(g,it,q,true);g.splitKeep=x.splitKeep=true;return x;};
   function descendants(c,g){var out=[],ids=new Set([g.uid]);for(var changed=true;changed;){changed=false;arr(c.ge).forEach(function(x){if(x&&x.car&&ids.has(x.car)&&!ids.has(x.uid)){ids.add(x.uid);out.push(x);changed=true;}});}return out;}
   function depositWhy(c,row){
     if(!row||!row.g)return 'Вещь не найдена';var g=row.g,it=D.gd(g.id),rows=D.netGearRows(c),children=descendants(c,g),ids=allRows({root:g,flat:children}).map(function(x){return x.uid;});
@@ -71,11 +72,11 @@
     if(arr(c.presets).some(function(x){return x&&arr(x.items).some(function(y){return ids.indexOf(y.uid)>=0;});})||arr(c.res&&c.res.effects).some(function(x){return ids.indexOf(x.wpn)>=0;}))return 'Предмет связан с боевым набором или действующей силой';
     return '';
   }
-  function extract(c,id,q){
+  function extract(c,id,q,proportional){
     var row=D.netGearRows(c).find(function(x){return x.g.uid===id;}),why=depositWhy(c,row);if(why)return {why:why};
     var g=row.g,it=D.gd(g.id),children=descendants(c,g),full=q===g.qty;
-    if(!splitOK(g,it,q,children.length))return {why:'Передайте эту запись целиком (частичные заряды/содержимое) или выберите допустимое количество'};
-    var root=splitRec(g,it,q),b={root:root,flat:cp(children),defs:[]};root.slot='';root.car='';root.homeSlot='';delete root.landedAt;
+    if(!splitOK(g,it,q,children.length,proportional))return {why:'Передайте эту запись целиком (частичные заряды/содержимое) или выберите допустимое количество'};
+    var root=splitRec(g,it,q,proportional),b={root:root,flat:cp(children),defs:[]};root.slot='';root.car='';root.homeSlot='';delete root.landedAt;
     b.flat.forEach(function(x){delete x.landedAt;});if(!collectDefs(b))return {why:'Размер или состав записи не поддерживается'};
     if(full){row.list.splice(row.list.indexOf(g),1);c.ge=c.ge.filter(function(x){return children.indexOf(x)<0;});if(c.cmb&&c.cmb.wpn===id)c.cmb.wpn='none';}
     return {bundle:b};
@@ -130,6 +131,20 @@
     if(stockSize(p)+byteSize(b)>140000)return false; // packet/storage safety, no count limit within a stack
     st.items.push({id:uid(),bundle:cp(b)});return true;
   }
+  function purchaseBundles(id,q,free){
+    var it=D.gd(id);if(!it||!positive(q)||q>999)return null;
+    var separate=['armor','rig','carrier','shield','ranged'].includes(it.c)||it.isContainer||it.quiverOnly&&it.c!=='ammo'||D.isGrav(it);
+    if(separate&&q>100)return null;var bs=[];
+    for(var i=0;i<(separate?q:1);i++){var b=makeBundle(id,separate?1:q);if(!b)return null;b.root.free=!!free;bs.push(b);}
+    return bs;
+  }
+  function purchaseValid(cmd){return cmd.kind==='item'&&positive(cmd.qty)&&cmd.qty<=999&&Array.isArray(cmd.bundles)&&cmd.bundles.length>0&&cmd.bundles.length<=100&&cmd.bundles.every(function(b){return validBundle(b)&&b.root.id===cmd.item&&!b.flat.length&&!arr(b.root.contents).length;})&&cmd.bundles.reduce(function(n,b){return n+b.root.qty;},0)===cmd.qty&&JSON.stringify(cmd).length<=65000;}
+  function addPurchase(r,p,st,cmd){
+    if(!st||!purchaseValid(cmd))return false;
+    var copy=cp(p),dest=chest(copy,st.id);
+    for(var i=0;i<cmd.bundles.length;i++)if(!addStock(r,copy,dest,cmd.bundles[i]))return false;
+    st.items=dest.items;return true;
+  }
   function canReserve(p,r,q){
     if(!positive(q.qty))return false;
     if(q.kind==='money')return p.money>=q.qty;
@@ -171,6 +186,10 @@
       return result(true,'','delivery');
     }
     if(!['item','money'].includes(kind)||!positive(cmd.qty))return result(false,'Некорректное количество');
+    if(cmd.type==='purchase'){
+      if(master||!addPurchase(r,p,chest(p,cmd.storage),cmd))return result(false,'Покупка не помещается или запись недопустима');
+      log(p,r,did,'Куплено в сундук','item',cmd.qty,cmd.bundles[0]);return result(true);
+    }
     if(cmd.type==='deposit'||cmd.type==='add'){
       if(cmd.type==='add'&&!master||cmd.type==='deposit'&&master)return result(false,'Недостаточно полномочий');
       if(kind==='money'){var heldMoney=p.holds.filter(function(h){return h.kind==='money';}).reduce(function(n,h){return n+h.qty;},0);if(!safeMoney(p.money,cmd.qty+heldMoney))return result(false,'Недопустимая сумма');p.money+=cmd.qty;}
@@ -200,14 +219,19 @@
   }
   function npcTransfer(r,c,cmd){
     var rid=r&&r.id,hid=c&&c.id,why='Не удалось сохранить операцию',kind=cmd.kind,q=cmd.qty,b;
-    if(!['deposit','withdraw'].includes(cmd.type)||!['money','item'].includes(kind)||!positive(q))return result(false,'Введите допустимое количество');
+    if(!['deposit','withdraw','purchase'].includes(cmd.type)||!['money','item'].includes(kind)||!positive(q))return result(false,'Введите допустимое количество');
     var done=write(function(){
       var h=D.get(hid),room=hostRoom(rid);if(!room||npcRoom(h)!==room){why='NPC не связан с этой кампанией';return false;}
       var p=ensure(room),st=chest(p,cmd.storage||'chest');
-      if(cmd.type==='deposit'){
+      if(cmd.type==='purchase'){
+        var it=D.gd(cmd.item),cost=cmd.free?0:it&&Number(it.p||0)*q;
+        cmd.bundles=purchaseBundles(cmd.item,q,cmd.free);
+        if(!h.locked||h.quillMode||!it||!Number.isFinite(cost)||cost<0||!moneyAdd(h,-cost)){why='Недостаточно средств или покупка недоступна';return false;}
+        if(!addPurchase(room,p,st,cmd)){why='Покупка не помещается в сундук или слишком велика';return false;}b=cmd.bundles[0];
+      }else if(cmd.type==='deposit'){
         if(kind==='money'){var reserved=p.holds.filter(function(x){return x.kind==='money';}).reduce(function(n,x){return n+x.qty;},0);
           if(!safeMoney(p.money,q+reserved)||!moneyAdd(h,-q)){why='Недостаточно денег или переполнение казны';return false;}p.money+=q;}
-        else{var x=extract(h,cmd.item,q);if(!x.bundle){why=x.why;return false;}b=x.bundle;if(!addStock(room,p,st,b)){why='Предмет не помещается или запись недопустима';return false;}}
+        else{var x=extract(h,cmd.item,q,cmd.split===true);if(!x.bundle){why=x.why;return false;}b=x.bundle;if(!addStock(room,p,st,b)){why='Предмет не помещается или запись недопустима';return false;}}
       }else{
         if(!canReserve(p,room,{kind:kind,qty:q,storage:cmd.storage||'chest',item:cmd.item})){why='Недостаточно имущества в сундуке';return false;}
         if(kind==='money'){if(!moneyAdd(h,q)){why='Недопустимый баланс NPC';return false;}p.money-=q;}
@@ -216,7 +240,7 @@
           if(!place(h,b)){why='Нет места у NPC; предмет остаётся в сундуке';return false;}
           if(whole)st.items.splice(st.items.indexOf(e),1);}
       }
-      h.ut=now();log(p,room,MASTER,cmd.type==='deposit'?'Внесено':'Получено',kind,q,b,null,null,h.name+' (NPC)');p.rev++;
+      h.ut=now();log(p,room,MASTER,cmd.type==='purchase'?'Куплено в сундук':cmd.type==='deposit'?'Внесено':'Получено',kind,q,b,null,null,h.name+' (NPC)');p.rev++;
       if(D.npcSyncCombat)D.npcSyncCombat();return true;
     });
     if(done&&api()&&api().battleChanged)api().battleChanged();
@@ -243,18 +267,33 @@
   D.partyTest.hostCommand=hostCommand;D.partyTest.view=view;
   function localHero(id,r){var h=D.get(id);return h&&h.campaign&&h.campaign.key===key(r)?h:null;}
   function moneyAdd(h,n){if(!h||!Number.isFinite(h.money)||Math.abs(h.money+n)>Number.MAX_SAFE_INTEGER||h.money+n<0)return false;h.money+=n;h.ut=now();return true;}
-  function refund(r,o){var c=D.get(o.command.hero);if(!c)return false;return o.command.kind==='money'?moneyAdd(c,o.command.qty):place(c,o.command.bundle);}
+  function refund(r,o){var c=D.get(o.command.hero);if(!c)return false;
+    if(o.command.type==='purchase')return o.cost===0||Number.isFinite(o.cost)&&o.cost>=0&&moneyAdd(c,o.cost);
+    if(o.restore&&o.command.bundle){var g=D.netGearRows(c).find(function(x){return x.g.uid===o.restore.uid;}),x=g&&g.g,b=o.command.bundle.root,prev=o.restore;
+      if(x&&x.id===prev.id&&(x.slot||'')===(prev.slot||'')&&(x.car||'')===(prev.car||'')&&x.qty===prev.qty&&(x.left??null)===(prev.left??null)&&(x.cap||0)===(prev.cap||0)&&JSON.stringify(x.ov||null)===JSON.stringify(prev.ov||null)&&JSON.stringify(x.ench||null)===JSON.stringify(prev.ench||null)){
+        x.qty+=b.qty;if(x.left!=null)x.left+=b.left||0;if(x.cap!=null)x.cap+=b.cap||0;c.ut=now();return true;}}
+    return o.command.kind==='money'?moneyAdd(c,o.command.qty):place(c,o.command.bundle);
+  }
   function localReady(r,c){var st=local(r,false),v=st&&st.view,a=api();return connected(r)&&v&&now()-(st.seenAt||0)<65000&&v.members.some(function(m){return m.did===a.selfDid()&&m.hero===c.id;});}
+  function cachedFits(r,v,st,bs){if(!v||!st)return false;var u=cp(st.used);
+    for(var i=0;i<bs.length;i++){var b=bs[i],sz=sizeOf(rootDef(b));if(v.expanded){if(st.caps[sz]!=null&&u[sz]+b.root.qty>st.caps[sz])return false;u[sz]+=b.root.qty;}else{u.kg+=weight(r,b);if(u.kg>st.kg+1e-8)return false;}}return true;
+  }
   function queue(r,c,cmd){
     if(!localReady(r,c)){say('Нет актуального снимка или герой ещё не подтверждён мастером','err');return false;}
     var why='Операция не сохранена: перепроверьте количество и место';
     var done=write(function(){var h=localHero(c.id,r),l=local(r,true);if(!h||l.out.length>=100)return false;
-      cmd=Object.assign({},cmd,{id:uid(),hero:h.id});
+      cmd=Object.assign({},cmd,{id:uid(),hero:h.id});var cost,restore;
+      if(cmd.type==='purchase'){
+        var it=D.gd(cmd.item);if(Number(r.masterBuild)<192||!h.locked||h.quillMode||!it){why='Покупка в сундук недоступна';return false;}
+        cost=cmd.free?0:Number(it.p||0)*cmd.qty;cmd.bundles=purchaseBundles(cmd.item,cmd.qty,cmd.free);var sv=l.view&&l.view.storages.find(function(z){return z.id==='chest';});
+        if(!purchaseValid(cmd)||!cachedFits(r,l.view,sv,cmd.bundles)){why='Покупка не помещается в сундук или слишком велика';return false;}
+        if(!Number.isFinite(cost)||cost<0||!moneyAdd(h,-cost)){why='Недостаточно личных средств';return false;}
+      }
       if(cmd.type==='deposit'){
         if(cmd.kind==='money'){if(!positive(cmd.qty)||!moneyAdd(h,-cmd.qty))return false;}
-        else{var x=extract(h,cmd.item,cmd.qty);if(!x.bundle){why=x.why;return false;}cmd.bundle=x.bundle;var st=l.view&&l.view.storages.find(function(z){return z.id===(cmd.storage||'chest');}),sz=sizeOf(rootDef(x.bundle));if(!st||l.view.expanded&&st.caps[sz]!=null&&st.used[sz]+x.bundle.root.qty>st.caps[sz]||!l.view.expanded&&st.used.kg+weight(r,x.bundle)>st.kg+1e-8){why='В сундуке нет свободного места';return false;}}
+        else{var x=extract(h,cmd.item,cmd.qty,cmd.split===true);if(!x.bundle){why=x.why;return false;}cmd.bundle=x.bundle;if(cmd.split){var old=D.netGearRows(h).find(function(z){return z.g.uid===cmd.item;});if(old)restore=cp(old.g);}var st=l.view&&l.view.storages.find(function(z){return z.id===(cmd.storage||'chest');}),sz=sizeOf(rootDef(x.bundle));if(!st||l.view.expanded&&st.caps[sz]!=null&&st.used[sz]+x.bundle.root.qty>st.caps[sz]||!l.view.expanded&&st.used.kg+weight(r,x.bundle)>st.kg+1e-8){why='В сундуке нет свободного места';return false;}}
       }
-      l.out.push({command:cmd,at:now(),status:'pending'});return true;
+      l.out.push({command:cmd,at:now(),status:'pending',cost:cost,restore:restore});return true;
     });
     if(!done){say(why,'err');return false;}
     if(api()&&api().heroChanged)api().heroChanged();D.partyTick(true);repaint();return true;
@@ -269,10 +308,11 @@
     var ok=write(function(){var l=local(r,true),prev=l.view;
       // Receive receipts even on a repeated revision (may cover a different command).
       arr(v.receipts).forEach(function(rc){var o=l.out.find(function(x){return x.command.id===rc.id&&x.status==='pending';});if(!o||!obj(rc.result)||typeof rc.result.ok!=='boolean')return;
-        if(o.command.type==='deposit'&&!rc.result.ok){if(refund(r,o)){l.out.splice(l.out.indexOf(o),1);personal=true;notices.push('Внесение отклонено, имущество возвращено: '+rc.result.why);}else{o.status='refund';o.why=rc.result.why;notices.push('Внесение отклонено; имущество сохранено к возврату. Освободите место.');}}
+        if((o.command.type==='deposit'||o.command.type==='purchase')&&!rc.result.ok){if(refund(r,o)){l.out.splice(l.out.indexOf(o),1);personal=true;notices.push((o.command.type==='purchase'?'Покупка отклонена, деньги возвращены: ':'Внесение отклонено, имущество возвращено: ')+rc.result.why);}else{o.status='refund';o.why=rc.result.why;notices.push(o.command.type==='purchase'?'Покупка отклонена; деньги сохранены к возврату.':'Внесение отклонено; имущество сохранено к возврату. Освободите место.');}}
         else{l.out.splice(l.out.indexOf(o),1);var t=o.command.type,res=rc.result;
           if(t==='deliveryAck')return;
           if(!res.ok||res.status==='rejected')notices.push(res.why||'Операция отклонена');
+          else if(t==='purchase')notices.push('Куплено в сундук: '+itemName(o.command.bundles[0])+' ×'+o.command.qty);
           else if(t==='deposit')notices.push('Внесено: '+(o.command.kind==='money'?D.mn(o.command.qty):itemName(o.command.bundle)+' ×'+o.command.qty));
           else if(t==='withdraw'&&res.status==='pending')notices.push('Запрос отправлен распорядителю');
           else if(t==='grant'&&o.command.to!==v.me||t==='approve'&&!v.requests.some(function(q){return q.id===o.command.request&&q.did===v.me;})||t==='reject')notices.push(t==='reject'?'Запрос отклонён':'Выдача подтверждена');
@@ -288,7 +328,7 @@
       l.view=cp(v);l.seenAt=now();return true;
     },false);
     if(!ok){if(!viewSaveError[key(r)])say('Не удалось сохранить снимок имущества; повторим при связи','err');viewSaveError[key(r)]=true;return;}delete viewSaveError[key(r)];
-    if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});var shown=D.ui.partyShownReady,cur=D.cur(),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==!!localReady(r,cur);if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(personal||notices.length)D.partyTick(true);
+    if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});var shown=D.ui.partyShownReady,cur=D.cur(),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==!!(localReady(r,cur)&&(D.ui.tab!=='shop'||Number(r.masterBuild)>=192));if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(personal||notices.length)D.partyTick(true);
   };
   var sentAt=0,pollAt=0,inflight=false,lastSid=-1;
   D.partyTick=function(force){
@@ -326,11 +366,12 @@
       s+='</div>';
     });
     if(c&&!host&&!npc){
-      var localRow=local(r,false);if(localRow&&localRow.out.length){s+='<div class="party-panel"><h4>Операции на этом устройстве</h4>';localRow.out.forEach(function(o){var cmd=o.command;s+='<div class="row" style="flex-wrap:wrap"><span>'+esc(cmd.kind==='money'?D.mn(cmd.qty):cmd.bundle?itemName(cmd.bundle):cmd.type)+' · '+esc(o.status==='refund'?'К возврату: '+o.why:'Ожидается подтверждение')+'</span>'+(o.status==='refund'?btn('partyRecover','Вернуть себе',cmd.id):'')+'</div>';});s+='</div>';}
+      var localRow=local(r,false);if(localRow&&localRow.out.length){s+='<div class="party-panel"><h4>Операции на этом устройстве</h4>';localRow.out.forEach(function(o){var cmd=o.command;s+='<div class="row" style="flex-wrap:wrap"><span>'+esc(cmd.kind==='money'?D.mn(cmd.qty):cmd.bundle?itemName(cmd.bundle):cmd.bundles?itemName(cmd.bundles[0])+' ×'+cmd.qty:cmd.type)+' · '+esc(o.status==='refund'?'К возврату: '+o.why:'Ожидается подтверждение')+'</span>'+(o.status==='refund'?btn('partyRecover','Вернуть себе',cmd.id):'')+'</div>';});s+='</div>';}
     }
-    s+='<div class="party-panel"><h3>Запросы участников</h3>'+(v.requests.length?'':'<p class="sub">Нет запросов.</p>');
-    v.requests.slice().reverse().forEach(function(q){s+='<div class="row" style="flex-wrap:wrap"><div class="rm" style="min-width:0"><b>'+esc(nameOfMember(v,q.did))+' · '+esc(q.name||q.kind)+' ×'+q.qty+'</b><small>'+esc(statusLabel(q))+(q.why?' · '+esc(q.why):'')+'</small></div>'+(manage&&q.status==='pending'?btn('partyDecision','Принять',q.id,'data-mode="approve"',!ready)+btn('partyDecision','Отклонить',q.id,'data-mode="reject"',!ready):'')+'</div>';});s+='</div><div class="party-panel party-log"><button type="button" class="party-log-toggle" data-a="partyLogToggle" aria-expanded="'+(journalOpen(r,c,host)?'true':'false')+'">Журнал операций <span class="sub">('+v.logCount+')</span><span class="party-log-chevron">▾</span></button>';
+    s+='<div class="party-panel party-log"><button type="button" class="party-log-toggle" data-a="partyLogToggle" aria-expanded="'+(journalOpen(r,c,host)?'true':'false')+'">Запросы и журнал операций <span class="sub">('+v.logCount+')</span><span class="party-pending-count">Необработано: '+v.requests.filter(function(q){return q.status==='pending';}).length+'</span><span class="party-log-chevron">▾</span></button>';
     if(!journalOpen(r,c,host))return s+'</div>';
+    s+='<h4>Запросы участников</h4>'+(v.requests.length?'':'<p class="sub">Нет запросов.</p>');
+    v.requests.slice().reverse().forEach(function(q){s+='<div class="row" style="flex-wrap:wrap"><div class="rm" style="min-width:0"><b>'+esc(nameOfMember(v,q.did))+' · '+esc(q.name||q.kind)+' ×'+q.qty+'</b><small>'+esc(statusLabel(q))+(q.why?' · '+esc(q.why):'')+'</small></div>'+(manage&&q.status==='pending'?btn('partyDecision','Принять',q.id,'data-mode="approve"',!ready)+btn('partyDecision','Отклонить',q.id,'data-mode="reject"',!ready):'')+'</div>';});s+='<h4>Журнал операций</h4>';
     s+=(v.log.length?'':'<p class="sub">Операций пока нет.</p>');
     v.log.slice().reverse().forEach(function(l){s+='<div class="row"><div class="rm" style="min-width:0"><b>'+esc(l.actor)+' · '+esc(l.action)+'</b><small>'+esc(l.name)+' ×'+l.qty+(l.other?' → '+esc(l.other):'')+' · '+esc(new Date(l.at).toLocaleString('ru-RU'))+'</small></div></div>';});
     s+='<div class="fr" style="flex-wrap:wrap">'+btn('partyHistory','Новее','', 'data-delta="-80"',!v.logOffset)+btn('partyHistory','Старее','', 'data-delta="80"',v.logOffset+v.log.length>=v.logCount||!ready)+btn('partyRefresh','Обновить','', '',false)+'</div></div>';return s;
@@ -360,6 +401,11 @@
   A.partyHistory=function(id,el){var x=current();if(!x)return;var offset=Math.max(0,(x.v&&x.v.logOffset||0)+Number(el.dataset.delta));if(x.host){D.ui.partyHostOffset=offset;refreshHost(x.r,true);}else if(x.npc){D.ui.partyNpcOffset=offset;repaint();}else{var l=local(x.r,true);l.offset=offset;D.partyTick(true);}};
   A.partyLogToggle=function(){var x=current();if(!x)return;var map=D.ui.partyJournal||(D.ui.partyJournal={}),k=journalKey(x.r,x.c,x.host);map[k]=!map[k];if(x.host)refreshHost(x.r,true);else repaint();};
   // Existing personal inventory destination controls call this one operation.
+  D.inventoryCommit=function(fn){var ok=write(function(){var r=fn();if(r===false)return false;if(D.npcSyncCombat)D.npcSyncCombat();if(D.netRoundReconcile)D.netRoundReconcile();if(D.npcSyncCombat)D.npcSyncCombat();return true;},false);if(ok){D.ui.saved=now();if(api()&&api().battleChanged)api().battleChanged();}return ok;};
+  D.partyShopOption=function(c){var n=npcRoom(c),r=n||heroRoom(c);if(!r||!c.locked||c.quillMode)return '';var ready=n||Number(r.masterBuild)>=192&&localReady(r,c);D.ui.partyShownReady=n?null:{hero:c.id,key:key(r),ready:!!ready};return '<option value="party:chest"'+(ready?'':' disabled')+'>Сундук отряда'+(ready?'':' · недоступно')+'</option>';};
+  D.partyShopPending=function(c){var r=heroRoom(c),l=r&&local(r,false),rows=l&&l.out.filter(function(o){return o.command.hero===c.id&&o.command.type==='purchase';});if(!rows||!rows.length)return '';var pending=rows.filter(function(o){return o.status==='pending';}),refunds=rows.length-pending.length,cost=pending.reduce(function(n,o){return n+(o.cost||0);},0);return '<p class="sub party-shop-pending">'+(pending.length?'Покупки в сундук ожидают решения: '+pending.length+' · зарезервировано '+esc(D.mn(cost)):'')+(refunds?' · Возврат средств: '+refunds+' (см. общий инвентарь)':'')+'</p>';};
+  D.partyShopBuy=function(c,id,q,free){var n=npcRoom(c),r=n||heroRoom(c);if(!r){say('Кампания недоступна','err');return false;}var cmd={type:'purchase',kind:'item',item:id,qty:q,free:!!free,storage:'chest'};if(n){var ret=npcTransfer(r,c,cmd);say(ret.ok?'Куплено в сундук':ret.why,ret.ok?'ok':'err');return ret.ok;}return queue(r,c,cmd);};
+  D.partySplit=function(c,id,q){var x=moveContext(c,id);if(!x)return false;return execute(x,{type:'deposit',kind:'item',qty:q,item:id,storage:'chest',split:true});};
   D.partyMoveOption=function(c,g){
     var n=npcRoom(c),r=n||heroRoom(c),row=r&&D.netGearRows(c).find(function(x){return x.g===g;});
     if(!row||depositWhy(c,row))return '';

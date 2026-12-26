@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('real b191 app boots over HTTP without boot errors',await page.evaluate(()=>window.SW_BUILD==='191'&&SW_BOOT_ERRORS.length===0));
+ check('real b192 app boots over HTTP without boot errors',await page.evaluate(()=>window.SW_BUILD==='192'&&SW_BOOT_ERRORS.length===0));
  await page.evaluate(()=>{
  const D=SW;D.S.rooms=[{id:'roomA',name:'Кампания A',online:false,players:[],npcs:[]},{id:'roomB',name:'Кампания B',online:false,players:[],npcs:[]}];
  let r=D.S.rooms[0];D.partyInit(r);D.partyInit(D.S.rooms[1]);D.S.custom.gear.push({id:'u_long_mobile',n:'Очень длинное название уникального походного предмета',d:'Индивидуальное описание для проверки',c:'misc',sz:'xs',w:0.1,icon:'📦'});

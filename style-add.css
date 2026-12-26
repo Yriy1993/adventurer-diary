@@ -1833,3 +1833,12 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
   .party-item-actions{margin-left:0;padding-left:0}
   .party-item-actions .btn{min-height:36px;padding:4px 8px}
 }
+
+/* b192 — quantity control on the catalogue card and pending request badge. */
+.shop-quantity{display:inline-flex;flex:0 0 auto;align-items:center;gap:4px;max-width:100%;flex-wrap:wrap}
+.shop-quantity .shop-qty-value{min-width:2ch;text-align:center;font:600 12px var(--mo)}
+.shop-quantity .btn{min-width:30px;padding:3px 8px;white-space:nowrap}
+.shop-quantity .shop-total{min-width:0;margin:0 4px;white-space:nowrap}
+.party-log-toggle{flex-wrap:wrap}
+.party-pending-count{font-size:11px;color:var(--g2);font-weight:600;white-space:normal}
+@media(max-width:480px){.shop-quantity .btn{min-height:32px}.shop-quantity{gap:3px}.party-log-toggle{gap:5px}}

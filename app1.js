@@ -389,7 +389,7 @@
         free: !!g.free, left: g.left != null ? g.left : null,
         mag: g.mag != null ? Math.max(0, +g.mag || 0) : null, magMax: g.magMax != null ? Math.max(0, +g.magMax || 0) : null,
         ov: obj(g.ov) ? cp(g.ov) : null, ench: obj(g.ench) ? cp(g.ench) : null,
-        instance: !!g.instance
+        instance: !!g.instance, splitKeep: !!g.splitKeep
       };
       /* R69-W1: контейнер (isContainer / capacity / mountZone / contents) — поля экземпляра переживают загрузку */
       /* R69-W2: колчан/патронташ — контейнер по умолчанию (стрелы/болты с quiverOnly — боезапас, не ёмкость);
@@ -449,7 +449,7 @@
         mag: g.mag != null ? Math.max(0, +g.mag || 0) : null, magMax: g.magMax != null ? Math.max(0, +g.magMax || 0) : null,
         cap: g.cap != null ? Math.max(0, +g.cap || 0) : null,
         ov: obj(g.ov) ? cp(g.ov) : null, ench: obj(g.ench) ? cp(g.ench) : null,
-        instance: !!g.instance, landedAt: g.landedAt || Date.now()
+        instance: !!g.instance, splitKeep: !!g.splitKeep, landedAt: g.landedAt || Date.now()
       };
     /* срок на земле — 20 минут; просроченное не возвращаем при загрузке */
     }).filter(function (g) { return Date.now() - g.landedAt <= 20 * 60 * 1000; });
@@ -1448,7 +1448,7 @@
     }
     var ex = null;
     c.ge.forEach(function (x) {
-      if (x === g || x.id !== g.id || x.slot !== '' || x.instance) return;
+      if (x === g || x.id !== g.id || x.slot !== '' || x.instance || x.splitKeep || g.splitKeep) return;
       if (!!x.free !== !!g.free) return;
       if (JSON.stringify(x.ov || null) !== JSON.stringify(g.ov || null)) return;
       if ((x.car || '') !== (g.car || '')) return;
@@ -1638,7 +1638,7 @@
     var ex = null;
     c.ge.forEach(function (x) {
       /* R75-W1: гравиконтейнер не сливается в стак — каждая покупка отдельной записью со своим uid */
-      if (id !== 'gravPack' && x.id === id && !x.slot && !x.instance && !!x.free === !!free && !x.ov && !x.ench) ex = x;
+      if (id !== 'gravPack' && x.id === id && !x.slot && !x.instance && !x.splitKeep && !x.car && !!x.free === !!free && !x.ov && !x.ench) ex = x;
     });
     if (ex) {
       ex.qty += qty;
