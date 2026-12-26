@@ -4310,9 +4310,17 @@ if (!g && slot === 'hand2') {
       magic + '</div>';
   };
 
+  // b203 fix1: self-application is strictly an incoming damage operation.
+  D.counterDamage=function(c,outgoing){
+    var d=D.dv(c),input=c.cmb.dmgU!=null?c.cmb.dmgU:12,
+      bonus=outgoing&&!c.cmb.dmgFinal?D.attackDamageBonus(c,D.armOf(c)):0,
+      total=Math.max(0,input+bonus);
+    return {total:total,bonus:bonus,result:D.calcDamage(total,c.cmb.dmgT!=null?c.cmb.dmgT:d.tough,c.cmb.dmgAP||0,c.cmb.dmgArm!=null?c.cmb.dmgArm:d.arm,outgoing?false:D.isShaken(c))};
+  };
   A.dcapply = function () {
-    var c = D.cur(), d = D.dv(c);
-    var res = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (!c.cmb.dmgFinal&&c.res.card&&c.res.card.j?2:0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
+    var c = D.cur();
+    if(c.cmb.dmgMode==='out'){D.toast('Для применения к себе выберите входящий урон','i');return;}
+    var res = D.counterDamage(c,false).result;
     D.applyDamage(c, res); D.SND.play(res.hit ? 'thud' : 'down'); D.render(true);
     D.toast(res.hit ? 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') : 'Не пробил', res.hit ? 'ok' : 'i');
   };
@@ -5746,7 +5754,7 @@ if (!g && slot === 'hand2') {
       (!hiddenA?'<label class="mf"><span>Исходный бросок</span><input type="number" data-c="tnroll" data-fk="combat-tnroll" value="'+esc(tnRollValue(c))+'" placeholder="—"></label><p class="sub" data-tn-result>'+esc(tnRollText(c,tnA))+'</p>':'') +
       modSegs + '</div>';
 
-    var dmgRes = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (!c.cmb.dmgFinal&&c.res.card&&c.res.card.j?2:0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
+    var outgoing=c.cmb.dmgMode==='out',dmgCalc=D.counterDamage(c,outgoing),dmgRes=dmgCalc.result;
     /* TASK 2: в счётчике урона не показываем строки состояний и эффектов сил —
        они уже выведены плитками в памятке раунда. Журнал, расчёт и бонусы не меняются. */
     var dmgLog = cb.log.filter(function (l) {
@@ -5756,13 +5764,15 @@ if (!g && slot === 'hand2') {
         t.indexOf(': Наложено на себя') < 0 && t.indexOf(': Эффект наложен на себя') < 0;
     }).slice(0, 4);
     var dmgBox = '<div class="cbox dmg"><h5>Счётчик урона</h5>' +
-      '<label class="mf"><span><span>Урон</span>' + (!c.cmb.dmgFinal&&c.res.card&&c.res.card.j?' (+2 авто)':'') + '</span><input type="number" data-c="dcu" data-fk="combat-dcu" value="' + (c.cmb.dmgU != null ? c.cmb.dmgU : 12) + '"></label>' +
+      '<label class="mf"><span>Вид</span><select data-c="dmgmode"><option value="in"'+(!outgoing?' selected':'')+'>Входящий</option><option value="out"'+(outgoing?' selected':'')+'>Исходящий</option></select></label>' +
+      '<label class="mf"><span>Урон' + (outgoing&&dmgCalc.bonus?' ('+D.sgn(dmgCalc.bonus)+' авто)':'') + '</span><input type="number" data-c="dcu" data-fk="combat-dcu" value="' + (c.cmb.dmgU != null ? c.cmb.dmgU : 12) + '"></label>' +
       '<label class="tg"><input type="checkbox" data-c="dmgfinal"'+(c.cmb.dmgFinal?' checked':'')+'> Урон уже итоговый</label>' +
+      (outgoing?'<p class="sub">Выбранная рука; цель без шока; без применения к себе.</p>':'<p class="sub">Урон по герою без бонусов его атаки.</p>') +
       '<label class="mf"><span>ББ</span><input type="number" data-c="dcap" data-fk="combat-dcap" value="' + (c.cmb.dmgAP || 0) + '"></label>' +
-      '<label class="mf"><span>Стойкость</span><input type="number" data-c="dct" data-fk="combat-dct" value="' + (c.cmb.dmgT != null ? c.cmb.dmgT : d.tough) + '"></label>' +
-      '<label class="mf"><span>Броня</span><input type="number" data-c="dcarm" data-fk="combat-dcarm" value="' + (c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm) + '"></label>' +
-      '<div class="out" style="font-size:10.5px;margin:2px 0 4px">' + esc(dmgRes.text) + '</div>' +
-      '<div class="fr" style="margin:0 0 4px;gap:4px"><button class="btn bd sm" data-a="dcapply">Применить</button><button class="btn bo sm" data-a="unshaken">Снять шок</button><button class="btn bo sm" data-a="soak">Впитать</button></div>' +
+      '<label class="mf"><span>Стойкость '+(outgoing?'цели':'героя')+'</span><input type="number" data-c="dct" data-fk="combat-dct" value="' + (c.cmb.dmgT != null ? c.cmb.dmgT : d.tough) + '"></label>' +
+      '<label class="mf"><span>Броня '+(outgoing?'цели':'героя')+'</span><input type="number" data-c="dcarm" data-fk="combat-dcarm" value="' + (c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm) + '"></label>' +
+      '<div class="out" style="font-size:10.5px;margin:2px 0 4px">' + esc('Итог: '+dmgCalc.total+' · '+dmgRes.text) + '</div>' +
+      (outgoing?'':'<div class="fr" style="margin:0 0 4px;gap:4px"><button class="btn bd sm" data-a="dcapply">Применить</button><button class="btn bo sm" data-a="unshaken">Снять шок</button><button class="btn bo sm" data-a="soak">Впитать</button></div>') +
       D.woundBlock(c) +
       (dmgLog.length ? '<div class="bds" style="margin-top:4px">' + dmgLog.map(function (l) { return '<span class="b" style="font-size:9px">' + esc(l.txt) + '</span>'; }).join('') + '</div>' : '') + '</div>';
 
@@ -6087,6 +6097,7 @@ A.mn = function (id) {
     var k = t.dataset.c;
     /* Stage 10.1a: база счётчика сложности per-руку; уже применена событием 'input' */
     if (k === 'tnbase') { tnBaseApply(t, c); return; }
+    if(k==='dmgmode'){c.cmb.dmgMode=t.value==='out'?'out':'in';D.touch(c);D.render(true);return;}
     if(k==='dmgfinal'){c.cmb.dmgFinal=t.checked;D.touch(c);D.render(true);return;}
     /* TASK 1: манёвр общий (c.cmb.mn) — при смене активной руки список НЕ сбрасывается */
     if (k === 'selhand') { c.cmb.actHand = (+t.dataset.n === 1) ? 1 : 0; c.cmb.gang = D.armOf(c).gang || 0; D.touch(c); D.render(true); return; }

@@ -15,7 +15,7 @@
     custom: { edges: [], hinds: [], powers: [], gear: [], monsters: [], powOv: [], pwHide: [] },
     gm: { combat: [], gen: null, full: null, turn: 0, ben: 3 },
     states: {},
-    rooms: [], netReceipts: [], partyLocal: [],
+    rooms: [], netReceipts: [], partyLocal: [], netAttackOutbox: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
@@ -280,6 +280,7 @@
     ['showExtraSegs','turnDone','standUpFlag','frozen','dmgFinal'].forEach(function (k) {
       if (typeof cb[k] === 'boolean') b[k] = cb[k];
     });
+    b.dmgMode=cb.dmgMode==='out'?'out':'in';
     ['manPhase','lingeringMn','frozenBy'].forEach(function (k) {
       if (typeof cb[k] === 'string') b[k] = cb[k];
     });
@@ -547,6 +548,7 @@
       if (obj(d.states)) D.S.states = d.states;
       if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;
       if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
+      if (Array.isArray(d.netAttackOutbox)) D.S.netAttackOutbox=d.netAttackOutbox.filter(function(x){return x&&typeof x.roomId==='string'&&typeof x.masterDid==='string'&&x.payload&&x.payload.roomId===x.roomId&&x.payload.calc==='raw204'&&['attackBatch','powerBatch'].indexOf(x.payload.type)>=0&&typeof x.payload.id==='string'&&Number.isFinite(x.payload.at);});
       if (Array.isArray(d.partyLocal)) D.S.partyLocal = d.partyLocal;
       if (obj(d.rules)) {
         for (var q in D.S.rules) {
@@ -575,9 +577,9 @@
     var s = undoStack.pop();
     if (!s) return;
     var current = new Map(D.S.chars.map(function(c){return [c.id,c.campaign || null];}));
-    var rooms=D.S.rooms, receipts=D.S.netReceipts, partyLocal=D.S.partyLocal;
+    var rooms=D.S.rooms, receipts=D.S.netReceipts, partyLocal=D.S.partyLocal, attackOutbox=D.S.netAttackOutbox;
     D.S = s.snap;
-    D.S.rooms=rooms;D.S.netReceipts=receipts;D.S.partyLocal=partyLocal;
+    D.S.rooms=rooms;D.S.netReceipts=receipts;D.S.partyLocal=partyLocal;D.S.netAttackOutbox=attackOutbox;
     D.S.chars.forEach(function(c){
       /* Network membership is not rolled back by undoing a local dice/item edit. */
       if (current.has(c.id)) c.campaign = current.get(c.id);

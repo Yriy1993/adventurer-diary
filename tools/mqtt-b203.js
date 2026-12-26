@@ -21,7 +21,12 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await g.waitForFunction(()=>{let a=SW.net.online,r=a.campaigns()[0],b=r&&a.battleView(r.code);return b?.fresh&&b.data.order.some(e=>e.owned&&e.active&&e.cardValue?.j);},{},{timeout:45000});
  console.log('PASS authoritative Joker and active turn delivered');
  await g.evaluate(()=>{let D=SW,c=D.cur();c.cmb.atks=3;c.cmb.arm1.mods={cover:-1,range:-2};c.cmb.arm1.type='ranged';c.cmb.handMode='one';D.syncActionBudget(c,true);D.touch(c);D.render(true);});
- async function shot(roll){await g.locator('[data-a="shoot"][data-id="laser"]').click();await g.locator('[data-net-shot="0"]').selectOption(target);await g.locator('#net-roll-0').fill(String(roll));await g.locator('#net-hit-0').fill('8');console.log('HINT',await g.locator('[data-net-shot-tn="0"]').textContent());await g.locator('[data-a="nettargetapply"]').click();}
+ async function shot(roll){await g.locator('[data-a="shoot"][data-id="laser"]').click();await g.locator('[data-net-shot="0"]').selectOption(target);await g.locator('#net-roll-0').fill(String(roll));await g.locator('#net-hit-0').fill('8');console.log('HINT',await g.locator('[data-net-shot-tn="0"]').textContent());// b203.1: the same open composer remains unspent until its exact hero
+ // revision is acknowledged. Re-click the same explicit operation, never create
+ // a second composer or a new ID when waiting for a receipt.
+ let apply=g.locator('[data-a="nettargetapply"]'),deadline=Date.now()+45000;
+ do{await apply.click();if(!await apply.count())return;await g.waitForTimeout(1000);}while(Date.now()<deadline);
+ throw Error('Hero snapshot acknowledgement not received in 45 seconds');}
  await shot(10);
  await h.waitForFunction(()=>SW.S.rooms[0].battleDamageRequests?.some(x=>x.attackOutcome==='miss'),{},{timeout:45000});console.log('PASS real miss received, no damage',await h.evaluate(()=>SW.S.gm.combat.find(e=>!e.netRef).wo===0&&!SW.S.gm.combat.find(e=>!e.netRef).sh));
  await g.waitForFunction(()=>SW.net.online.battleCanCommand(),{},{timeout:45000});
