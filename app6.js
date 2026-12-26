@@ -709,6 +709,7 @@
 
   /* ================= справочник ================= */
   function gearTable() {
+    var fk=D.filterScope('reference-gear','reference-gear',{refGearEra:'all',refGearCat:'all'});
     var cats = [['melee', 'Ближний бой'], ['ranged', 'Дальнее оружие'], ['ammo', 'Боезапас и взрывчатка'],
       ['armor', 'Доспехи'], ['shield', 'Щиты'], ['rig', 'Разгрузки и пояса'], ['carrier', 'Переноски грузов'], ['misc', 'Прочее и расходники']];
     var eras = [['all', 'Все эпохи'], ['ancient', 'Доиндустриальная'], ['firearms', 'Пороховая'], ['modern', 'Модерн'], ['sci', 'Научная']];
@@ -732,9 +733,10 @@
           })
         });
     }).join('');
-    return nav + (body || '<p class="sub">Под выбранные фильтры ничего не подходит.</p>');
+    return D.filterPanel(fk,'',nav) + (body || '<p class="sub">Под выбранные фильтры ничего не подходит.</p>');
   }
   function vehTable() {
+    var fk=D.filterScope('reference-vehicles','reference-vehicles',{refVehType:'all'});
     var groups = [['all', 'Все'], ['ground', 'Наземный'], ['water', 'Водный'], ['air', 'Воздушный']];
     var nav = '<div class="chs tblnav">' + groups.map(function (g) {
       return '<button class="ch' + (D.ui.refVehType === g[0] ? ' on' : '') + '" data-a="refvehtype" data-v="' + g[0] + '">' + g[1] + '</button>';
@@ -762,9 +764,10 @@
         })
       });
     }).join('');
-    return nav + body;
+    return D.filterPanel(fk,'',nav)+body;
   }
   function pwBrowser() {
+    var fk=D.filterScope('reference-powers','powers',{pwRank:'all',pwCat:'all',pCust:false});
     var q = D.ui.pq.trim().toLowerCase();
     var list = D.POWERS().filter(function (p) {
       if (D.ui.pwRank !== 'all' && (p.r || 0) !== +D.ui.pwRank) return false;
@@ -774,14 +777,14 @@
         (p.full || '').toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    return '<div class="fr sticky">' + D.searchBox('pq', 'Поиск по названию и описанию…', D.ui.pq) +
+    return D.filterPanel(fk,D.searchBox('pq','Поиск по названию и описанию…',D.ui.pq),'<div class="fr">'+
       '<select data-c="pwrank" data-fk="rpwr"><option value="all"' + (D.ui.pwRank === 'all' ? ' selected' : '') + '>Все ранги</option>' +
       D.RK.map(function (r, i) { return '<option value="' + i + '"' + (D.ui.pwRank === String(i) ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
       '<select data-c="pwcat" data-fk="rpwc"><option value="all"' + (D.ui.pwCat === 'all' ? ' selected' : '') + '>Все назначения</option>' +
       [['attack', 'Атакующие'], ['support', 'Поддержка'], ['control', 'Контроль'], ['utility', 'Польза'], ['summon', 'Призыв']]
         .map(function (x) { return '<option value="' + x[0] + '"' + (D.ui.pwCat === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
-      '<button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button>' +
-      '<button class="btn bv sm" data-a="newcust" data-kind="powers">' + ic('plus') + ' Своя сила</button>' + (D.S.custom.pwHide.length ? '<button class="btn bh sm" data-a="hiddenlist">Скрытые силы (' + D.S.custom.pwHide.length + ')</button>' : '') + '</div>' +
+      '<button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>',
+      '<button class="btn bv sm" data-a="newcust" data-kind="powers">' + ic('plus') + ' Своя сила</button>' + (D.S.custom.pwHide.length ? '<button class="btn bh sm" data-a="hiddenlist">Скрытые силы (' + D.S.custom.pwHide.length + ')</button>' : '') + '')+
       '<div class="pwgrid">' + (list.map(function (p) {
         return '<button class="pwcard" data-a="pwinfo" data-id="' + p.id + '">' +
           '<h4>' + esc(p.n) + (D.isCust(p.id) ? ' <span class="sev cust">своё</span>' : '') + '</h4>' +
@@ -800,15 +803,16 @@
       }).join('') || '<p class="sub">Ничего не найдено. Снимите фильтры или измените поиск.</p>') + '</div>';
   }
   function bestTable() {
+    var fk=D.filterScope('reference-bestiary','bestiary',{bestCust:false});
     var q = D.ui.bestQ.trim().toLowerCase();
     var list = D.MONS().filter(function (m) {
       if (D.ui.bestCust && !D.isCust(m.id)) return false;
       if (q && m.n.toLowerCase().indexOf(q) < 0 && (m.sp || '').toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    return '<div class="fr sticky">' + D.searchBox('bestq', 'Поиск по имени и особенностям…', D.ui.bestQ) +
-      '<button class="ch' + (D.ui.bestCust ? ' on' : '') + '" data-a="bestcust">Своё</button>' +
-      '<button class="btn bv sm" data-a="newcust" data-kind="monsters">' + ic('plus') + ' Свой монстр</button></div>' +
+    return D.filterPanel(fk,D.searchBox('bestq','Поиск по имени и особенностям…',D.ui.bestQ),'<div class="chs">'+
+      '<button class="ch' + (D.ui.bestCust ? ' on' : '') + '" data-a="bestcust">Своё</button></div>',
+      '<button class="btn bv sm" data-a="newcust" data-kind="monsters">' + ic('plus') + ' Свой монстр</button>')+
       '<div class="pwgrid">' + (list.map(function (m) {
         var stat = { at: m.at, tgh: m.tgh, atk: m.atk, sp: m.sp, tr: m.tr, wild: false, edges: [] };
         var mt = D.mtype(m.t);

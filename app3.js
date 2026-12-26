@@ -215,7 +215,7 @@
     /* на телефоне плашки-колонки нет: её блоки живут на вкладке «заголовок»,
        поэтому aside#sum рендерится только на широком экране */
     return (D.campaignHeroBar ? D.campaignHeroBar(c) : '') + '<div class="ed">' + (mb ? '' : '<aside class="sum in" id="sum">' + D.sumH(c, d) + '</aside>') +
-      '<div><nav class="tabs in">' + html + '</nav>' +
+      '<div><nav class="tabs in" data-hero="'+esc(c.id)+'">' + html + '</nav>' +
       (mb && !c.locked && !c.quillMode && D.ui.tab !== 'hdr' ? '<div data-creation-status class="creation-midstatus">' + D.creationStatus(c,d) + '</div>' : '') +
       '<section class="pn' + (tab.red ? ' red' : '') + '">' + tab.f(c, d) + '</section></div></div>';
   };
@@ -371,7 +371,7 @@
             '<small>' + esc(f.d || '') + '</small></div>' +
             '<button class="btn bh sm" data-a="hiinfo" data-id="' + f.id + '">' + ic('book') + ' Описание</button></div>';
         }).join('');
-        var powers = c.pw.length ? '<div data-layout-id="main-powers"' + (FM.powers ? ' class="folded"' : '') + '><div class="gt" data-fold="powers">Силы</div><div class="rows">' + c.pw.map(function (p) {
+        var powers = c.pw.length ? '<div data-layout-id="main-powers"' + (FM.powers ? ' class="folded"' : '') + '><div class="gt" data-fold="powers">Силы · '+c.pw.length+'</div><p class="main-fold-preview">'+esc(c.pw.map(function(e){return (D.pwr(e.id)||{}).n||e.id;}).join(' · '))+'</p><div class="rows trait-selected">' + c.pw.map(function (p) {
           var f = D.pwr(p.id);
           if (!f) return '';
           return '<div class="row"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + f.pp + ' ОС</span>' +
@@ -384,8 +384,8 @@
           D.lockBanner() +
           (fo ? '<div class="ban v">' + ic('spark') + ' Форма: <b>' + esc(fo.n || '') + '</b> — атрибуты и навыки зверя</div>' : '') + quill +
           '<div data-layout-id="main-attrs"' + (FM.attrs ? ' class="folded"' : '') + '><div class="gt" data-fold="attrs">Атрибуты и навыки</div><div class="rows">' + attrs + '</div></div>' +
-          '<div data-layout-id="main-edges"' + (FM.edges ? ' class="folded"' : '') + '><div class="gt" data-fold="edges">Черты</div><div class="rows">' + (edges || '<p class="sub">Черты не взяты.</p>') + '</div></div>' +
-          '<div data-layout-id="main-hinds"' + (FM.hinds ? ' class="folded"' : '') + '><div class="gt" data-fold="hinds">Изъяны</div><div class="rows">' + (hinds || '<p class="sub">Изъянов нет.</p>') + '</div></div>' +
+          '<div data-layout-id="main-edges"' + (FM.edges ? ' class="folded"' : '') + '><div class="gt" data-fold="edges">Черты · '+c.ed.length+'</div><p class="main-fold-preview">'+esc(c.ed.map(function(e){return (D.ed(e.id)||{}).n||e.id;}).join(' · '))+'</p><div class="rows trait-selected">' + (edges || '<p class="sub">Черты не взяты.</p>') + '</div></div>' +
+          '<div data-layout-id="main-hinds"' + (FM.hinds ? ' class="folded"' : '') + '><div class="gt" data-fold="hinds">Изъяны · '+D.allHindIds(c).length+'</div><p class="main-fold-preview">'+esc(D.allHindIds(c).map(function(id){return (D.hd(id)||{}).n||id;}).join(' · '))+'</p><div class="rows trait-selected">' + (hinds || '<p class="sub">Изъянов нет.</p>') + '</div></div>' +
           powers + D.injuryBlock(c) +
           '<div data-layout-id="main-appearance"><div class="gt">Внешность и предыстория</div><div class="fg">' +
           '<div class="appearance-row full"><div class="portrait-slot" data-a="avpick" title="Картинка персонажа">' +
@@ -486,6 +486,7 @@
 
   /* ---------- изъяны ---------- */
   function hiSection(c, d) {
+    var fk=D.filterScope('hero-hinds','hinds',{hs:'all',hOnly:false,hCust:false}),key='hero:'+c.id+':hinds:'+(c.locked?'locked':'edit');
     var R = D.RC[c.race];
     var chosen = c.hi.map(function (h) {
       var f = D.hd(h.id);
@@ -506,7 +507,7 @@
         var h = D.hd(i);
         return '<span class="sev racial">' + esc(h ? h.n : i) + '</span>';
       }).join(' ') + ' — очки за них не начисляются</div>' : '') +
-      (chosen ? '<div class="rows" style="margin-bottom:13px">' + chosen + '</div>' : '<p class="sub" style="margin-bottom:13px">Изъяны не взяты.</p>') +
+      (chosen ? D.foldBlock(key+':selected','Выбранные изъяны · '+c.hi.length,'<div class="rows trait-selected">'+chosen+'</div>',true,c.hi.map(function(e){return (D.hd(e.id)||{}).n||e.id;}).join(' · ')) : '<p class="sub" style="margin-bottom:13px">Изъяны не взяты.</p>') +
       (c.locked ? '' : '<div class="spd"><h3>Куда потратить очки изъянов</h3>' +
         '<div class="spr"><span class="l">Черты<small>2 очка за черту</small></span>' +
         '<b style="font-family:var(--mo);color:var(--g2)">' + d.paid + ' × 2 = ' + (d.paid * 2) + '</b></div>' +
@@ -517,13 +518,12 @@
               '<b>' + c.sp[o[0]] + '</b>' +
               '<button class="sb" data-a="sp" data-k="' + o[0] + '" data-dir="1"' + (d.hl < o[3] ? ' disabled' : '') + '>' + ic('plus') + '</button></div></div>';
           }).join('') + '</div>') +
-      '<div class="fr sticky">' + D.searchBox('hq', 'Найти изъян…', D.ui.hq) +
+      D.filterPanel(fk,D.searchBox('hq','Найти изъян…',D.ui.hq),'<div class="chs">'+
       [['all', 'Все'], ['major', 'Большие'], ['minor', 'Малые']].map(function (x) {
         return '<button class="ch' + (D.ui.hs === x[0] ? ' on' : '') + '" data-a="hicat" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') +
       '<button class="ch' + (D.ui.hOnly ? ' on' : '') + '" data-a="honly">Доступные</button>' +
-      '<button class="ch' + (D.ui.hCust ? ' on' : '') + '" data-a="hcust">Своё</button></div>' +
-      '<div class="cat" id="hil">' + hiCat(c, d) + '</div>';
+      '<button class="ch' + (D.ui.hCust ? ' on' : '') + '" data-a="hcust">Своё</button></div>')+D.foldBlock(key+':catalog','Каталог изъянов','<div class="cat" id="hil">'+hiCat(c,d)+'</div>',!c.locked);
   }
   function hiAvail(c, d, h) {
     if (c.locked && !c.quillMode) return { ok: false, why: 'персонаж в игре' };
@@ -569,6 +569,7 @@
 
   /* ---------- черты ---------- */
   function edSection(c, d) {
+    var fk=D.filterScope('hero-edges','edges',{ec:'all',eOnly:false,eCust:false}),key='hero:'+c.id+':edges:'+(c.locked?'locked':'edit');
     var cats = ['all'];
     D.EDGES().forEach(function (e) { if (cats.indexOf(e.c) < 0) cats.push(e.c); });
     var taken = c.ed.map(function (e) {
@@ -597,17 +598,16 @@
         ? '<div class="ban g">' + ic('star') + ' Бесплатная черта расы: ' + (d.free ? '<b>ещё не выбрана</b>' : '<b>' + esc(freeName) + '</b>') + '</div>' : '') +
       (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + esc(D.powerParamName(c, d.arc.sk)) +
         ' ' + D.powerParamTxt(c, d.arc.sk) + ' · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
-      (taken ? '<div class="rows" style="margin-bottom:13px">' + taken + '</div>' : '') +
+      (taken ? D.foldBlock(key+':selected','Выбранные черты · '+c.ed.length,'<div class="rows trait-selected">'+taken+'</div>',true,c.ed.map(function(e){return (D.ed(e.id)||{}).n||e.id;}).join(' · ')) : '') +
       /* R38a: категории — второй строкой того же липкого блока, отдельного
          .chs.sticky больше нет (он наезжал на поле поиска при прокрутке) */
-      '<div class="fr sticky">' + D.searchBox('eq', 'Найти черту…', D.ui.eq) +
+      D.filterPanel(fk,D.searchBox('eq','Найти черту…',D.ui.eq),'<div class="chs">'+
       '<button class="ch' + (D.ui.eOnly ? ' on' : '') + '" data-a="eonly">Доступные</button>' +
       '<button class="ch' + (D.ui.eCust ? ' on' : '') + '" data-a="ecust">Своё</button>' +
       '<div class="chs wchs">' + cats.map(function (v) {
         return '<button class="ch' + (D.ui.ec === v ? ' on' : '') + '" data-a="edcat" data-v="' + esc(v) + '">' +
           (v === 'all' ? 'Все категории' : esc(v)) + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="cat" id="edl">' + edCat(c, d) + '</div>';
+      }).join('')+'</div></div>')+D.foldBlock(key+':catalog','Каталог черт','<div class="cat" id="edl">'+edCat(c,d)+'</div>',!c.locked);
   }
   function edAvail(c, d, e) {
     if (c.locked && !c.quillMode) return { ok: false, why: 'персонаж в игре', have: D.hs(c, e.id) };
@@ -654,6 +654,7 @@
     return { attack: 'атака', support: 'поддержка', control: 'контроль', utility: 'польза', summon: 'призыв' }[k] || 'особая';
   };
   function pwCatalog(c, d) {
+    var fk=D.filterScope('hero-powers','powers',{pwRank:'all',pwCat:'all',pOnly:false,pCust:false}),key='hero:'+c.id+':powers:'+(c.locked?'locked':'edit');
     var q = D.ui.pq.trim().toLowerCase();
     var list = D.POWERS().filter(function (p) {
       if (c.pw.some(function (x) { return x.id === p.id; })) return false;
@@ -665,16 +666,16 @@
       if (D.ui.pOnly && !c.quillMode && ((p.r || 0) > d.rk || !d.arc || c.pw.length >= d.slots)) return false;
       return true;
     });
-    var filters = '<div class="fr sticky">' + D.searchBox('pq', 'Найти силу…', D.ui.pq) +
+    var filters=D.filterPanel(fk,D.searchBox('pq','Найти силу…',D.ui.pq),'<div class="fr">'+
       '<select data-c="pwrank" data-fk="pwr"><option value="all"' + (D.ui.pwRank === 'all' ? ' selected' : '') + '>Все ранги</option>' +
       D.RK.map(function (r, i) { return '<option value="' + i + '"' + (D.ui.pwRank === String(i) ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
       '<select data-c="pwcat" data-fk="pwc"><option value="all"' + (D.ui.pwCat === 'all' ? ' selected' : '') + '>Все назначения</option>' +
       [['attack', 'Атакующие'], ['support', 'Поддержка'], ['control', 'Контроль'], ['utility', 'Польза'], ['summon', 'Призыв']]
         .map(function (x) { return '<option value="' + x[0] + '"' + (D.ui.pwCat === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
       '<button class="ch' + (D.ui.pOnly ? ' on' : '') + '" data-a="ponly">Доступные</button>' +
-      '<button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>';
+      '<button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>');
     if (!list.length) return filters + '<p class="sub">Ничего не найдено. Снимите фильтры или измените поиск.</p>';
-    return filters + '<div class="cat">' + list.map(function (p) {
+    return filters+D.foldBlock(key+':catalog','Каталог сил · '+list.length,'<div class="cat">'+list.map(function (p) {
       /* перо рассказчика: ранг силы, мистический дар и полнота слотов не мешают */
       var rankLock = c.locked || (!c.quillMode && (p.r || 0) > d.rk);
       var full = !c.quillMode && d.arc && c.pw.length >= d.slots;
@@ -691,7 +692,7 @@
         '<button class="ib" data-a="editpow" data-id="' + p.id + '">' + ic('edit') + '</button>' +
         (D.isCust(p.id) ? '<button class="ib" data-a="delpow" data-id="' + p.id + '">' + ic('trash') + '</button>' : '<button class="btn bh sm" data-a="hidepow" data-id="' + p.id + '">Скрыть</button>') +
         '</div></div>';
-    }).join('') + '</div>';
+    }).join('')+'</div>',!c.locked);
   }
   function pwSection(c, d) {
     var head = '<div class="ph"><h2>Силы' + (d.arc ? ' · ' + esc(d.arc.n) : '') + '</h2>' +
@@ -720,7 +721,7 @@
       '<div class="pst"><span>Изучено сил</span><b>' + c.pw.length + ' / ' + d.slots + '</b></div></div>' +
       (D.setOn('noPP') ? '<div class="ban v">' + ic('flask') + ' Правило «Без пунктов силы»: штраф к проверке равен половине стоимости силы; ' +
         'поддержание −' + D.spv('noPP', 'maint', 1) + ' за каждую активную силу.</div>' : '') +
-      (chosen ? '<div class="rows" style="margin-bottom:13px">' + chosen + '</div>' : '') + pwCatalog(c, d);
+      (chosen ? D.foldBlock('hero:'+c.id+':powers:'+(c.locked?'locked':'edit')+':selected','Изученные силы · '+c.pw.length,'<div class="rows trait-selected">'+chosen+'</div>',true,c.pw.map(function(e){return (D.pwr(e.id)||{}).n||e.id;}).join(' · ')) : '') + pwCatalog(c, d);
   }
 
   /* ---------- вкладка «Создание» / «Персонаж» ---------- */

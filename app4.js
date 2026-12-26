@@ -425,6 +425,7 @@
     n: 'Транспорт', i: 'gear',
     cnt: function (c) { return c.vehicles.length || null; },
     f: function (c) {
+      var fk=D.filterScope('transport','transport',{vehType:'all',vehTag:'all'});
       /* Шапка «Транспорт» — одна карточка .shophead, как у «Лавки»: название, кнопка,
          пояснение и обе строки фильтров лежат ВНУТРИ. Отрицательный margin и плоские
          .hint/.chs в потоке панели убраны: отступы даёт сама карточка
@@ -437,11 +438,6 @@
         '<button class="btn bo sm" data-a="vehadd">' + ic('plus') + ' Добавить транспорт</button></div>' +
         '<p class="hint cmp" style="margin:0 0 6px">Несколько машин у героя: личный или групповой транспорт, грузовой отсек, боевые повреждения, ' +
         'критические попадания и обмен кодом с другими игроками.</p>';
-      if (!c.vehicles.length) {
-        return headOpen + '</div><div class="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-gear"/></svg>' +
-          '<h3>Транспорта пока нет</h3><p>Добавьте машину из книжного списка или создайте свою.</p><br>' +
-          '<button class="btn bp" data-a="vehadd">' + ic('plus') + ' Добавить транспорт</button></div>';
-      }
       var types = [['all', 'Все'], ['ground', 'Наземный'], ['water', 'Водный'], ['air', 'Воздушный']];
       var tags = [['all', 'Любой'], ['own', 'Личный'], ['party', 'Группы'], ['mil', 'Военный']];
       var visible = c.vehicles.map(function (v, i) { return { v: v, i: i }; }).filter(function (o) {
@@ -459,12 +455,13 @@
       }).join('') + '</div>';
       var tabs = '<div class="chs cmp" data-layout-id="veh-tabs">' + (visible.length ? visible.map(function (o) {
         var def = D.veh(o.v.vid);
-        return '<button class="ch' + (c.vehActive === o.i ? ' on' : '') + '" data-a="vehsel" data-n="' + o.i + '">' +
+        return '<button class="ch' + (c.vehActive === o.i ? ' on' : '') + '" data-a="vehsel" data-n="' + o.i + '" title="' + esc(o.v.name || (def ? def.n : 'Транспорт')) + '">' +
           esc(o.v.name || (def ? def.n : 'Транспорт')) + ' · ' + (o.v.tag === 'party' ? 'группы' : 'личный') + '</button>';
       }).join('') : '<p class="sub">Под фильтр не подходит ни одна машина.</p>') + '</div>';
       /* обе строки фильтров входят в ту же карточку: она закрывается здесь, поэтому
          между заголовком, пояснением и чипами в потоке панели нет пустоты */
-      var head = headOpen + chips + tabs + '</div>';
+      var head = headOpen + D.filterPanel(fk,'',chips) + (c.vehicles.length?tabs:'') + '</div>';
+      if(!c.vehicles.length)return head+'<div class="emp"><h3>Личного транспорта пока нет</h3><button class="btn bp" data-a="vehadd">'+ic('plus')+' Добавить транспорт</button></div>';
       var v = c.vehicles[c.vehActive];
       if (!v) return head;
       var def = D.veh(v.vid) || {}, ov = v.ov || {};
@@ -1977,8 +1974,7 @@
     });
   };
   A.vehbuy = function () {
-    D.ui.tab = 'shop'; D.render(true);
-    D.toast('В лавке выберите отсек в списке сверху и жмите «Купить»', 'ok');
+    var c=D.cur(),v=c&&c.vehicles[c.vehActive];if(v)D.ui.shopTarget={hero:c.id,dest:'veh:'+(v.uid||v.id)};D.ui.tab = 'shop'; D.render(true);
   };
 
   /* ---------- действия лавки ---------- */

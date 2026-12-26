@@ -16,6 +16,7 @@ function boot(withMigrations=true){
   for(let i=1;i<=5;i++)run(read('data'+i+'.js'),'data'+i+'.js');
   run(read('app1.js'),'app1.js');const D=ctx.window.SW;
   D.GEAR_CATS=[];D.modal=()=>{};D.ic=()=>'';D.fld=(n,h)=>'<label>'+n+'</label>'+h;D.render=()=>{};D.toast=()=>{};D.SND={play(){}};D.val=id=>fields[id]?.value??'';
+  const ui=read('app2.js'),a=ui.indexOf('  var UIC_KEY='),b=ui.indexOf('  function keepNav(',a);run('(function(D){var cp=D.cp,esc=D.esc;'+ui.slice(a,b)+'})(window.SW);','app2 compact state');
   run(read('app5.js'),'app5.js');
   const loaded=D.load(); // same ordering as production
   if(withMigrations){

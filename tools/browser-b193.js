@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b193 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'195'));
+ check('b193 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'196'));
  await page.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='merge';c.name='Тест';c.locked=true;c.money=10000;D.S.chars=[c];D.S.rules.setting.carryRules=true;
  let room={id:'r193',name:'Отряд',players:[],npcs:[{id:'full',heroId:c.id,fighter:{name:c.name,side:'hero',wild:true}}]};D.S.rooms=[room];D.partyInit(room);
  let bag={uid:'bag',id:'backpack',qty:1,slot:'worn',car:'',free:false};
@@ -28,6 +28,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('F5 preserves carrier relation and quantities',await page.evaluate(()=>SW.get('merge').ge.find(x=>x.uid==='e').car==='bag'&&SW.get('merge').ge.find(x=>x.uid==='a').qty===9));
  await page.evaluate(()=>SW.act.partyHostOpen('r193'));
  check('all stores collapsed by default',await page.locator('.party-store-toggle').count()===1&&await page.locator('.party-store-toggle').getAttribute('aria-expanded')==='false');
+ await page.evaluate(()=>{let r=SW.S.rooms[0];r.players.push({did:'HOLD',heroId:'heldhero',heroName:'Ожидает выдачу',build:196});let h=SW.partyTest.hostCommand;h(r,'@master',{id:'hold-add',type:'add',kind:'item',qty:1,bundle:SW.partyTest.makeBundle('dagger',1)});h(r,'@master',{id:'hold-grant',type:'grant',kind:'item',qty:1,item:r.party.storages[0].items[0].id,to:'HOLD',storage:'chest'});});
  await page.locator('#party-new-store').selectOption('trunk');await page.locator('[data-a="partyNewStore"]').click();
  await page.locator('#party-store-kg').fill('40');await page.locator('[data-a="partyStoreComposeDo"]').click();
  check('master adds catalogue container via actual UI',await page.evaluate(()=>SW.S.rooms[0].party.storages.length===2&&SW.S.rooms[0].party.storages[1].kg===40));

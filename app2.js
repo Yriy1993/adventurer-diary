@@ -301,12 +301,52 @@
       '" value="' + esc(value) + '"></label>';
   };
 
+  /* b196: a single, UI-only filter and fold store. Nothing is written into a
+     character/campaign save or sent over the network. Scope families let
+     existing handlers continue to update their ordinary D.ui fields. */
+  var UIC_KEY='sw.ui.compact.v1',uiCompact=null,filterFamilies=Object.create(null),filterSpecs=Object.create(null);
+  function compactState(){if(uiCompact)return uiCompact;try{uiCompact=JSON.parse(localStorage.getItem(UIC_KEY)||'{}');}catch(e){uiCompact={};}if(!uiCompact||typeof uiCompact!=='object'||Array.isArray(uiCompact))uiCompact={};['filters','folds','bags','nav'].forEach(function(k){if(!uiCompact[k]||typeof uiCompact[k]!=='object'||Array.isArray(uiCompact[k]))uiCompact[k]={};});return uiCompact;}
+  function saveCompact(){try{localStorage.setItem(UIC_KEY,JSON.stringify(compactState()));}catch(e){}}
+  function compatibleUi(v,d){return Array.isArray(d)?Array.isArray(v)&&v.length<100&&v.every(function(x){return typeof x==='string';}):typeof v===typeof d;}
+  D.filterScope=function(key,family,defaults){
+    var state=compactState(),old=filterFamilies[family];filterSpecs[key]={family:family,defaults:defaults};
+    if(old!==key){
+      if(old&&filterSpecs[old])saveFilters(old);
+      var saved=state.filters[key],values=saved&&saved.values||{};
+      Object.keys(defaults).forEach(function(k){var d=defaults[k];D.ui[k]=cp(compatibleUi(values[k],d)?values[k]:!old&&compatibleUi(D.ui[k],d)?D.ui[k]:d);});
+      filterFamilies[family]=key;
+    }return key;
+  };
+  function saveFilters(key){var spec=filterSpecs[key];if(!spec)return;var m=compactState().filters,old=m[key]||{},values={};Object.keys(spec.defaults).forEach(function(k){var d=spec.defaults[k],v=D.ui[k];values[k]=cp(compatibleUi(v,d)?v:d);});
+    if(JSON.stringify(old.values)!==JSON.stringify(values)){m[key]={open:!!old.open,values:values};saveCompact();}
+  }
+  D.filterCount=function(key){var spec=filterSpecs[key];if(!spec)return 0;return Object.keys(spec.defaults).reduce(function(n,k){var d=spec.defaults[k],v=D.ui[k];return n+(Array.isArray(d)?(Array.isArray(v)?v.length:0):v!==d?1:0);},0);};
+  D.filterPanel=function(key,search,controls,extra){
+    saveFilters(key);var open=!!(compactState().filters[key]||{}).open,count=D.filterCount(key);
+    return '<div class="filter-wrap" data-filter-section="'+esc(key)+'"><div class="filter-row">'+(search||'')+'<button type="button" class="btn bo sm filter-toggle" data-a="filterToggle" data-id="'+esc(key)+'" aria-expanded="'+open+'"><span class="filter-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></span> Фильтры <span class="filter-count">'+count+'</span><span class="filter-chevron" aria-hidden="true">▾</span></button>'+(extra||'')+'</div><div class="filter-body"'+(open?'':' hidden')+'>'+controls+'<button type="button" class="btn bh sm filter-reset" data-a="filterReset" data-id="'+esc(key)+'"'+(!count?' disabled':'')+'>Сбросить фильтры</button></div></div>';
+  };
+  D.foldBlock=function(key,label,body,defaultOpen,preview,cls){
+    var m=compactState().folds,open=Object.prototype.hasOwnProperty.call(m,key)?!!m[key]:!!defaultOpen;
+    return '<details class="compact-fold '+esc(cls||'')+'" data-compact-fold="'+esc(key)+'"'+(open?' open':'')+'><summary><b>'+esc(label)+'</b>'+(preview?'<span class="fold-preview">'+esc(preview)+'</span>':'')+'</summary><div class="compact-fold-body">'+body+'</div></details>';
+  };
+  document.addEventListener('toggle',function(e){var el=e.target;if(!el||!el.isConnected||!el.dataset||!el.dataset.compactFold)return;var key=el.dataset.compactFold,m=compactState().folds;if(m[key]!==el.open){m[key]=el.open;saveCompact();}},true);
+  D.bagUi=function(hero,mode,available,defaultTab){var m=compactState().bags,key=hero+'|'+mode,x=m[key];if(!x||typeof x!=='object'||Array.isArray(x))x=m[key]={tab:defaultTab,order:[]};var old=JSON.stringify(x);x.order=(Array.isArray(x.order)?x.order:[]).filter(function(k,i,a){return available.includes(k)&&a.indexOf(k)===i;});available.forEach(function(k){if(x.order.indexOf(k)<0)x.order.push(k);});if(!available.includes(x.tab))x.tab=defaultTab;if(old!==JSON.stringify(x))saveCompact();return x;};
+  D.bagUiSave=function(){saveCompact();};
+  function keepNav(view){
+    var nav=view.querySelector('nav.tabs[data-hero]');if(!nav)return;var key=nav.dataset.hero,s=compactState().nav,target=Number(s[key])||0;
+    function fit(){if(!nav.isConnected)return;nav.scrollLeft=Math.max(0,target);var active=nav.querySelector('.tab.on');if(active){var a=active.getBoundingClientRect(),b=nav.getBoundingClientRect();if(a.left<b.left)nav.scrollLeft-=b.left-a.left;else if(a.right>b.right)nav.scrollLeft+=a.right-b.right;}target=nav.scrollLeft;s[key]=target;}
+    fit();var x=nav.scrollLeft;if(window.requestAnimationFrame)window.requestAnimationFrame(function(){if(nav.isConnected&&Math.abs(nav.scrollLeft-x)<2)fit();});
+    var timer=null;nav.addEventListener('scroll',function(){if(!nav.isConnected)return;s[key]=nav.scrollLeft;if(timer)clearTimeout(timer);timer=setTimeout(function(){saveCompact();},120);},{passive:true});
+  }
+
+  window.addEventListener('pagehide',function(){var nav=document.querySelector('#view nav.tabs[data-hero]');if(nav){compactState().nav[nav.dataset.hero]=nav.scrollLeft;saveCompact();}});
   /* ---------- отрисовка ---------- */
   D.render = function (soft) {
     try {
       var view = $('#view');
       if (!view) return;
       var y = window.scrollY;
+      var oldNav=view.querySelector('nav.tabs[data-hero]');if(oldNav){compactState().nav[oldNav.dataset.hero]=oldNav.scrollLeft;saveCompact();}
       var ae = document.activeElement;
       var fk = ae && ae.dataset ? ae.dataset.fk : null;
       var ss = ae && ae.selectionStart;
@@ -316,6 +356,7 @@
       if (!soft) { D.nav(); D.crumbs(); }
       var fn = D.views[D.ui.v] || D.views.list;
       view.innerHTML = fn();
+      keepNav(view);
       if (soft) {
         var anims = view.querySelectorAll('.in');
         for (var i = 0; i < anims.length; i++) anims[i].classList.remove('in');
@@ -621,33 +662,12 @@
   };
   A.sheet = function (id) { D.ui.v = 'sheet'; D.ui.id = id; D.SND.play('tab'); D.render(); window.scrollTo(0, 0); };
   A.tab = function (id, el) {
-    var y0 = window.scrollY || window.pageYOffset || 0;
-    /* R36i: полоса вкладок живёт в общем innerHTML вида (D.views.editor,
-       app3.js:159 — '<nav class="tabs in">'), поэтому после тапа на крайней
-       вкладке её горизонтальный скролл слетал в начало. Запоминаем offset
-       до перерисовки; вернём его ниже, в rAF, только на телефоне. */
-    var mobX = window.innerWidth <= 720;
-    var nav0 = mobX ? document.querySelector('#view nav.tabs') : null;
-    var x0 = nav0 ? nav0.scrollLeft : 0;
-    D.ui.tab = el.dataset.t; D.SND.play('tab'); D.render(true);
-    /* R36b: возвращаем offset после перекладки — вкладка не «улетает» вверх.
-       На ≤720px одного кадра мало: липкая полоса .tabs (style.css:253) и слой
-       дока/раскладки двигают макет уже после первого rAF, поэтому сверяем
-       позицию ещё раз во втором кадре. scrollTo(0,0) здесь НЕ вызывается. */
-    var back = function () { window.scrollTo(0, y0); };
-    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { back(); window.requestAnimationFrame(back); });
-    else setTimeout(back, 16);
-    /* R36i: возвращаем горизонтальный offset полосы (≤720px). Узел после
-       перерисовки другой, поэтому ищем nav.tabs заново; кадров два — в первом
-       раскладка ещё не готова, и scrollLeft сбросился бы в 0. */
-    if (mobX && x0 > 0) {
-      var backX = function () {
-        var nav = document.querySelector('#view nav.tabs');
-        if (nav) nav.scrollLeft = x0;
-      };
-      if (window.requestAnimationFrame) window.requestAnimationFrame(function () { backX(); window.requestAnimationFrame(backX); });
-      else setTimeout(backX, 16);
-    }
+    var y0=window.scrollY||0;D.ui.tab=el.dataset.t;D.SND.play('tab');D.render(true);
+    function back(){window.scrollTo(0,y0);}if(window.requestAnimationFrame)window.requestAnimationFrame(function(){back();window.requestAnimationFrame(back);});else setTimeout(back,16);
+  };
+  A.filterToggle=function(id,el){var wrap=el.closest('[data-filter-section]'),body=wrap&&wrap.querySelector('.filter-body');if(!body)return;var open=body.hidden;body.hidden=!open;el.setAttribute('aria-expanded',String(open));var m=compactState().filters;m[id]=Object.assign({},m[id],{open:open});saveCompact();};
+  A.filterReset=function(id){var spec=filterSpecs[id];if(!spec)return;D.filterScope(id,spec.family,spec.defaults);Object.keys(spec.defaults).forEach(function(k){D.ui[k]=cp(spec.defaults[k]);});saveFilters(id);
+    if(D.partyMasterShopActive&&D.partyMasterShopActive()&&D.act.partyMasterShopBack)D.act.partyMasterShopBack();else D.render(true);
   };
   A.new = function () { D.archModal(); };
   A.archpick = function (id) {

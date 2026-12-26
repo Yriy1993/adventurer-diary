@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b194 boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'195'));
+ check('b194 boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'196'));
  await page.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='veh-sheet';c.name='NPC';c.locked=true;c.money=1000000;D.S.chars=[c];D.S.rules.setting.carryRules=false;let r={id:'r194',name:'Отряд',players:[],npcs:[{id:'full',heroId:c.id,fighter:{name:c.name,side:'hero',wild:true}}]};D.S.rooms=[r];D.partyInit(r);D.partyTest.hostCommand(r,'@master',{id:'stock',type:'add',kind:'item',qty:3,bundle:D.partyTest.makeBundle('dagger',3)});D.save();D.act.netcampaignrules(r.id);});
  await page.setViewportSize({width:320,height:800});
  await page.locator('#party-default-kg').fill('40');await page.locator('#party-grav-kg').fill('155');await page.locator('[data-a="partySettings"]').click();
@@ -26,8 +26,8 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('master changes shared stats using reused editor',await page.evaluate(()=>SW.S.rooms[0].party.storages[0].vehicle.name==='Баркас'&&SW.S.rooms[0].party.storages[0].vehicle.wounds===1&&SW.S.rooms[0].party.storages[0].kg===250));
  await page.evaluate(()=>{SW.mc();SW.ui.tab='veh';SW.act.open('veh-sheet');});
  check('shared transport shown on actual personal vehicle tab without independent local copy',await page.locator('[data-layout-id="shared-vehicle-'+id+'"]').isVisible()&&await page.evaluate(()=>SW.cur().vehicles.length===0));
- await page.locator('[data-a="partyVehicleShop"]').click();check('cargo shortcut selects canonical shared destination',await page.locator('#shop-veh').inputValue()==='party:'+id);
- await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();
+ await page.locator('[data-a="partyVehicleShop"]').click();check('cargo shortcut selects canonical shared destination',await page.evaluate(id=>SW.ui.shopTarget.dest==='party:'+id,id));
+ await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();await page.locator('[data-a="buydest"][data-v="party:'+id+'"]').click();
  check('shop buys into same canonical cargo',await page.evaluate(()=>SW.S.rooms[0].party.storages[0].items.reduce((n,e)=>n+e.bundle.root.qty,0)===4&&SW.cur().ge.length===0));
  await page.evaluate(()=>{SW.ui.tab='veh';SW.render(true);});await page.locator('[data-a="partyVehicleCargo"]').click();
  check('transport cargo shortcut opens same shared inventory expanded',await page.locator('.party-store-toggle[data-id="'+id+'"]').getAttribute('aria-expanded')==='true'&&await page.locator('.party-item').count()===2);

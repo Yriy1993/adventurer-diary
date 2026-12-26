@@ -368,7 +368,7 @@
          Мышь идёт прежним путём: e.preventDefault() + слушатели сразу. */
       if (e.pointerType === 'touch') {
         var gx = e.clientX, gy = e.clientY, grabbed = false, timer = null;
-        var strip = h.closest ? h.closest('nav.tabs') : null;
+        var strip = h.closest ? h.closest('nav.tabs,.bag-tabstrip') : null;
         var stopScroll = function (ev) { if (ev.cancelable) ev.preventDefault(); };
         function grab() {
           timer = null; grabbed = true;
@@ -426,6 +426,7 @@
     D.save(); D.SND.play('down'); D.render(true);
     D.toast('Порядок вкладок сохранён', 'ok');
   });
+  var bagDrag=dragSetup('data-bagdrag','data-bagdrag',function(from,to){if(D.bagReorder)D.bagReorder(from,to);});
   var gmDrag = dragSetup('data-gdrag', 'data-gcard', function (from, to) {
     var list = D.S.gm.combat, f = -1, t = -1;
     list.forEach(function (x, i) { if (x.id === from) f = i; if (x.id === to) t = i; });
@@ -447,6 +448,7 @@
   var cardState = null;
   document.addEventListener('pointerdown', function (e) {
     if (tabDrag(e)) return;
+    if (bagDrag(e)) return;
     if (gmDrag(e)) return;
     var h = e.target.closest ? e.target.closest('[data-drag]') : null;
     if (!h || D.S.pf.sort !== 'manual') return;
@@ -7547,6 +7549,7 @@ A.mn = function (id) {
   }
 
   function hindSection(c, d) {
+    var fk=D.filterScope('hero-hinds','hinds',{hs:'all',hOnly:false,hCust:false}),foldKey='hero:'+c.id+':hinds:'+(c.locked?'locked':'edit');
     var chosen = c.hi.map(function (h) {
       var f = D.hd(h.id); if (!f) return '';
       var nr = D.hiNarr(c, h), rc = (D.RC[c.race].rh || []).indexOf(h.id) >= 0;
@@ -7574,25 +7577,26 @@ A.mn = function (id) {
     });
     return '<div class="ph"><h2>Изъяны</h2><span class="lft' + (d.hl < 0 ? ' bad' : '') + '">свободно ' + d.hl + ' из ' + d.earn + '</span>' +
       (c.locked ? '' : '<button class="btn bo sm" data-a="newcust" data-kind="hinds">' + ic('plus') + ' Свой изъян</button>') + '</div>' +
-      (chosen ? '<div class="rows" style="margin-bottom:10px">' + chosen + '</div>' : '<p class="sub">Изъяны не взяты.</p>') +
+      (chosen ? D.foldBlock(foldKey+':selected','Выбранные изъяны · '+c.hi.length,'<div class="rows trait-selected">'+chosen+'</div>',true,c.hi.map(function(e){return (D.hd(e.id)||{}).n||e.id;}).join(' · ')) : '<p class="sub">Изъяны не взяты.</p>') +
       (c.locked ? '' : '<div class="spd"><h3>Куда потратить очки</h3><div class="spr"><span class="l">Черты<small>2 очка за черту</small></span><b style="font-family:var(--mo);color:var(--g2)">' + d.paid + ' × 2</b></div>' +
         [['at', 'Ступень атрибута', 2], ['sk', 'Очко навыков', 1], ['fu', 'Удвоить средства', 1]].map(function (o) {
           return '<div class="spr"><span class="l">' + o[1] + '<small>' + o[2] + ' очка</small></span><div class="qty">' +
             '<button class="sb" data-a="sp" data-k="' + o[0] + '" data-dir="-1"' + (c.sp[o[0]] <= 0 ? ' disabled' : '') + '>' + ic('minus') + '</button><b>' + c.sp[o[0]] + '</b>' +
             '<button class="sb" data-a="sp" data-k="' + o[0] + '" data-dir="1"' + (d.hl < o[2] ? ' disabled' : '') + '>' + ic('plus') + '</button></div></div>';
         }).join('') + '</div>') +
-      '<div class="fr sticky">' + D.searchBox('hq', 'Найти изъян…', D.ui.hq) +
+      D.filterPanel(fk,D.searchBox('hq','Найти изъян…',D.ui.hq),'<div class="chs">'+
       [['all', 'Все'], ['major', 'Большие'], ['minor', 'Малые']].map(function (x) { return '<button class="ch' + (D.ui.hs === x[0] ? ' on' : '') + '" data-a="hicat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
-      '<button class="ch' + (D.ui.hOnly ? ' on' : '') + '" data-a="honly">Доступные</button><button class="ch' + (D.ui.hCust ? ' on' : '') + '" data-a="hcust">Своё</button></div>' +
-      '<div class="cat">' + (list.map(function (h) {
+      '<button class="ch' + (D.ui.hOnly ? ' on' : '') + '" data-a="honly">Доступные</button><button class="ch' + (D.ui.hCust ? ' on' : '') + '" data-a="hcust">Своё</button></div>')+
+      D.foldBlock(foldKey+':catalog','Каталог изъянов · '+list.length,'<div class="cat">'+ (list.map(function (h) {
         var dis = c.locked || (!c.quillMode && !h.narr && ((h.s === 'major' && (M >= ru.majorMax || d.earn + 2 > ru.maxHind)) || (h.s === 'minor' && (m >= ru.minorMax || d.earn + 1 > ru.maxHind))));
         return '<div class="cc' + (dis ? ' lock' : '') + (D.isCust(h.id) ? ' cust' : '') + '"><h4>' + esc(h.n) + ' <span class="sev ' + (h.s === 'both' ? 'minor' : h.s) + '">' + (h.s === 'both' ? 'м/б' : h.s === 'major' ? 'большой' : 'малый') + '</span>' + (h.narr ? ' <span class="sev minor">сюжетный · 0</span>' : '') + '</h4>' +
           '<p>' + esc(h.d || '') + '</p><div class="cf2"><button class="btn bo sm" data-a="hiadd" data-id="' + h.id + '"' + (dis ? ' disabled' : '') + '>Взять</button>' +
           '<button class="btn bh sm" data-a="hiinfo" data-id="' + h.id + '">Описание</button></div></div>';
-      }).join('') || '<p class="sub">Ничего не найдено.</p>') + '</div>';
+      }).join('') || '<p class="sub">Ничего не найдено.</p>')+'</div>',!c.locked);
   }
 
   function edgeSection(c, d) {
+    var fk=D.filterScope('hero-edges','edges',{ec:'all',eOnly:false,eCust:false}),foldKey='hero:'+c.id+':edges:'+(c.locked?'locked':'edit');
     var cats = ['all'];
     D.EDGES().forEach(function (e) { if (cats.indexOf(e.c) < 0) cats.push(e.c); });
     var taken = c.ed.map(function (e) {
@@ -7615,11 +7619,11 @@ A.mn = function (id) {
     return '<div class="ph"><h2>Черты</h2><span class="lft' + (d.hl < 0 ? ' bad' : '') + '">очки изъянов: ' + d.hl + '</span>' +
       (c.locked ? '' : '<button class="btn bo sm" data-a="newcust" data-kind="edges">' + ic('plus') + ' Своя черта</button>') + '</div>' +
       (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
-      (taken ? '<div class="rows" style="margin-bottom:10px">' + taken + '</div>' : '') +
-      '<div class="fr sticky">' + D.searchBox('eq', 'Найти черту…', D.ui.eq) +
+      (taken ? D.foldBlock(foldKey+':selected','Выбранные черты · '+c.ed.length,'<div class="rows trait-selected">'+taken+'</div>',true,c.ed.map(function(e){return (D.ed(e.id)||{}).n||e.id;}).join(' · ')) : '') +
+      D.filterPanel(fk,D.searchBox('eq','Найти черту…',D.ui.eq),'<div class="chs">'+
       '<button class="ch' + (D.ui.eOnly ? ' on' : '') + '" data-a="eonly">Доступные</button><button class="ch' + (D.ui.eCust ? ' on' : '') + '" data-a="ecust">Своё</button></div>' +
-      '<div class="chs sticky">' + cats.map(function (v) { return '<button class="ch' + (D.ui.ec === v ? ' on' : '') + '" data-a="edcat" data-v="' + esc(v) + '">' + (v === 'all' ? 'Все' : esc(v)) + '</button>'; }).join('') + '</div>' +
-      '<div class="cat">' + (list.map(function (e) {
+      '<div class="chs sticky">' + cats.map(function (v) { return '<button class="ch' + (D.ui.ec === v ? ' on' : '') + '" data-a="edcat" data-v="' + esc(v) + '">' + (v === 'all' ? 'Все' : esc(v)) + '</button>'; }).join('')+'</div>')+
+      D.foldBlock(foldKey+':catalog','Каталог черт · '+list.length,'<div class="cat">'+ (list.map(function (e) {
         var have = D.hs(c, e.id), r = D.req(e, c);
         var free = d.free && (e.r || 0) === 0;
         var dis = c.locked || (!e.multi && have) || (!c.quillMode && ((e.ab && d.arc && !d.arc.extra && d.arc.id !== e.id) || !r.ok || (!free && d.hl < 2)));
@@ -7627,7 +7631,7 @@ A.mn = function (id) {
           D.reqH(e, c) + '<p>' + esc(e.d || '') + '</p><div class="cf2">' +
           '<button class="btn ' + (free ? 'bg' : 'bo') + ' sm" data-a="edadd" data-id="' + e.id + '"' + (dis ? ' disabled' : '') + '>' + (e.multi && have ? 'Ещё раз' : 'Взять') + '</button>' +
           '<button class="btn bh sm" data-a="edinfo" data-id="' + e.id + '">Описание</button><small>' + (free ? 'бесплатно от расы' : '2 очка') + '</small></div></div>';
-      }).join('') || '<p class="sub">Ничего не найдено.</p>') + '</div>';
+      }).join('') || '<p class="sub">Ничего не найдено.</p>')+'</div>',!c.locked);
   }
 
   /* A real in-page scroll surface instead of the native select popup. */
@@ -7655,6 +7659,7 @@ A.mn = function (id) {
     D.touch(c);D.render(true);
   };
   function powerSection(c, d) {
+    var fk=D.filterScope('hero-powers','powers',{pwRank:'all',pwCat:'all',pOnly:false,pCust:false}),foldKey='hero:'+c.id+':powers:'+(c.locked?'locked':'edit');
     var chosen = c.pw.map(function (p) {
       var f = D.pwr(p.id); if (!f) return '';
       return '<div class="row" style="border-color:rgba(169,127,255,.3)"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + esc(f.pp) + ' ОС</span>' +
@@ -7678,17 +7683,17 @@ A.mn = function (id) {
       (d.arc ? '<div class="ps"><div class="pst"><span>'+ (d.arc.extra?'Параметр применения силы':'Арканный навык') +'</span><b>' + esc(d.arc.sk?D.powerParamName(c, d.arc.sk):'Не выбран') + ' ' + D.powerParamTxt(c, d.arc.sk) + '</b></div>' +
         '<div class="pst"><span>Пункты силы</span><b>' + c.res.pp + ' / ' + d.ppM + '</b></div>' +
         '<div class="pst"><span>Изучено</span><b>' + c.pw.length + ' / ' + d.slots + '</b></div></div>' : '<div class="ban v">' + ic('flask') + ' Дара нет — возьмите черту «Мистический дар».</div>') +
-      D.powerSkillHtml(c) + (chosen ? '<div class="rows" style="margin-bottom:10px">' + chosen + '</div>' : '') +
-      '<div class="fr sticky">' + D.searchBox('pq', 'Найти силу…', D.ui.pq) +
+      D.powerSkillHtml(c) + (chosen ? D.foldBlock(foldKey+':selected','Изученные силы · '+c.pw.length,'<div class="rows trait-selected">'+chosen+'</div>',true,c.pw.map(function(e){return (D.pwr(e.id)||{}).n||e.id;}).join(' · ')) : '') +
+      D.filterPanel(fk,D.searchBox('pq','Найти силу…',D.ui.pq),'<div class="fr">'+
       '<select data-c="pwrank"><option value="all">Все ранги</option>' + D.RK.map(function (r, i) { return '<option value="' + i + '"' + (D.ui.pwRank === String(i) ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select>' +
       '<select data-c="pwcat"><option value="all">Все назначения</option>' + [['attack', 'Атакующие'], ['support', 'Поддержка'], ['control', 'Контроль'], ['utility', 'Польза'], ['summon', 'Призыв']].map(function (x) { return '<option value="' + x[0] + '"' + (D.ui.pwCat === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
-      '<button class="ch' + (D.ui.pOnly ? ' on' : '') + '" data-a="ponly">Доступные</button><button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>' +
-      '<div class="cat">' + (list.map(function (p) {
+      '<button class="ch' + (D.ui.pOnly ? ' on' : '') + '" data-a="ponly">Доступные</button><button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>')+
+      D.foldBlock(foldKey+':catalog','Каталог сил · '+list.length,'<div class="cat">'+ (list.map(function (p) {
         var dis = c.locked || (!c.quillMode && ((p.r || 0) > d.rk || !d.arc || c.pw.length >= d.slots));
         return '<div class="cc' + (dis ? ' lock' : '') + '" style="border-color:rgba(169,127,255,.28)"><h4>' + esc(p.n) + ' <span class="pp">' + esc(p.pp) + ' ОС</span></h4>' +
           '<p>' + esc(p.d || '') + '</p><div class="cf2">' + (d.arc || c.quillMode ? '<button class="btn bv sm" data-a="pw" data-id="' + p.id + '"' + (dis ? ' disabled' : '') + '>Изучить</button>' : '') +
           '<button class="btn bh sm" data-a="pwinfo" data-id="' + p.id + '">Описание</button>' + '<button class="btn bo sm" data-a="editpow" data-id="' + p.id + '" title="Изменить силу в каталоге">' + ic('edit') + ' Изменить</button>' + (D.isCust(p.id) ? (!c.locked ? '<button class="ib" data-a="delpow" data-id="' + p.id + '">' + ic('trash') + '</button>' : '') : '<button class="btn bh sm" data-a="hidepow" data-id="' + p.id + '">Скрыть</button>') + '</div></div>';
-      }).join('') || '<p class="sub">Ничего не найдено.</p>') + '</div>';
+      }).join('') || '<p class="sub">Ничего не найдено.</p>')+'</div>',!c.locked);
   }
 
   D.tabs.build.f = function (c, d) {
@@ -7820,7 +7825,20 @@ A.mn = function (id) {
     if (D.SND && D.SND.play) D.SND.play('tab');
   };
 
+  // Per-hero physical inventories: a saved selection is validated against
+  // the currently existing carriers; the primary backpack is the initial view.
+  function bagState(c){
+    var expanded=D.setOn('carryRules'),car=expanded?c.ge.filter(function(g){return g.slot==='worn'&&(D.gd(g.id)||{}).c==='carrier';}):[],grav=D.gravList(c);
+    var keys=car.map(function(g){return 'car:'+g.uid;}).concat(grav.map(function(g){return 'grav:'+g.uid;}));
+    var main=expanded&&(D.backPackDest?D.backPackDest(c):'');
+    var def=expanded?(keys.includes(main)?main:keys[0]||'all'):'bag';
+    var all=keys.concat(expanded?['all','ground']:['bag']);
+    return D.bagUi(c.id,expanded?'expanded':'basic',all,def);
+  }
+  D.bagReorder=function(from,to){var c=D.cur();if(!c||!/^car:|^grav:/.test(from)||!/^car:|^grav:/.test(to))return;var x=bagState(c),f=x.order.indexOf(from),t=x.order.indexOf(to);if(f<0||t<0||f===t)return;x.order.splice(f,1);x.order.splice(t,0,from);D.bagUiSave();D.SND.play('down');D.render(true);};
+  function bagSelection(c){var x=bagState(c),k=x.tab;D.ui.bagCar=k.startsWith('car:')?k.slice(4):null;D.ui.bagGrav=k.startsWith('grav:')?k.slice(5):'';D.ui.bagGround=k==='ground';D.ui.bagAll=k==='all';return x;}
   D.tabs.bag.f = function (c, d) {
+    var bagStateNow=bagSelection(c),bagFilter=D.filterScope('inventory-'+(D.setOn('carryRules')?'expanded':'basic')+'-'+(D.ui.bagGround?'ground':'pack'),'inventory',{gc:[],gCust:false});
     var worn = c.ge.filter(function (g) { return g.slot === 'worn'; });
     var carriers = worn.filter(function (g) { return (D.gd(g.id) || {}).c === 'carrier'; });
     var rigs = worn.filter(function (g) { return (D.gd(g.id) || {}).c === 'rig'; });
@@ -8012,7 +8030,7 @@ A.mn = function (id) {
         '<small style="color:var(--fa)">' + (Math.round(D.itemWeight(c, g) * 100) / 100) + ' кг</small></div>' +
         '<select data-c="slot" data-id="' + g.uid + '" style="max-width:140px;font-size:11px">' +
         /* R13b: при ON цели '' нет — текущее положение записи показываем заглушкой, чтобы селект не «врал» */
-        (g.slot === '' && D.setOn('carryRules') ? '<option value="" disabled selected>В рюкзаке</option>' : '') +
+        (g.slot === '' && (D.setOn('carryRules')||g.car) ? '<option value="" disabled selected>'+esc(g.car&&D.findU(c.ge,g.car)?D.itemOf(c,D.findU(c.ge,g.car)).n:'В рюкзаке')+'</option>' : '') +
         opts.map(function (o) { return '<option value="' + o[0] + '"' + (g.slot === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
         /* R69-W8: надетые контейнеры, принимающие вещь (R69-W6: D.findContainersFor) — выбор уносит вещь в контейнер (A.contplace) */
         D.findContainersFor(b, c).map(function (co) { return '<option value="cont:' + co.uid + '"' + (co.free ? '' : ' disabled') + '>' + esc(co.label) + (co.free ? '' : ' · полно') + '</option>'; }).join('') +
@@ -8061,23 +8079,16 @@ A.mn = function (id) {
 
     /* R13b: ON — кнопка на каждую надетую переноску (её имя), затем «Общие», затем «На земле»;
        OFF — одна вкладка «Рюкзак» и «На земле». */
-    var bagHead = '<div class="chs" data-layout-id="inventory-baghead" style="margin:16px 0 8px">' +
-      (rOn ? carriers.map(function (g) {
-        return '<button class="ch' + (namedCar === g ? ' on' : '') + '" data-a="bagview" data-v="car:' + g.uid + '">' + esc(D.itemOf(c, g).n) + '</button>';
-      }).join('') : '') +
-      (rOn ? '<button class="ch' + (activeAll ? ' on' : '') + '" data-a="bagview" data-v="all">Общие</button>' : '') +
-      (!rOn ? '<button class="ch' + ((viewGround || gravUid) ? '' : ' on') + '" data-a="bagview" data-v="bag">Рюкзак</button>' : '') +
-      (rOn ? '<button class="ch' + (viewGround ? ' on' : '') + '" data-a="bagview" data-v="ground">На земле</button>' : '') +
-      /* R14d: уже существующие одинаковые стаки — сливаются вручную, а не молча при загрузке */
-      '<button class="ch" data-a="mergestacks" title="Слить совместимые стаки в одном хранилище">Слить стаки</button>' +
-      /* R75-W1: по вкладке на каждый гравиконтейнер (в обоих режимах) */
-      D.gravList(c).map(function (gg) {
-        return '<button class="ch' + (gravUid === gg.uid ? ' on' : '') + '" data-a="bagview" data-v="grav:' + gg.uid + '">' + esc(D.gravLabel(c, gg.uid)) + '</button>';
-      }).join('') + '</div>';
-    /* чипы категорий общие для обоих видов — одно состояние D.ui.gc / D.ui.gCust */
-    var catChips = '<div class="chs sticky" data-layout-id="inventory-catchips">' + cats.map(function (x) { return '<button class="ch' + (D.ui.gc.indexOf(x[0]) >= 0 ? ' on' : '') + '" data-a="bagcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
-      '<button class="ch' + (D.ui.gCust ? ' on' : '') + '" data-a="gcust">Своё</button>' +
-      (D.ui.gc.length ? '<button class="btn bh sm" data-a="bagcat" data-v="all">Сбросить</button>' : '') + '</div>';
+    var carrierTabs=bagStateNow.order.filter(function(k){return k.startsWith('car:')||k.startsWith('grav:');}).map(function(k){
+      var grav=k.startsWith('grav:'),g=D.findU(c.ge,k.slice(grav?5:4));if(!g)return '';
+      return '<button class="ch'+(bagStateNow.tab===k?' on':'')+'" data-a="bagview" data-v="'+esc(k)+'" data-bagdrag="'+esc(k)+'" title="Удерживайте и перетащите для изменения порядка">'+esc(grav?D.gravLabel(c,g.uid):D.itemOf(c,g).n)+'</button>';
+    }).join('');
+    var bagHead='<div class="bag-tabbar" data-layout-id="inventory-baghead"><div class="chs bag-tabstrip">'+
+      (rOn?'<button class="ch'+(activeAll?' on':'')+'" data-a="bagview" data-v="all">Общие</button>':'<button class="ch'+(!gravUid?' on':'')+'" data-a="bagview" data-v="bag">Рюкзак</button>')+carrierTabs+
+      '</div><div class="bag-tabactions"><button class="ch" data-a="mergestacks" title="Слить совместимые стаки в одном хранилище">Слить стаки</button>'+
+      (rOn?'<button class="ch bag-ground'+(viewGround?' on':'')+'" data-a="bagview" data-v="ground" aria-label="На земле" title="На земле"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20h16M9 10l3-6 3 6M12 4v12m-5 0 5 3 5-3"/></svg></button>':'')+'</div></div>';
+    var chips='<div class="chs" data-layout-id="inventory-catchips">'+cats.map(function(x){return '<button class="ch'+(D.ui.gc.includes(x[0])?' on':'')+'" data-a="bagcat" data-v="'+x[0]+'">'+x[1]+'</button>';}).join('')+'<button class="ch'+(D.ui.gCust?' on':'')+'" data-a="gcust">Своё</button></div>';
+    var catChips=D.filterPanel(bagFilter,'',chips);
     var packView = '<div data-layout-id="inventory-pack">' + catChips +
       (packRows || '<p class="sub">Рюкзак пуст или всё скрыто фильтром.</p>') + '</div>';
     var groundView = '<div data-layout-id="inventory-ground"><p class="sub" style="margin:0 0 8px">Предметы на земле исчезают через 20 минут</p>' +
@@ -8125,33 +8136,18 @@ A.mn = function (id) {
       }
     }
     function groupHtml(gr) {
-      return '<div class="gt" style="margin:10px 0 4px;font-size:12px">' + gr.n + '</div>' +
-        (gr.items.length ? gr.items.map(function (g) { return packRow(g); }).join('') : '<p class="sub" style="margin:0 0 6px">пусто</p>');
+      var rows=gr.items.filter(catPass);
+      return '<div class="gt" style="margin:10px 0 4px;font-size:12px">'+gr.n+' · '+rows.length+'</div>'+
+        (rows.length?rows.map(packRow).join(''):'<p class="sub">Пусто или скрыто фильтрами.</p>');
     }
-    /* R69-W7: «Общие» — сводка (только чтение): где что лежит по переноскам и рюкзаку. Кнопок действий нет —
-       «Общие» не хранилище; действия — на вкладке конкретной переноски (или «Рюкзак» при выключенных правилах). */
-    function sumRow(g) {
-      var it = D.itemOf(c, g), b = D.gd(g.id);
-      if (!it || !b) return '';
-      return '<div class="eqrow"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
-        '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) + ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
-        '<small>' + (Math.round(D.itemWeight(c, g) * 100) / 100) + ' кг</small></div></div>';
-    }
-    function sumGroup(gr) {
-      return '<div class="gt" style="margin:10px 0 4px;font-size:12px">' + gr.n + ' · ' + gr.items.length + '</div>' +
-        (gr.items.length ? gr.items.map(sumRow).join('') : '<p class="sub" style="margin:0 0 6px">пусто</p>');
-    }
-    var allView = allGroups.length
-      ? '<p class="sub" style="margin:0 0 6px">Сводка: что лежит в переносках и рюкзаке. Действия — на вкладке переноски.</p>' + allGroups.map(sumGroup).join('')
-      : '<p class="sub">Пусто: надетых переносок нет, легаси-записей рюкзака нет.</p>';
-    /* именованная вкладка — содержимое только этой переноски (её заголовок тоже виден) */
-    var namedView = namedCar ? groupHtml({ n: esc(D.itemOf(c, namedCar).n), items: groupItems(namedCar.uid) }) :
-      '<p class="sub">Переноска не найдена.</p>';
+    // Same physical record and same move/usage handlers as its individual tab.
+    var allView=catChips+(allGroups.length?allGroups.map(groupHtml).join(''):'<p class="sub">Нет вещей в надетых переносках.</p>');
+    var namedView=catChips+(namedCar?groupHtml({n:esc(D.itemOf(c,namedCar).n),items:groupItems(namedCar.uid)}):'<p class="sub">Переноска не найдена.</p>');
     /* R75-W3: кнопка удаления гравиконтейнера (с подтверждением, вместе со всем содержимым) */
-    var gravItems = gravUid ? c.ge.filter(function (g) { return g.car === gravUid && g.slot === ''; }) : [];
+    var gravItems = gravUid ? c.ge.filter(function (g) { return g.car === gravUid && g.slot === ''&&catPass(g); }) : [];
     var gravView = '<div data-layout-id="inventory-grav"><div class="gt" style="margin:10px 0 4px;font-size:12px">' + esc(D.gravLabel(c, gravUid)) + ' · ' + gravItems.length + (!rOn?' · '+Math.round(D.gravUsedKg(c,gravUid)*100)/100+' / '+D.gravKg(c)+' кг':'') + (D.partyLoanButton&&gravUid?D.partyLoanButton(c,D.findU(c.ge,gravUid)):'') +
       ' <button class="btn bh" style="padding:2px 8px;font-size:11px;margin-left:6px" data-a="gravdel" data-id="' + esc(gravUid) + '">Удалить гравиконтейнер</button></div>' +
-      (gravItems.length ? gravItems.map(function (g) { return packRow(g); }).join('') : '<p class="sub">Гравиконтейнер пуст.</p>') + '</div>';
+      catChips+(gravItems.length ? gravItems.map(function (g) { return packRow(g); }).join('') : '<p class="sub">Гравиконтейнер пуст.</p>') + '</div>';
     return head + eq + containers + bagHead +
       (gravUid ? gravView : (viewGround && rOn) ? groundView : namedCar ? namedView : activeAll ? allView : packView);
   };
@@ -8436,29 +8432,7 @@ A.mn = function (id) {
     else if(n)D.toast('Не удалось сохранить инвентарь','err');
     else{D.SND.play('tab');D.toast('Одинаковых стаков в одном хранилище нет','i');}
   };
-  A.bagview = function (id, el) {
-    if (el.dataset.v === 'ground' && !D.setOn('carryRules')) return;
-    var bv = el.dataset.v || '';
-    /* R75-W1: вкладка гравиконтейнера — своя ветка (только она выставляет D.ui.bagGrav; остальные её сбрасывают) */
-    if (bv.indexOf('grav:') === 0) {
-      D.ui.bagGrav = bv.slice(5);
-      D.ui.bagCar = null; D.ui.bagAll = false; D.ui.bagGround = false;
-      D.render(true);
-      return;
-    }
-    D.ui.bagGrav = '';
-    var g = bv === 'ground';
-    D.ui.bagCar = bv.indexOf('car:') === 0 ? bv.slice(4) : null;
-    D.ui.bagAll = bv === 'all';
-    if (g !== !!D.ui.bagGround) {
-      if (D.ui.bagGround) { D.ui.gcG = D.ui.gc.slice(); D.ui.gCustG = !!D.ui.gCust; }
-      else { D.ui.gcB = D.ui.gc.slice(); D.ui.gCustB = !!D.ui.gCust; }
-      D.ui.gc = (g ? D.ui.gcG : D.ui.gcB) || [];
-      D.ui.gCust = !!(g ? D.ui.gCustG : D.ui.gCustB);
-      D.ui.bagGround = g;
-    }
-    D.render(true);
-  };
+  A.bagview=function(id,el){var c=D.cur(),k=el.dataset.v;if(!c||k==='ground'&&!D.setOn('carryRules'))return;var x=bagState(c);if(!x.order.includes(k))return;x.tab=k;D.bagUiSave();D.render(true);};
   /* ---------- FIX 3: подъём с земли — выбор пункта назначения ---------- */
   /* слоты, которые реально примут предмет: карманы → пояс → спина → грудь → бёдра → руки */
   /* P6: руки для не-оружия — только не оружие, не щит и не надеваемое */
@@ -9141,6 +9115,15 @@ A.mn = function (id) {
     for(var i=0;i<(separate?n:1);i++){var q=separate?1:n;out.push({uid:D.uid(),id:it.id,qty:q,slot:'',car:'',free:!!free,left:it.cons||it.c==='ammo'?(it.uses||1)*q:null,ov:null,ench:null,instance:separate});}return out;
   }
   function shopCost(c,it,q,free){var price=free?0:Number(it.p||0)*q,avail=creationShop(c)?D.dv(c).fl:c.money;return Number.isFinite(price)&&price>=0&&(free||Number.isFinite(avail)&&avail>=price)?price:null;}
+  // One placement routine for a dry run on a copied hero and the real atomic purchase.
+  function shopPlace(h,b,n,free,dest){
+    if(creationShop(h)){if(dest!=='draft')return 'Сначала завершите создание героя';shopRecords(b,n,free,dest).forEach(function(g){var ex=!g.instance&&h.ge.find(function(x){return x.id===g.id&&!x.slot&&!x.car&&!x.instance&&!x.splitKeep&&!x.ov&&!x.ench&&!!x.free===!!free;});if(ex)D.stackPut(ex,g,b,g.qty);else h.ge.push(g);});return '';}
+    if(dest.indexOf('veh:')===0){var v=h.vehicles.find(function(x){return x.uid===dest.slice(4)||x.id===dest.slice(4);});return v&&D.vehicleCargoPurchase(h,v,b.id,n,free)?'':'Недостаточно места в отсеке транспорта';}
+    var recs=shopRecords(b,n,free,dest);
+    for(var i=0;i<recs.length;i++){var rec=recs[i],why=strictPlace(h,rec,dest);if(why)return why;
+      if(!rec.instance&&!rec.splitKeep&&(dest==='pack'||dest.indexOf('car:')===0)&&!D.isGrav(rec)){var ex=D.stackDest(h,b.id,b,free,dest==='pack'?'':dest,rec);if(ex&&ex.cap==null){D.stackPut(ex,rec,b,rec.qty);h.ge=h.ge.filter(function(x){return x!==rec;});}}
+    }return '';
+  }
   function shopCommit(c,id,n,free,dest){
     var it=D.gd(id);if(!c||!it||c.quillMode||!Number.isSafeInteger(n)||n<1||n>999)return {ok:false,why:'Некорректная покупка'};
     if(dest==='party:new')return {ok:!!D.partyShopBuy(c,id,n,free,'new'),notified:true};
@@ -9149,38 +9132,38 @@ A.mn = function (id) {
     var hero=c.id,why='Не удалось сохранить покупку',success=D.inventoryCommit(function(){
       var h=D.get(hero),b=D.gd(id);if(!h||!b||h.quillMode)return false;
       var cost=shopCost(h,b,n,free);if(cost===null){why='Недостаточно средств';return false;}
-      if(creationShop(h)){if(dest!=='draft')return false;shopRecords(b,n,free,dest).forEach(function(g){var ex=!g.instance&&h.ge.find(function(x){return x.id===g.id&&!x.slot&&!x.car&&!x.instance&&!x.splitKeep&&!x.ov&&!x.ench&&!!x.free===!!free;});if(ex)D.stackPut(ex,g,b,g.qty);else h.ge.push(g);});}
-      else if(dest.indexOf('veh:')===0){
-        var v=h.vehicles.find(function(x){return x.uid===dest.slice(4)||x.id===dest.slice(4);});if(!v||!D.vehicleCargoPurchase(h,v,id,n,free)){why='Недостаточно места в отсеке транспорта';return false;}
-      }else{
-        var recs=shopRecords(b,n,free,dest);
-        for(var i=0;i<recs.length;i++){var rec=recs[i];why=strictPlace(h,rec,dest);if(why)return false;
-          // Merge only uncomplicated newly purchased stacks, never explicit splits.
-          if(!rec.instance&&!rec.splitKeep&&(dest==='pack'||dest.indexOf('car:')===0)&&!D.isGrav(rec)){var ex=D.stackDest(h,id,b,free,dest==='pack'?'':dest,rec);if(ex&&ex.cap==null){D.stackPut(ex,rec,b,rec.qty);h.ge=h.ge.filter(function(x){return x!==rec;});}}
-        }
-      }
+      why=D.withHeroRules(h,function(){return shopPlace(h,b,n,free,dest);});if(why)return false;
       if(!creationShop(h))h.money-=cost;h.ut=Date.now();return true;
     });
     if(success&&D.campaignHeroChanged)D.campaignHeroChanged();return {ok:!!success,why:why||'Не удалось сохранить'};
   }
   D.shopCommitQuantity=shopCommit;
   function shopDone(c,id,n,free,dest){var res=shopCommit(c,id,n,free,dest);if(res.ok){if(D.ui.shopCounts)delete D.ui.shopCounts[id];D.SND.play('coin');A.mclose();D.render(true);if(!res.notified)D.toast((free?'Найдено: ':'Куплено: ')+D.gd(id).n+' ×'+n,'ok');}else if(!res.notified)D.toast(res.why,'err');return res.ok;}
+  function shopDestinations(c,it,n,free){
+    return D.withHeroRules(c,function(){
+      var personal=gDestSlots(c,it).map(function(x){return {id:x.id,n:x.n};}),costOK=shopCost(c,it,n,free)!==null;
+      if(!D.setOn('carryRules')||D.isGrav(it))personal.unshift({id:'pack',n:'Рюкзак'});
+      if(it.c==='carrier'&&!it.mountOnly)personal.push({id:'worn',n:'Надеть переноску'});
+      D.findContainersFor(it,c).forEach(function(x){personal.push({id:'cont:'+x.uid,n:x.label});});
+      (c.vehicles||[]).forEach(function(v){var d=D.veh(v.vid);personal.push({id:'veh:'+(v.uid||v.id),n:'Отсек: '+(v.name||(d&&d.n)||'Транспорт')});});
+      if(D.setOn('carryRules'))personal.push({id:'ground',n:'На землю (явный выбор)'});
+      personal=personal.filter(function(x,i,a){return a.findIndex(function(y){return y.id===x.id;})===i;}).map(function(d){
+        var why=!costOK?'Недостаточно личных средств':d.id==='ground'?'':D.withHeroRules(c,function(){return shopPlace(D.cp(c),it,n,free,d.id);});
+        return Object.assign({},d,{why:why,group:'personal'});
+      });
+      var shared=D.partyShopDestinations?D.partyShopDestinations(c,it.id,n,free):[];
+      shared.forEach(function(d){d.group='shared';if(!costOK&&d.id!=='party:new')d.why='Недостаточно личных средств';});
+      return personal.concat(shared);
+    });
+  }
+  D.shopDestinations=shopDestinations;
   function shopBuy(id,free){
     var c=D.cur(),it=D.gd(id),n=shopQty(id);if(!c||!it||c.quillMode){D.toast('Откройте готового персонажа для покупок','err');return;}
-    var sel=document.getElementById('shop-veh'),target=sel&&sel.value||'';
-    if(target==='party:new'){shopDone(c,id,n,free,target);return;}
-    if(shopCost(c,it,n,free)===null){D.toast('Недостаточно средств','err');return;}
     if(creationShop(c)){shopDone(c,id,n,free,'draft');return;}
-    if(target.indexOf('party:')===0){shopDone(c,id,n,free,target);return;}
-    if(target.indexOf('veh:')===0){shopDone(c,id,n,free,target);return;}
-    if(D.isGrav(it)||!D.setOn('carryRules')){shopDone(c,id,n,free,'pack');return;}
-    var ds=personalDests(c,it);
-    // Retain the existing explicit ground/loot route, never silently divert a failed purchase.
-    ds.push({id:'ground',n:'На землю (явный выбор)'});
-    if(!ds.length){D.toast('Нет подходящего свободного хранилища','err');return;}
-    if(ds.length===1&&ds[0].id!=='ground'){shopDone(c,id,n,free,ds[0].id);return;}
+    var ds=shopDestinations(c,it,n,free),target=D.ui.shopTarget&&D.ui.shopTarget.hero===c.id?D.ui.shopTarget.dest:'';
     D.ui.pendBuy={id:id,hero:c.id,qty:n,free:!!free};
-    D.modal(D.mh('Куда положить: '+it.n+' ×'+n,'<p class="sub">Стоимость: '+D.mn(free?0:(it.p||0)*n)+'</p><div class="fr" style="gap:6px;flex-wrap:wrap">'+ds.map(function(d){return '<button class="btn bo sm" data-a="buydest" data-v="'+esc(d.id)+'">'+esc(d.n)+'</button>';}).join('')+'</div>','<button class="btn bg" data-a="mclose">Отмена</button>'));
+    function group(k,label){var rows=ds.filter(function(x){return x.group===k;});if(!rows.length)return '';rows.sort(function(a,b){return Number(b.id===target)-Number(a.id===target);});return '<div class="gt">'+label+'</div><div class="shop-dest-grid">'+rows.map(function(d){return '<button class="btn '+(d.id===target?'bg':'bo')+' sm" type="button" data-a="buydest" data-v="'+esc(d.id)+'"'+(d.why?' disabled':'')+'><span>'+esc(d.n)+(d.id===target?' · выбранный отсек':'')+'</span>'+(d.why?'<small>'+esc(d.why)+'</small>':'')+'</button>';}).join('')+'</div>';}
+    D.modal(D.mh('Куда положить: '+it.n+' ×'+n,'<p class="sub">Стоимость: '+D.mn(free?0:(it.p||0)*n)+'</p>'+group('personal','Личные места назначения')+group('shared','Имущество отряда')+(!ds.some(function(d){return !d.why;})?'<p class="sub">Нет подходящего свободного хранилища или средств.</p>':''),'<button class="btn bg" data-a="mclose">Отмена</button>'));
   }
   A.buydest=function(id,el){var p=D.ui.pendBuy,c=D.cur();if(!p||!c||p.hero!==c.id||!el||!el.dataset.v)return;if(shopDone(c,p.id,p.qty,p.free,el.dataset.v))D.ui.pendBuy=null;};
   A.shopbuy=function(id){if(D.partyMasterShopActive&&D.partyMasterShopActive())D.partyMasterShopBuy(id,shopQty(id),false);else shopBuy(id,false);};A.shopfree=function(id){if(D.partyMasterShopActive&&D.partyMasterShopActive())D.partyMasterShopBuy(id,shopQty(id),true);else shopBuy(id,true);};
@@ -9260,6 +9243,7 @@ A.mn = function (id) {
       '<button class="ib" data-a="delshop" data-id="' + g.id + '" title="Удалить вещь из каталога">' + ic('trash') + '</button>')+'</div>';
   }
   function shopRows(c) {
+    D.filterScope(D.partyMasterShopRendering?'shop-master':'shop-player','shop',{shopEra:'all',shopCat:'all',shopCust:false});
     var list = D.shopList();
     if (!list.length) return '<p class="sub">Ничего не найдено.</p>';
     if (D.ui.shopCat === 'rig') {
@@ -9275,10 +9259,9 @@ A.mn = function (id) {
     return list.map(function (g) { return shopRow(g, c); }).join('');
   }
   D.shopH = function (opts) {
-    var master=opts&&opts.master,c=master?null:D.cur();
+    var master=opts&&opts.master,c=master?null:D.cur(),fk=D.filterScope(master?'shop-master':'shop-player','shop',{shopEra:'all',shopCat:'all',shopCust:false});
     var cats = [['all', 'Всё']].concat(D.GEAR_CATS).concat([['thrown', 'Метательное'], ['fantasy', 'Фентези']]);
-    var selected=c&&D.ui.shopTarget&&D.ui.shopTarget.hero===c.id?D.ui.shopTarget.dest:'',partyOpt=c&&D.partyShopOption?D.partyShopOption(c,selected):'',veh=c&&!creationShop(c)&&(c.vehicles.length||partyOpt)?'<select id="shop-veh" style="max-width:210px;font-size:11px;padding:5px 8px"><option value="">Личный инвентарь</option>'+
-      c.vehicles.map(function(v){var def=D.veh(v.vid);return '<option value="veh:'+esc(v.uid||v.id)+'"'+(selected==='veh:'+(v.uid||v.id)?' selected':'')+'>в отсек: '+esc(v.name||(def?def.n:'транспорт'))+'</option>';}).join('')+partyOpt+'</select>':'';
+    var hint=c&&D.ui.shopTarget&&D.ui.shopTarget.hero===c.id&&D.ui.shopTarget.dest;
     /* R82-W4: общий расчёт бюджета создания, как в заголовке и A.lock. */
     var budget = '';
     if(c&&c.quillMode)return '<div class="ban v">Перо рассказчика: лавка недоступна до завершения правки. Казна: '+D.mn(c.money)+'</div>';
@@ -9292,16 +9275,16 @@ A.mn = function (id) {
     }
     /* R39e: «Принять» — тот же приём по коду, что в шапке листа (A.qrscan → D.qrReceive) */
     return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>'+(master?'Лавка мастера':'Лавка и трофеи')+'</h2>' + (master?'':
-      '<button class="btn bo sm" data-a="qrscan" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' Принять</button>' +
-      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button>')+'</div>' + (master?opts.controls:'')+budget +(c&&D.partyShopPending?D.partyShopPending(c):'')+
-      '<div class="tl"><label class="sr">' + ic('search') + '<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="' + esc(D.ui.shopQ) + '"></label>' + veh + '</div>' +
-      '<div class="chs" data-layout-id="shop-filters">' + ERAS.map(function (x) { return '<button class="ch' + (D.ui.shopEra === x[0] ? ' on' : '') + '" data-a="shopera" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="chs" data-layout-id="shop-cats">' + cats.map(function (x) { return '<button class="ch' + (D.ui.shopCat === x[0] ? ' on' : '') + '" data-a="shopcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
-      '<button class="ch' + (D.ui.shopCust ? ' on' : '') + '" data-a="shopcust">Своё</button></div></div>' +
+      '<button class="btn bo sm shop-head-icon" data-a="qrscan" aria-label="Принять" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' <span>Принять</span></button>' +
+      '<button class="btn bo sm shop-head-icon" data-a="newgear" aria-label="Своя вещь" title="Своя вещь">' + ic('plus') + ' <span>Своя вещь</span></button>')+'</div>' + (master?opts.controls:'')+budget +(c&&D.partyShopPending?D.partyShopPending(c):'')+
+      D.filterPanel(fk,'<label class="sr">'+ic('search')+'<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="'+esc(D.ui.shopQ)+'"></label>',
+      '<div class="chs" data-layout-id="shop-filters">'+ERAS.map(function(x){return '<button class="ch'+(D.ui.shopEra===x[0]?' on':'')+'" data-a="shopera" data-v="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>'+
+      '<div class="chs" data-layout-id="shop-cats">'+cats.map(function(x){return '<button class="ch'+(D.ui.shopCat===x[0]?' on':'')+'" data-a="shopcat" data-v="'+x[0]+'">'+x[1]+'</button>';}).join('')+'<button class="ch'+(D.ui.shopCust?' on':'')+'" data-a="shopcust">Своё</button></div>')+
+      (hint?'<p class="sub shop-target-hint">В окне покупки будет выделен выбранный отсек.</p>':'')+'</div>'+
       (creationShop(c) ? draftCart(c) : '') +
       '<div id="shop-list" data-layout-id="shop-list">' + shopRows(c) + '</div>';
   };
-  document.addEventListener('change',function(e){if(e.target.id==='shop-veh'&&D.cur())D.ui.shopTarget={hero:D.cur().id,dest:e.target.value};},true);
+
   D.shopRowsLive=shopRows;
   D.views.shop = function () { return D.shopH(); };
   D.tabs.shop.f = function () { return D.shopH(); };

@@ -493,6 +493,7 @@
 
   /* ---------- бестиарий ---------- */
   function gmBest() {
+    var fk=D.filterScope('gm-bestiary','bestiary',{bestT:'',bestCust:false});
     var q = D.ui.bestQ.trim().toLowerCase(), cur = D.ui.bestT || '';
     var all = D.MONS();
     /* R63: чипы типов строятся из того, что реально есть в бестиарии (встроенное + своё) */
@@ -520,14 +521,11 @@
     return '<h2>' + ic('skull') + ' Бестиарий</h2>' +
       '<p class="hint">Боевой рейтинг: половина максимального урона стандартной атаки плюс боевые черты и особенности ' +
       'плюс ступени Стойкости выше пяти; у статиста результат делится пополам.</p>' +
-      '<div class="fr sticky">' + D.searchBox('bestq', 'Поиск по имени и особенностям…', D.ui.bestQ) +
-      '<button class="ch' + (D.ui.bestCust ? ' on' : '') + '" data-a="bestcust">Своё</button>' +
-      '<button class="btn bv sm" data-a="newcust" data-kind="monsters">' + ic('plus') + ' Свой монстр</button></div>' +
-      '<div class="fr" style="flex-wrap:wrap">' +
+      D.filterPanel(fk,D.searchBox('bestq','Поиск по имени и особенностям…',D.ui.bestQ),'<div class="chs"><button class="ch'+(D.ui.bestCust?' on':'')+'" data-a="bestcust">Своё</button>'+
       '<button class="ch' + (cur ? '' : ' on') + '" data-a="besttype" data-v="">Все</button>' +
       types.map(function (id) {
         return '<button class="ch' + (cur === id ? ' on' : '') + '" data-a="besttype" data-v="' + id + '">' + esc(tName(id)) + '</button>';
-      }).join('') + '</div>' +
+      }).join('')+'</div>','<button class="btn bv sm" data-a="newcust" data-kind="monsters">'+ic('plus')+' Свой монстр</button>')+
       '<div class="pwgrid">' + (list.map(function (m) {
         var stat = { at: m.at, tgh: m.tgh, atk: m.atk, sp: m.sp, tr: m.tr, wild: false, edges: [] };
         var wild = Object.assign({}, stat, { wild: true });
@@ -612,7 +610,7 @@
     return out.slice(0, 60);
   }
   function pickerBlock(kind, title, g, key) {
-    var sel = g[key] || [];
+    var sel = g[key] || [],fk=D.filterScope('generator-'+D.ui.genTab+'-'+kind,'gen-'+kind,{['pickC_'+kind]:''});
     var q = (D.ui['pickQ_' + kind] || '').toLowerCase();
     var cat = D.ui['pickC_' + kind] || '';
     var items = pickerList(kind, sel, q, cat);
@@ -620,12 +618,7 @@
       : kind === 'edges' ? [['Предыстория', 'Предыстория'], ['Боевые', 'Боевые'], ['Силы', 'Силы'], ['Социальные', 'Социальные'], ['Странные', 'Странные']]
         : null;
     return '<div class="genstep"><h4>' + title + '<span class="sub" style="margin-left:auto">выбрано: ' + sel.length + '</span></h4>' +
-      '<div class="fr" style="margin:0 0 8px">' +
-      '<label class="sr" style="flex:1">' + ic('search') +
-      '<input data-i="pickq" data-kind="' + kind + '" placeholder="Поиск…" value="' + esc(D.ui['pickQ_' + kind] || '') + '"></label>' +
-      (cats ? '<select data-c="pickc" data-kind="' + kind + '"><option value="">все категории</option>' +
-        cats.map(function (x) { return '<option value="' + x[0] + '"' + (cat === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' : '') +
-      '</div>' +
+      (function(){var search='<label class="sr">'+ic('search')+'<input data-i="pickq" data-kind="'+kind+'" placeholder="Поиск…" value="'+esc(D.ui['pickQ_'+kind]||'')+'"></label>';return cats?D.filterPanel(fk,search,'<label class="fld">Категория<select data-c="pickc" data-kind="'+kind+'"><option value="">все категории</option>'+cats.map(function(x){return '<option value="'+esc(x[0])+'"'+(cat===x[0]?' selected':'')+'>'+esc(x[1])+'</option>';}).join('')+'</select></label>'):'<div class="fr">'+search+'</div>';})()+
       (sel.length ? '<div class="chips" style="margin-bottom:8px">' + sel.map(function (id) {
         var src = kind === 'gear' ? D.gd(id) : kind === 'powers' ? D.pwr(id) : D.ed(id);
         return '<label class="on"><input type="checkbox" checked data-c="genpick" data-kind="' + kind + '" data-id="' + id + '"> ' +

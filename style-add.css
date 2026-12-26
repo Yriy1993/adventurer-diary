@@ -1854,3 +1854,88 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 #party-master-shop .shophead{margin-top:0}
 #party-master-garage details small{display:block;overflow-wrap:anywhere}
 #party-master-garage .row .rm{min-width:0;overflow-wrap:anywhere}
+
+/* b196 — one compact filter surface, physical storage tabs, and mobile shop. */
+.filter-wrap{min-width:0;max-width:100%;margin:4px 0 8px}
+.filter-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
+.filter-row>.sr{display:flex;flex:1 1 124px;min-width:0;max-width:100%;flex-wrap:nowrap;min-height:34px;padding:0 8px}
+.filter-row>.sr input{min-width:0;width:100%;padding:5px 0;font-size:13px}
+.filter-row>.sr svg{flex:none;width:15px;height:15px}
+.filter-toggle{flex:0 0 auto;min-height:34px;gap:5px;max-width:100%;white-space:nowrap}
+.filter-icon{display:inline-flex;width:16px;height:16px;align-items:center;justify-content:center;flex:none}
+.filter-icon svg{width:16px;height:16px}
+.filter-count{font:600 11px var(--mo);min-width:18px;text-align:center;border-radius:20px;padding:2px 4px;background:rgba(111,201,95,.15);color:var(--g2)}
+.filter-chevron{transition:transform .15s}
+.filter-toggle[aria-expanded=true] .filter-chevron{transform:rotate(180deg)}
+.filter-body{padding:7px 8px;border:1px solid var(--ln);border-radius:9px;margin-top:5px;min-width:0}
+.filter-body[hidden]{display:none!important}
+.filter-body .chs,.filter-body .fr{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 5px;padding:0;position:static;min-width:0;max-width:100%}
+.filter-body select{max-width:100%;min-width:0}
+.filter-body .ch{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.filter-reset{margin-top:3px}
+.compact-fold{border:1px solid var(--ln);border-radius:10px;margin:6px 0;min-width:0;max-width:100%;padding:0 8px}
+.compact-fold>summary{cursor:pointer;min-height:34px;padding:7px 2px;color:var(--g2);overflow-wrap:anywhere}
+.compact-fold-body{padding-bottom:7px;min-width:0}
+.fold-preview,.main-fold-preview{display:block;color:var(--dim);font-size:11.5px;line-height:1.3;overflow-wrap:anywhere;margin:3px 4px}
+.compact-fold[open]>.fold-preview,.compact-fold[open]>summary>.fold-preview,[data-layout-id]:not(.folded)>.main-fold-preview{display:none}
+.trait-selected .rm>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;line-height:1.35}
+.bag-tabbar{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;margin:12px 0 7px}
+.bag-tabstrip{display:flex;flex-wrap:nowrap;flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;margin:0;gap:4px;touch-action:pan-x}
+.bag-tabstrip>.ch{flex:none;white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
+.bag-tabactions{display:flex;align-items:center;gap:4px;flex:none}
+.bag-tabactions button{min-height:34px;padding:4px 7px}
+.bag-ground svg{width:20px;height:20px;display:block}
+.bag-ground{min-width:34px;justify-content:center}
+.bag-tabstrip.tab-grabbing{touch-action:none}
+.shop-dest-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;min-width:0}
+.shop-dest-grid .btn{min-width:0;min-height:38px;white-space:normal;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;text-align:center;line-height:1.25}
+.shop-dest-grid .btn small{color:var(--dim);font-size:11px;font-weight:400;margin-top:3px}
+.shop-target-hint{margin:2px 0;font-size:11px}
+.shop-head-icon{white-space:nowrap}
+@media(max-width:720px){
+  .shophead{position:static;padding:6px 8px;margin-bottom:7px}
+  .shophead .ph{margin-bottom:4px;gap:5px}
+  .shophead .ph h2{font-size:15px;line-height:1.25;min-width:0}
+  .shophead .shop-head-icon{padding:4px 7px;min-width:34px;min-height:34px}
+  .shophead .shop-head-icon svg{width:19px;height:19px;max-width:19px;max-height:19px}
+  .shophead .shop-head-icon span{display:none}
+  .shophead .filter-wrap{margin-bottom:0}
+  #shop-list .gr2{padding:6px 8px;gap:5px;margin-bottom:5px}
+  #shop-list .gr2>.gm2{flex-basis:100%}
+  #shop-list .gm2 b,#shop-list .gm2 small{overflow-wrap:anywhere;word-break:normal;line-height:1.3}
+  #shop-list .btn.sm{min-height:34px;padding:4px 7px}
+  .shop-quantity .shop-total{white-space:normal;overflow-wrap:anywhere}
+  .row,.eqrow,.fr,.ph,.invtop,.genstep,.cc,.pwcard,.rc,.party-panel,.net-campaign-card,.mh,.mb,.mf{min-width:0;max-width:100%;box-sizing:border-box}
+  .row,.eqrow{gap:6px 8px;padding:7px 8px;flex-wrap:wrap;overflow-wrap:anywhere}
+  .row>.rm,.eqrow>.eqmain{min-width:0;flex:1 1 min(140px,100%);overflow-wrap:anywhere;word-break:normal}
+  .row input,.row select,.eqrow select,.fr>select,.fg input,.fg select,.fg textarea{min-width:0;max-width:100%}
+  .fg{grid-template-columns:minmax(0,1fr);gap:8px}
+  .fg>.fld{min-width:0}
+  .ph h2,.ph h3,.gt,.mh h3,.cc h4,.pwcard h4,.genstep h4,.cont .ch b{min-width:0;overflow-wrap:anywhere;word-break:normal}
+  .ph{flex-wrap:wrap;gap:6px}
+  .invhead{padding:7px 8px}
+  .invtop{gap:5px}
+  .invttl{font-size:14px}
+  .invbtns{display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%}
+  .invbtns .btn{min-height:34px;padding:4px 7px}
+  .bag-tabactions .ch{font-size:11px;line-height:1.2}
+  .bag-tabstrip .ch{min-height:34px}
+  #md{padding:8px}
+  #md .mbox{min-width:0;max-width:100%;max-height:min(94vh,94dvh)}
+  #md .mh{padding:9px 10px;flex-shrink:0}
+  #md .mh h3{font-size:16px;line-height:1.25}
+  #md .mb{padding:10px;min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain}
+  #md .mf{padding:8px 10px;gap:5px;flex-shrink:0}
+  #md .mf .btn{min-height:36px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .trait-selected .rm>small{font-size:11px}
+}
+/* Don't dim capacity/funds explanations past readable contrast. */
+.shop-dest-grid .btn:disabled{opacity:.82;color:var(--dim);cursor:not-allowed}
+@media(max-width:720px){.shop-dest-grid{grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:5px}}
+[data-layout-id="veh-tabs"] .ch{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:720px){
+  .invhead:not(.collapsed) .invtop>.fr{display:flex;flex:1 1 100%;flex-wrap:nowrap;align-items:flex-start}
+  .invhead .invtop>.fr .invbtns{flex:1 1 auto;min-width:0}
+  .invhead .invtop>.fr .invfold{margin-left:auto;flex:none}
+  .invhead .invtop .invbtns .btn{min-height:32px;padding:4px 7px;font-size:11px}
+}

@@ -37,6 +37,9 @@ const stores=()=>P().storages, get=id=>stores().find(s=>s.id===id), stock=(s)=>s
 const b=host.partyTest.makeBundle('trunk',1);
 check('old room has starter with original limits',stores().length===1&&st().kg===20&&st().caps.m===6);
 check('only master may directly create new storage',!hostcmd(p1,'addStore',{hero:'hero1',bundle:b,kg:25,pay:'free'}).ok&&stores().length===1);
+R().players.push({did:'HOLD',heroId:'heldhero',heroName:'Ожидает выдачу',build:193});
+assert.ok(hostcmd(master,'add',{kind:'item',qty:1,bundle:host.partyTest.makeBundle('dagger',1)}).ok);
+assert.ok(hostcmd(master,'grant',{kind:'item',qty:1,item:st().items[0].id,to:'HOLD',storage:'chest'}).ok);
 check('master creates two independent common storages with catalogue dimensions',hostcmd(master,'addStore',{bundle:b,kg:25,pay:'free'}).ok&&hostcmd(master,'addStore',{bundle:host.partyTest.makeBundle('gravPack',1),kg:null,pay:'free'}).ok&&stores().length===3&&stores()[1].caps.m===8&&stores()[2].caps.xl===2);
 const trunk=stores()[1].id,grav=stores()[2].id;
 viewTo(G,p1);check('specific shared destinations appear without overwriting chest',G.D.partyShopOption(G.D.cur()).includes('party:'+trunk)&&G.D.partyShopOption(G.D.cur()).includes('party:'+grav));

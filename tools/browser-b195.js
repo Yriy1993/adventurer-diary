@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b195 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'195'));
+ check('b195 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'196'));
  await page.setViewportSize({width:320,height:800});
  await page.evaluate(()=>{let D=SW,r={id:'r195',name:'Кампания',players:[],npcs:[]};D.S.rooms=[r];D.S.chars=[];D.S.rules.setting.carryRules=false;D.partyInit(r);D.partyTest.hostCommand(r,'@master',{id:'cash',type:'add',kind:'money',qty:1000});D.save();D.ui.v='gm';D.act.netroomopen(r.id);});
  check('three master quick actions in campaign UI',await page.locator('#md [data-a="partyMasterShopOpen"]').count()===1&&await page.locator('#md [data-a="partyGarageOpen"]').count()===1&&await page.locator('#md [data-a="partyHostOpen"]').count()===1);
