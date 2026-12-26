@@ -141,7 +141,7 @@
     else{sendPending(d,x);D.toast('Запрос в очереди до подтверждения мастера','i');refresh();}
     return true;
   }
-  function uiRead(){if(ui)return ui;try{ui=JSON.parse(localStorage.getItem(UI_KEY)||'{}')||{};}catch(e){ui={};}return ui;}
+  function uiRead(){if(ui)return ui;try{ui=JSON.parse(localStorage.getItem(UI_KEY)||'{}')||{};}catch(e){ui={};}if(!obj(ui))ui={};return ui;}
   function searchKey(x,kind){return x.key+'|'+kind;}
   function searchValue(x,kind){var q=uiRead()[searchKey(x,kind)];return typeof q==='string'?q:'';}
   function searchSet(x,kind,q){uiRead()[searchKey(x,kind)]=q.slice(0,100);try{localStorage.setItem(UI_KEY,JSON.stringify(uiRead()));}catch(e){}}
@@ -212,12 +212,56 @@
       if(!putDraft(d))D.toast('Локальный черновик не сохранён: проверьте свободное место','err');
     }
   },true);
-  // Same authoritative view from the existing personal-notes tab; no automatic
-  // copying, publication or transmission of c.notes, D.S.notes, descriptions.
+  // b200: both entry points share a category selector; private data is never
+  // converted to a public record. The selected campaign is explicit in the diary.
+  var noteKinds=['personal','notes','chronicle'];
+  function notesChoice(){var k=uiRead().notesCategory;return noteKinds.includes(k)?k:'personal';}
+  function notesUiSet(key,value){uiRead()[key]=value;try{localStorage.setItem(UI_KEY,JSON.stringify(uiRead()));}catch(e){}}
+  function notesTabs(){
+    var k=notesChoice(),labels=['Личные','Общие','Хроника'];
+    return '<nav class="notes-category-tabs" aria-label="Категории заметок">'+noteKinds.map(function(v,i){
+      return '<button class="btn '+(v===k?'bg':'bo')+' sm" data-a="notesCategory" data-kind="'+v+'" aria-pressed="'+(v===k)+'">'+labels[i]+'</button>';
+    }).join('')+'</nav>';
+  }
+  function heroContext(c){
+    if(c&&c.campaign&&c.campaign.key){var api=guestApi(),r=api&&api.campaigns&&api.campaigns().find(function(x){return D.campaignHero(x)===c;});return r&&context('guest',r.code);}
+    if(c&&D.localCampaignRooms){var rooms=D.localCampaignRooms(c);if(rooms.length===1)return context('host',rooms[0].id);}
+    return null;
+  }
+  function diaryContexts(){
+    var api=guestApi(),all=arr(D.S.rooms).map(function(r){return r&&context('host',r.id);}).concat(arr(api&&api.campaigns&&api.campaigns()).map(function(r){return r&&context('guest',r.code);}));
+    return all.filter(function(x,i){return x&&all.findIndex(function(y){return y&&y.key===x.key;})===i;});
+  }
+  function diaryContext(){
+    var choices=diaryContexts(),saved=uiRead().notesCampaign,x=choices.find(function(y){return y.key===saved;}),hero=heroContext(D.cur()||D.get(D.ui.lastCharId));
+    if(!saved&&!x&&hero)x=choices.find(function(y){return y.key===hero.key;});
+    if(!saved&&!x&&choices.length===1)x=choices[0];
+    return {choices:choices,x:x||null};
+  }
+  function campaignPicker(info){
+    if(!info.choices.length)return '';
+    return '<label class="notes-campaign-picker">Кампания<select data-notes-campaign aria-label="Кампания для общих записей"><option value="">Выберите кампанию</option>'+info.choices.map(function(x){
+      return '<option value="'+esc(x.key)+'"'+(info.x&&x.key===info.x.key?' selected':'')+'>'+esc((x.r.name||'Кампания')+' · '+(x.role==='host'?'Мастер':'Игрок')+' · '+(x.r.code||x.id))+'</option>';
+    }).join('')+'</select></label>';
+  }
+  function sharedNotes(x,k){return x?D.publicPanel(x.r,x.role,k):'<p class="sub notes-empty">Общие записи доступны в кампании. '+(D.ui.v==='notes'?(diaryContexts().length?'Выберите кампанию выше.':'Сначала создайте кампанию или присоединитесь к ней.'):'У этого героя нет однозначной привязки к кампании.')+'</p>';}
+  A.notesCategory=function(id,el){var k=el&&el.dataset.kind;if(!noteKinds.includes(k))return;notesUiSet('notesCategory',k);D.render(true);};
+  document.addEventListener('change',function(e){
+    var el=e.target;if(!el||!el.matches||!el.matches('[data-notes-campaign]'))return;
+    if(!el.value||diaryContexts().some(function(x){return x.key===el.value;})){notesUiSet('notesCampaign',el.value||'none');D.render(true);}
+  },true);
+  // Opening/creating a private record always opens the private editor, never
+  // silently publishes it even if the last selected category was shared.
+  if(D.noteNew){var oldNoteNew=D.noteNew;D.noteNew=function(){notesUiSet('notesCategory','personal');return oldNoteNew.apply(D,arguments);};}
+  if(A.noteopen){var oldNoteOpen=A.noteopen;A.noteopen=function(){notesUiSet('notesCategory','personal');return oldNoteOpen.apply(A,arguments);};}
+  if(D.views&&D.views.notes){var personalDiary=D.views.notes;D.views.notes=function(){
+    var k=notesChoice();
+    if(k==='personal')return '<div class="notes-ui notes-diary">'+notesTabs()+personalDiary()+'</div>';
+    var info=diaryContext();
+    return '<div class="notes-ui notes-diary">'+notesTabs()+'<h1 class="big">Заметки</h1>'+campaignPicker(info)+sharedNotes(info.x,k)+'</div>';
+  };}
   if(D.tabs&&D.tabs.nt){var personalNotes=D.tabs.nt.f;D.tabs.nt.f=function(c,d){
-    var html='<p class="sub">Личные заметки остаются только на этом устройстве.</p>'+personalNotes(c,d),r=null,role='';
-    if(c&&c.campaign&&c.campaign.key){var api=guestApi();r=api&&api.campaigns().find(function(x){return D.campaignHero(x)===c;});role='guest';}
-    else if(c&&D.localCampaignRooms){var rooms=D.localCampaignRooms(c);if(rooms.length===1){r=rooms[0];role='host';}}
-    if(r)html+=D.publicPanel(r,role,'notes')+D.publicPanel(r,role,'chronicle');return html;
+    var k=notesChoice();
+    return '<div class="notes-ui notes-sheet">'+notesTabs()+(k==='personal'?'<p class="sub">Личные заметки остаются только на этом устройстве.</p>'+personalNotes(c,d):sharedNotes(heroContext(c),k))+'</div>';
   };}
 })();

@@ -1048,7 +1048,7 @@
         '<div class="fr"><span class="sub">' + D.fdt(cur.ut) + '</span>' +
         '<button class="btn ' + (cur.pin ? 'bg' : 'bo') + ' sm" data-a="notepin" data-id="' + cur.id + '">' +
         ic('pin') + ' ' + (cur.pin ? 'Открепить' : 'Закрепить') + '</button>' +
-        '<select data-c="notechar" data-id="' + cur.id + '" data-fk="nc"><option value="">Общая заметка</option>' +
+        '<select data-c="notechar" data-id="' + cur.id + '" data-fk="nc"><option value="">Без привязки (личная)</option>' +
         D.S.chars.map(function (x) {
           return '<option value="' + x.id + '"' + (cur.charId === x.id ? ' selected' : '') + '>' + esc(x.name || 'Без имени') + '</option>';
         }).join('') + '</select>' +

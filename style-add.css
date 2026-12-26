@@ -1984,3 +1984,33 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .public-draft>small{display:block;color:var(--dim);font-size:11px;margin:3px 0}
 .public-panel .net-campaign-actions{gap:5px;flex-wrap:wrap}
 @media(max-width:720px){.public-panel{padding:6px}.public-panel .btn{min-height:34px;white-space:normal}.public-entry>summary{min-height:38px}}
+
+/* b200: diary and sheet notes, fixed-size icons override generic layout rules.
+   Keep the old layout ids for the layout editor; only the active category renders. */
+.notes-ui{min-width:0;max-width:100%}
+.notes-ui .notes-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 10px}
+.notes-category-tabs .btn{min-width:0;min-height:36px;padding:5px 6px;white-space:normal;overflow-wrap:normal;justify-content:center}
+.notes-ui svg.ic,.notes-ui [data-layout-id] svg.ic{width:16px;height:16px;max-width:16px;max-height:16px;flex:0 0 16px}
+.notes-diary .lh{align-items:center;gap:8px;margin-bottom:8px}
+.notes-diary .lh>div:last-child{gap:5px!important}
+.notes-diary .lh .btn{min-height:36px;height:auto;padding:6px 9px}
+.notes-diary .lh .big,.notes-diary>.big{font-size:clamp(22px,5vw,30px);margin-bottom:4px}
+.notes-diary [data-layout-id="notes-search"]{padding:7px;margin-bottom:8px}
+.notes-ui .sr{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:36px;padding:0 9px;min-width:0;width:100%}
+.notes-ui .sr input{min-width:0;width:100%;height:auto;padding:8px 0}
+.notes-ui .notes-campaign-picker{display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;margin:8px 0;color:var(--dim);font-size:12px}
+.notes-campaign-picker select{flex:1 1 190px;max-width:100%;min-width:0;min-height:36px}
+.notes-ui .ned{padding:12px;min-width:0}
+.notes-ui .ned .tt{font-size:18px}
+.notes-ui .ned textarea{min-height:180px;max-width:100%}
+.notes-ui .ned .fr{gap:5px;flex-wrap:wrap}
+.notes-ui .ned .fr .btn{min-height:36px;padding:5px 8px}
+.notes-ui .ni{min-width:0}
+.notes-ui .notes-empty{padding:8px}
+@media(max-width:720px){
+  .notes-diary .nts{grid-template-columns:minmax(0,1fr);gap:8px}
+  .notes-diary .nlist{padding:5px;gap:4px}
+  .notes-diary .ni{width:auto;flex:0 0 auto;max-width:75%;padding:7px 9px;margin:0}
+  .notes-ui .ned .fr select{min-width:0;max-width:100%;flex:1 1 140px}
+  .notes-ui .ned textarea{min-height:180px}
+}

@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b199 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'199'));
+ check('b199 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'200'));
  await page.setViewportSize({width:320,height:800});
  await page.evaluate(()=>{
  let D=SW,rule={rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()};
@@ -45,9 +45,25 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('confirmed deletion removes only selected chronicle entry',await page.evaluate(()=>SW.S.rooms[0].publicData.chronicle.length===1&&SW.S.rooms[0].publicData.chronicle[0].id==='legacy-event'));
  // Existing character note tab reads the same room state, not copies.
  await page.evaluate(()=>{SW.mc();SW.ui.tab='nt';SW.act.open('host199');});
- check('personal note and shared panels are visibly separate',await page.locator('#view').innerText().then(s=>s.includes('Личная заметка')&&s.includes('Личные заметки остаются только на этом устройстве.'))&&await panel('notes').count()===1&&await panel('chronicle').count()===1);
- await panel('notes').locator('[data-a="publicNew"]').click();await page.locator('#public-title').fill('Из листа');await page.locator('#public-text').fill('Одна общая запись');await page.locator('[data-a="publicSubmit"]').click();
+ check('personal note and shared panels are visibly separate',await page.locator('#view').innerText().then(s=>s.includes('Личная заметка')&&s.includes('Личные заметки остаются только на этом устройстве.'))&&await panel('notes').count()===0&&await panel('chronicle').count()===0&&await page.locator('.notes-category-tabs button').count()===3);
+ await page.locator('.notes-category-tabs [data-kind="notes"]').click();await panel('notes').locator('[data-a="publicNew"]').click();await page.locator('#public-title').fill('Из листа');await page.locator('#public-text').fill('Одна общая запись');await page.locator('[data-a="publicSubmit"]').click();
  check('creating from sheet does not duplicate personal notes',await page.evaluate(()=>SW.S.notes.length===1&&SW.S.rooms[0].publicData.notesEntries.some(n=>n.title==='Из листа')&&!JSON.stringify(SW.publicWireData(SW.S.rooms[0].publicData)).includes('СЕКРЕТНО_ТОЛЬКО_ЛОКАЛЬНО')));
+ // b200: private diary geometry and the same three categories across entry points.
+ await page.evaluate(()=>SW.act.noteopen('personal'));
+ const noteTab=(kind)=>page.locator('.notes-category-tabs [data-kind="'+kind+'"]');
+ for(let width of [320,360,390,430,1280]){
+  await page.setViewportSize({width,height:800});
+  check('private diary icons and action heights compact '+width,await page.locator('.notes-diary').evaluate(e=>{
+    const nodes=[...e.querySelectorAll('.lh .btn,.sr')];return nodes.length>=3&&nodes.every(n=>n.getBoundingClientRect().height<=64)&&[...e.querySelectorAll('svg.ic')].every(n=>n.getBoundingClientRect().height<=20)&&document.documentElement.scrollWidth<=innerWidth+2;
+  }));
+ }
+ await noteTab('notes').click();check('global diary shares authoritative records and not private editor',await panel('notes').locator('.public-entry').count()===4&&await page.locator('[data-i="nbody"]').count()===0);
+ await noteTab('chronicle').click();check('global chronicle is isolated from notes',await panel('chronicle').count()===1&&await panel('notes').count()===0);
+ await page.reload();await page.waitForFunction(()=>window.SW&&SW.publicPanel&&SW.partyTest);
+ await page.evaluate(()=>{SW.ui.v='notes';SW.render();});
+ check('category survives actual reload',await panel('chronicle').count()===1&&await noteTab('chronicle').getAttribute('aria-pressed')==='true');
+ await noteTab('personal').click();
+ check('private title and body remain after switching categories',await page.locator('[data-i="nbody"]').inputValue()==='СЕКРЕТНО_ТОЛЬКО_ЛОКАЛЬНО');
  // Independent guest profile; seed an actual last-known public snapshot, then
  // simulate only the authenticated host operation/receipt boundary.
  const guest=await browser.newContext({viewport:{width:320,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1});
@@ -82,7 +98,8 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('explicit rebase sends new operation, host applies latest edit',next.id!==stale.id&&next.expected>stale.expected&&success.result.status==='applied'&&await gn.locator('.public-draft').count()===0);
  let duplicated=await hostApply(next);check('repeated delivery leaves canonical quantity and revision unchanged',duplicated.result.revision===success.result.revision&&duplicated.snapshot.publicData.notesEntries.length===success.snapshot.publicData.notesEntries.length);
  await p2.evaluate(()=>{SW.mc();SW.ui.tab='nt';SW.act.open('guest-hero');});
- check('guest sheet reads latest common entry and retains local note',await p2.locator('.public-panel[data-kind="notes"] .public-entry').count()===5&&await p2.locator('#view').innerText().then(s=>s.includes('Личное гостя')));
+ check('guest sheet retains local note',await p2.locator('#view').innerText().then(s=>s.includes('Личное гостя')));
+ await p2.locator('.notes-category-tabs [data-kind="notes"]').click();check('guest sheet reads latest common entry',await p2.locator('.public-panel[data-kind="notes"] .public-entry').count()===5);
  let personalShared=p2.locator('.public-panel[data-kind="notes"] .public-entry').filter({hasText:'Улика игрока'});
  if(await personalShared.getAttribute('open')===null)await personalShared.locator('summary').click();await personalShared.locator('[data-a="publicDelete"]').click();await p2.locator('#swCfYes').click();
  let deletion=await p2.evaluate(()=>publicFixture.sends.at(-1)),deleted=await hostApply(deletion);await p2.evaluate(({id,ack})=>{Object.assign(publicFixture.r,ack.snapshot);SW.publicAck(publicFixture.r,{id,result:ack.result});SW.netRefresh();},{id:deletion.id,ack:deleted});
