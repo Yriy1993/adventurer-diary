@@ -9402,18 +9402,19 @@ A.mn = function (id) {
     });
     return out;
   }
-  D.vehAddModal = function () {
-    D.modal(D.mh('Добавить транспорт',
+  D.vehAddModal = function (host) {
+    var shared=host||D.partyVehicleContext&&D.partyVehicleContext(D.cur());if(!host)D.ui.partyVehicleCompose=null;var html=D.mh('Добавить транспорт',
       '<div class="fg">' +
       D.fld('Фильтр типа', '<select id="va-type" data-c="vatype">' + [['all', 'Все типы'], ['ground', 'Наземный'], ['animal', 'Животные'], ['water', 'Водный'], ['air', 'Воздушный']]
         .map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>') +
-      D.fld('Метка', D.sel('va-tag', [['own', 'личный'], ['party', 'транспорт группы']], 'own')) +
+      D.fld('Метка', D.sel('va-tag', host?[['party','транспорт группы']]:[['own', 'личный'], ['party', 'транспорт группы']], host?'party':'own')) + (shared?D.fld('Оплата транспорта группы',D.sel('va-pay',host?[['treasury','Общая казна'],['free','Бесплатно']]:[['personal','Личные средства'],['treasury','Общая казна'],['free','Бесплатно (с согласия мастера)']],host?'treasury':'personal')):'') +
       D.fld('Из книжного списка', '<select id="va-vid">' + vehOptions('all') + '</select>', true) +
       D.fld('Своё название', D.inp('va-n', ''), true) +
       D.fld('Стоимость', '<input id="va-price" type="number" min="0" step="1" value="">', true) + '</div>',
-      '<button class="btn bh" data-a="mclose">Отмена</button>' +
+      '<button class="btn bh" data-a="'+(host?'partyVehicleCancel':'mclose')+'">Отмена</button>' +
       '<button class="btn bh" data-a="vehaddok" style="opacity:.72" title="Без цены — бесплатно; с ценой — спишется из казны">' + ic('plus') + ' Добавить</button>' +
-      '<button class="btn bh" id="va-buy" data-a="vehbuyone" disabled title="Укажите стоимость — без цены доступно только бесплатное добавление">' + D.ic('check') + ' Купить</button>'));
+      '<button class="btn bh" id="va-buy" data-a="vehbuyone" disabled title="Укажите стоимость — без цены доступно только бесплатное добавление">' + D.ic('check') + ' Купить</button>');
+    if(host&&D.partyHostModal)D.partyHostModal(html,true);else D.modal(html);
     setTimeout(function () {
       var s = document.getElementById('va-vid');
       if (s && s.options.length <= 1) s.innerHTML = vehOptions('all');
@@ -9432,7 +9433,8 @@ A.mn = function (id) {
   function vaSync() {
     var b = document.getElementById('va-buy');
     if (!b) return;
-    var p = vaPrice();
+    var p = vaPrice(),freeGroup=D.val('va-tag')==='party'&&D.val('va-pay')==='free';
+    if(freeGroup)p=null;
     b.className = 'btn ' + (p ? 'bg' : 'bh');
     b.disabled = !p;
     b.innerHTML = D.ic('check') + ' Купить' + (p ? ' · ' + D.mn(p) : '');
@@ -9466,7 +9468,7 @@ A.mn = function (id) {
     f.value = (p != null) ? p : '';
   }
   document.addEventListener('change', function (e) {
-    if (!e.target || (e.target.id !== 'va-vid' && e.target.id !== 'va-price')) return;
+    if (!e.target || (e.target.id !== 'va-vid' && e.target.id !== 'va-price' && e.target.id !== 'va-tag' && e.target.id !== 'va-pay')) return;
     if (e.target.id === 'va-vid') vehReprice();
     vaSync();
   }, true);
@@ -9488,6 +9490,10 @@ A.mn = function (id) {
      Пока герой не запечён строка казна не трогается: цена ложится в запись и списывается при «Герой в игре». */
   function vehAcq(needPrice) {
     var c = D.cur();
+    if(D.val('va-tag')==='party'&&D.partyVehicleAcquire&&(D.ui.partyVehicleCompose||D.partyVehicleContext(c))){
+      var pay=D.val('va-pay')||'personal',price=vaPrice();if(pay!=='free'&&!price){if(needPrice||D.val('va-price')){D.toast('Введите стоимость транспорта','err');return;}pay='free';}
+      if(D.partyVehicleAcquire(c,{vid:D.val('va-vid'),name:D.val('va-n'),price:price||0,pay:pay}))return;
+    }
     if (!c) {
       if (needPrice) { D.SND.play('err'); D.toast('Откройте персонажа, чтобы платить из казны', 'err'); }
       return;
@@ -9546,15 +9552,13 @@ A.mn = function (id) {
       html = html.replace('data-a="vehtype" data-v="air">Воздушный</button>',
         'data-a="vehtype" data-v="air">Воздушный</button><button class="ch' + (D.ui.vehType === 'animal' ? ' on' : '') + '" data-a="vehtype" data-v="animal">Животные</button>');
     }
-    return html;
+    var shared=D.partyVehiclePanel?D.partyVehiclePanel(c):'';if(shared){html=html.replace('Сделать групповым','Локальная метка группы').replace('Сделать личным','Убрать локальную метку группы');if(!c.vehicles.length&&shared.indexOf('shared-vehicle-')>=0)html=html.replace(/<div class="emp">[\s\S]*?<\/div>$/,'');}return html+shared;
   };
   /* R15a: «Характеристики транспорта» — поле «Стоимость» для новых и существующих записей */
-  D.vehEditModal = function () {
-    var c = D.cur(), v = c && c.vehicles[c.vehActive];
-    if (!v) return;
+  D.vehEditHtml = function (v,action,back,shared) {
     var def = D.veh(v.vid) || {}, ov = v.ov || {};
     function nv(k, dflt) { return ov[k] != null ? ov[k] : (def[k] != null ? def[k] : dflt); }
-    D.modal(D.mh('Характеристики транспорта',
+    return D.mh('Характеристики транспорта',
       '<div class="fg">' +
       D.fld('Название', D.inp('ve-n', v.name || def.n || ''), true) +
       D.fld('Стоимость (пусто = без цены)', '<input id="ve-price" type="number" min="0" step="1" value="' + (v.price != null ? v.price : '') + '"' + (v.price == null && def.cost > 0 ? ' placeholder="в книге ' + D.mn(def.cost) + '"' : '') + '>', true) +
@@ -9565,9 +9569,11 @@ A.mn = function (id) {
       D.fld('Экипаж', D.inp('ve-crew', nv('crew', '1+3'))) +
       D.fld('Грузоподъёмность, кг', D.inp('ve-load', nv('load', 300), 'number')) +
       D.fld('Вооружение', D.inp('ve-wpn', nv('wpn', '')), true) +
-      D.fld('Примечания', D.inp('ve-d', nv('d', '')), true) + '</div>',
-      D.okBtn('veheditok', '')));
+      D.fld('Примечания', D.inp('ve-d', nv('d', '')), true) + (shared?D.fld('Скорость',D.inp('ve-speed',v.speed||0,'number'))+D.fld('Ранения',D.inp('ve-wounds',v.wounds||0,'number'))+D.fld('Критические повреждения (по одному на строку)','<textarea id="ve-crits">'+esc((v.crits||[]).join('\n'))+'</textarea>',true):'')+'</div>',
+      shared?'<button class="btn bo" data-a="'+back+'">Отмена</button><button class="btn bg" data-a="'+action+'">Сохранить</button>':D.okBtn(action, ''));
   };
+  D.vehEditModal=function(){var c=D.cur(),v=c&&c.vehicles[c.vehActive];if(v)D.modal(D.vehEditHtml(v,'veheditok','mclose',false));};
+  D.vehEditRead=function(shared){var raw=String(D.val('ve-price')||'').trim(),p=parseFloat(raw.replace(',','.')),out={name:D.val('ve-n'),price:!raw||isNaN(p)||p<=0?null:p,ov:{acc:D.val('ve-acc'),top:D.val('ve-top'),tgh:D.numv('ve-tgh'),arm:D.numv('ve-arm'),crew:D.val('ve-crew'),load:D.numv('ve-load'),wpn:D.val('ve-wpn'),d:D.val('ve-d')}};if(shared){out.speed=Number(D.val('ve-speed'));out.wounds=Number(D.val('ve-wounds'));out.crits=String(D.val('ve-crits')).split('\n').map(function(x){return x.trim();}).filter(Boolean);}return out;};
   A.veheditok = function () {
     var c = D.cur(), v = c && c.vehicles[c.vehActive];
     if (!v) return;
