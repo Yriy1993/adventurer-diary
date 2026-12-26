@@ -1971,3 +1971,16 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 #md{z-index:9800}
 #ts{z-index:9900}
 #ft{z-index:9950}
+
+/* b199: public record cards and durable local drafts. Same view in campaign and sheet. */
+.public-panel{border:1px solid var(--ln);border-radius:11px;padding:8px;margin:9px 0;min-width:0}
+.public-panel .ph{margin-bottom:5px;flex-wrap:wrap}
+.public-panel h3{font-size:15px;line-height:1.25;color:var(--g2);min-width:0}
+.public-panel .sr{margin:6px 0;min-width:0;max-width:100%}
+.public-panel .sr input{min-width:0;width:100%}
+.public-entry{margin:5px 0}
+.public-entry .net-public-text,.public-draft .net-public-text{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;max-width:100%}
+.public-draft{padding:7px 8px;margin:6px 0;border:1px solid var(--lg);border-radius:9px;background:rgba(233,171,52,.06);overflow-wrap:anywhere}
+.public-draft>small{display:block;color:var(--dim);font-size:11px;margin:3px 0}
+.public-panel .net-campaign-actions{gap:5px;flex-wrap:wrap}
+@media(max-width:720px){.public-panel{padding:6px}.public-panel .btn{min-height:34px;white-space:normal}.public-entry>summary{min-height:38px}}

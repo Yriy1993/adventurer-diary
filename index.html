@@ -69,7 +69,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <div id="boot">
   <div class="bs">⚜</div>
   <div class="bt">Дневник Авантюриста · Deluxe</div>
-  <div class="stamp">загрузчик · сборка <b>198</b></div>
+  <div class="stamp">загрузчик · сборка <b>199</b></div>
   <div class="loadbar"><i id="lbar"></i></div>
   <div id="bm">Определяем состав папки…</div>
 </div>
@@ -131,7 +131,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '198';
+  var BUILD = '199';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
@@ -140,7 +140,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
   window.addEventListener('error', function (e) {
     if (e && e.message) { var f = (e.filename || '').split('/').pop() || '?'; ERRORS.push(f + ': ' + e.message + (e.lineno ? ' (строка ' + e.lineno + ')' : '')); }
   }, true);
-  var CORE = ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js','ui-create.js','pako.min.js','jsQR.min.js','./net.js','party.js'];
+  var CORE = ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js','ui-create.js','pako.min.js','jsQR.min.js','campaign-public.js','./net.js','party.js'];
   var PATCHES = [];
   var OLD = ['data.js','app.js'];
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}

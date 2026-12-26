@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b198 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'198'));
+ check('b198 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'199'));
  await page.setViewportSize({width:320,height:800});
  await page.evaluate(()=>{
  let D=SW,rule={rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()};
@@ -79,7 +79,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await p2.reload();await p2.waitForFunction(()=>window.SW&&SW.partyTest&&document.querySelector('[data-a="campaignFolderOpen"]'));
  await p2.locator('[data-a="campaignFolderOpen"]').click();let gp=p2.locator('[data-campaign-panel]'),gn=gp.locator('.campaign-panel-nav');
  check('guest panel has only nine applicable sections, no master controls',await gn.locator('button').count()===9&&await p2.locator('[data-a="partyMasterShopOpen"],[data-a="netroomdel"]').count()===0);
- await gn.locator('[data-section="notes"]').click();check('offline guest can read persisted common snapshot',await gp.locator('.campaign-panel-content').innerText().then(s=>s.includes('Общая заметка')));
+ await gn.locator('[data-section="notes"]').click();await gp.locator('.public-entry summary').click();check('offline guest can read persisted common snapshot',await gp.locator('.campaign-panel-content').innerText().then(s=>s.includes('Общая заметка')));
  await gn.locator('[data-section="property"]').click();await gp.locator('[data-a="campaignGuestSheet"]').click();
  check('guest property action opens original sheet and shared inventory',await p2.evaluate(()=>SW.cur().id==='guest198'&&SW.ui.tab==='bag'&&SW.ui.partyOpen===true&&SW.net.online.state.active===false));
  await p2.evaluate(()=>SW.act.netheroback('guest198'));check('return to campaign retains guest property tab',await gp.getAttribute('data-section')==='property');

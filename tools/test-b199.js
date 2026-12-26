@@ -1,0 +1,93 @@
+'use strict';
+// Actual public-record ledger and durable drafts, separate localStorage profiles.
+// No real broker; event and DOM adapters only.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),cp=v=>JSON.parse(JSON.stringify(v));
+let checks=0;function check(n,v){assert.ok(v,n);console.log('PASS '+n);checks++;}
+function boot(store=new Map(),did='GM',role='host',invites=[]){
+ let fail=false,online=true,sends=[],toasts=[],fields={},listeners={},html='';
+ let document={getElementById:id=>fields[id]||null,addEventListener:(n,cb)=>listeners[n]=cb,querySelectorAll:()=>[],querySelector:()=>null};
+ let ctx=vm.createContext({window:{},document,localStorage:{getItem:k=>store.get(k)??null,setItem(k,v){if(fail)throw Error('quota');store.set(k,v);}},console,setTimeout:()=>1,clearTimeout(){},TextEncoder,TextDecoder,Promise});
+ for(let i=1;i<=5;i++)vm.runInContext(read('data'+i+'.js'),ctx);
+ vm.runInContext(read('app1.js'),ctx);let D=ctx.window.SW;D.load();
+ D.esc=s=>String(s??'').replace(/[<>&"]/g,'_');D.ic=()=>'';D.foldBlock=(k,t,b)=>t+b;D.mh=(t,b,f)=>t+b+f;D.campaignPublicModal=s=>html=s;D.confirmBox=(t,b,y)=>y();D.toast=m=>toasts.push(m);D.act.netnoticereturn=()=>{};D.netIsGuest=()=>role==='guest';
+ D.net={state:{room:'one'},online:{state:{active:role==='guest',role,code:'GUEST001',masterDid:'GM'},campaigns:()=>invites,selfDid:()=>did,publicReady:()=>online,publicEdit(r,cmd){sends.push(cp(cmd));return Promise.resolve(true);},campaignChanged(){}}};
+ vm.runInContext(read('campaign-public.js'),ctx,{filename:'campaign-public.js'});
+ function fill(t,body,date=''){fields['public-title']={value:t,id:'public-title'};fields['public-text']={value:body,id:'public-text'};fields['public-game-date']={value:date,id:'public-game-date'};listeners.input({target:fields['public-text']});}
+ return {D,store,sends,toasts,fields,fill,html:()=>html,online:v=>online=v,fail:v=>fail=v};
+}
+let H=boot(),D=H.D,r={id:'one',name:'Кампания',players:[{did:'P1',name:'Первый'},{did:'P2',name:'Второй'}],publicRev:10,publicData:{notes:'Старая заметка '.repeat(120),chronicle:[{id:'old-event',title:'Прежнее',text:'Старое событие',at:10}]}},other={id:'two',name:'Другая',players:[{did:'P1',name:'Первый'}]};D.S.rooms=[r,other];D.S.notes=[{id:'secret',title:'ЛИЧНО',body:'СЕКРЕТНАЯ_ЗАПИСЬ',charId:'private'}];D.save();
+const room=()=>D.S.rooms[0],wire=()=>D.publicWireData(room().publicData),call=(actor,cmd)=>D.publicApply(room(),actor,cmd),cmd=(id,kind,action,entry,expected,text='Текст',title='Событие',date='')=>({id,kind,action,entry,expected,text,title,gameDate:date});
+let old=cp(r.publicData);
+check('legacy master notes and old chronicle are preserved exactly',wire().notes===old.notes&&wire().notesEntries[0].text===old.notes&&wire().chronicle[0].id==='old-event'&&wire().chronicle[0].at===10);
+check('private notes never serialized for campaign snapshot',!JSON.stringify(wire()).includes('СЕКРЕТНАЯ_ЗАПИСЬ'));
+let c=cmd('op1','notes','create','op1',0,'Игрок записал улику','Улика');
+let result=call('P1',c);check('guest creates canonical public note with authenticated author',result.status==='applied'&&room().publicData.notesEntries.some(x=>x.id==='op1'&&x.authorId==='guest:P1'&&x.author==='Первый'&&x.rev===1));
+let rev=room().publicRev;
+check('duplicate create same operation id is idempotent',call('P1',c).revision===rev&&room().publicData.notesEntries.filter(x=>x.id==='op1').length===1&&room().publicRev===rev);
+check('guest cannot edit another guest or legacy master entry',call('P2',cmd('deny1','notes','edit','op1',1)).status==='denied'&&call('P1',cmd('deny2','chronicle','edit','old-event',1)).status==='denied');
+check('host edits any entry but preserves its author and creation time',(()=>{let a=room().publicData.notesEntries.find(x=>x.id==='op1');return call(null,cmd('hostedit','notes','edit','op1',1,'Правка мастера')).status==='applied'&&room().publicData.notesEntries.some(x=>x.id==='op1'&&x.authorId===a.authorId&&x.at===a.at&&x.rev===2&&x.ut>=a.ut);})());
+check('stale version cannot overwrite',call('P1',cmd('stale','notes','edit','op1',1,'Старый текст')).status==='conflict'&&room().publicData.notesEntries.find(x=>x.id==='op1').text==='Правка мастера');
+check('author can retry with latest version and new op ID',call('P1',cmd('edit2','notes','edit','op1',2,'Новый текст')).status==='applied'&&room().publicData.notesEntries.find(x=>x.id==='op1').rev===3);
+check('replay of stale conflict cannot alter later state',call('P1',cmd('stale','notes','edit','op1',3,'Подмена')).status==='conflict'&&room().publicData.notesEntries.find(x=>x.id==='op1').text==='Новый текст');
+check('guest can create chronicle with optional game date',call('P2',cmd('chron1','chronicle','create','chron1',0,'Событие игрока','Путь','день 5')).status==='applied'&&wire().chronicle.some(x=>x.id==='chron1'&&x.gameDate==='день 5'&&x.authorId==='guest:P2'));
+check('wrong author cannot delete and author can delete at correct version',call('P1',cmd('deldeny','chronicle','delete','chron1',1)).status==='denied'&&call('P2',cmd('delok','chronicle','delete','chron1',1)).status==='applied'&&!wire().chronicle.some(x=>x.id==='chron1'));
+check('delete replay cannot resurrect or delete anything else',call('P2',cmd('delok','chronicle','delete','chron1',1)).status==='applied'&&!wire().chronicle.some(x=>x.id==='chron1'));
+check('wrong campaign/member/invalid op refused',D.publicApply(other,'UNKNOWN',cmd('bad1','notes','create','bad1',0)).status==='denied'&&call('P1',cmd('bad2','notes','create','forged',0)).status==='invalid'&&call('P1',cmd('bad3','personal','create','bad3',0)).status==='invalid');
+let before=JSON.stringify(room()),failcmd=cmd('quota','notes','create','quota',0,'Не терять');
+H.fail(true);check('quota error rolls back data, version and receipts',call('P1',failcmd).status==='storage'&&JSON.stringify(room())===before);H.fail(false);
+check('same command can be retried after successful storage',call('P1',failcmd).status==='applied');
+H=boot(H.store);D=H.D;
+check('old and new content, author and idempotent receipts survive host F5',wire().notesEntries.some(x=>x.id==='quota')&&wire().chronicle.some(x=>x.id==='old-event')&&call('P1',failcmd).status==='applied'&&room().publicData.notesEntries.filter(x=>x.id==='quota').length===1);
+let malformed=cp(room());room().publicData.chronicle.push({id:'invalid',text:null});let corrupt=JSON.stringify(room().publicData);
+check('malformed legacy record blocks mutation without dropping data',call(null,cmd('invalid-edit','notes','create','invalid-edit',0)).status==='invalid'&&JSON.stringify(room().publicData)===corrupt);room().publicData=malformed.publicData;
+check('wire cap and row limits validated without reducing older records',D.publicWireData({notes:'',notesEntries:Array.from({length:60},(_,i)=>({id:'x'+i,title:'x',text:'я'.repeat(600),at:1,ut:1,authorId:'@master',author:'Мастер',rev:1,gameDate:''})),chronicle:[]})===null);
+const invitation=()=>({code:'GUEST001',roomId:'one',masterDid:'GM',masterBuild:'199',name:'Кампания',publicData:cp(wire()),publicRev:room().publicRev,publicHave:room().publicRev});
+let invite=invitation(),G=boot(new Map(),'P1','guest',[invite]),key='guest:'+G.D.campaignKey(invite);
+G.D.S.notes=[{id:'gsecret',body:'ЛИЧНОЕ_НЕ_ПЕРЕДАВАТЬ'}];
+const ev=(kind='notes')=>({dataset:{role:'guest',room:'GUEST001',kind}});
+G.online(false);G.D.act.publicNew('',ev());G.fill('Новая улика','Черновик без связи','день 6');G.D.act.publicSubmit();
+let draft=G.D.publicDrafts(key)[0];check('offline editing persists draft and sends no message',draft.status==='offline'&&draft.text==='Черновик без связи'&&G.sends.length===0);
+G=boot(G.store,'P1','guest',[invite]);check('draft persists in isolated guest profile after F5',G.D.publicDrafts(key)[0].text===draft.text);
+G.D.act.publicDraftOpen(draft.id,ev());G.fill(draft.title,draft.text,draft.gameDate);G.D.act.publicSubmit();
+let pending=G.D.publicDrafts(key)[0],wireCmd=G.sends[0];check('send persists pending before network and includes only explicit public text',pending.status==='pending'&&wireCmd.id===pending.id&&!JSON.stringify(wireCmd).includes('ЛИЧНОЕ_НЕ_ПЕРЕДАВАТЬ'));
+let ack=call('P1',wireCmd);G=boot(G.store,'P1','guest',[invite]);G.D.publicRetryPending();
+check('pending F5 resends same durable operation without creating second entry',G.sends[0].id===wireCmd.id&&call('P1',G.sends[0]).revision===ack.revision);
+check('authoritative receipt clears draft once',G.D.publicAck(invite,{id:wireCmd.id,result:ack})&&G.D.publicDrafts(key).length===0&&!G.D.publicAck(invite,{id:wireCmd.id,result:ack}));
+invite.publicData=cp(wire());invite.publicRev=invite.publicHave=room().publicRev;
+let entry=room().publicData.notesEntries.find(x=>x.id===wireCmd.entry);
+G.D.act.publicEdit(entry.id,ev());G.fill('Моя правка','Мой конфликтующий текст');G.D.act.publicSubmit();let stale=G.sends.at(-1);
+call(null,cmd('hostrace','notes','edit',entry.id,entry.rev,'Параллельная версия'));
+let denied=call('P1',stale);
+check('concurrent host edit returns conflict, guest text stays intact',denied.status==='conflict'&&G.D.publicAck(invite,{id:stale.id,result:denied})&&G.D.publicDrafts(key)[0].text==='Мой конфликтующий текст'&&G.D.publicDrafts(key)[0].status==='conflict');
+invite.publicData=cp(wire());invite.publicRev=invite.publicHave=room().publicRev;G.D.act.publicDraftOpen(stale.id,ev());
+check('conflict editor shows current version and preserved draft',G.html().includes('Параллельная версия')&&G.html().includes('Мой конфликтующий текст'));
+G.fill('Моя правка','Мой конфликтующий текст');G.D.act.publicRebase();let rebased=G.D.publicDrafts(key)[0];
+check('explicit rebase creates new op with current expected version',rebased.id!==stale.id&&rebased.expected===entry.rev+1&&rebased.text==='Мой конфликтующий текст');
+G.fill('Моя правка','Мой конфликтующий текст');G.D.act.publicSubmit();let latest=G.sends.at(-1),done=call('P1',latest);
+check('rebased edit successfully commits exactly once',done.status==='applied'&&G.D.publicAck(invite,{id:latest.id,result:done})&&room().publicData.notesEntries.find(x=>x.id===entry.id).text==='Мой конфликтующий текст');
+let otherGuest=boot(new Map(),'P2','guest',[invitation()]);
+check('independent user sees snapshot but not local drafts or author edit privilege',otherGuest.D.publicDrafts(key).length===0&&otherGuest.D.publicPanel(invite,'guest','notes').includes('Мой конфликтующий текст')&&!otherGuest.D.publicPanel(invite,'guest','notes').includes('data-a="publicEdit"'));
+check('ordinary full-length Cyrillic command fits actual sealed envelope budget',G.D.publicCommandFits(invite,cmd('fits','notes','create','fits',0,'я'.repeat(600),'Название')));
+check('escaped text that would exceed encrypted envelope is declined before sending',!G.D.publicCommandFits({...invite,roomId:'x'.repeat(80)},cmd('large','notes','create','large',0,'\\'.repeat(600),'\\'.repeat(80),'\\'.repeat(80))));
+let limitAttempt=cmd('limit-old','notes','create','limit-old',0,'я'.repeat(601));
+check('terminal limit recorded; retry old id cannot unexpectedly apply',call('P1',limitAttempt).status==='limit'&&call('P1',{...limitAttempt,text:'Коротко'}).status==='limit');
+check('new explicit operation after limit can succeed',call('P1',cmd('limit-new','notes','create','limit-new',0,'Коротко')).status==='applied');
+// An uncertain storage failure must retain the exact sent operation until resolved.
+invite.publicData=cp(wire());invite.publicRev=invite.publicHave=room().publicRev;
+G.D.act.publicNew('',ev());G.fill('Ожидание','Не менять до подтверждения');G.D.act.publicSubmit();let uncertain=G.sends.at(-1);
+H.fail(true);let badSave=call('P1',uncertain);H.fail(false);
+check('storage failure keeps exact submitted draft rather than publishing',badSave.status==='storage'&&G.D.publicAck(invite,{id:uncertain.id,result:badSave})&&G.D.publicDrafts(key)[0].status==='storage');
+G.D.act.publicDraftOpen(uncertain.id,ev());G.fill('Попытка сменить','Нельзя менять');G.D.act.publicDraftDiscard(uncertain.id,ev());
+check('uncertain draft cannot be mutated or discarded before a definitive receipt',G.D.publicDrafts(key)[0].text===uncertain.text&&G.D.publicDrafts(key)[0].id===uncertain.id);
+G.D.act.publicDraftRetry(uncertain.id,ev());let exact=G.sends.at(-1),resolved=call('P1',exact);
+check('retry preserves exact original command and resolves once',exact.id===uncertain.id&&exact.text===uncertain.text&&resolved.status==='applied'&&G.D.publicAck(invite,{id:exact.id,result:resolved})&&G.D.publicDrafts(key).length===0);
+let small=cp(D.S.rooms[1]);small.publicData={notes:'',notesEntries:[],chronicle:[]};D.S.rooms[1]=small;
+for(let i=0;i<30;i++){let id='cap'+i;assert.equal(D.publicApply(small,null,cmd(id,'chronicle','create',id,0,'Коротко')).status,'applied');}
+check('31st new record denied without silent deletion',D.publicApply(small,null,cmd('cap31','chronicle','create','cap31',0)).status==='limit'&&small.publicData.chronicle.length===30&&small.publicData.chronicle[0].id==='cap0');
+let spoof={...cmd('spoof','notes','create','spoof',0,'Автор проверяется'),authorId:'@master',author:'Поддельный автор'};
+check('sender-supplied author identity cannot override actual member',call('P1',spoof).status==='applied'&&room().publicData.notesEntries.some(x=>x.id==='spoof'&&x.authorId==='guest:P1'&&x.author==='Первый'));
+let qnote=room().publicData.notesEntries.find(n=>n.id==='quota');
+check('master may delete a guest-owned note with current version',call(null,cmd('masterdel','notes','delete',qnote.id,qnote.rev)).status==='applied'&&!wire().notesEntries.some(n=>n.id===qnote.id));
+check('guest cannot call local host-authority path',G.D.publicApply(room(),null,cmd('evil','notes','create','evil',0)).status==='denied');
+console.log(checks+' b199 public ledger/draft checks passed');
