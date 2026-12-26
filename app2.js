@@ -175,18 +175,26 @@
   D.toast = function (msg, kind, action) {
     var box = $('#ts');
     if (!box) return;
-    var el = document.createElement('div'), life = action ? 6800 : 4200;
+    var el = document.createElement('div'), interactive=action&&typeof action==='object'&&typeof action.open==='function',life = action ? 6800 : 4200;
     el.className = 'toast';
     el.innerHTML = ic(kind === 'err' ? 'warn' : kind === 'ok' ? 'check' : 'spark') +
       '<span class="m">' + esc(msg) + '</span>' +
-      (action ? '<button class="a" data-a="undo">' + esc(action) + '</button>' : '') +
+      (interactive?'<button type="button" class="a request-toast-action">'+esc(action.label||'Открыть')+'</button>':action?'<button class="a" data-a="undo">' + esc(action) + '</button>':'') +
       '<button class="ib" style="width:26px;height:26px;border:none" data-a="tx">' + ic('x') + '</button>' +
       '<span class="tb" style="--life:' + life + 'ms"></span>';
     if (kind === 'err') el.style.borderColor = 'rgba(230,72,46,.5)';
+    if(interactive){el.classList.add('request-toast');el.addEventListener('click',function(e){if(e.target.closest('[data-a="tx"]'))return;D.closeToast(el);action.open();});}
     box.appendChild(el);
     var guard = 0;
     while (box.children.length > 4 && guard < 10) { box.firstChild.remove(); guard++; }
     el._t = setTimeout(function () { D.closeToast(el); }, life);
+  };
+  var requestToastSeen=null;
+  D.requestToastOnce=function(key,msg,open){
+    if(!requestToastSeen){try{requestToastSeen=JSON.parse(localStorage.getItem('sw.requests.toast.v1')||'[]');if(!Array.isArray(requestToastSeen))requestToastSeen=[];}catch(e){requestToastSeen=[];}}
+    if(requestToastSeen.indexOf(key)>=0)return false;requestToastSeen.push(key);requestToastSeen=requestToastSeen.slice(-500);
+    try{localStorage.setItem('sw.requests.toast.v1',JSON.stringify(requestToastSeen));}catch(e){}
+    D.toast(msg,'i',{label:'Рассмотреть',open:open});return true;
   };
   D.closeToast = function (el) {
     if (!el || el._closed) return;

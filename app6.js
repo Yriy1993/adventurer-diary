@@ -1564,7 +1564,7 @@
         esc(x.id) + '" aria-pressed="' + (x.id === r.id ? 'true' : 'false') + '">' + esc(x.name || 'Партия') + '</button>'; }).join('') + '</div>';
     return '<div class="net-gm-heading"><div><h3>' + esc(r.name || 'Партия') + '</h3><span class="sub">' +
       (active ? 'Активная сетевая комната' : 'Сохранённые данные кампании') + '</span></div>' +
-      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netcampaignrules" data-id="'+esc(r.id)+'">Правила кампании</button><button class="btn bo sm" data-a="partyHostOpen" data-id="'+esc(r.id)+'">Общее имущество</button><button class="btn bo sm" data-a="netopen">Комнаты</button></div></div>' + choices +
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netcampaignrules" data-id="'+esc(r.id)+'">Правила кампании</button><button class="btn bo sm" data-a="partyMasterShopOpen" data-id="'+esc(r.id)+'">Лавка</button><button class="btn bo sm" data-a="partyGarageOpen" data-id="'+esc(r.id)+'">Транспорт</button><button class="btn bo sm" data-a="partyHostOpen" data-id="'+esc(r.id)+'">Имущество</button><button class="btn bo sm" data-a="netopen">Комнаты</button></div></div>' + choices +
       '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnoticeopen" data-id="all"'+(active?'':' disabled')+'>Оповестить всех</button><button class="btn bo sm" data-a="netnoticehistory" data-id="host"'+(active?'':' disabled')+'>История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory"'+(active?'':' disabled')+'>Журнал действий</button></div>'+
       '<div class="net-gm-cards">' + (players.length ? players.map(function (pl) {
         var online = !!(active && netPeerByDid(pl.did));
@@ -1914,6 +1914,15 @@
   };
   A.netdamageok=function(id,el){var r=netRoomGet(el.dataset.room);if(r&&damageCommit(r,id,true,Number(D.val('net-dmg-u')),Number(D.val('net-dmg-ap'))))D.mc();};
   A.netdamagereject=function(id,el){var r=netRoomGet(el.dataset.room);if(r)damageCommit(r,id,false,0,0);};
+  function openDamageToast(roomId,id){var r=netRoomGet(roomId),q=r&&!D.netIsGuest()&&damageRows(r).find(function(x){return x.id===id&&x.status==='pending'&&!x.delivery;});if(!q){D.toast('Заявка уже рассмотрена или недоступна','i');return;}
+    var adjust=q.mode==='manual'&&!q.manualRecord,body='<p><b>'+esc(q.sender)+' → '+esc(q.name)+'</b></p><p>'+esc(q.powerId?powerLabel(q):'Урон')+' · '+(q.roll?'бросок '+q.roll+' · ':'')+esc(String(q.damage))+' / ББ '+esc(String(q.ap))+'</p>'+(q.note?'<p class="sub">'+esc(q.note)+'</p>':'');
+    if(adjust)body+='<div class="fg"><label class="fld">Урон<input id="net-dmg-u" type="number" min="0" max="10000" value="'+q.damage+'"></label><label class="fld">ББ<input id="net-dmg-ap" type="number" min="0" max="1000" value="'+q.ap+'"></label></div>';
+    D.modal(D.mh('Заявка урона / силы',body,'<button class="btn bo" data-a="mclose">Позже</button><button class="btn bd" data-a="netdamagetoast" data-mode="reject" data-room="'+esc(roomId)+'" data-id="'+esc(id)+'">Отклонить</button><button class="btn bg" data-a="netdamagetoast" data-mode="approve" data-room="'+esc(roomId)+'" data-id="'+esc(id)+'">'+(q.manualRecord||q.powerKind==='manual'?'Учтено вручную':'Подтвердить')+'</button>'));
+  }
+  A.netdamagetoast=function(id,el){var r=netRoomGet(el.dataset.room),q=r&&!D.netIsGuest()&&damageRows(r).find(function(x){return x.id===id&&x.status==='pending'&&!x.delivery;});if(!q){D.toast('Заявка уже рассмотрена','i');D.mc();return;}var apply=el.dataset.mode==='approve',adjust=q.mode==='manual'&&!q.manualRecord;
+    if(damageCommit(r,id,apply,adjust?Number(D.val('net-dmg-u')):q.damage,adjust?Number(D.val('net-dmg-ap')):q.ap))D.mc();
+  };
+  D.netDamageToastScan=function(r){if(!r||D.netIsGuest()||!D.requestToastOnce)return;damageRows(r).filter(function(q){return q.status==='pending'&&!q.delivery;}).forEach(function(q){D.requestToastOnce(JSON.stringify(['battle',r.id,q.id]),'Новая заявка '+(q.powerId?'силы':'урона')+': '+q.sender+' → '+q.name,function(){openDamageToast(r.id,q.id);});});};
   function battleMasterControls(r){
     var free=D.S.gm.combat.filter(function(e){return !battleRoomOf(e);}).length;
     return '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netbattlepublish" data-id="'+esc(r.id)+'">'+(r.battleVisible?'Скрыть порядок хода':'Показать порядок хода игрокам')+'</button>'+
@@ -2813,7 +2822,7 @@
     }
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
       '<b style="font-size:15px">' + esc(room.name || 'Партия') + '</b>' +
-      '<button class="btn bo sm" data-a="partyHostOpen" data-id="'+esc(room.id)+'">Общее имущество</button>' +
+      '<button class="btn bo sm" data-a="partyMasterShopOpen" data-id="'+esc(room.id)+'">Лавка</button><button class="btn bo sm" data-a="partyGarageOpen" data-id="'+esc(room.id)+'">Транспорт</button><button class="btn bo sm" data-a="partyHostOpen" data-id="'+esc(room.id)+'">Имущество</button>' +
       '<button class="btn bo sm" data-a="netcampaignlist">К списку</button>' +
       '<button class="btn bo sm" data-a="netroomren">Переименовать</button>' +
       '<button class="btn bd sm" data-a="netroomdel">Удалить комнату</button>' +
@@ -2976,6 +2985,7 @@
     if (document.getElementById('rm-players')) {
       var rr = netRoomGet(net.state.room); if (rr) updateCampaign('rm-players', netRoomPlayersHtml(rr));
     }
+    if(!guest&&cr){if(D.netDamageToastScan)D.netDamageToastScan(cr);if(D.partyRequestScan)D.partyRequestScan(cr);}
     if(scrollRoot)scrollRoot.scrollTop=scrollTop;
   };
   /* R120: сетевой код из QR-сканера (SWNET1:O:… / SWNET1:A:…) */

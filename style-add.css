@@ -1847,3 +1847,10 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .party-store-toggle b{min-width:0;overflow-wrap:anywhere;flex:1}
 .party-panel input[id^="party-kg-"]{max-width:108px;min-width:0}
 .party-panel .party-store-toggle+.sub{margin:4px 0}
+
+/* b195: clickable pending-request notices and compact master entry points. */
+.request-toast{cursor:pointer}
+.request-toast .request-toast-action{white-space:nowrap;min-height:28px}
+#party-master-shop .shophead{margin-top:0}
+#party-master-garage details small{display:block;overflow-wrap:anywhere}
+#party-master-garage .row .rm{min-width:0;overflow-wrap:anywhere}

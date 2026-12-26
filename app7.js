@@ -6802,7 +6802,7 @@ A.mn = function (id) {
           if (c.cmb && gone.indexOf(c.cmb.wpn) >= 0) c.cmb.wpn = 'none';
           c.ground = (c.ground || []).filter(function (g) { return g.id !== id; });
           (c.vehicles || []).forEach(function (v) {
-            if (v.items) v.items = v.items.filter(function (x) { return x.id !== id; });
+            if (v.items) v.items = v.items.filter(function (x) { return x.bundle||x.id !== id; });
           });
         });
         D.save(); D.render(true);
@@ -7485,7 +7485,7 @@ A.mn = function (id) {
     var b = D.gd(id);
     if (!b) return;
     D.modal(D.mh(b.n, infoBody(b, b, null),
-      '<button class="btn bo" data-a="editshop" data-id="' + id + '">' + ic('edit') + ' Правка</button><button class="btn bg" data-a="mclose">Закрыть</button>'));
+      D.partyMasterShopActive&&D.partyMasterShopActive()?'<button class="btn bo" data-a="partyMasterShopBack">Назад к лавке</button>':'<button class="btn bo" data-a="editshop" data-id="' + id + '">' + ic('edit') + ' Правка</button><button class="btn bg" data-a="mclose">Закрыть</button>'));
   };
 
   /* ================= вкладка Персонаж ================= */
@@ -9151,8 +9151,7 @@ A.mn = function (id) {
       var cost=shopCost(h,b,n,free);if(cost===null){why='Недостаточно средств';return false;}
       if(creationShop(h)){if(dest!=='draft')return false;shopRecords(b,n,free,dest).forEach(function(g){var ex=!g.instance&&h.ge.find(function(x){return x.id===g.id&&!x.slot&&!x.car&&!x.instance&&!x.splitKeep&&!x.ov&&!x.ench&&!!x.free===!!free;});if(ex)D.stackPut(ex,g,b,g.qty);else h.ge.push(g);});}
       else if(dest.indexOf('veh:')===0){
-        var v=h.vehicles.find(function(x){return x.uid===dest.slice(4)||x.id===dest.slice(4);});if(!v){why='Транспорт недоступен';return false;}var def=D.veh(v.vid)||{},cap=Number(v.ov&&v.ov.load!=null?v.ov.load:def.load!=null?def.load:300),used=(v.items||[]).reduce(function(sum,g){var d=D.gd(g.id);return sum+(d?Number(d.w||0)*g.qty:0);},0);
-        if(!Number.isFinite(cap)||used+Number(b.w||0)*n>cap+1e-8){why='Недостаточно места в отсеке транспорта';return false;}v.items=v.items||[];var ex=D.find(v.items,id);if(ex)ex.qty+=n;else v.items.push({id:id,qty:n});
+        var v=h.vehicles.find(function(x){return x.uid===dest.slice(4)||x.id===dest.slice(4);});if(!v||!D.vehicleCargoPurchase(h,v,id,n,free)){why='Недостаточно места в отсеке транспорта';return false;}
       }else{
         var recs=shopRecords(b,n,free,dest);
         for(var i=0;i<recs.length;i++){var rec=recs[i];why=strictPlace(h,rec,dest);if(why)return false;
@@ -9184,7 +9183,7 @@ A.mn = function (id) {
     D.modal(D.mh('Куда положить: '+it.n+' ×'+n,'<p class="sub">Стоимость: '+D.mn(free?0:(it.p||0)*n)+'</p><div class="fr" style="gap:6px;flex-wrap:wrap">'+ds.map(function(d){return '<button class="btn bo sm" data-a="buydest" data-v="'+esc(d.id)+'">'+esc(d.n)+'</button>';}).join('')+'</div>','<button class="btn bg" data-a="mclose">Отмена</button>'));
   }
   A.buydest=function(id,el){var p=D.ui.pendBuy,c=D.cur();if(!p||!c||p.hero!==c.id||!el||!el.dataset.v)return;if(shopDone(c,p.id,p.qty,p.free,el.dataset.v))D.ui.pendBuy=null;};
-  A.shopbuy=function(id){shopBuy(id,false);};A.shopfree=function(id){shopBuy(id,true);};
+  A.shopbuy=function(id){if(D.partyMasterShopActive&&D.partyMasterShopActive())D.partyMasterShopBuy(id,shopQty(id),false);else shopBuy(id,false);};A.shopfree=function(id){if(D.partyMasterShopActive&&D.partyMasterShopActive())D.partyMasterShopBuy(id,shopQty(id),true);else shopBuy(id,true);};
   /* R39e: код предмета из каталога лавки. D.itemShare (app6) берёт экземпляр по uid из c.ge —
      у вещи на витрине экземпляра нет, поэтому тот же формат `t:'item'` собирается здесь из D.gd,
      а упаковка/окно — прежние D.codePack/D.shareModal. На приёме код попадает в D.applyItem. */
@@ -9244,7 +9243,7 @@ A.mn = function (id) {
     return 'other';
   }
   function shopRow(g, c) {
-    var br = D.brief(g), params = D.gst(br && br === g.note ? Object.assign({}, g, { note: '' }) : g, c);
+    var master=D.partyMasterShopRendering===true,br = D.brief(g), params = D.gst(br && br === g.note ? Object.assign({}, g, { note: '' }) : g, c);
     var bought = creationShop(c) ? (c.ge || []).concat(c.ground || []).reduce(function (n,x) { return n + (x && x.id === g.id && !x.free ? (x.qty || 0) : 0); },0) : 0;
     return '<div class="gr2"><div class="gm2"><b>' + esc(g.n) + '</b>' + D.tagHtml(g) + ' <span class="tag">' + D.sizeName(g.sz) + '</span>' +
       (br ? '<small>' + esc(br) + '</small>' : '') +
@@ -9254,11 +9253,11 @@ A.mn = function (id) {
       '<button class="btn bo sm" data-a="shopbuy" data-id="' + g.id + '">Купить</button>' +
       (bought ? '<button class="btn bo sm" data-a="draftreturnid" data-id="' + esc(g.id) + '">Вернуть 1</button>' : '') +
       '<button class="btn bh sm" data-a="shopfree" data-id="' + g.id + '">Нашёл</button>' +
-      '<button class="btn bh sm" data-a="shopinfo" data-id="' + g.id + '">Описание</button>' +
+      '<button class="btn bh sm" data-a="shopinfo" data-id="' + g.id + '">Описание</button>' + (master?'':
       /* R39e: код предмета прямо из лавки — экземпляра в инвентаре ещё нет, поэтому A.shopshare, а не A.itemshare */
       '<button class="ib" data-a="shopshare" data-id="' + g.id + '" title="Поделиться кодом предмета">' + ic('share') + '</button>' +
       '<button class="ib" data-a="editshop" data-id="' + g.id + '">' + ic('edit') + '</button>' +
-      '<button class="ib" data-a="delshop" data-id="' + g.id + '" title="Удалить вещь из каталога">' + ic('trash') + '</button></div>';
+      '<button class="ib" data-a="delshop" data-id="' + g.id + '" title="Удалить вещь из каталога">' + ic('trash') + '</button>')+'</div>';
   }
   function shopRows(c) {
     var list = D.shopList();
@@ -9275,8 +9274,8 @@ A.mn = function (id) {
     }
     return list.map(function (g) { return shopRow(g, c); }).join('');
   }
-  D.shopH = function () {
-    var c = D.cur();
+  D.shopH = function (opts) {
+    var master=opts&&opts.master,c=master?null:D.cur();
     var cats = [['all', 'Всё']].concat(D.GEAR_CATS).concat([['thrown', 'Метательное'], ['fantasy', 'Фентези']]);
     var selected=c&&D.ui.shopTarget&&D.ui.shopTarget.hero===c.id?D.ui.shopTarget.dest:'',partyOpt=c&&D.partyShopOption?D.partyShopOption(c,selected):'',veh=c&&!creationShop(c)&&(c.vehicles.length||partyOpt)?'<select id="shop-veh" style="max-width:210px;font-size:11px;padding:5px 8px"><option value="">Личный инвентарь</option>'+
       c.vehicles.map(function(v){var def=D.veh(v.vid);return '<option value="veh:'+esc(v.uid||v.id)+'"'+(selected==='veh:'+(v.uid||v.id)?' selected':'')+'>в отсек: '+esc(v.name||(def?def.n:'транспорт'))+'</option>';}).join('')+partyOpt+'</select>':'';
@@ -9292,9 +9291,9 @@ A.mn = function (id) {
         (d.fl < 0 ? '<small>Перерасход — верните лишние покупки перед завершением создания.</small>' : '') + '</div>';
     }
     /* R39e: «Принять» — тот же приём по коду, что в шапке листа (A.qrscan → D.qrReceive) */
-    return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>Лавка и трофеи</h2>' +
+    return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>'+(master?'Лавка мастера':'Лавка и трофеи')+'</h2>' + (master?'':
       '<button class="btn bo sm" data-a="qrscan" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' Принять</button>' +
-      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button></div>' + budget +(c&&D.partyShopPending?D.partyShopPending(c):'')+
+      '<button class="btn bo sm" data-a="newgear">' + ic('plus') + ' Своя вещь</button>')+'</div>' + (master?opts.controls:'')+budget +(c&&D.partyShopPending?D.partyShopPending(c):'')+
       '<div class="tl"><label class="sr">' + ic('search') + '<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="' + esc(D.ui.shopQ) + '"></label>' + veh + '</div>' +
       '<div class="chs" data-layout-id="shop-filters">' + ERAS.map(function (x) { return '<button class="ch' + (D.ui.shopEra === x[0] ? ' on' : '') + '" data-a="shopera" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       '<div class="chs" data-layout-id="shop-cats">' + cats.map(function (x) { return '<button class="ch' + (D.ui.shopCat === x[0] ? ' on' : '') + '" data-a="shopcat" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
@@ -9311,7 +9310,7 @@ A.mn = function (id) {
     e.stopImmediatePropagation();
     D.ui.shopQ = e.target.value;
     var box = document.getElementById('shop-list');
-    if (box) box.innerHTML = shopRows(D.cur());
+    if (box) box.innerHTML = D.partyMasterShopActive&&D.partyMasterShopActive()?D.partyMasterShopRows():shopRows(D.cur());
   }, true);
 
   /* ================= редактор: подробное описание ================= */
@@ -9403,11 +9402,11 @@ A.mn = function (id) {
     return out;
   }
   D.vehAddModal = function (host) {
-    var shared=host||D.partyVehicleContext&&D.partyVehicleContext(D.cur());if(!host)D.ui.partyVehicleCompose=null;var html=D.mh('Добавить транспорт',
+    var masterPersonal=host&&D.ui.partyVehicleCompose&&D.ui.partyVehicleCompose.personal,shared=host||D.partyVehicleContext&&D.partyVehicleContext(D.cur());if(!host)D.ui.partyVehicleCompose=null;var html=D.mh('Добавить транспорт',
       '<div class="fg">' +
       D.fld('Фильтр типа', '<select id="va-type" data-c="vatype">' + [['all', 'Все типы'], ['ground', 'Наземный'], ['animal', 'Животные'], ['water', 'Водный'], ['air', 'Воздушный']]
         .map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>') +
-      D.fld('Метка', D.sel('va-tag', host?[['party','транспорт группы']]:[['own', 'личный'], ['party', 'транспорт группы']], host?'party':'own')) + (shared?D.fld('Оплата транспорта группы',D.sel('va-pay',host?[['treasury','Общая казна'],['free','Бесплатно']]:[['personal','Личные средства'],['treasury','Общая казна'],['free','Бесплатно (с согласия мастера)']],host?'treasury':'personal')):'') +
+      D.fld('Метка', D.sel('va-tag', host?(masterPersonal?[['own','личный']]:[['party','транспорт группы']]):[['own', 'личный'], ['party', 'транспорт группы']], host&&!masterPersonal?'party':'own')) + (shared?D.fld('Оплата транспорта группы',D.sel('va-pay',host?(masterPersonal?[['personal','Личные средства получателя'],['treasury','Общая казна'],['free','Бесплатно']]:[['treasury','Общая казна'],['free','Бесплатно']]):[['personal','Личные средства'],['treasury','Общая казна'],['free','Бесплатно (с согласия мастера)']],host?'treasury':'personal')):'') +
       D.fld('Из книжного списка', '<select id="va-vid">' + vehOptions('all') + '</select>', true) +
       D.fld('Своё название', D.inp('va-n', ''), true) +
       D.fld('Стоимость', '<input id="va-price" type="number" min="0" step="1" value="">', true) + '</div>',
@@ -9433,7 +9432,7 @@ A.mn = function (id) {
   function vaSync() {
     var b = document.getElementById('va-buy');
     if (!b) return;
-    var p = vaPrice(),freeGroup=D.val('va-tag')==='party'&&D.val('va-pay')==='free';
+    var p = vaPrice(),freeGroup=(D.val('va-tag')==='party'||D.ui.partyVehicleCompose)&&D.val('va-pay')==='free';
     if(freeGroup)p=null;
     b.className = 'btn ' + (p ? 'bg' : 'bh');
     b.disabled = !p;
@@ -9450,7 +9449,7 @@ A.mn = function (id) {
   }
   /* R15d: цена записи — сначала запись героя (R15a), затем книга (R15c) */
   function vehSelPrice(vid) {
-    var c = D.cur(), p = null;
+    var c = D.ui.partyVehicleCompose?null:D.cur(), p = null;
     (c && c.vehicles ? c.vehicles : []).forEach(function (v) { if (p == null && v && vid && v.vid === vid && v.price > 0) p = v.price; });
     return p != null ? p : vehBookPrice(vid);
   }
@@ -9490,7 +9489,7 @@ A.mn = function (id) {
      Пока герой не запечён строка казна не трогается: цена ложится в запись и списывается при «Герой в игре». */
   function vehAcq(needPrice) {
     var c = D.cur();
-    if(D.val('va-tag')==='party'&&D.partyVehicleAcquire&&(D.ui.partyVehicleCompose||D.partyVehicleContext(c))){
+    if((D.val('va-tag')==='party'||D.ui.partyVehicleCompose&&D.ui.partyVehicleCompose.personal)&&D.partyVehicleAcquire&&(D.ui.partyVehicleCompose||D.partyVehicleContext(c))){
       var pay=D.val('va-pay')||'personal',price=vaPrice();if(pay!=='free'&&!price){if(needPrice||D.val('va-price')){D.toast('Введите стоимость транспорта','err');return;}pay='free';}
       if(D.partyVehicleAcquire(c,{vid:D.val('va-vid'),name:D.val('va-n'),price:price||0,pay:pay}))return;
     }

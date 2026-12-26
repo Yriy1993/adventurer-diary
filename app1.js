@@ -473,7 +473,7 @@
     m.vehicles = arr(c.vehicles).map(function (v) {
       return {
         id: v.id || D.uid(), vid: v.vid || '', name: v.name || '', tag: v.tag || 'own',
-        items: arr(v.items).map(function (g) { return { id: g.id, qty: g.qty || 1 }; }),
+        items: arr(v.items).filter(obj).map(function(g){var x={id:g.id,qty:g.qty||1};if(typeof g.uid==='string')x.uid=g.uid;if(obj(g.bundle)&&obj(g.bundle.root)){x.bundle=cp(g.bundle);x.id=g.bundle.root.id;x.qty=g.bundle.root.qty||g.qty||1;if(!x.uid)x.uid=D.uid();}return x;}),
         speed: v.speed || 0, wounds: v.wounds || 0, crits: arr(v.crits).slice(),
         ov: obj(v.ov) ? cp(v.ov) : {},
         price: v.price != null && !isNaN(+v.price) ? +v.price : null,

@@ -409,10 +409,8 @@
     D.ui.vehSel = [];
     var v = c.vehicles[c.vehActive];
     var rows = (v.items || []).map(function (g) {
-      var i = D.gd(g.id);
-      if (!i) return '';
-      return '<label class="row" style="cursor:pointer"><input type="checkbox" data-c="vfbsel" data-id="' + g.id + '">' +
-        '<div class="rm"><b>' + esc(i.n) + '</b><small>×' + g.qty + ' · ' + ((i.w || 0) * g.qty).toFixed(1) + ' кг · ' + esc(D.gst(i, null)) + '</small></div></label>';
+      var i=D.gd(g.id),name=D.vehicleCargoName?D.vehicleCargoName(g):i&&i.n;if(!name)return '';
+      return '<label class="row" style="cursor:pointer"><input type="checkbox" data-c="vfbsel" data-id="'+esc(D.vehicleCargoKey?D.vehicleCargoKey(g):g.id)+'"><div class="rm"><b>'+esc(name)+'</b><small>×'+g.qty+' · '+(D.vehicleCargoWeight?D.vehicleCargoWeight(c,g):((i.w||0)*g.qty)).toFixed(1)+' кг</small></div></label>';
     }).join('');
     D.modal(D.mh('Забрать из транспорта в рюкзак',
       '<p>Отсек: <b style="color:var(--g2)">' + esc(v.name || (D.veh(v.vid) || {}).n || 'Транспорт') + '</b>. ' +
@@ -471,19 +469,13 @@
       if (!v) return head;
       var def = D.veh(v.vid) || {}, ov = v.ov || {};
       function nv(k, dflt) { return ov[k] != null ? ov[k] : (def[k] != null ? def[k] : dflt); }
-      var load = (v.items || []).reduce(function (s, g) {
+      var load = D.vehicleCargoUsed?D.vehicleCargoUsed(c,v):(v.items || []).reduce(function (s, g) {
         var i = D.gd(g.id);
         return s + (i ? (i.w || 0) * g.qty : 0);
       }, 0);
       var cap = nv('load', 300);
-      var items = (v.items || []).map(function (g) {
-        var i = D.gd(g.id);
-        if (!i) return '';
-        return '<div class="gr2"><div class="gm2"><b>' + esc(i.n) + '</b><small>' + esc(D.gst(i, null)) + '</small></div>' +
-          '<div class="qty"><button class="sb" data-a="vehq" data-id="' + g.id + '" data-dir="-1">' + ic('minus') + '</button>' +
-          '<b>' + g.qty + '</b>' +
-          '<button class="sb" data-a="vehq" data-id="' + g.id + '" data-dir="1">' + ic('plus') + '</button></div>' +
-          '<button class="btn bh sm" data-a="vehout" data-id="' + g.id + '">' + ic('up') + ' В рюкзак</button></div>';
+      var items=(v.items||[]).map(function(g){var i=D.gd(g.id),name=D.vehicleCargoName?D.vehicleCargoName(g):i&&i.n,key=esc(D.vehicleCargoKey?D.vehicleCargoKey(g):g.id);if(!name)return '';
+        return '<div class="gr2"><div class="gm2"><b>'+esc(name)+'</b><small>'+esc(i?D.gst(i,null):'')+'</small></div><div class="qty"><button class="sb" data-a="vehq" data-id="'+key+'" data-dir="-1">'+ic('minus')+'</button><b>'+g.qty+'</b><button class="sb" data-a="vehq" data-id="'+key+'" data-dir="1">'+ic('plus')+'</button></div><button class="btn bh sm" data-a="vehout" data-id="'+key+'">'+ic('up')+' В рюкзак</button></div>';
       }).join('');
       var crits = (v.crits || []).map(function (x, i) {
         return '<span class="b r">' + esc(x) + ' <button class="sb mini" data-a="vehcritdel" data-n="' + i + '">×</button></span>';
@@ -735,9 +727,9 @@
       return '<div class="sl"><span class="nm"><b>' + esc(v.name || def.n || 'Транспорт') + '</b>' +
         '<small style="display:block;color:#6d5327;font-size:10.5px">' + (v.tag === 'party' ? 'группы' : 'личный') +
         ' · Уск/ПС ' + nv('acc', 5) + '/' + nv('top', 16) + ' · Стойкость ' + nv('tgh', 10) + ' (' + nv('arm', 2) + ')' +
-        ' · ранения ' + (v.wounds || 0) + ' · груз ' + (v.items || []).reduce(function (s, g) {
+        ' · ранения ' + (v.wounds || 0) + ' · груз ' + (D.vehicleCargoUsed?D.vehicleCargoUsed(c,v):(v.items || []).reduce(function (s, g) {
           var it = D.gd(g.id); return s + (it ? (it.w || 0) * g.qty : 0);
-        }, 0).toFixed(1) + ' кг</small></span></div>';
+        }, 0)).toFixed(1) + ' кг</small></span></div>';
     }).join('') + '</div>' : '';
     return '<div class="sw"><div class="stb in">' +
       '<button class="btn bh sm" data-a="open" data-id="' + c.id + '">' + ic('back') + ' К конструктору</button>' +
