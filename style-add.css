@@ -1842,3 +1842,8 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .party-log-toggle{flex-wrap:wrap}
 .party-pending-count{font-size:11px;color:var(--g2);font-weight:600;white-space:normal}
 @media(max-width:480px){.shop-quantity .btn{min-height:32px}.shop-quantity{gap:3px}.party-log-toggle{gap:5px}}
+
+/* b193: independent shared storage cards, compact even at phone widths. */
+.party-store-toggle b{min-width:0;overflow-wrap:anywhere;flex:1}
+.party-panel input[id^="party-kg-"]{max-width:108px;min-width:0}
+.party-panel .party-store-toggle+.sub{margin:4px 0}

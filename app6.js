@@ -963,6 +963,7 @@
       num('minorMax', 'Малых изъянов', 'Deluxe: 2.', 6) +
       num('loadMult', 'Множитель нагрузки', 'кг на кость Силы. Deluxe: 2,5.', 20, 0.5) +
       num('pockets', 'Мелких предметов без сумки', 'Карманы и поясные мелочи.', 20) +
+      '<div class="setc"><b>Гравиконтейнер, кг</b><small>Базовые переноски: 150 кг по умолчанию. Расширенные — по размерам.</small><input type="number" min="0" max="100000" step="0.1" value="'+D.gravKg(null)+'" data-c="rule" data-k="gravKg" data-fk="rgravKg"></div>' +
       '<div class="setc' + (R.humanEdge ? ' on' : '') + '"><b>Бесплатная черта человека</b>' +
       '<small>Deluxe: человек берёт одну черту на ранге Новичок бесплатно.</small>' +
       '<label class="tg"><input type="checkbox" data-c="ruleb" data-k="humanEdge"' + (R.humanEdge ? ' checked' : '') + '> разрешить</label></div>' +
@@ -2520,7 +2521,7 @@
       '<span>Атрибуты <b>' + esc(String(r.attrPts)) + '</b></span>' +
       '<span>Навыки <b>' + esc(String(r.skillPts)) + '</b></span>' +
       '<span>Средства <b>' + esc(String(r.funds)) + '</b></span>' +
-      '<span>Изъяны <b>' + esc(String(r.maxHind)) + '</b></span></div>' +
+      '<span>Изъяны <b>' + esc(String(r.maxHind)) + '</b></span><span>Гравиконтейнер (баз.) <b>'+esc(String(Number.isFinite(r.gravKg)?r.gravKg:150))+' кг</b></span></div>' +
       '<div class="sub">Правила мира: ' + (active.join(', ') || 'Нет дополнительных') + '</div>' +
       '<div class="sub">Отпечаток: ' + esc(data.sig || '—') + '</div>';
   }

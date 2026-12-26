@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('real b192 app boots over HTTP without boot errors',await page.evaluate(()=>window.SW_BUILD==='192'&&SW_BOOT_ERRORS.length===0));
+ check('real b192 app boots over HTTP without boot errors',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'193'));
  await page.evaluate(()=>{
  const D=SW;D.S.rooms=[{id:'roomA',name:'Кампания A',online:false,players:[],npcs:[]},{id:'roomB',name:'Кампания B',online:false,players:[],npcs:[]}];
  let r=D.S.rooms[0];D.partyInit(r);D.partyInit(D.S.rooms[1]);D.S.custom.gear.push({id:'u_long_mobile',n:'Очень длинное название уникального походного предмета',d:'Индивидуальное описание для проверки',c:'misc',sz:'xs',w:0.1,icon:'📦'});
@@ -25,6 +25,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  });
  await page.locator('#md [data-a="partyHostOpen"][data-id="roomA"]').click();
  check('campaign management button opens correct shared property modal',await page.locator('#party-host-board').isVisible()&&await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания A')));
+ await page.locator('.party-store-toggle[data-id="chest"]').click();
  for(const width of [320,360,390,768,1280]){
   await page.setViewportSize({width,height:800});await page.waitForTimeout(100);
   let geom=await page.locator('.party-item').first().evaluate(e=>{let n=e.querySelector('.party-item-name'),a=e.querySelector('.party-item-actions'),b=e.querySelector('b'),r=e.getBoundingClientRect();return {width:r.width,height:r.height,nw:n.getBoundingClientRect().width,buttonRight:a.getBoundingClientRect().right,right:r.right,scroll:e.scrollWidth,client:e.clientWidth,wordBreak:getComputedStyle(b).wordBreak};});
@@ -36,9 +37,9 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('item details open full catalogue description',await page.locator('#md').innerText().then(s=>s.includes('Индивидуальное описание для проверки')));
  await page.locator('#md [data-a="partyHostOpen"][data-back="1"]').click();
  check('item details return to same campaign board',await page.locator('#party-host-board').isVisible()&&await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания A')));
- check('journal initially collapsed',await page.locator('.party-log-toggle').getAttribute('aria-expanded')==='false'&&await page.locator('.party-log .row').count()===0);
- await page.locator('.party-log-toggle').click();check('journal opens existing history',await page.locator('.party-log .row').count()===2);
- await page.locator('.party-log-toggle').click();check('journal closes without deleting history',await page.locator('.party-log .row').count()===0&&await page.evaluate(()=>SW.S.rooms[0].party.log.length)===2);
+ check('journal initially collapsed',await page.locator('.party-log .party-log-toggle').getAttribute('aria-expanded')==='false'&&await page.locator('.party-log .row').count()===0);
+ await page.locator('.party-log .party-log-toggle').click();check('journal opens existing history',await page.locator('.party-log .row').count()===2);
+ await page.locator('.party-log .party-log-toggle').click();check('journal closes without deleting history',await page.locator('.party-log .row').count()===0&&await page.evaluate(()=>SW.S.rooms[0].party.log.length)===2);
  await page.locator('#md .mf [data-a="netnoticereturn"]').click();
  check('close returns to campaign management',await page.locator('#md [data-a="partyHostOpen"][data-id="roomA"]').isVisible());
  await page.evaluate(()=>{SW.mc();SW.ui.v='gm';SW.ui.gmTab='combat';SW.render();});
@@ -80,6 +81,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.evaluate(()=>{let {r,gr}=partyFixture,o=SW.partyTest.local(gr,false).out[0];SW.partyTest.hostCommand(r,'GUEST',o.command);SW.partyGuestMessage(gr,SW.cp(SW.partyTest.view(r,'GUEST',[o.command.id],0)));});
  check('simulated master receipt on real guest page produces one final toast',await page.evaluate(()=>partyFixture.toasts.length===1&&partyFixture.toasts[0].startsWith('Внесено')&&SW.partyTest.local(partyFixture.gr,false).out.length===0));
  await page.locator('[data-a="partyMode"][data-v="party"]').click();
+ await page.locator('#view .party-store-toggle[data-id="chest"]').click();
  const guestGeom=await page.locator('#view .party-item').first().evaluate(e=>{let n=e.querySelector('.party-item-name'),act=e.querySelector('.party-item-actions'),r=e.getBoundingClientRect();return [n.getBoundingClientRect().width,act.getBoundingClientRect().right,r.right,e.scrollWidth,e.clientWidth];});
  check('real guest 320px shared card name and controls fit',guestGeom[0]>=120&&guestGeom[1]<=guestGeom[2]+1&&guestGeom[3]<=guestGeom[4]+1);
  await page.locator('#view .party-item').first().locator('[data-a="partyWithdraw"]').click();

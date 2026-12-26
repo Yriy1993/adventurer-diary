@@ -14,7 +14,7 @@ function profile(store=new Map(),did='GM',role='host'){
  vm.runInContext(read('app1.js'),ctx);const D=ctx.window.SW;
  D.tabs.bag={f:()=>'<div>личный</div>'};D.ic=()=>'';D.render=()=>{};D.mc=()=>{};D.mh=(t,b,f)=>[t,b,f].join('');D.modal=()=>{};D.toast=m=>toasts.push(m);D.SND={play(){}};
  // Load live calculation helpers used by party.js, with actual b190 catalogue.
- new Function('D',slice('  function unitW(it)', '  /* R12b: вещь лежит внутри')+slice('  D.carUsed = function','  /* R75-W2: причина')+slice('  D.gravWhy = function','  /* подпись переноски')+slice('  D.netGearRows=function','  D.netGearTakeWhy=')+'D.sizeName=function(s){return s;};')(D);
+ new Function('D',slice('  function unitW(it)', '  /* R12b: вещь лежит внутри')+slice('  D.carUsed = function','  /* R75-W2: причина')+slice('  function gravWeight','  /* подпись переноски')+slice('  D.netGearRows=function','  D.netGearTakeWhy=')+'D.sizeName=function(s){return s;};')(D);
  D.GRAV_CAPS={m:10,l:6,xl:2};D.ZONES=[];D.findContainersFor=()=>[]; // explicit test adapter for profiles without equipped slot/container UI
  D.net={state:{room:'room1'},online:{state:{active:true,role,code:roomInfo.code,masterDid:'GM',sid:1},campaigns:()=>[roomInfo],selfDid:()=>did,partyConnected:()=>online,partySend(to,m){sends.push([to,clone(m)]);return Promise.resolve(true);},heroChanged(){}}};
  D.load();vm.runInContext(read('party.js'),ctx);
@@ -36,7 +36,7 @@ const caps={xs:null,s:null,m:6,l:2,xl:0};
 hostcmd(master,'add',{kind:'money',qty:100});
 hostcmd(master,'add',{kind:'item',qty:1,bundle:host.partyTest.makeBundle('dagger',1)});
 viewTo(G,p1);viewTo(G2,p2);
-let v=host.partyTest.view(R(),p1,[],0),html=G.D.partyTest.board(v,g,roomInfo,false);
+let v=host.partyTest.view(R(),p1,[],0);G.D.ui.partyStores={[JSON.stringify(['sheet',G.D.campaignKey(roomInfo),g.id])+'|chest']:true};let html=G.D.partyTest.board(v,g,roomInfo,false);
 check('B190-01 shared stock renders personal inventory row classes and compact amount/actions',html.includes('eqrow party-item')&&html.includes('eqmain')&&html.includes('party-qty')&&html.includes('Описание'));
 check('B190-02 removed separate deposit list but kept treasury and pending operations',!html.includes('Внести из личного инвентаря')&&html.includes('Общая казна')&&html.includes('Внести деньги'));
 check('B190-03 journal hidden by default without deleting history',html.includes('aria-expanded="false"')&&!html.includes('Добыча добавлена')&&v.log.length===2);
@@ -82,7 +82,7 @@ check('NPC operations attribute the actual NPC, not remote guest',P().log.filter
 H=profile(H.store);host=H.D;check('NPC and room property persist over reload',N().money===16&&P().money===before&&P().log.some(x=>x.actor==='Купец (NPC)'));
 check('wrong room or a guest cannot perform an NPC local transaction',!host.partyTest.npcTransfer(host.S.rooms[1],N(),{type:'deposit',kind:'money',qty:1}).ok&&!G.D.partyTest.npcTransfer(roomInfo,G.D.cur(),{type:'deposit',kind:'money',qty:1}).ok);
 const app6=read('app6.js'),app7=read('app7.js'),css=read('style-add.css');check('B190-06 both campaign and master screens route to the selected campaign shared modal',app6.includes('data-a="partyHostOpen" data-id="'+ "'+esc(r.id)+'" +'">Общее имущество')&&app6.includes('data-a="partyHostOpen" data-id="'+ "'+esc(room.id)+'" +'">Общее имущество'));
-check('B190-02 real slot, ground and carrier handlers use the same validated transfer entry',app7.includes("t.value === 'party:chest'")&&app7.match(/D\.partyMove\(c,uid\)/g).length>=2&&app7.includes('D.partyMoveOption(c,g)')&&app7.includes('D.partyMove(c,iu)'));
+check('B190-02 real slot, ground and carrier handlers use the same validated transfer entry',app7.includes("t.value.indexOf('party:')===0")&&app7.match(/D\.partyMove\(c,uid,/g).length>=2&&app7.includes('D.partyMoveOption(c,g)')&&app7.includes('D.partyMove(c,iu,'));
 check('B190-01 narrow media layout gives name full row, actions wrap',css.includes('.party-item-name{flex-basis:100%}')&&css.includes('.party-item-actions{display:flex;align-items:center;flex-wrap:wrap'));
 // Construct the reported oversized *real* view through actual ledger operations.
 hostcmd(master,'settings',{mode:'free',steward:'',kg:20,caps});

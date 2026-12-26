@@ -19,7 +19,7 @@
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
-      loadMult: 2.5, pockets: 6, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
+      loadMult: 2.5, pockets: 6, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
     pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop'] }
   };
@@ -389,8 +389,12 @@
         free: !!g.free, left: g.left != null ? g.left : null,
         mag: g.mag != null ? Math.max(0, +g.mag || 0) : null, magMax: g.magMax != null ? Math.max(0, +g.magMax || 0) : null,
         ov: obj(g.ov) ? cp(g.ov) : null, ench: obj(g.ench) ? cp(g.ench) : null,
-        instance: !!g.instance, splitKeep: !!g.splitKeep
+        instance: !!g.instance, splitKeep: !!g.splitKeep,
+        car: typeof g.car==='string'?g.car:'',
+        homeSlot: typeof g.homeSlot==='string'?g.homeSlot:(g.slot||'')
       };
+      if(g.cap!=null)o.cap=Math.max(0,+g.cap||0);
+      if(typeof g.focusMode==='string')o.focusMode=g.focusMode;
       /* R69-W1: контейнер (isContainer / capacity / mountZone / contents) — поля экземпляра переживают загрузку */
       /* R69-W2: колчан/патронташ — контейнер по умолчанию (стрелы/болты с quiverOnly — боезапас, не ёмкость);
          g.qz (R44) переживает загрузку и переносится в mountZone, если тот не задан */
@@ -697,6 +701,7 @@
     if (i.positional) p.push('позиционное');
     if (i.heavy) p.push('тяжёлое');
     if (i.tpl) p.push(i.tpl);
+    if (!D.setOn('carryRules')&&D.isGrav(i))p.push('вмещает до '+D.gravKg()+' кг');
     if (D.setOn('carryRules') && D.isGrav(i)) p.push('вмещает: мелких без лимита, сред. ' + D.GRAV_CAPS.m + ', круп. ' + D.GRAV_CAPS.l + ', огромн. ' + D.GRAV_CAPS.xl);
     else if (D.setOn('carryRules') && (i.capM || i.capL)) p.push('вмещает сред. ' + (i.capM || 0) + ', круп. ' + (i.capL || 0));
     if (i.beltMax) p.push('пояс до ' + i.beltMax);
@@ -1089,6 +1094,7 @@
      slot '', без тега car). Содержимое: записи c.ge с slot '' и car === uid контейнера. Вне пула и веса в обоих режимах.
      Лимиты D.GRAV_CAPS действуют только при carryRules ON (используются во второй части волны). */
   D.GRAV_CAPS = { m: 10, l: 6, xl: 2 };
+  D.gravKg=function(c){var n=D.rulesFor(c).gravKg;return Number.isFinite(n)&&n>=0?n:150;};
   D.isGrav = function (g) { return !!g && g.id === 'gravPack'; };
   D.gravList = function (c) { return (c && c.ge ? c.ge : []).filter(function (g) { return D.isGrav(g); }); };
   D.gravLabel = function (c, uid) {
@@ -1449,6 +1455,7 @@
     var ex = null;
     c.ge.forEach(function (x) {
       if (x === g || x.id !== g.id || x.slot !== '' || x.instance || x.splitKeep || g.splitKeep) return;
+      if(D.stackCompatible&&!D.stackCompatible(c,x,g))return;
       if (!!x.free !== !!g.free) return;
       if (JSON.stringify(x.ov || null) !== JSON.stringify(g.ov || null)) return;
       if ((x.car || '') !== (g.car || '')) return;
@@ -1638,7 +1645,7 @@
     var ex = null;
     c.ge.forEach(function (x) {
       /* R75-W1: гравиконтейнер не сливается в стак — каждая покупка отдельной записью со своим uid */
-      if (id !== 'gravPack' && x.id === id && !x.slot && !x.instance && !x.splitKeep && !x.car && !!x.free === !!free && !x.ov && !x.ench) ex = x;
+      if (id !== 'gravPack' && x.id === id && !x.slot && !x.instance && !x.splitKeep && !x.car && !!x.free === !!free && !x.ov && !x.ench && x.cap==null && x.mag==null && x.magMax==null && !x.isContainer && !(x.contents||[]).length) ex = x;
     });
     if (ex) {
       ex.qty += qty;
@@ -1656,6 +1663,7 @@
     if (!g) return false;
     var it = D.gd(g.id);
     if (dir > 0) {
+      if(D.inGrav(c,g)&&D.gravWhy){var next=cp(g);next.qty++;if(it&&it.cons)next.left=(g.left||0)+(it.uses||1);var why=D.gravWhy(c,g.car,next,next.qty);if(why){D.toast(why,'err');return false;}}
       g.qty++;
       if (it && it.cons) g.left = (g.left || 0) + (it.uses || 1);
     } else {
