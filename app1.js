@@ -266,6 +266,8 @@
       m.combat = { active: !!bc.active, round: count(bc.round), actions: count(bc.actions),
         log: combatLog(bc.log, 'txt', 6), memoOpen: !!bc.memoOpen, mnOpen: !!bc.mnOpen };
     }
+    if(bc&&Number.isSafeInteger(bc.jokerGiftRound))m.combat.jokerGiftRound=bc.jokerGiftRound;
+    if(bc&&bc.initiative&&D.initDeckValid&&D.initDeckValid(bc.initiative))m.combat.initiative=cp(bc.initiative);
     var timers = numberMap(c.stTimers);
     Object.keys(timers).forEach(function (sid) {
       if (Number.isSafeInteger(timers[sid]) && timers[sid] > 0 && m.states.indexOf(sid) >= 0) m.stTimers[sid] = timers[sid];
@@ -544,6 +546,7 @@
         D.S.gm.full = generatorDraft(d.gm.full, true);
         if (d.gm.turn != null) D.S.gm.turn = d.gm.turn;
         if (d.gm.ben != null) D.S.gm.ben = d.gm.ben;
+        if(d.gm.initiative&&D.initDeckValid&&D.initDeckValid(d.gm.initiative))D.S.gm.initiative=cp(d.gm.initiative);if(obj(d.gm.battleRound)){D.S.gm.id='';D.S.gm.battleRound=cp(d.gm.battleRound);if(typeof d.gm.battleEpoch==='string')D.S.gm.battleEpoch=d.gm.battleEpoch;}D.S.gm.initiativeBoundary=d.gm.initiativeBoundary===true;
       }
       if (obj(d.states)) D.S.states = d.states;
       if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;

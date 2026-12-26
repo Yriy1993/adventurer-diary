@@ -16,7 +16,39 @@
     return (order[cd.r] || 0) * 4 + (3 - cd.s);
   };
   D.cardLabel = function (cd) { return cd.j ? 'Джокер' : cd.r + D.SUITS[cd.s]; };
+  // b205: one finite physical deck, stable identities 0..53 (two distinct Jokers).
+  D.initCard=function(id){return id>=52?{j:true}:{r:D.CARDS[Math.floor(id/4)],s:id%4};};
+  D.initEdges=function(c){return ['quick','levelHeaded','improvedLevelHeaded'].filter(function(k){return c&&D.hs(c,k);});};
+  function initShuffle(ids,rng){for(var i=ids.length-1;i>0;i--){var n=Math.floor((rng||Math.random)()*(i+1)),x=ids[i];ids[i]=ids[n];ids[n]=x;}return ids;}
+  D.initDeck=function(rng){return {v:1,pool:initShuffle(Array.from({length:54},function(_,i){return i;}),rng),discard:[],hands:[],joker:false,round:1};};
+  D.initDeckValid=function(d){
+    if(!d||d.v!==1||!Array.isArray(d.pool)||!Array.isArray(d.discard)||!Array.isArray(d.hands)||typeof d.joker!=='boolean'||!Number.isSafeInteger(d.round)||d.round<1)return false;
+    var keys=new Set(),ids=d.pool.concat(d.discard);
+    for(var h of d.hands){if(!h||typeof h.key!=='string'||keys.has(h.key)||!Array.isArray(h.drawn)||!h.drawn.includes(h.best)||typeof h.confirmed!=='boolean')return false;keys.add(h.key);ids=ids.concat(h.drawn);}
+    return ids.length===54&&new Set(ids).size===54&&ids.every(function(x){return Number.isInteger(x)&&x>=0&&x<54;});
+  };
+  D.initHand=function(d,k){return D.initDeckValid(d)?d.hands.find(function(h){return h.key===k;}):null;};
+  D.initDraw=function(d,k,edges,confirm){
+    if(!D.initDeckValid(d)||typeof k!=='string')return null;
+    var old=D.initHand(d,k);if(old){if(confirm)old.confirmed=true;return old;}
+    var n=edges.includes('improvedLevelHeaded')?3:edges.includes('levelHeaded')?2:1,drawn=[],pool=d.pool.slice(),best=null;
+    function take(){if(!pool.length)return false;var x=pool.pop();drawn.push(x);if(best===null||D.cardVal(D.initCard(x))>D.cardVal(D.initCard(best)))best=x;return true;}
+    for(var i=0;i<n;i++)if(!take())return null;
+    while(edges.includes('quick')&&best<16){if(!take())return null;}
+    var hand={key:k,drawn:drawn,best:best,confirmed:!!confirm};
+    d.pool=pool;d.hands.push(hand);if(drawn.some(function(x){return x>=52;}))d.joker=true;return hand;
+  };
+  D.initDeckAdvance=function(d,held,rng){
+    if(!D.initDeckValid(d))return false;
+    var keep=[];d.hands.forEach(function(h){if(held.includes(h.key)&&h.best<52){d.discard.push.apply(d.discard,h.drawn.filter(function(x){return x!==h.best;}));keep.push({key:h.key,drawn:[h.best],best:h.best,confirmed:true});}else d.discard.push.apply(d.discard,h.drawn);});
+    d.hands=keep;if(d.joker){d.pool=initShuffle(d.pool.concat(d.discard),rng);d.discard=[];}d.joker=false;d.round++;return true;
+  };
+  D.initDeckRecycle=function(d,rng){if(!D.initDeckValid(d)||!d.discard.length)return false;d.pool=initShuffle(d.pool.concat(d.discard),rng);d.discard=[];return true;};
+  D.initHandText=function(h){return h?h.drawn.map(function(x){return D.cardLabel(D.initCard(x));}).join(' / ')+' → '+D.cardLabel(D.initCard(h.best)):'';};
   function miniCard(cd, id) {
+    var e=D.find(D.S.gm.combat,id),h=e&&(e.combatRoomId||e.netRef?D.netRoundChoice&&D.netRoundChoice(e):D.S.gm.initiative&&D.initHand(D.S.gm.initiative,D.gmGroupKey(e)));
+    if(h&&!h.confirmed)return '<button class="btn bo sm" data-a="gcard" data-id="'+esc(id)+'">'+esc(D.initHandText(h))+' · Подтвердить</button>';
+
     if (!cd) return '<button class="minicard" data-a="gcard" data-id="' + id + '" title="Тянуть карту"><span class="r" style="color:#8a6a30">?</span></button>';
     if (cd.j) return '<button class="minicard jok" data-a="gcard" data-id="' + id + '"><span class="r" style="font-size:10px">ДЖОКЕР</span><span class="s">🃏</span></button>';
     return '<button class="minicard ' + ((cd.s === 2 || cd.s === 1) ? 'red' : '') + '" data-a="gcard" data-id="' + id + '">' +
@@ -107,7 +139,7 @@
     list.push.apply(list,added);D.save();return added;
   };
   A.gdetach=function(id){
-    var e=D.find(D.S.gm.combat,id);if(!e||!e.initGroup)return;
+    var e=D.find(D.S.gm.combat,id);if(!e||!e.initGroup)return;if(e.card&&(D.S.gm.initiative||D.netRoundChoice&&D.netRoundChoice(e))){D.toast('Разделяйте группу на новой подготовке без карты','i');return;}
     delete e.initGroup;delete e.initGroupName;D.save();D.render(true);
   };
   A.gbgroup=function(id){
@@ -452,12 +484,12 @@
     var skills=(e.skills||[]).map(function(x){return '<span class="gsk">'+dieText(x.value)+esc(x.name)+'</span>';}).join('');
     var mini=attrs||deriv||skills?'<div class="gats">'+attrs+'</div><div class="gder">'+deriv+'</div><div class="gskills">'+skills+'</div>':'<p class="sub">Характеристики не раскрыты.</p>';
     var states=st?'<div class="gder">Раны <b>'+st.wo+'</b> · Усталость <b>'+st.fa+'</b></div><div class="gskills">'+(st.labels||[]).map(function(x){return '<span class="b">'+esc(x)+'</span>';}).join('')+'</div>':'';
-    return '<div class="gcard guest-battle-card combat-'+kind+(e.active?' combat-active':'')+(e.completed?' combat-done':'')+(fold?' collapsed':'')+(e.dead?' dead':'')+'" data-gcard="'+esc(id)+'"><div class="ghead" data-a="gfold" data-id="'+esc(id)+'" aria-expanded="'+(!fold)+'"><span class="ord">'+(i+1)+'</span><b class="gname">'+esc(e.name)+'</b><span class="b">'+label+'</span><span class="gcar">'+ic('chev')+'</span></div><div class="gstatus">'+(e.active?'<span class="b g">ХОДИТ</span>':e.completed?'<span class="b">Ход завершён</span>':'')+(st&&st.sh?'<span class="b r">ШОК</span>':'')+(st&&st.incap?'<span class="b r">ПРИ СМЕРТИ</span>':'')+(e.dead?'<span class="b r">ВЫБЫЛ</span>':'')+'<span class="gtools"><span class="minicard'+(red?' red':'')+'"><span class="r">'+esc(card)+'</span></span>'+(b.fresh&&e.owned&&e.kind==='pc'&&!e.dead&&!e.held&&(!b.data.round||b.data.round.phase==='cards')?'<button class="btn bo sm" data-a="netguestcard" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Выбрать карту</button>':'')+(e.held?'<span class="b">'+(e.cardValue&&e.cardValue.j?'Джокер · ждёт':'Отложен')+'</span>':'')+(b.fresh&&e.owned&&e.held&&b.data.round&&b.data.round.phase!=='cards'?'<button class="btn bo sm" data-a="netguestturn" data-action="resume" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.cardValue&&e.cardValue.j?'Начать ход (джокер)':e.requested?'Запрос передан':'Вернуться в ход')+'</button>':'')+(b.fresh&&e.owned&&e.active&&b.data.round?'<button class="btn bo sm" data-a="netguestturn" data-action="hold" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Отложить</button><button class="btn bo sm" data-a="netguestturn" data-action="prepare" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Заготовить действие</button>':'')+(b.fresh&&e.owned&&e.active&&b.data.round&&b.data.round.phase==='active'?'<button class="btn bg sm" data-a="netguestturn" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.last?'Завершить раунд':'Завершить ход')+'</button>':'')+(b.fresh&&e.owned&&!e.dead?'<button class="btn bo sm" data-a="netguestvisibility" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.shared?'Скрыть от других':'Показать всем')+'</button>':'')+(b.fresh&&b.data.canDamage&&!e.dead&&e.side==='foe'?'<button class="btn bo sm" data-a="netdamageopen" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Нанести урон</button>':'')+'</span></div><div class="gcollapsed-stats">'+mini+states+(e.owned?combatSummary(e.combat):'')+'</div><div class="gbody"><div class="gleft">'+mini+'</div><div class="gright">'+states+(e.owned?combatSummary(e.combat):'')+(extra||'')+'</div></div></div>';
+    return '<div class="gcard guest-battle-card combat-'+kind+(e.active?' combat-active':'')+(e.completed?' combat-done':'')+(fold?' collapsed':'')+(e.dead?' dead':'')+'" data-gcard="'+esc(id)+'"><div class="ghead" data-a="gfold" data-id="'+esc(id)+'" aria-expanded="'+(!fold)+'"><span class="ord">'+(i+1)+'</span><b class="gname">'+esc(e.name)+'</b><span class="b">'+label+'</span><span class="gcar">'+ic('chev')+'</span></div><div class="gstatus">'+(e.active?'<span class="b g">ХОДИТ</span>':e.completed?'<span class="b">Ход завершён</span>':'')+(st&&st.sh?'<span class="b r">ШОК</span>':'')+(st&&st.incap?'<span class="b r">ПРИ СМЕРТИ</span>':'')+(e.dead?'<span class="b r">ВЫБЫЛ</span>':'')+'<span class="gtools"><span class="minicard'+(red?' red':'')+'"><span class="r">'+esc(card)+'</span></span>'+(b.fresh&&e.owned&&e.kind==='pc'&&!e.dead&&!e.held&&(!b.data.round||b.data.round.phase==='cards')?'<button class="btn bo sm" data-a="netguestcard" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(b.data.initiativeMode==='virtual'?(e.initConfirmed?'Карта назначена':e.initDraw?'Подтвердить':'Тянуть'):'Выбрать карту')+'</button>':'')+(e.owned&&e.initDraw?'<span class="sub">'+esc(e.initDraw)+'</span>':'')+(e.held?'<span class="b">'+(e.cardValue&&e.cardValue.j?'Джокер · ждёт':'Отложен')+'</span>':'')+(b.fresh&&e.owned&&e.held&&b.data.round&&b.data.round.phase!=='cards'?'<button class="btn bo sm" data-a="netguestturn" data-action="resume" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.cardValue&&e.cardValue.j?'Начать ход (джокер)':e.requested?'Запрос передан':'Вернуться в ход')+'</button>':'')+(b.fresh&&e.owned&&e.active&&b.data.round?'<button class="btn bo sm" data-a="netguestturn" data-action="hold" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Отложить</button><button class="btn bo sm" data-a="netguestturn" data-action="prepare" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Заготовить действие</button>':'')+(b.fresh&&e.owned&&e.active&&b.data.round&&b.data.round.phase==='active'?'<button class="btn bg sm" data-a="netguestturn" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.last?'Завершить раунд':'Завершить ход')+'</button>':'')+(b.fresh&&e.owned&&!e.dead?'<button class="btn bo sm" data-a="netguestvisibility" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.shared?'Скрыть от других':'Показать всем')+'</button>':'')+(b.fresh&&b.data.canDamage&&!e.dead&&e.side==='foe'?'<button class="btn bo sm" data-a="netdamageopen" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Нанести урон</button>':'')+'</span></div><div class="gcollapsed-stats">'+mini+states+(e.owned?combatSummary(e.combat):'')+'</div><div class="gbody"><div class="gleft">'+mini+'</div><div class="gright">'+states+(e.owned?combatSummary(e.combat):'')+(extra||'')+'</div></div></div>';
   };
   function gmCombat() {
     if(D.netIsGuest&&D.netIsGuest())return D.netGuestCombatHtml();
     var list = D.netRoundDisplay?D.netRoundDisplay(D.S.gm.combat):D.S.gm.combat, sd = D.sceneDiff(), dOpen = gchRead();
-    return '<div class="gmbar cmp"><button class="btn bg" data-a="gnext">' + ic('chev') + ' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundBar?D.netRoundBar():'') +
+    return '<div class="gmbar cmp"><button class="btn bg" data-a="gnext">' + ic('chev') + ' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundBar?D.netRoundBar():'') + (!(D.netBattleRoomId&&D.netBattleRoomId())?D.localInitiativeBar():'') +
       '<button class="btn bo sm" data-a="gmsort">' + ic('cards') + ' По картам</button>' +
       '<button class="btn bo sm" data-a="gmdeal">' + ic('cards') + (D.netBattleRoomId&&D.netBattleRoomId()?' Раздать недостающие':' Раздать всем')+'</button>' +
       '<button class="btn bo sm" data-a="gmclear">' + ic('trash') + ' Очистить бой</button>' + (D.netRoundFinishButton?D.netRoundFinishButton():'') +
@@ -979,7 +1011,7 @@
   A.besttype = function (id, el) { D.ui.bestT = el.dataset.v || ''; D.render(true); };
   A.gnext = function () {
     if(D.netRoundNext&&D.netRoundNext())return;
-    var list = D.S.gm.combat, n = list.length;
+    var list = D.S.gm.combat, n = list.length,g=D.S.gm;
     if (!n) { D.SND.play('err'); return; }
     /* R28: выбывшие бойцы ход не получают — ищем ближайшего живого по кругу */
     var cur = D.S.gm.turn || 0, next = -1;
@@ -990,6 +1022,7 @@
     }
     if(next<0)next=fallback;
     if (next < 0) { D.SND.play('err'); D.toast('В бою не осталось живых бойцов', 'err'); return; }
+    g.initiativeBoundary=next<=cur;
     D.S.gm.turn = next;
     /* R29: тик таймеров состояний у ЖИВЫХ бойцов; истёкшие снимаются (R28 dead не тронут) */
     list.forEach(function (e) {
@@ -1031,12 +1064,20 @@
     } else { D.SND.play('err'); D.toast('Выберите героя, монстра или впишите имя', 'err'); return; }
     D.ui.gmTab = 'combat'; D.SND.play('ok'); D.render(true);
   };
+  function localRows(){return D.S.gm.combat.filter(function(e){return !e.netRef&&!e.combatRoomId&&!e.dead&&(e.wo||0)<=(e.wild?3:1)&&(e.fa||0)<=2;});}
+  D.localDeckStart=function(){var g=D.S.gm,rows=localRows();if(g.initiative&&D.initDeckValid(g.initiative))return true;
+    if(!rows.length||rows.some(function(e){return e.card;})&&!g.initiativeBoundary){D.toast('Виртуальную колоду можно включить на новой подготовке раунда','i');return false;}
+    rows.forEach(function(e){e.card=null;});g.id='';g.initiative=D.initDeck();g.battleEpoch=D.uid();g.battleRound={number:1,rev:1,phase:'cards',current:'',done:[],held:[],prepared:{},requests:[]};g.initiativeBoundary=false;return true;};
+  A.gdeckvirtual=function(){if(D.localDeckStart()){D.save();D.render(true);}};
+  D.localInitiativeBar=function(){return !D.S.gm.initiative&&!D.S.gm.battleRound?'<button class="btn bo sm" data-a="gdeckvirtual">Виртуальная колода</button>':'';};
   A.gcard = function (id) {
     var e = D.find(D.S.gm.combat, id);
-    if (!e) return;
+    if (!e||e.dead) return;
     if(D.netRoundCanCard&&!D.netRoundCanCard(e))return;
-    if(!D.netRoundRandom||D.netRoundRandom(e)===null)D.gmSetCard(e,D.drawCard());
-    D.save(); D.SND.play('flip'); D.render(true);
+    var before=cp(D.S);
+    if(!D.netRoundRandom||D.netRoundRandom(e)===null){if(!D.localDeckStart()||!D.netRoundRandom(e))return;}
+    if(!e.card)return;
+    if(D.save()===false){D.S=before;D.render(true);D.toast('Карта не сохранена, расход отменён','err');return;} D.SND.play('flip'); D.render(true);
     if (e.card.j) D.toast(e.name + ': джокер! +2 к проверкам и урону', 'ok');
   };
   /* R28: выбывшие бойцы всегда в конце списка, внутри групп — по карте.
@@ -1049,20 +1090,16 @@
   A.gmdeal = function () {
     if(D.netRoundDeal&&D.netRoundDeal())return;
     /* карту тянет только живой: у выбывших прежняя карта не меняется */
-    var dealt=new Map();D.S.gm.combat.forEach(function(e){if(e.dead)return;var k=D.gmGroupKey(e);if(!dealt.has(k))dealt.set(k,D.drawCard());e.card=cp(dealt.get(k));});
-    D.S.gm.combat.sort(gmByCard);D.gmCluster(D.S.gm.combat);
-    D.S.gm.turn = 0;
-    D.save(); D.SND.play('flip'); D.render(true);
-    D.toast('Карты розданы и порядок отсортирован', 'ok');
+    if(D.localDeckStart())D.netRoundDeal();
   };
-  A.gpick = function (id) { var e=D.find(D.S.gm.combat,id);if(e&&D.netRoundCanCard&&!D.netRoundCanCard(e)){D.toast('Карты выбираются до начала раунда','i');return;} D.gmPickCard(id); };
+  A.gpick = function (id) { if((D.S.gm.initiative&&!(D.netBattleRoomId&&D.netBattleRoomId())||D.netRoundChoice&&D.netRoundChoice(D.find(D.S.gm.combat,id)))){D.toast('Виртуальная карта не заменяется вручную','i');return;}var e=D.find(D.S.gm.combat,id);if(e&&D.netRoundCanCard&&!D.netRoundCanCard(e)){D.toast('Карты выбираются до начала раунда','i');return;} D.gmPickCard(id); };
   A.pcok = function (id) {
     var e = D.find(D.S.gm.combat, id);
-    if (e&&(!D.netRoundCanCard||D.netRoundCanCard(e))) { var cd={r:D.val('pc-r'),s:+D.val('pc-s')};var result=D.netRoundSetCard?D.netRoundSetCard(e,cd):null;if(result===false)return;if(result===null)D.gmSetCard(e,cd); D.mc(); D.save(); D.SND.play('flip'); D.render(true); }
+    if (e&&(!D.netRoundCanCard||D.netRoundCanCard(e))&&(!(D.S.gm.initiative)||e.combatRoomId)) { var cd={r:D.val('pc-r'),s:+D.val('pc-s')};var result=D.netRoundSetCard?D.netRoundSetCard(e,cd):null;if(result===false)return;if(result===null)D.gmSetCard(e,cd); D.mc(); D.save(); D.SND.play('flip'); D.render(true); }
   };
   A.pcjoker = function (id) {
     var e = D.find(D.S.gm.combat, id);
-    if (e&&(!D.netRoundCanCard||D.netRoundCanCard(e))) { var cd={j:true};var result=D.netRoundSetCard?D.netRoundSetCard(e,cd):null;if(result===false)return;if(result===null)D.gmSetCard(e,cd); D.mc(); D.save(); D.SND.play('flip'); D.render(true); D.toast('Джокер!', 'ok'); }
+    if (e&&(!D.netRoundCanCard||D.netRoundCanCard(e))&&(!(D.S.gm.initiative)||e.combatRoomId)) { var cd={j:true};var result=D.netRoundSetCard?D.netRoundSetCard(e,cd):null;if(result===false)return;if(result===null)D.gmSetCard(e,cd); D.mc(); D.save(); D.SND.play('flip'); D.render(true); D.toast('Джокер!', 'ok'); }
   };
   A.gwild = function (id) {
     var e = D.find(D.S.gm.combat, id);
@@ -1239,7 +1276,7 @@
     D.conf('Очистить бой?', 'Список порядка хода опустеет. Персонажи и бестиарий не пострадают.', 'Очистить', function () {
       D.push('очистка боя');
       if(D.npcSyncCombat)D.npcSyncCombat();
-      D.S.gm.combat = []; D.S.gm.turn = 0;
+      D.S.gm.combat = []; D.S.gm.turn = 0;delete D.S.gm.initiative;delete D.S.gm.battleRound;delete D.S.gm.battleEpoch;delete D.S.gm.initiativeBoundary;
       D.save(); D.render(true);
       D.toast('Бой очищен', 'i', 'Отменить');
     });

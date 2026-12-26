@@ -1058,14 +1058,26 @@
     D.touch(c); D.SND.play('ok'); D.render(true);
     D.toast('Отдых: раны, усталость, шок и ОС сброшены', 'ok');
   };
+  A.herodeckmanual=function(){var c=D.cur();if(!c||!c.combat.initiative||c.res.card||c.combat.initiative.hands.length)return;delete c.combat.initiative;D.touch(c);D.render(true);};
+  A.herodeckrecycle=function(){var c=D.cur();if(c&&c.combat.initiative&&D.initDeckRecycle(c.combat.initiative)){D.touch(c);D.render(true);}};
   A.card = function () {
     var c = D.cur();
     if(D.netCombatManaged&&D.netCombatManaged(c)){D.netRoundCardPick(c);return;}
-    c.res.card = D.drawCard();
+    if(c.combat.active){
+      if(c.res.card&&!c.combat.initiative){D.toast('Виртуальную колоду включают до назначения карты','i');return;}
+      var before=D.cp(D.S);if(!c.combat.initiative)c.combat.initiative=D.initDeck();
+      var h=D.initHand(c.combat.initiative,c.id);if(h&&h.confirmed){D.toast('Карта уже назначена','i');return;}
+      h=D.initDraw(c.combat.initiative,c.id,D.initEdges(c),!!h);if(!h){D.S=before;D.toast('Колода исчерпана или повреждена','i');return;}
+      c.res.card=D.initCard(h.best);
+      if(h.confirmed&&c.res.card.j&&D.setOn('jokerGift')&&c.combat.jokerGiftRound!==c.combat.round){c.combat.jokerGiftRound=c.combat.round;D.S.chars.forEach(function(x){x.res.ben++;});}
+      c.ut=Date.now();if(D.save()===false){D.S=before;D.toast('Карта не сохранена, расход отменён','err');D.render(true);return;}
+      D.SND.play('flip');D.render(true);D.toast(D.initHandText(h)+(h.confirmed?'':' · повторите для подтверждения'),'i');return;
+    }else c.res.card = D.drawCard();
     D.touch(c); D.SND.play('flip'); D.render(true);
     if (c.res.card.j) {
       D.toast('Джокер! +2 к проверкам и урону', 'ok');
-      if (D.setOn('jokerGift')) {
+      if (D.setOn('jokerGift')&&(!c.combat.active||c.combat.jokerGiftRound!==c.combat.round)) {
+        if(c.combat.active)c.combat.jokerGiftRound=c.combat.round;
         D.S.chars.forEach(function (x) { x.res.ben++; });
         D.save();
         D.toast('Подарок джокера: всем по монете', 'ok');
@@ -1077,15 +1089,18 @@
     var c = D.cur();
     if(D.netRoundCardPick&&D.netRoundCardPick(c))return;
     if (!c) return;
+    if(c.combat.initiative){A.card();return;}
     if (!D.modal || typeof D.modal.cardSelect !== 'function') return;
     D.modal.cardSelect(c, function (picked) {
       if (!picked) return;
       /* тот же формат, что у A.card: джокер — { j: true }; обычная карта — { r: строка из D.CARDS, s } */
+      var alreadyJoker=c.res.card&&c.res.card.j;
       c.res.card = picked.j ? { j: true } : { r: D.CARDS[picked.r], s: picked.s };
       D.touch(c); D.SND.play('flip'); D.render(true);
-      if (c.res.card.j) {
+      if (c.res.card.j&&!alreadyJoker) {
         D.toast('Джокер! +2 к проверкам и урону', 'ok');
-        if (D.setOn('jokerGift')) {
+        if (D.setOn('jokerGift')&&(!c.combat.active||c.combat.jokerGiftRound!==c.combat.round)) {
+        if(c.combat.active)c.combat.jokerGiftRound=c.combat.round;
           D.S.chars.forEach(function (x) { x.res.ben++; });
           D.save();
           D.toast('Подарок джокера: всем по монете', 'ok');

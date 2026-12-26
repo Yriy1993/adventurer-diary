@@ -3071,6 +3071,7 @@
     return !(p&&(p.blocked||p.left<=0));
   };
   D.actGate = function (c) {
+    var ih=c.combat&&c.combat.initiative&&D.initHand&&D.initHand(c.combat.initiative,c.id);if(ih&&!ih.confirmed){D.toast('Подтвердите карту раунда','i');return false;}
     if (!D.canAct(c)) { D.SND.play('err'); D.toast(D.blockMsg, 'err'); return false; }
     /* TASK 2: заморозка манёвра («Оборона» / «Глухая оборона») блокирует любое действие */
     if (typeof D.freezeGate === 'function' && !D.freezeGate(c)) return false;
@@ -3078,7 +3079,7 @@
   };
   D.blockMsg = 'Действия хода исчерпаны · «Конец хода»';
   D.combatBegin = function (c,quiet) {
-    if(!c)return; c.combat.active = true; c.combat.round = 1; c.combat.actions = 0; c.combat.log = [];
+    if(!c)return; delete c.combat.initiative;delete c.combat.jokerGiftRound; c.combat.active = true; c.combat.round = 1; c.combat.actions = 0; c.combat.log = [];
     /* TASK 7: журнал боя начинается заново на «К бою!» */
     c.cmb.battleLog = [];
     c.cmb.lastDefense = null;
@@ -3107,6 +3108,7 @@
   A.combatstart=function(){var c=D.cur();if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Начало сетевого раунда определяет мастер','i');return;}D.combatBegin(c,false);};
   D.combatTick = function (c,quiet) {
     if (!c||!c.combat.active) return;
+    if(c.combat.initiative&&D.initDeckAdvance)D.initDeckAdvance(c.combat.initiative,[]);
     var keep = [];
     c.res.effects.forEach(function (e) {
       if (e.remain === 0) { keep.push(e); return; } /* RUN 47: без таймера (мгновенно/особая) — не тикает, снимается вручную */
@@ -3178,11 +3180,11 @@
     else { c.cmb.manPhase = ''; c.cmb.lingeringMn = ''; }
     if(!quiet){D.touch(c); D.SND.play('tick'); D.render(true);}
   };
-  A.combatendturn=function(){var c=D.cur();if(D.netCombatEndTurn&&D.netCombatEndTurn(c))return;D.combatTick(c,false);};
+  A.combatendturn=function(){var c=D.cur();if(D.netCombatEndTurn&&D.netCombatEndTurn(c))return;var h=c.combat.initiative&&D.initHand(c.combat.initiative,c.id);if(h&&!h.confirmed){D.toast('Подтвердите карту','i');return;}D.combatTick(c,false);};
   A.combatend = function () {
     var c = D.cur();
     c.ge.forEach(function (g) { if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { var it = D.gd(g.id); var t = freeSlot(c, it); g.slot = t; g.instance = !!t; if (!t) D.mergeInto(c, g); } });
-    c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
+    delete c.combat.initiative;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
     c.res.effects = []; c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none'; c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode = 'one'; c.cmb.handUsed = null;
     c.cmb.plan = { attacks: 0, left: 0, frozen: false, frozenVal: null, blocked: false };
     c.cmb.arm1 = { type: '', mods: {}, gang: 0, frozenVal: null };
@@ -4325,7 +4327,7 @@ if (!g && slot === 'hand2') {
     D.toast(res.hit ? 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') : 'Не пробил', res.hit ? 'ok' : 'i');
   };
   A.dccalc = function () { D.render(true); };
-  A.cardclear = function () { var c = D.cur(); if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Карта сетевого боя определяется порядком хода','i');return;} c.res.card = null; D.touch(c); D.render(true); };
+  A.cardclear = function () { var c = D.cur(); if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Карта сетевого боя определяется порядком хода','i');return;} if(c.combat.initiative){D.toast('Виртуальная карта не сбрасывается до нового раунда','i');return;} c.res.card = null; D.touch(c); D.render(true); };
   A.mn = function (id) {
     var c = D.cur(), H = D.hands(c), w = null;
     H.list.forEach(function (x) { if (c.cmb.wpn === x.g.uid) w = x.i; });
@@ -5002,7 +5004,7 @@ if (!g && slot === 'hand2') {
       }
       g.homeSlot = '';
     });
-    c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
+    delete c.combat.initiative;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
     c.res.effects = []; c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none';
     c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode='one'; c.cmb.handUsed=null;
     var at = Math.max(1, c.cmb.atks || 1); c.cmb.plan = { attacks: at, left: at, frozen: false, frozenVal: null, blocked: false };
@@ -5967,7 +5969,8 @@ if (!g && slot === 'hand2') {
       'План '+plan.attacks+' · осталось '+plan.left+'<br>Штраф действий <b style="color:var(--r2)">' + actPenalty + '</b><br>Раны '+c.res.wo+' · усталость '+c.res.fa+(D.isShaken(c)?' · шок':'') + tgtLine + '<br>' + (mdef ? esc(mdef.n) : 'манёвр не выбран') + '<br>Раунд ' + cb.round + (c.res.card && c.res.card.j ? '<br>+2 к атаке и урону' : '') + '</div></div>' +
       (cb.memoOpen && mdef ? '<p style="font-size:11px;color:var(--dim);line-height:1.55">' + esc(mdef.full) + '</p>' : '') +
       (cb.memoOpen && fxTiles ? '<div class="efftiles">' + fxTiles + '</div>' : '') +
-      '<div class="fr" style="margin:4px 0 0;gap:4px"><button class="btn bo sm" data-a="card">Тянуть</button>' +
+      '<div class="fr" style="margin:4px 0 0;gap:4px"><button class="btn bo sm" data-a="card">'+(cb.initiative&&D.initHand(cb.initiative,c.id)&&!D.initHand(cb.initiative,c.id).confirmed?'Подтвердить':'Тянуть')+'</button>'+
+      (cb.initiative?'<span class="sub">'+esc(D.initHandText(D.initHand(cb.initiative,c.id)))+' · остаток '+cb.initiative.pool.length+'</span><button class="btn bo sm" data-a="herodeckrecycle">Сброс в колоду</button>'+(!cd?'<button class="btn bo sm" data-a="herodeckmanual">Реальные карты</button>':''):'') +
       (cd ? '<button class="btn bh sm" data-a="cardclear">Сброс</button>' : '') + '</div></div>';
 
     /* Этап 0 (правки 9, 10): манёвры видны всегда, недоступные — серые с причиной */
