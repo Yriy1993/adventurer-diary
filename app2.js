@@ -362,6 +362,7 @@
         for (var i = 0; i < anims.length; i++) anims[i].classList.remove('in');
       }
       D.bulkH();
+      if(D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.combatDockSync)D.combatDockSync();
       window.scrollTo(0, y);
       var sum2 = $('#sum');
       if (sum2) sum2.scrollTop = st;

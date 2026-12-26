@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  let g={uid:'one',id:'dagger',slot:'',qty:1,ov:{w:7}};c.ge=[g];out.individual=eq(D.dv(c).wt,7)&&eq(D.itemWeight(c,g),7);
  g.qty=3;g.ov.w=1.25;out.stack=eq(D.dv(c).wt,3.75);g.ov.w=0;out.zero=eq(D.dv(c).wt,0);delete g.ov;out.base=eq(D.dv(c).wt,1.5);
  D.S.rules.pockets=9;out.pockets=D.zoneCap(c,z('pocket'))===9;out.belt=D.rigLimits(c).belt===D.zoneCap(c,z('belt'));
- c.ge=[];D.combatBegin(c,true);c.cmb.atks=1;c.cmb.plan.attacks=1;c.cmb.plan.left=1;c.cmb.extraActions=2;const html=D.tabs.cmb.f(c,D.dv(c));out.penalty=D.tnArm(c,c.cmb.arm1)===8&&html.includes('Штраф -4');
+ c.ge=[];D.combatBegin(c,true);c.cmb.atks=3;c.cmb.plan.attacks=3;c.cmb.plan.left=3;c.cmb.extraActions=2;const html=D.tabs.cmb.f(c,D.dv(c));out.penalty=D.tnArm(c,c.cmb.arm1)===8&&html.includes('Штраф -4');
  c.cmb.extraActions=0;c.cmb.atks=2;c.cmb.plan.attacks=2;c.cmb.plan.left=1;c.combat.actions=1;out.notDouble=D.tnArm(c,c.cmb.arm1)===6&&D.tabs.cmb.f(c,D.dv(c)).includes('Штраф -2');
  // The actual live normalized hero: nested flat/inline contents, shared and cargo.
  c.combat.active=false;c.cmb.extraActions=0;D.S.rules.setting.carryRules=true;
@@ -44,9 +44,9 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  // Test plan, free actions and separations (personal roll / target number).
  c.ge=[{uid:'load',id:'dagger',qty:1,slot:'',ov:{w:16}}];D.combatBegin(c,true);c.cmb.atks=1;c.cmb.plan.attacks=1;c.cmb.plan.left=1;c.cmb.extraActions=0;
  c.res.wo=1;c.res.fa=1;c.res.effects=[{id:'quick',powerId:'quickness',remain:2,bonuses:{actFree:1,atk:2}}];c.res.card={j:true};
- c.cmb.arm1.mods={cover:-2};out.freeAndManual=D.actionPenalty(c)===0&&D.tnArm(c,c.cmb.arm1)===2;
+ c.cmb.arm1.mods={cover:-2};out.freeAndManual=D.actionPenalty(c)===0&&D.tnArm(c,c.cmb.arm1)===5;
  let mods=D.attackPersonalMods(c,'hand1','fighting',true);out.personal=mods.total===-3&&mods.parts.some(x=>x.n==='перегруз');
- c.res.effects=[];c.res.card=null;c.res.wo=0;c.res.fa=0;c.cmb.arm1.mods={};c.ge=[];c.cmb.extraActions=2;c.cmb.atks=1;c.cmb.plan.attacks=1;c.cmb.plan.left=1;D.touch(c);
+ c.res.effects=[];c.res.card=null;c.res.wo=0;c.res.fa=0;c.cmb.arm1.mods={};c.ge=[];c.cmb.extraActions=2;c.cmb.atks=3;c.cmb.plan.attacks=3;c.cmb.plan.left=3;D.touch(c);
  D.ui.tab='cmb';D.act.open(c.id);
  return out;
  });
@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
   await page.evaluate(()=>{SW.ui.tab='cmb';SW.render(true);});
  }
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.partyTest);
- check('F5 retains character and new canonical penalty',await page.evaluate(()=>{let c=SW.get('b202');return !!c&&c.cmb.extraActions===2&&SW.actionPenalty(c)===-4;}));
+ check('F5 retains character and new canonical penalty',await page.evaluate(()=>{let c=SW.get('b202');return !!c&&c.cmb.extraActions===2&&c.cmb.atks===3&&SW.actionPenalty(c)===-4;}));
  // Partial sale of a charge-bearing stack uses the canonical split (units, charges, weight and money).
  await page.evaluate(()=>{let D=SW,c=D.get('b202');c.ge=[{uid:'sale',id:'arrows',qty:2,left:10,slot:'',ov:{w:4}}];c.money=20;c.locked=true;D.ui.tab='bag';D.act.open(c.id);D.act.sell('sale');});
  await page.locator('#sl-q').fill('1');await page.locator('#sl-p').fill('3');
@@ -68,7 +68,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.evaluate(()=>{
  let D=SW,c=D.get('b202'),api=D.net.online,rule={rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},r={code:'GUEST202',roomId:'room202',masterDid:'GM202',master:'Мастер',masterBuild:'202',name:'Тест',rulesRev:1,rulesHave:1,rulesData:rule,roster:[]};
  c.rulesSig=rule.sig;D.bindCampaignHero(c,r);Object.assign(api.state,{role:'guest',active:true,code:r.code,masterDid:r.masterDid});
- api.campaigns=()=>[r];api.battleRequest=()=>true;
+ api.campaigns=()=>[r];api.battleRequest=()=>true;api.battleCanCommand=()=>true;
  window.s202={published:true,battleEpoch:'room202:epoch',round:{number:1,phase:'active',rev:1},canDamage:true,order:[{id:'P',name:c.name,owned:true,kind:'pc',side:'hero',active:true,cardValue:null,turnSerial:1,state:{wo:0,fa:0,sh:false}},{id:'E',name:'Цель',kind:'foe',side:'foe',targetable:true,targetSize:0,targetParry:4,state:{wo:0,fa:0,sh:false}}],allies:[]};
  api.battleView=()=>({fresh:true,data:window.s202});window.cmd202=[];api.battleCommand=v=>{cmd202.push(v);return true;};D.ui.tab='cmb';D.act.open(c.id);
  D.netWeaponTarget(c,{n:'Удар',c:'melee',sk:'fighting',dmg:'Сила'},'',()=>true,'hand1',null,false);

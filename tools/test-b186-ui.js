@@ -28,6 +28,7 @@ const source=read('app7.js');
 function moduleBetween(start,end){const i=source.indexOf(start),j=source.indexOf(end,i+start.length);assert(i>=0&&j>i);vm.runInContext(source.slice(i,j),sandbox,{filename:'app7.js'});}
 moduleBetween('/* patch2:', '/* patch3:'); // real first closure with helper definitions
 moduleBetween('/* patch5:', '/* patch6:'); // real later closure containing both UI actions
+D.dv=()=>({pen:0,loadPen:0});D.powerAttrId=()=>'';D.skAttr=()=> 'agility';D.sgn=n=>n>=0?'+'+n:String(n); // neutral derived stats for isolated modal fixture
 D.castModal('warriorGift','');
 check('normal cast modal opens across IIFE boundaries',html.includes('id="cp-choice"')&&html.includes('Блок'));
 fields['cp-choice']={value:''};fields['cp-roll']={value:'4'};fields['cp-self']={checked:true};

@@ -449,6 +449,13 @@
     }
   }
 
+  // b203: render hands and dock slots in one layout pass, before scroll/focus restoration.
+  // Resize/observer fallback remains for layout editing and other DOM changes.
+  if(window.SW)window.SW.combatDockSync=function(){
+    if(raf){cancelAnimationFrame(raf);raf=0;}
+    reconcile();
+  };
+
   function schedule() {
     if (raf) return;
     raf = requestAnimationFrame(function () { raf = 0; reconcile(); });

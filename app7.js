@@ -1153,7 +1153,6 @@
     if (!c.res.effects) c.res.effects = [];
     if (!c.cmb.handPower) c.cmb.handPower = { hand1: null, hand2: null };
     if (!c.cmb.quickPowers) c.cmb.quickPowers = c.pw.slice(0, 4).map(function (p) { return p.id; });
-    if (!c.cmb.extraActions) c.cmb.extraActions = 0;
     /* RUN 56: зарегистрированные боевые поля (старые сейвы) */
     if (!Array.isArray(c.cmb.starred)) c.cmb.starred = []; if (c.cmb.bleedShown === undefined) c.cmb.bleedShown = false; if (c.cmb.dyingShown === undefined) c.cmb.dyingShown = false; if (c.cmb.adren === undefined) c.cmb.adren = false; if (c.cmb.adrenLeft == null) c.cmb.adrenLeft = 0;
     /* RUN 58: e.wpn — uid оружия (строка) или ''; прочее отбрасывается */
@@ -1616,7 +1615,6 @@
     });
     c.res.effects = keep;
     c.combat.actions = 0;
-    c.cmb.extraActions = 0;
     c.cmb.mn = '';
     c.cmb.sw = false;
     c.combat.round++;
@@ -1646,11 +1644,6 @@
   };
   A.memo = function () { var c = D.cur(); c.combat.memoOpen = !c.combat.memoOpen; D.touch(c); D.render(true); };
   A.mnfold = function () { var c = D.cur(); c.combat.mnOpen = !c.combat.mnOpen; D.touch(c); D.render(true); };
-  A.extraact = function (id, el) {
-    var c = D.cur();
-    c.cmb.extraActions = Math.max(0, (c.cmb.extraActions || 0) + (+el.dataset.n));
-    D.touch(c); D.render(true);
-  };
 
   /* ---------- магазины и перезарядка ---------- */
   function ammoReserve(c, ammoId) {
@@ -2344,7 +2337,7 @@
   D.tabs.cmb.f = function (c, d) {
     migrate(c);
     var cb = c.combat;
-    var actions = (c.cmb.atks || 1) + cb.actions + (c.cmb.extraActions || 0) + (c.cmb.sw ? 1 : 0);
+    var actions = (c.cmb.atks || 1) + cb.actions + (c.cmb.sw ? 1 : 0);
     var mapPen = -2 * Math.max(0, actions - 1);
     var mdef = D.find(D.MAN, c.cmb.mn);
     var H = D.hands(c);
@@ -2383,7 +2376,6 @@
 
     var counters = '<div class="fr"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + ((c.combat && c.combat.active && c.cmb.plan) ? c.cmb.plan.left : (c.cmb.atks || 1)) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
-      '<div class="qty"><span class="sub">Доп.</span><button class="sb" data-a="extraact" data-n="-1">' + ic('minus') + '</button><b>' + (c.cmb.extraActions || 0) + '</b><button class="sb" data-a="extraact" data-n="1">' + ic('plus') + '</button></div>' +
       '<span class="b r">Штраф ' + mapPen + '</span></div>';
 
     var hands = '<div class="fg" style="margin-top:8px">' + handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div>';
@@ -2894,7 +2886,6 @@
     if (c.cmb.activePreset === undefined) c.cmb.activePreset = null;
     if (!c.cmb.handItemMode) c.cmb.handItemMode = {};
     if (!c.cmb.quickPowers) c.cmb.quickPowers = c.pw.slice(0, 4).map(function (p) { return p.id; });
-    if (c.cmb.extraActions == null) c.cmb.extraActions = 0;
     if (!c.cmb.plan) c.cmb.plan = { attacks: 0, left: 0, frozen: false, frozenVal: null, blocked: false, grant: 0 };
     if (!c.cmb.arm1) c.cmb.arm1 = { type: '', mods: {}, gang: 0, frozenVal: null, tnBase: null };
     if (!c.cmb.arm2) c.cmb.arm2 = { type: '', mods: {}, gang: 0, frozenVal: null, tnBase: null };
@@ -3076,8 +3067,8 @@
   D.canAct = function (c) {
     if (!c || !c.combat || !c.combat.active) return true;
     if (D.stateNoActs(c)) return false;
-    var p = c.cmb && c.cmb.plan;
-    return !(p && p.blocked);
+    var p=D.syncActionBudget?D.syncActionBudget(c):c.cmb&&c.cmb.plan;
+    return !(p&&(p.blocked||p.left<=0));
   };
   D.actGate = function (c) {
     if (!D.canAct(c)) { D.SND.play('err'); D.toast(D.blockMsg, 'err'); return false; }
@@ -3105,7 +3096,7 @@
     D.addBattleLogEntry('Бой начат. Раунд 1.', 'info',c,quiet);
     if (!c.cmb.plan) c.cmb.plan = { attacks: Math.max(1, c.cmb.atks || 1), left: Math.max(1, c.cmb.atks || 1), frozen: false, frozenVal: null, blocked: false };
     else if (!(c.cmb.plan.attacks > 0)) c.cmb.plan.attacks = Math.max(1, c.cmb.atks || 1);
-    if (c.cmb.plan) { c.cmb.plan.frozen = false; c.cmb.plan.blocked = false; c.cmb.plan.frozenVal = null; c.cmb.plan.left = c.cmb.plan.attacks; }
+    if (c.cmb.plan) { if(D.syncActionBudget)D.syncActionBudget(c,true);c.cmb.plan.frozen=false;c.cmb.plan.blocked=false;c.cmb.plan.frozenVal=null;c.cmb.plan.left=c.cmb.plan.attacks; }
     if (c.cmb.arm1) { c.cmb.arm1.frozenVal = null; }
     if (c.cmb.arm2) { c.cmb.arm2.frozenVal = null; }
     /* манёвр общий (c.cmb.mn), сохраняется до «К бою!»; счётчик длительности начинается заново */
@@ -3154,7 +3145,9 @@
       if (smGone&&!quiet) D.save();
     }
     var mnWas = c.cmb.mn;
-    c.combat.actions = 0; c.cmb.extraActions = 0; c.cmb.mn = ''; c.cmb.sw = false; c.combat.round++;
+    c.res.card=null; // Local next round; network snapshot restores its authoritative card.
+    if(D.ui&&D.ui.handRes){delete D.ui.handRes[c.id+':hand1'];delete D.ui.handRes[c.id+':hand2'];}
+    c.combat.actions = 0; c.cmb.mn = ''; c.cmb.sw = false; c.combat.round++;
     /* манёвр снят → заморозка «Обороны» больше не действует */
     if (typeof D.syncFreeze === 'function') D.syncFreeze(c);
     /* право атаки руки (handUsed) сбрасывается на каждый ход; режим рук (handMode) сохраняется до конца боя или смены */
@@ -3176,7 +3169,7 @@
       }
     }
     D.addBattleLogEntry('Новый ход · раунд ' + c.combat.round, 'turn',c,quiet);
-    if (c.cmb.plan) { c.cmb.plan.frozen = false; c.cmb.plan.blocked = false; c.cmb.plan.frozenVal = null; c.cmb.plan.left = c.cmb.plan.attacks; }
+    if (c.cmb.plan) { if(D.syncActionBudget)D.syncActionBudget(c,true);c.cmb.plan.frozen=false;c.cmb.plan.blocked=false;c.cmb.plan.frozenVal=null;c.cmb.plan.left=c.cmb.plan.attacks; }
     if (c.cmb.arm1) c.cmb.arm1.frozenVal = null;
     if (c.cmb.arm2) c.cmb.arm2.frozenVal = null;
     /* манёвр живёт до начала следующего хода: сразу после «Конец хода» гаснут
@@ -3210,12 +3203,6 @@
   };
   A.memo = function () { var c = D.cur(); c.combat.memoOpen = !c.combat.memoOpen; D.touch(c); D.render(true); };
   A.mnfold = function () { var c = D.cur(); c.combat.mnOpen = !c.combat.mnOpen; D.touch(c); D.render(true); };
-  A.extraact = function (id, el) {
-    var c = D.cur();
-    if (c.combat.active && c.cmb.plan && c.cmb.plan.frozen) { D.toast('Ход заморожен · план менять нельзя до конца хода', 'i'); return; }
-    c.cmb.extraActions = Math.max(0, c.cmb.extraActions + (+el.dataset.n));
-    D.touch(c); D.render(true);
-  };
   /* инвентарь «Снять»: любой предмет (в том числе щит) покидает зону и уходит в рюкзак */
   /* R14d: КАНОН СНЯТИЯ. Цель по умолчанию — ОТКРЫТАЯ вкладка мешка:
      (1) именная переноска → сразу туда, если carWhy + sizeFits проходят; иначе — по списку ниже;
@@ -3552,6 +3539,7 @@
     if (!D.actGate(c)) return;
     var slot = D.hmGate(c, g); if (!slot) return;
     var hand = (g.slot === 'hand2' && c.cmb.arm2) ? c.cmb.arm2 : c.cmb.arm1;
+    var calc=D.attackModel(c,hand,undefined,undefined,D.itemOf(c,g)||w),dmgBonus=D.attackDamageBonus(c,hand,D.itemOf(c,g)||w);
     var mode=(hand&&hand.man)||c.cmb.mn,count=el&&el.dataset&&Number(el.dataset.netShots),cost=(count&&D.netAttackShotCost?D.netAttackShotCost(w,mode,count):D.shotCost(w,mode))||1;
     if (w.sh) {
       if ((g.mag || 0) < cost) { D.SND.play('err'); D.toast('Мало патронов в магазине · перезарядка', 'err'); return; }
@@ -3576,8 +3564,7 @@
     if (w.sh && (g.mag || 0) <= 0) D.smiteEndHand(c, g.uid); /* RUN 54: магазин пуст → Сокрушение дальнего снято */
     var txtH = 'Расход ' + cost + (w.sh ? ' · магазин ' + g.mag + '/' + g.magMax : '');
     /* строка урона — описательная, как у «Удара» (без бросков); строка расхода — вторая строка зоны */
-    var jkS = (c.res.card && c.res.card.j) ? 2 : 0;
-    var txtSh = 'Выстрел · ' + D.skName(c, D.weaponSkill(w)) + ' ' + D.traitTxt(D.sv(c, D.weaponSkill(w)), D.sb(c, D.weaponSkill(w)) + jkS) + ' · урон ' + D.rollFormula(c,w.dmg || w.d || D.gst(w, c)) + (jkS ? '+2' : '') + (D.effectBonuses(c).dmg ? ' · Сокрушение ' + D.sgn(D.effectBonuses(c).dmg) : '') + D.stateAtkTxt(D.stateAtkMods(c, false)) + ' · расход 1 действие';
+    var txtSh = 'Выстрел · '+D.rollParamLabel(c,D.weaponSkill(w))+' · поправки '+D.sgn(calc.total)+' · урон '+D.rollFormula(c,w.dmg||w.d||D.gst(w,c))+' '+D.sgn(dmgBonus)+' · расход 1 действие';
     act(c, 'Выстрел ' + w.n); D.hmLogAttack(c, slot, 'Выстрел ' + w.n, w); D.touch(c);
     if (fromHand(el)) D.setHandRes(c, slot, txtSh + '\n' + txtH);
     D.SND.play('tick'); D.render(true);
@@ -3603,13 +3590,14 @@
     return false; /* щит одноручный по умолчанию: «Обе руки» им не блокируется */
   };
   D.hmBothOk = function (c) { return !D.hmTwoHanded(c) && !D.hmShieldLocked(c); };
-  /* режим «обе руки»: плоский −2 за несколько действий (снимает «Атака с двух рук»),
-     −2 за непривычную вторую руку (снимает «Амбидекстр»). У двуручного оружия режима нет */
+  /* режим «обе руки»: общий объявленный план, черты и штраф непривычной руки отдельно */
   D.hmMods = function (c, slot) {
-    var out = [];
-    if (c.cmb.handMode !== 'both' || D.hmTwoHanded(c)) return out;
-    if (!D.hs(c, 'twoFisted')) out.push({ n: 'многослож', v: -2 });
-    if (slot === 'hand2' && !D.hs(c, 'ambidextrous')) out.push({ n: 'непривычная', v: -2 });
+    var out=[];
+    if(slot==='hand2'&&!D.hs(c,'ambidextrous'))out.push({n:'непривычная',v:-2});
+    if(c.cmb.handMode==='both'&&D.hmBothOk(c)&&D.hs(c,'twoFisted')&&c.cmb.atks>=2){
+      var pair=['hand1','hand2'].every(function(h){var g=hmHandItem(c,h),w=g&&D.itemOf(c,g);return w&&(w.c==='melee'||w.c==='ranged'||w.c==='shield'&&w.dmg);});
+      if(pair&&D.actionPenalty(c)<0)out.push({n:'Атака с двух рук',v:2});
+    }
     return out;
   };
   D.hmBtnAttr = function (c, slot) {
@@ -3630,7 +3618,7 @@
   /* запись атаки в журнал; в режиме «одна рука» запоминает руку, после которой вторая неактивна */
   D.hmLogAttack = function (c, slot, label, w) {
     if (c.cmb.handMode === 'one') c.cmb.handUsed = slot;
-    var sk = D.weaponSkill(w), mods = D.attackPersonalMods?D.attackPersonalMods(c,slot,sk,!!w&&(w.c==='melee'||w.c==='shield')).parts:D.hmMods(c,slot), tot = 0, parts = [];
+    var sk=D.weaponSkill(w),model=D.attackModel(c,slot==='hand2'?c.cmb.arm2:c.cmb.arm1,undefined,undefined,w),mods=model.parts,tot=0,parts=[];
     mods.forEach(function (m) { tot += m.v; parts.push(D.sgn(m.v) + ' ' + m.n); });
     D.addBattleLogEntry(label + ': ' + D.skName(c, sk) + ' ' + D.traitTxt(D.sv(c, sk), D.sb(c, sk)) + ', модификаторы: ' + (parts.length ? parts.join(', ') : 'нет') + ' = итог ' + D.sgn(tot), 'attack');
   };
@@ -3650,7 +3638,7 @@
     } else {
       if (m === 'both' && !D.hmBothOk(c)) { D.SND.play('err'); D.toast('«Обе руки» недоступно: двуручное оружие', 'err'); return; }
       c.cmb.handMode = m;
-      D.addBattleLogEntry(m === 'one' ? "Режим 'Одна рука' — отдельные действия" : "Режим 'Обе руки' — −2 многослож, −2 непривычная (без Амбидекстра)", 'handMode');
+      D.addBattleLogEntry(m === 'one' ? "Режим 'Одна рука' — отдельные действия" : "Режим 'Обе руки' — общий штраф плана, непривычная рука и черты учитываются отдельно", 'handMode');
     }
     c.cmb.handUsed = null;
     D.touch(c); D.SND.play('tick'); D.render(true);
@@ -3696,10 +3684,8 @@
     if (!D.actGate(c)) return;
     var sk = D.weaponSkill(w);
     var slot = D.hmGate(c, g); if (!slot) return;
-    var jk = (c.res.card && c.res.card.j) ? 2 : 0;
-    /* T2: штраф «Лежит» — отдельной строкой в тексте удара (Драка не меняется) */
-    var stTs = D.stateAtkTxt(D.stateAtkMods(c, true)) + D.stateDmgTxt(c, true);
-    var txtS = 'Удар · ' + D.skName(c, sk) + ' ' + D.traitTxt(D.sv(c, sk), D.sb(c, sk) + jk) + ' · урон ' + D.rollFormula(c,w.dmg || w.d || D.gst(w, c)) + (jk ? '+2' : '') + (D.effectBonuses(c).dmg ? ' · Сокрушение ' + D.sgn(D.effectBonuses(c).dmg) : '') + stTs + ' · расход 1 действие';
+    var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,model=D.attackModel(c,arm,undefined,undefined,D.itemOf(c,g)||w);
+    var txtS='Удар · '+D.rollParamLabel(c,sk)+' · поправки '+D.sgn(model.total)+' · урон '+D.rollFormula(c,w.dmg||w.d||D.gst(w,c))+' '+D.sgn(D.attackDamageBonus(c,arm,D.itemOf(c,g)||w))+' · расход 1 действие';
     act(c, 'Удар ' + w.n); D.hmLogAttack(c, slot, 'Удар ' + w.n, w); D.touch(c);
     if (fromHand(el)) D.setHandRes(c, slot, txtS);
     D.SND.play('tick'); D.render(true);
@@ -3715,14 +3701,11 @@
     if (!D.handAtkCheck(c, { slot: want })) return;
     if (!D.actGate(c)) return;
     var slot = D.hmGate(c, { slot: want }); if (!slot) return;
-    var jk = (c.res.card && c.res.card.j) ? 2 : 0;
-    var personal=D.attackPersonalMods(c,slot,'fighting',true),mtxt=personal.parts.map(function(m){return ', '+m.n+' '+D.sgn(m.v);}).join(''),roll=personal.total;
-    var stU=D.stateAtkMods(c,true);
-    if (c.cmb.handMode === 'one') c.cmb.handUsed = slot;
-    act(c, 'Удар кулаком');
-    D.addBattleLogEntry('Удар кулаком: ' + D.skName(c, 'fighting') + ' ' + D.traitTxt(D.sv(c, 'fighting'), D.sb(c, 'fighting')) + ' ' + D.sgn(roll) + mtxt, 'attack');
-    var stTu = D.stateAtkTxt(stU) + D.stateDmgTxt(c, true);
-    var txtU = 'Удар кулаком · ' + D.skName(c, 'fighting') + ' ' + D.traitTxt(D.sv(c, 'fighting'), D.sb(c, 'fighting') + jk) + ' · урон '+D.rollFormula(c,'Сила') + (jk ? '+2' : '') + stTu + ' · расход 1 действие';
+    var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,w={n:'Удар кулаком',c:'melee',sk:'fighting'};
+    var model=D.attackModel(c,arm,undefined,undefined,w);
+    if(c.cmb.handMode==='one')c.cmb.handUsed=slot;
+    act(c,'Удар кулаком');D.hmLogAttack(c,slot,'Удар кулаком',w);
+    var txtU='Удар кулаком · '+D.rollParamLabel(c,'fighting')+' · поправки '+D.sgn(model.total)+' · урон '+D.rollFormula(c,D.hs(c,'martialArtist')?'Сила+d4':'Сила')+' '+D.sgn(D.attackDamageBonus(c,arm,w))+' · расход 1 действие';
     if (fromHand(el)) D.setHandRes(c, slot, txtU);
     D.touch(c); D.SND.play('tick'); D.render(true);
     if (!fromHand(el)) D.toast(txtU, 'ok');
@@ -3795,6 +3778,13 @@
     if (A.transform) { A.transform(p.id, ro); return true; }
     return false;
   };
+  D.powerCheckBonus=function(c,k){var d=D.dv(c),attr=D.powerAttrId(k)||D.skAttr(c,k);
+    return (D.powerParamBonus?D.powerParamBonus(c,k):0)-(d.pen||0)-(['agility','strength'].indexOf(attr)>=0?(d.loadPen||0):0)+(c.combat.active?D.actionPenalty(c):0)+(c.res.card&&c.res.card.j?2:0);
+  };
+  function castRoll(c){var source=D.powerSource(c),final=document.getElementById('cp-final');
+    return D.numv('cp-roll')+(final&&!final.checked&&source&&source.sk?D.powerCheckBonus(c,source.sk):0);
+  }
+  function castDamage(c){var final=document.getElementById('cp-dmg-final');return D.numv('cp-dmg')+(final&&!final.checked&&c.res.card&&c.res.card.j?2:0);}
   D.castModal = function (pid, hand) {
     var c = D.cur(), p = D.pwr(pid), arc = D.powerSource(c);
     if (!p || !arc) return;
@@ -3807,9 +3797,9 @@
     var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
-      D.fld('Результат проверки ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
+      D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
-      '</div>' + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
+      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
       '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + ' Применить</button>'));
   };
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
@@ -3848,7 +3838,7 @@
        Провал (< 4): окно закрывается, ОС и действия не тратятся, выбор существа не открывается.
        Успех (4+) и подъём (8+, ace): уходим в свой механизм, исход едет в запись существа. */
     if (D.pwRouteable(p)) {
-      var prow = D.numv('cp-roll'), pout = prow >= 8 ? 'ace' : (prow >= 4 ? 'success' : 'fail');
+      var prow = castRoll(c), pout = prow >= 8 ? 'ace' : (prow >= 4 ? 'success' : 'fail');
       D.mc();
       if (pout === 'fail') { D.SND.play('err'); D.toast('Провал · эффекта нет', 'err'); return; }
       D.pwRoute(pid, { mode: 'cast', val: prow, outcome: pout });
@@ -3860,8 +3850,8 @@
     /* TASK P: сила одноручная — каст рукой, на которой есть запись увечья (D.handInj), запрещён; до actGate */
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
     if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
-    var choice=D.chosenTimed(c,pid,false);if(D.numv('cp-roll')>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
-    var netRoll=D.numv('cp-roll'),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
+    var choice=D.chosenTimed(c,pid,false);if(castRoll(c)>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
+    var netRoll=castRoll(c),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
       if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(c))return false;
       if(!D.setOn('noPP'))c.res.pp-=cost;D.addAction(c,'Сила: '+p.n);log(c,p.n+': заявка на сетевые цели');D.touch(c);if(hand)D.setHandRes(c,hand,'Сетевая заявка');D.render(true);return true;
@@ -3873,14 +3863,14 @@
       // Чтобы не списывалось 2 действия для второй руки
       D.addAction(c, 'Сила: ' + p.n);
     }
-    var roll = D.numv('cp-roll'), r = roll >= 8 ? 1 : 0, ok = roll >= 4;
+    var roll = castRoll(c), r = roll >= 8 ? 1 : 0, ok = roll >= 4;
     var self = document.getElementById('cp-self') && document.getElementById('cp-self').checked;
     if (pid === 'smite') self = true; /* RUN 57: Сокрушение всегда на себя (на оружие персонажа) */
     var cost = p.ppN || 1, out = '';
     if (!D.setOn('noPP')) { if (c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает ОС', 'err'); return; } c.res.pp -= cost; }
     if (!ok) out = 'Провал · эффекта нет';
     else if (p.cat === 'attack') {
-      var res = D.calcDamage(D.numv('cp-dmg'), D.numv('cp-tgh'), 0, 0, false);
+      var res = D.calcDamage(castDamage(c), D.numv('cp-tgh'), 0, 0, false);
       out = res.text; if (self) D.applyDamage(c, res);
     } else if (self) {
       var dur = parseDur(p.du);
@@ -4040,7 +4030,7 @@
   A.castcalc = function () {
     var box = document.getElementById('cp-calc');
     if (!box) return;
-    var dmg = D.numv('cp-dmg'), tgh = D.numv('cp-tgh');
+    var dmg=castDamage(D.cur()),tgh=D.numv('cp-tgh');
     var fresh = D.calcDamage(dmg, tgh, 0, 0, false), shaken = D.calcDamage(dmg, tgh, 0, 0, true);
     if (!fresh.hit) { box.textContent = 'Не пробил Стойкость ' + fresh.effT + ' · шока и ран нет.'; return; }
     var rr = function (n) { return n + ' ' + D.plu(n, 'рана', 'раны', 'ран'); };
@@ -4241,7 +4231,7 @@ if (!g && slot === 'hand2') {
     H.list.forEach(function (x) { if (c.cmb.wpn === x.g.uid) { w = x.i; wg = x.g; } });
     if (!w && H.list.length) { w = H.list[0].i; wg = H.list[0].g; }
     var type = !w ? 'melee' : (w.c === 'ranged' ? 'ranged' : 'melee');
-    var actions = (c.cmb.atks || 1) + cb.actions + (c.cmb.extraActions || 0) + (c.cmb.sw ? 1 : 0);
+    var actions = (c.cmb.atks || 1) + cb.actions + (c.cmb.sw ? 1 : 0);
     var pen = -2 * Math.max(0, actions - 1);
     var mdef = D.find(D.MAN, c.cmb.mn);
     var atk = pen - d.pen + (d.fxAtk || 0);
@@ -4268,7 +4258,6 @@ if (!g && slot === 'hand2') {
       '<span class="b g">Раунд ' + cb.round + '</span></div></div>' +
       '<div class="fr"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + ((c.combat && c.combat.active && c.cmb.plan) ? c.cmb.plan.left : (c.cmb.atks || 1)) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
-      '<div class="qty"><span class="sub">Доп</span><button class="sb" data-a="extraact" data-n="-1">' + ic('minus') + '</button><b>' + c.cmb.extraActions + '</b><button class="sb" data-a="extraact" data-n="1">' + ic('plus') + '</button></div>' +
       '<span class="b r">Штраф ' + pen + '</span></div>';
 
     var memo = '<div class="rc"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button></h4>' +
@@ -4294,10 +4283,10 @@ if (!g && slot === 'hand2') {
       '<select data-c="cmbsize"><option value="0">Размер 0</option><option value="-2">−2</option><option value="2">+2</option><option value="4">+4</option></select></div></div>';
 
     var dmgBox = '<div class="rc" style="border-color:rgba(224,69,44,.5);background:rgba(224,69,44,.06);margin:0"><h4 style="color:var(--r2)">Счётчик урона</h4>' +
-      '<div class="fg" style="gap:6px"><div class="fld"><label>Урон</label><input type="number" data-c="dcu" value="' + (c.cmb.dmgU != null ? c.cmb.dmgU : 12) + '"></div>' +
-      '<div class="fld"><label>ББ</label><input type="number" data-c="dcap" value="' + (c.cmb.dmgAP || 0) + '"></div>' +
-      '<div class="fld"><label>Стойкость</label><input type="number" data-c="dct" value="' + (c.cmb.dmgT != null ? c.cmb.dmgT : d.tough) + '"></div>' +
-      '<div class="fld"><label>Броня</label><input type="number" data-c="dcarm" value="' + (c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm) + '"></div></div>' +
+      '<div class="fg" style="gap:6px"><div class="fld"><label>Урон</label><input type="number" data-c="dcu" data-fk="combat-dcu" value="' + (c.cmb.dmgU != null ? c.cmb.dmgU : 12) + '"></div>' +
+      '<div class="fld"><label>ББ</label><input type="number" data-c="dcap" data-fk="combat-dcap" value="' + (c.cmb.dmgAP || 0) + '"></div>' +
+      '<div class="fld"><label>Стойкость</label><input type="number" data-c="dct" data-fk="combat-dct" value="' + (c.cmb.dmgT != null ? c.cmb.dmgT : d.tough) + '"></div>' +
+      '<div class="fld"><label>Броня</label><input type="number" data-c="dcarm" data-fk="combat-dcarm" value="' + (c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm) + '"></div></div>' +
       '<div class="out">' + esc(D.calcDamage(c.cmb.dmgU != null ? c.cmb.dmgU : 12, c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, c.res.sh).text) + '</div>' +
       '<div class="fr" style="margin:6px 0 0"><button class="btn bd sm" data-a="dcapply">Применить</button><button class="btn bo sm" data-a="unshaken">Снять шок</button><button class="btn bo sm" data-a="soak">Впитать</button></div>' +
       D.woundBlock(c) +
@@ -4323,7 +4312,7 @@ if (!g && slot === 'hand2') {
 
   A.dcapply = function () {
     var c = D.cur(), d = D.dv(c);
-    var res = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (c.res.card && c.res.card.j ? 2 : 0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
+    var res = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (!c.cmb.dmgFinal&&c.res.card&&c.res.card.j?2:0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
     D.applyDamage(c, res); D.SND.play(res.hit ? 'thud' : 'down'); D.render(true);
     D.toast(res.hit ? 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') : 'Не пробил', res.hit ? 'ok' : 'i');
   };
@@ -5126,8 +5115,8 @@ if (!g && slot === 'hand2') {
   D.armW = armW;
   function armType(c) {
     var arm = armOf(c), w = armW(c);
-    if (arm.type === 'melee' || arm.type === 'ranged') return arm.type;
     if (w) return (w.c === 'ranged') ? 'ranged' : 'melee';
+    if (arm.type === 'melee' || arm.type === 'ranged') return arm.type;
     var pid = c.cmb.handPower[(c.cmb.actHand === 1 ? 'hand2' : 'hand1')];
     var p = pid ? D.pwr(pid) : null;
     if (p && p.rg && /(дальн|стрел|снаряд|бросок|луч|метат)/i.test(p.rg)) return 'ranged';
@@ -5175,47 +5164,70 @@ if (!g && slot === 'hand2') {
     if(fx.actCap)n=Math.max(1,Math.min(n,fx.actCap));
     return {capacity:n,grant:Math.max(0,n-Math.min(base,n))};
   };
+  D.syncActionBudget=function(c,reset){
+    var b=D.actionBudget(c),p=c.cmb.plan||(c.cmb.plan={attacks:b.capacity,left:b.capacity,frozen:false,blocked:false});
+    // Spent actions remain spent when a duration changes capacity.
+    var spent=Math.max(0,(p.attacks||0)-(p.left||0),c.combat.active&&!reset?c.combat.actions||0:0);
+    p.attacks=b.capacity;p.grant=b.grant;p.left=reset?b.capacity:Math.max(0,b.capacity-spent);p.blocked=p.left<=0;
+    return p;
+  };
   function planPen(c) {
     var p=D.actionBudget(c);
     // Already consumed actions are not additional actions. Free actions granted
     // by a power are excluded from the multi-action penalty.
-    return -2*Math.max(0,p.capacity-p.grant+Math.max(0,Number(c.cmb.extraActions)||0)+(c.cmb.sw?1:0)-1);
+    return -2*Math.max(0,p.capacity-p.grant-1);
   }
   D.actionPenalty=planPen;
   D.attackPersonalMods=function(c,slot,sk,melee,d){
     d=d||D.dv(c);var parts=[];
     if(d.pen)parts.push({n:'раны/усталость',v:-d.pen});
     if(d.loadPen&&['agility','strength'].indexOf(D.skAttr(c,sk))>=0)parts.push({n:'перегруз',v:-d.loadPen});
-    // Off-hand penalty, effect attack bonus, active maneuver and Joker already
-    // enter tnArm. Only the distinct legacy both-hands mode remains here.
+    // Off-hand, effects, maneuver and Joker enter the full attack model once.
     D.hmMods(c,slot).forEach(function(m){if(m.n!=='непривычная')parts.push(m);});
     D.stateAtkMods(c,melee).forEach(function(m){parts.push(m);});
     return {parts:parts,total:parts.reduce(function(n,m){return n+m.v;},0)};
   };
 
-  function armMan(c, arm) {
-    /* единый манёвр (c.cmb.mn) для обеих рук; arm используется только для gang-счётчика руки */
-    var mm = c.cmb.mn ? D.find(D.MAN, c.cmb.mn) : null;
-    if (!mm || !mm.fx) return 0;
-    /* атакующие бонусы манёвра действуют только в свой ход (manPhase='active');
-       после «Конец хода» (manPhase='lingering') остаётся лишь защита из D.dv */
-    if (c.cmb.manPhase !== 'active') return 0;
-    if (manRule(c, armW(c), armType(c), mm) !== '') return 0;
-    return mm.fx.atkG ? Math.min(4, arm.gang || 0) : (mm.fx.atk || 0);
+  // The actual hand, not the currently selected counter, supplies weapon and skill.
+  function attackHand(c,arm,w) {
+    var slot=arm===c.cmb.arm2?'hand2':'hand1',g=(c.ge||[]).find(function(x){return x.slot===slot||slot==='hand1'&&x.slot==='hands';});
+    w=w||(g?(D.itemOf(c,g)||D.gd(g.id)):null);
+    var type=w?(w.c==='ranged'?'ranged':'melee'):arm.type==='ranged'?'ranged':'melee';
+    return {slot:slot,g:g,w:w,type:type,sk:w?D.weaponSkill(w):type==='ranged'?'shooting':'fighting'};
   }
-  /* сложность руки: база (arm.tnBase, иначе 4) минус бонусы руки.
-     Моды и штраф плана хранятся со знаком минус, манёвр — со знаком плюс,
-     вычитание даёт ту же семантику, что у старого счётчика (минусы усложняют) */
+  function armMan(c, arm, hand) {
+    var mm=c.cmb.mn?D.find(D.MAN,c.cmb.mn):null;
+    if(!mm||!mm.fx||c.cmb.manPhase!=='active'||manRule(c,hand.w,hand.type,mm)!=='')return 0;
+    return mm.fx.atkG?Math.min(4,arm.gang||0):(mm.fx.atk||0);
+  }
+  // Delta is deliberately UNclamped: hidden host parry and size are applied later.
+  // Each modifier appears once; positive v helps the physical roll.
+  D.attackModel=function(c,arm,sizeOverride,baseOverride,w){
+    var hand=attackHand(c,arm,w),selection=D.netTargetSelection&&D.netTargetSelection(c,arm),
+        base=Number.isFinite(baseOverride)?baseOverride:selection&&selection.kind==='ranged'?4:selection&&selection.kind==='melee'&&Number.isFinite(selection.parry)?selection.parry:arm.tnBase!=null&&arm.tnBase!==''?+arm.tnBase:4;
+    var parts=[],d=D.dv(c),fx=D.effectBonuses(c)||{},auto=Number.isFinite(sizeOverride)?{modifier:sizeOverride}:D.netTargetSize&&D.netTargetSize(c,arm);
+    function add(n,v,host){if(v)parts.push({n:n,v:v,host:!!host});}
+    var names={cover:'укрытие',range:'дистанция',light:'освещение',size:'размер',stable:'опора',speed:'скорость',called:'прицел',manual:'ручной'};
+    Object.keys(arm.mods||{}).forEach(function(k){if(k==='size'&&auto)return;if(k==='stable'&&c.cmb.mn==='unstable'&&armMan(c,arm,hand)<0)return;if(hand.type!=='ranged'&&['range','light','stable'].indexOf(k)>=0)return;add(names[k]||k,Number(arm.mods[k])||0);});
+    if(auto)add('размер',auto.modifier);
+    add('бонус навыка',D.sb?D.sb(c,hand.sk):0);add('план',planPen(c));add('непривычная рука',hand.slot==='hand2'&&!D.hs(c,'ambidextrous')?-2:0);
+    var man=armMan(c,arm,hand);add('манёвр',man);
+    if(hand.type==='ranged'&&c.cmb.mn==='auto'&&man<0&&D.hs(c,'rockAndRoll'))add('Рок-н-ролл',-man);
+    if(hand.type==='ranged'&&D.hs(c,'steadyHands')){var stable=Number((arm.mods||{}).stable)||0;if(stable<0&&!(c.cmb.mn==='unstable'&&man<0))add('Твёрдая рука',-stable);if(c.cmb.mn==='unstable'&&man<0)add('Твёрдая рука (манёвр)',-man);}
+    add('силы',fx.atk||0);
+    D.attackPersonalMods(c,hand.slot,hand.sk,hand.type==='melee',d).parts.forEach(function(m){add(m.n,m.v,m.n==='раны/усталость');});
+    add('Джокер',c.res.card&&c.res.card.j?2:0,true);
+    var total=parts.reduce(function(n,m){return n+m.v;},0),hostTotal=parts.reduce(function(n,m){return n+(m.host?m.v:0);},0);
+    return {base:base,parts:parts,total:total,delta:-total,clientDelta:hostTotal-total,tn:Math.max(2,base-total)};
+  };
   D.tnArm = function (c, arm, sizeOverride, baseOverride) {
-    var selection=D.netTargetSelection&&D.netTargetSelection(c,arm);
-    var base = Number.isFinite(baseOverride)?baseOverride:selection&&selection.kind==='ranged'?4:selection&&selection.kind==='melee'&&Number.isFinite(selection.parry)?selection.parry:(arm.tnBase != null && arm.tnBase !== '') ? +arm.tnBase : 4;
-    var off = (arm === c.cmb.arm2 && !(D.hs && D.hs(c, 'ambidextrous'))) ? 2 : 0;
-    /* бонус к атаке из эффектов сил (boostLower, warriorGift и т.п.) снижает сложность
-       так же, как бонус манёвра: без него шапка счётчика занижала TN */
-    var eff = (typeof D.effectBonuses === 'function') ? ((D.effectBonuses(c) || {}).atk || 0) : 0;
-    var jk = (c.res.card && c.res.card.j) ? 2 : 0;
-    var auto=Number.isFinite(sizeOverride)?{modifier:sizeOverride}:D.netTargetSize&&D.netTargetSize(c,arm),sizeDelta=auto?auto.modifier-(+((arm.mods||{}).size)||0):0;
-    return base + off - (armSum(arm) + sizeDelta + armMan(c, arm) + planPen(c) + eff) - jk;
+    return D.attackModel(c,arm,sizeOverride,baseOverride).tn;
+  };
+  D.attackDamageBonus=function(c,arm,w){
+    var hand=attackHand(c,arm,w),mm=c.cmb.mn&&D.find(D.MAN,c.cmb.mn),fx=D.effectBonuses(c)||{};
+    var dmg=fx.dmg||0;(c.res.effects||[]).forEach(function(e){if(e.powerId==='smite'&&e.wpn&&(!hand.g||hand.g.uid!==e.wpn))dmg-=Number(e.bonuses&&e.bonuses.dmg)||0;});
+    return (c.res.card&&c.res.card.j?2:0)+dmg+D.stateDmgMod(c,hand.type==='melee')+
+      (mm&&mm.fx&&c.cmb.manPhase==='active'&&!manRule(c,hand.w,hand.type,mm)?mm.fx.dmg||0:0);
   };
   /* b189: manual gang-up is independent of powers; keep the saved layout block
      and the modern campaign shortcuts, never spend actions or power points here. */
@@ -5304,6 +5316,10 @@ if (!g && slot === 'hand2') {
     return head + rows + (str ? '<div class="hrow"><span>Сила формы</span><b>' + esc(str) + '</b></div>' : '') +
       woRow + '</div>';
   }
+  function attackHandSummary(c,arm,w){
+    var t=D.netTargetSelection&&D.netTargetSelection(c,arm),hidden=t&&(t.sizeHidden||t.kind==='melee'&&!Number.isFinite(t.parry)),m=D.attackModel(c,arm,undefined,undefined,w);
+    return '<p class="sub" style="margin:3px 0;font-size:10.5px" title="'+esc(m.parts.map(function(x){return x.n+' '+D.sgn(x.v);}).join(', '))+'">'+(hidden?'Сложность: мастер':'Попадание '+m.tn+' · подъёмы '+[m.tn+4,m.tn+8,m.tn+12].join('/'))+' · поправки '+D.sgn(m.total)+'</p>';
+  }
   function handCard(c, d, slot, title) {
     /* R56c: в облике руки показывают атаки ЗВЕРА, а не оружие (оружие при этом остаётся в руках,
        просто заморожено и не выводится) */
@@ -5378,22 +5394,15 @@ if (!g && slot === 'hand2') {
     } else if (it) {
       var sk2 = D.weaponSkill(base), cost = D.shotCost(base, c.cmb.mn) || 1;
       var netP=D.netTargetRows&&D.netTargetRows(c),netMan=((slot==='hand2'?c.cmb.arm2:c.cmb.arm1)||{}).man||c.cmb.mn,variableCost=netP&&Number(netP.room.masterBuild)>=178&&(netMan==='auto'||netMan==='rapid');if(variableCost&&D.netAttackShotCost)cost=D.netAttackShotCost(base,netMan,1)||1;
-      /* единый манёвр (c.cmb.mn) для обеих рук: метка урона на строку урона, метка атаки на строку броска */
-      var mm = (c.cmb.mn && D.MAN) ? D.find(D.MAN, c.cmb.mn) : null,
-        mfx = (mm && mm.fx) ? mm.fx : null,
-        mtag = (mfx && mfx.dmg) ? ' <small style="color:var(--gold)">(' + D.sgn(mfx.dmg) + ' ур)</small>' : '';
-      /* режим «обе руки»: плоский −2 многослож и −2 непривычная добавляются к броску; штраф ран (d.pen) сохраняется */
-      /* T2: «Лежит» −2 к броску ближнего боя — только для ближнего оружия и щита с уроном */
       var isMel = base.c === 'melee' || (base.c === 'shield' && it.dmg);
-      var stDmTag = (isMel && c.states && c.states.indexOf('bound') >= 0 ? ' <small style="color:var(--gold)">(' + D.sgn(-2) + ' урон Опутан)</small>' : '') +
-        (isMel && D.adrenAct(c) ? ' <small style="color:var(--gold)">(+2 Адреналин)</small>' : '');
-      var personal=D.attackPersonalMods(c,slot,sk2,isMel,d),atkRoll=personal.total,personalTag=personal.parts.length?' <small style="color:var(--gold)">('+personal.parts.map(function(m){return esc(D.sgn(m.v)+' '+m.n);}).join(', ')+')</small>':'';
+      var dmgBonus=D.attackDamageBonus(c,slot==='hand2'?c.cmb.arm2:c.cmb.arm1,it);
+      var personal=D.attackModel(c,slot==='hand2'?c.cmb.arm2:c.cmb.arm1,undefined,undefined,it),personalTag=personal.parts.length?' <small style="color:var(--gold)">('+personal.parts.map(function(m){return esc(D.sgn(m.v)+' '+m.n);}).join(', ')+')</small>':'';
       var hmOnly = D.hmBtnAttr(c, slot), atkS = (blk || fz) ? ' disabled' : hmOnly;
       /* P6-follow-up: у не-оружия боевых строк нет — только пассивные «Параметры» (примечание/описание + вес) */
       var gstT = D.gst(it, c);
       if (!itWpn && it.d && !it.note) gstT = gstT ? gstT + ' · ' + it.d : it.d;
-      h += (itWpn ? '<div class="hrow"><span>Бросок</span><b title="Личные модификаторы; штраф действий, силы, манёвр и Джокер учтены в сложности">' + esc(D.skName(c, sk2)) + ' ' + D.traitTxt(D.sv(c, sk2), D.sb(c, sk2)) + ' ' + D.sgn(atkRoll) + personalTag + '</b></div>' +
-        '<div class="hrow"><span>Урон/эффект</span><b>' + esc(D.rollFormula(c,it.dmg || it.d || '—')) + mtag + stDmTag + (D.effectBonuses(c).dmg ? ' <small style="color:var(--gold)">(' + D.sgn(D.effectBonuses(c).dmg) + ' ур Сокрушение)</small>' : '') + '</b></div>' : '') +
+      h += (itWpn ? '<div class="hrow"><span>Бросок</span><b title="Кость указана вместе с постоянным бонусом; все перечисленные поправки уже в сложности">' + esc(D.skName(c, sk2)) + ' ' + D.traitTxt(D.sv(c, sk2), D.sb(c, sk2)) + personalTag + '</b></div>' + (!mirror?attackHandSummary(c,armH,it):'') +
+        '<div class="hrow"><span>Урон/эффект</span><b>' + esc(D.rollFormula(c,it.dmg || it.d || '—')) + (dmgBonus?' <small style="color:var(--gold)">('+D.sgn(dmgBonus)+' авто)</small>':'') + '</b></div>' : '') +
         '<div class="hrow"><span>Параметры</span><b>' + esc(gstT) + '</b></div>' +
         (canLoad(base) ? '<div class="hrow"><span>Магазин</span><b>' + (g.mag || 0) + '/' + g.magMax + '</b></div>' : '') +
         /* RUN 57: на оружии, к которому привязано дальнее Сокрушение — остаток снарядов */
@@ -5411,8 +5420,8 @@ if (!g && slot === 'hand2') {
       /* TASK 10: строка «Урон/эффект» безоружной атаки (Сила + кость черты) */
       var strTxt = D.traitTxt(D.atBase(c, 'strength'), c.atB.strength);
       var unDmg = D.rollFormula(c,D.hs(c,'martialArtist')?'Сила+d4':'Сила');
-      h += '<p class="sub" style="margin:0 0 5px;font-size:11px">' + (ico ? ico + ' ' : '') + 'Рука пуста.</p>' +
-        '<div class="hrow"><span>Урон/эффект</span><b>' + esc(unDmg) + (c.res.card && c.res.card.j ? ' <span style="background:linear-gradient(160deg,#ffe9a8,#f0c860);color:#7a4a16;border-radius:6px;font-size:9px;padding:0 5px;margin-left:4px">+2</span>' : '') + '</b></div>' +
+      h += '<p class="sub" style="margin:0 0 5px;font-size:11px">' + (ico ? ico + ' ' : '') + 'Рука пуста.</p>' + attackHandSummary(c,armH,{c:'melee',sk:'fighting'}) +
+        '<div class="hrow"><span>Урон/эффект</span><b>' + esc(unDmg) + ' <small style="color:var(--gold)">'+D.sgn(D.attackDamageBonus(c,armH,{c:'melee',sk:'fighting'}))+' авто</small>' + '</b></div>' +
         '<div class="fr" style="margin:6px 0 0;gap:4px">' +
         '<button class="btn bp sm" data-a="unarmed" data-n="' + slot + '"' + ((blk || fz) ? ' disabled' : D.hmBtnAttr(c, slot)) + '>Удар −1</button>' + (D.netTargetButton?D.netTargetButton(c,slot):'') +
         '</div>';
@@ -5633,10 +5642,7 @@ if (!g && slot === 'hand2') {
        left сдвигается только на разницу ёмкости: уже потраченные действия не возвращаются.
        plan.grant = «бесплатная» часть ёмкости; planPen вычитает её из штрафа (действие без штрафа). */
     if (cb.active) {
-      var budget=D.actionBudget(c,fxA),planCap=budget.capacity;
-      if((plan.grant||0)!==budget.grant)plan.grant=budget.grant;
-      if (planCap !== (plan.attacks || 0)) { plan.left = Math.max(0, (plan.left || 0) + planCap - (plan.attacks || 0)); plan.attacks = planCap; }
-      if (plan.left > 0 && plan.blocked) plan.blocked = false;
+      D.syncActionBudget(c);
     }
     var act = D.armOf(c), type = D.armType(c), w = D.armW(c);
     var tn1 = D.tnArm(c, c.cmb.arm1), tn2 = D.tnArm(c, c.cmb.arm2), tnA = c.cmb.actHand === 1 ? tn2 : tn1;
@@ -5689,9 +5695,8 @@ if (!g && slot === 'hand2') {
       '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
       '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>'+(D.netOrderLink?D.netOrderLink(c):''))) +
       '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>' +
-      '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (D.stateNoActs(c) ? 0 : ((c.combat && c.combat.active && c.cmb.plan) ? c.cmb.plan.left : (c.cmb.atks || 1))) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
+      '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (c.cmb.atks || 1) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
-      '<div class="qty"><span class="sub">Доп</span><button class="sb" data-a="extraact" data-n="-1">' + ic('minus') + '</button><b>' + c.cmb.extraActions + '</b><button class="sb" data-a="extraact" data-n="1">' + ic('plus') + '</button></div>' +
       '<span class="b r">Штраф ' + actPenalty + '</span>' +
       '<span class="b">План <b>' + plan.attacks + '</b> · осталось <b>' + plan.left + '</b>' + (plan.frozen ? ' · <span class="frz">заморожено</span>' : '') + (frozenOn ? ' · <span class="frz">заморожено: ' + esc(D.frozenBy(c) || 'оборона') + '</span>' : '') + '</span></div>';
 
@@ -5722,11 +5727,12 @@ if (!g && slot === 'hand2') {
       called: [['0', 'нет'], ['-2', 'конечность'], ['-4', 'голова'], ['-6', 'крошечная']]
     };
     var targetName=D.netTargetSelection&&D.netTargetSelection(c,act);
-    var modSegs = (targetName?'<p class="sub">Цель: '+esc(targetName.name)+(targetName.count>1?' (+'+(targetName.count-1)+')':'')+(targetName.kind==='melee'?(Number.isFinite(targetName.parry)?' · Защита '+targetName.parry:' · Защита скрыта'):'')+(targetName.sizeHidden?' · Размер скрыт':'')+'</p>':'')+(targetName?'<div class="seg-select-row"><label class="seg-label">База:</label><span class="sub">'+(targetName.kind==='ranged'?4:Number.isFinite(targetName.parry)?targetName.parry:'определит мастер')+'</span></div>':'<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>') +
+    var modSegs = (targetName?'<p class="sub">Цель: '+esc(targetName.name)+(targetName.count>1?' (+'+(targetName.count-1)+')':'')+(targetName.kind==='melee'?(Number.isFinite(targetName.parry)?' · Защита '+targetName.parry:' · Защита скрыта'):'')+(targetName.sizeHidden?' · Размер скрыт':'')+'</p>':'')+(targetName?'<div class="seg-select-row"><label class="seg-label">База:</label><span class="sub">'+(targetName.kind==='ranged'?4:Number.isFinite(targetName.parry)?targetName.parry:'определит мастер')+'</span></div>':'<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-fk="combat-tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>') +
       seg('cover', 'Укрытие', SEGS.cover, true) +
       (type === 'ranged' ? seg('range', 'Дистанция', SEGS.range, true) + segSelect('Свет', 'light', SEGS.light) : '') +
       segSelect('Размер', 'size', SEGS.size) +
-      (c.cmb.showExtraSegs ? (type === 'ranged' ? segSelect('Опора', 'stable', SEGS.stable) : '') + segSelect('Скорость', 'speed', SEGS.speed) : '') +
+      (c.cmb.showExtraSegs ? (type === 'ranged' ? segSelect('Опора', 'stable', SEGS.stable) : '') + segSelect('Скорость', 'speed', SEGS.speed) +
+        '<label class="mf"><span>Ручная поправка (+/−)</span><input type="number" step="1" min="-50" max="50" data-c="cmbmod" data-k="manual" data-fk="combat-manual-mod" value="'+(Number((act.mods||{}).manual)||0)+'"></label>' : '') +
       '<div class="fr" style="margin:4px 0 0;gap:4px"><button class="btn bh sm" data-a="cmbx">' + (c.cmb.showExtraSegs ? '⚙ Свернуть' : '⚙ Развернуть') + '</button></div>';
 
     var tnBox = '<div class="cbox"><div class="tnhead"><h5>Счётчик сложности</h5>' +
@@ -5737,9 +5743,10 @@ if (!g && slot === 'hand2') {
       '<label class="htb' + (c.cmb.actHand !== 1 ? ' on' : '') + '"><input type="radio" name="selhand" data-c="selhand" data-n="0"' + (c.cmb.actHand !== 1 ? ' checked' : '') + '>Осн рука</label>' +
       '<label class="htb' + (c.cmb.actHand === 1 ? ' on' : '') + '"><input type="radio" name="selhand" data-c="selhand" data-n="1"' + (c.cmb.actHand === 1 ? ' checked' : '') + '>Вторая</label></div>' +
       '<div class="tnraise"><span>+1 <b>' + (hiddenA?'—':tnA+4) + '</b></span><span>+2 <b>' + (hiddenA?'—':tnA+8) + '</b></span><span>+3 <b>' + (hiddenA?'—':tnA+12) + '</b></span></div>' +
+      (!hiddenA?'<label class="mf"><span>Исходный бросок</span><input type="number" data-c="tnroll" data-fk="combat-tnroll" value="'+esc(tnRollValue(c))+'" placeholder="—"></label><p class="sub" data-tn-result>'+esc(tnRollText(c,tnA))+'</p>':'') +
       modSegs + '</div>';
 
-    var dmgRes = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (c.res.card && c.res.card.j ? 2 : 0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
+    var dmgRes = D.calcDamage((c.cmb.dmgU != null ? c.cmb.dmgU : 12) + (!c.cmb.dmgFinal&&c.res.card&&c.res.card.j?2:0), c.cmb.dmgT != null ? c.cmb.dmgT : d.tough, c.cmb.dmgAP || 0, c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm, D.isShaken(c));
     /* TASK 2: в счётчике урона не показываем строки состояний и эффектов сил —
        они уже выведены плитками в памятке раунда. Журнал, расчёт и бонусы не меняются. */
     var dmgLog = cb.log.filter(function (l) {
@@ -5749,10 +5756,11 @@ if (!g && slot === 'hand2') {
         t.indexOf(': Наложено на себя') < 0 && t.indexOf(': Эффект наложен на себя') < 0;
     }).slice(0, 4);
     var dmgBox = '<div class="cbox dmg"><h5>Счётчик урона</h5>' +
-      '<label class="mf"><span>Урон</span><input type="number" data-c="dcu" value="' + (c.cmb.dmgU != null ? c.cmb.dmgU : 12) + '"></label>' +
-      '<label class="mf"><span>ББ</span><input type="number" data-c="dcap" value="' + (c.cmb.dmgAP || 0) + '"></label>' +
-      '<label class="mf"><span>Стойкость</span><input type="number" data-c="dct" value="' + (c.cmb.dmgT != null ? c.cmb.dmgT : d.tough) + '"></label>' +
-      '<label class="mf"><span>Броня</span><input type="number" data-c="dcarm" value="' + (c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm) + '"></label>' +
+      '<label class="mf"><span><span>Урон</span>' + (!c.cmb.dmgFinal&&c.res.card&&c.res.card.j?' (+2 авто)':'') + '</span><input type="number" data-c="dcu" data-fk="combat-dcu" value="' + (c.cmb.dmgU != null ? c.cmb.dmgU : 12) + '"></label>' +
+      '<label class="tg"><input type="checkbox" data-c="dmgfinal"'+(c.cmb.dmgFinal?' checked':'')+'> Урон уже итоговый</label>' +
+      '<label class="mf"><span>ББ</span><input type="number" data-c="dcap" data-fk="combat-dcap" value="' + (c.cmb.dmgAP || 0) + '"></label>' +
+      '<label class="mf"><span>Стойкость</span><input type="number" data-c="dct" data-fk="combat-dct" value="' + (c.cmb.dmgT != null ? c.cmb.dmgT : d.tough) + '"></label>' +
+      '<label class="mf"><span>Броня</span><input type="number" data-c="dcarm" data-fk="combat-dcarm" value="' + (c.cmb.dmgArm != null ? c.cmb.dmgArm : d.arm) + '"></label>' +
       '<div class="out" style="font-size:10.5px;margin:2px 0 4px">' + esc(dmgRes.text) + '</div>' +
       '<div class="fr" style="margin:0 0 4px;gap:4px"><button class="btn bd sm" data-a="dcapply">Применить</button><button class="btn bo sm" data-a="unshaken">Снять шок</button><button class="btn bo sm" data-a="soak">Впитать</button></div>' +
       D.woundBlock(c) +
@@ -5946,7 +5954,7 @@ if (!g && slot === 'hand2') {
     var memo = '<div class="rc" data-layout-id="combat-memo" data-card-needed="'+(cardNeeded?'1':'0')+'"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button>' +
       (!cb.memoOpen && fxStrip ? '<span class="effstrip" title="' + esc(fxFull) + '">' + fxStrip + '</span>' : '') + '</h4>' +
       '<div id="combat-card-prompt">'+(cardState?cardState.html:cardNeeded?'<p class="combat-card-prompt">Выберите карту раунда вручную или вытяните её.</p>':'')+'</div><div class="initcard">' + cardHtml + '<div style="flex:1;min-width:0;font-size:11px;color:var(--dim)">' +
-      'Штраф действий <b style="color:var(--r2)">' + actPenalty + '</b>' + tgtLine + '<br>' + (mdef ? esc(mdef.n) : 'манёвр не выбран') + '<br>Раунд ' + cb.round + (c.res.card && c.res.card.j ? '<br>+2 к атаке и урону' : '') + '</div></div>' +
+      'План '+plan.attacks+' · осталось '+plan.left+'<br>Штраф действий <b style="color:var(--r2)">' + actPenalty + '</b><br>Раны '+c.res.wo+' · усталость '+c.res.fa+(D.isShaken(c)?' · шок':'') + tgtLine + '<br>' + (mdef ? esc(mdef.n) : 'манёвр не выбран') + '<br>Раунд ' + cb.round + (c.res.card && c.res.card.j ? '<br>+2 к атаке и урону' : '') + '</div></div>' +
       (cb.memoOpen && mdef ? '<p style="font-size:11px;color:var(--dim);line-height:1.55">' + esc(mdef.full) + '</p>' : '') +
       (cb.memoOpen && fxTiles ? '<div class="efftiles">' + fxTiles + '</div>' : '') +
       '<div class="fr" style="margin:4px 0 0;gap:4px"><button class="btn bo sm" data-a="card">Тянуть</button>' +
@@ -5995,7 +6003,7 @@ A.mn = function (id) {
     var p = c.cmb.plan || (c.cmb.plan = { attacks: 1, left: 1, frozen: false, frozenVal: null, blocked: false });
     if (c.combat && c.combat.active && p.frozen) { D.SND.play('err'); D.toast('Ход заморожен · план менять нельзя до конца хода', 'err'); return; }
     c.cmb.atks = Math.max(1, Math.min(5, (c.cmb.atks || 1) + (+t.dataset.n || 0)));
-    p.attacks = c.cmb.atks; p.left = c.cmb.atks;
+    var budget=D.actionBudget(c);p.attacks=budget.capacity;p.grant=budget.grant;p.left=budget.capacity;
     D.touch(c); D.SND.play('tick'); D.render(true);
   };
   A.gang = function (id, t) {
@@ -6044,6 +6052,11 @@ A.mn = function (id) {
   /* Stage 10.1a: база счётчика сложности per-руку; пусто/нечисло → null → 4 по умолчанию.
      Полный D.render() пересоздаёт input и сбрасывает фокус, поэтому при вводе обновляем
      только значения в шапке счётчика (и пороги подъёмов) текущего блока. */
+  function tnRollKey(c){return c.id+'|'+c.combat.round+'|'+c.cmb.actHand;}
+  function tnRollValue(c){var r=D.ui.tnRoll;return r&&r.key===tnRollKey(c)?r.value:'';}
+  function tnRollText(c,tn){var v=tnRollValue(c);if(v===''||!Number.isInteger(Number(v))||Math.abs(Number(v))>10000)return 'Введите целый результат без авто-поправок.';
+    var h=D.netAttackDetail(Number(v),tn,0);return h.outcome==='miss'?'Промах':h.outcome==='hit'?'Попадание':h.raises+' подъём(ов) · +d6 к урону один раз';
+  }
   function tnBaseApply(t, c) {
     var arm = (+t.dataset.n === 1 ? c.cmb.arm2 : c.cmb.arm1);
     var v = parseFloat(t.value);
@@ -6059,12 +6072,14 @@ A.mn = function (id) {
       ra[1].textContent = String(tnA + 8);
       ra[2].textContent = String(tnA + 12);
     }
+    var result=box.querySelector('[data-tn-result]');if(result)result.textContent=tnRollText(c,tnA);
   }
   /* мгновенный пересчёт «Базы» по каждому нажатию клавиши — без потери фокуса */
   document.addEventListener('input', function (e) {
     var t = e.target, c = D.cur();
-    if (!c || !t || !t.dataset || t.dataset.c !== 'tnbase') return;
-    tnBaseApply(t, c);
+    if(!c||!t||!t.dataset)return;
+    if(t.dataset.c==='tnroll'){D.ui.tnRoll={key:tnRollKey(c),value:t.value};var result=t.closest('.cbox').querySelector('[data-tn-result]');if(result)result.textContent=tnRollText(c,D.tnArm(c,D.armOf(c)));return;}
+    if(t.dataset.c==='tnbase')tnBaseApply(t,c);
   });
   document.addEventListener('change', function (e) {
     var t = e.target, c = D.cur();
@@ -6072,9 +6087,10 @@ A.mn = function (id) {
     var k = t.dataset.c;
     /* Stage 10.1a: база счётчика сложности per-руку; уже применена событием 'input' */
     if (k === 'tnbase') { tnBaseApply(t, c); return; }
+    if(k==='dmgfinal'){c.cmb.dmgFinal=t.checked;D.touch(c);D.render(true);return;}
     /* TASK 1: манёвр общий (c.cmb.mn) — при смене активной руки список НЕ сбрасывается */
     if (k === 'selhand') { c.cmb.actHand = (+t.dataset.n === 1) ? 1 : 0; c.cmb.gang = D.armOf(c).gang || 0; D.touch(c); D.render(true); return; }
-    if (k === 'cmbmod') { var arm = D.armOf(c); arm.mods = arm.mods || {}; arm.mods[t.dataset.k] = parseFloat(t.dataset.n != null ? t.dataset.n : t.value) || 0; D.touch(c); D.render(true); return; }
+    if (k === 'cmbmod') { var arm = D.armOf(c); arm.mods = arm.mods || {}; arm.mods[t.dataset.k] = t.dataset.k==='manual'?Math.max(-50,Math.min(50,Math.trunc(Number(t.value)||0))):parseFloat(t.dataset.n != null ? t.dataset.n : t.value) || 0; D.touch(c); D.render(true); return; }
   });
   /* R58: зеркало для старых сейвов. b188: основной снимок имеет приоритет;
      D.norm восстанавливает зеркало только при отсутствии поля. */

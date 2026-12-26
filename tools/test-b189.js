@@ -42,6 +42,7 @@ check('master campaign panel explains snapshot scope and retains automation',htm
 const netSrc=read('app6.js'), guestRules=new Function('D','esc',netSrc.slice(netSrc.indexOf('  function netRulesSummary(data)'),netSrc.indexOf('  function netCampaignRow(code)'))+netSrc.slice(netSrc.indexOf('  function netGuestRulesHtml(r)'),netSrc.indexOf('  function netGuestParty(r)'))+'return netGuestRulesHtml;')(D,D.esc);
 check('guest receives only a labeled campaign snapshot',guestRules(r).includes('Снимок от мастера для этой кампании')&&guestRules(r).includes(sig)&&!guestRules(r).includes('data-a="netrulescapture"'));
 // Load the exact live helper, calculation, and handler, not dead overrides.
+D.effectBonuses=()=>({});D.hmMods=()=>[];D.stateAtkMods=()=>[]; // neutral fixture; full combat tested in browser-b203
 const support=new Function('D','ic','var A=D.act;'+slice('  function armOf(c)', '  /* ---------- заморозка действий')+slice('  function armSum(arm)', '  D.freezeSnap =')+src.slice(src.lastIndexOf('  function manRule(c, w, type, mm)'),src.lastIndexOf('  function manVal(mm, c)'))+slice('  A.gang = function (id, t)', '  A.cmbx =')+'return supportAlliesHtml;')(D,D.ic);
 // manRule occurs twice in the source; only the last definition is active.
 D.ui.v='editor';hero.cmb.actHand=0;hero.cmb.mn='gang';hero.cmb.manPhase='active';

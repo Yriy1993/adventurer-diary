@@ -241,6 +241,6 @@ check(D.netRoundCardPick(cardHero)&&requests===1&&mockModal.includes('net-card-w
 cardView={fresh:true,data:{order:[{id:'p1',owned:true,kind:'pc'}],round:{phase:'cards',number:2,rev:3}}};D.netCardRetry(cRoom);
 check(typeof picked==='function','fresh cards snapshot resumes picker directly');
 cardView.data.round.rev=4;picked({r:2,s:1});check(sent&&sent.round===2&&sent.rev===4&&sent.card.r===D.CARDS[2],'picker uses latest same-round revision');
-new Function('D','function armSum(a){return a.mods.size||0;}function armMan(){return 0;}function planPen(){return 0;}'+slice(js,'  D.tnArm = function','  /* b189: manual gang-up'))(D);
-D.netTargetSize=()=>({modifier:-4});D.effectBonuses=()=>({atk:0});D.hs=()=>false;draftHero.res={card:null};check(D.tnArm(draftHero,draftHero.cmb.arm1)===8,'automatic size replaces manual size rather than adding twice');
+new Function('D','function planPen(){return 0;}function manRule(){return "";}'+slice(js,'  function attackHand(c,arm,w)', '  /* b189: manual gang-up'))(D);
+D.netTargetSize=()=>({modifier:-4});D.effectBonuses=()=>({atk:0});D.hs=()=>false;D.dv=()=>({pen:0});D.attackPersonalMods=()=>({parts:[]});draftHero.res={card:null};check(D.tnArm(draftHero,draftHero.cmb.arm1)===8,'automatic size replaces manual size rather than adding twice');
 console.log(count+' checks passed');

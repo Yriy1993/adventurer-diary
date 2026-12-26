@@ -22,7 +22,8 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await dock.waitFor();check('local combat after start highlights memo',await dock.evaluate(e=>e.classList.contains('card-needed')));
  check('fixed read-only indicators appear when inactive',await page.locator('.sticon-fixed.inactive').count()===3&&await page.locator('.sticon-fixed[data-a]').count()===0);
  await dock.click();await memo.locator('[data-a="cardpick"]').click();await page.locator('[data-a="cardjoker"]').click();
- check('manual card selection preserves joker and removes highlight',await page.evaluate(()=>SW.cur().res.card.j)&&!await dock.evaluate(e=>e.classList.contains('card-needed')));
+ await page.waitForFunction(()=>SW.cur().res.card?.j===true);check('manual card selection preserves joker',await page.evaluate(()=>SW.cur().res.card.j));
+ await page.waitForFunction(()=>!document.querySelector('[data-dock-btn="combat-memo"]')?.classList.contains('card-needed'));check('manual card selection removes highlight',!await dock.evaluate(e=>e.classList.contains('card-needed')));
  await memo.locator('[data-a="cardclear"]').click();await memo.locator('[data-a="card"]').click();
  check('local random draw still available',await page.evaluate(()=>!!SW.cur().res.card));
  await page.evaluate(()=>{let c=SW.cur();c.res.wo=2;c.res.fa=1;c.res.sh=true;c.states=['shaken'];SW.touch(c);SW.render(true);});
@@ -54,7 +55,14 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('existing master command receives one card request and no optimistic local card',await page.evaluate(()=>commands201.length===1&&commands201[0].type==='card'&&SW.cur().res.card===null));
  await page.evaluate(()=>{snap201.order[0].cardValue={r:'A',s:1};snap201.order[0].card='Туз';snap201.round.rev=2;SW.netCombatSnapshot(SW.net.online.campaigns()[0],snap201);SW.netRefresh();});
  check('confirmed card removes highlight',!await dock.evaluate(e=>e.classList.contains('card-needed')));
- await page.locator('#net-personal-combat [data-a="netbattlequick"]').click();
+ // Scroll the real control below the fixed app header/tabs before clicking.
+ // The former direct click sometimes started under the fixed header after dock reflow.
+ if(await dock.getAttribute('aria-expanded')==='true')await dock.click();
+ await page.waitForFunction(()=>document.querySelector('[data-dock-btn="combat-memo"]')?.getAttribute('aria-expanded')!=='true');
+ const quick=page.locator('#net-personal-combat [data-a="netbattlequick"]');
+ await quick.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));
+ await page.waitForFunction(()=>{let e=document.querySelector('#net-personal-combat [data-a="netbattlequick"]'),r=e?.getBoundingClientRect();return !!r&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));});
+ await quick.click();
  check('quick order opens existing guest battle view',await page.locator('#gm-guest-order').count()===1&&await page.locator('[data-a="netbattleback"]').isVisible());
  await page.locator('[data-a="netbattleback"]').click();check('back returns to same hero and combat tab',await page.evaluate(()=>SW.cur().id==='b201hero'&&SW.ui.tab==='cmb'&&SW.ui.v==='editor'));
  // Fresh host context; persisted local history and real panel rendering.

@@ -273,10 +273,11 @@
     // Preserve known extensions added by the combat modules. Absent fields
     // are left absent so the existing app7 migrations still initialize old saves.
     var b = m.cmb;
+    // b203: extraActions is kept as inert legacy data; plan/left never rebuilt from it.
     ['extraActions','manRound','actHand','dmgU','dmgAP','dmgT','dmgArm','lastDefense','activePreset'].forEach(function (k) {
       if (Number.isFinite(cb[k]) || cb[k] === null) b[k] = cb[k];
     });
-    ['showExtraSegs','turnDone','standUpFlag','frozen'].forEach(function (k) {
+    ['showExtraSegs','turnDone','standUpFlag','frozen','dmgFinal'].forEach(function (k) {
       if (typeof cb[k] === 'boolean') b[k] = cb[k];
     });
     ['manPhase','lingeringMn','frozenBy'].forEach(function (k) {

@@ -1646,7 +1646,7 @@
     /* Списываем 1 действие плана (act → plan.left--) только при реальной смене предметов в руках */
     if (hasItems && c.combat && c.combat.active) D.addAction(c, 'смена набора «' + p.n + '»');
     D.touch(c); D.SND.play('tick'); D.render(true);
-    D.toast((c.cmb.sw ? 'Набор «' + p.n + '» в руках: смена — дополнительное действие (−2)' : 'Набор «' + p.n + '» в руках: смена свободна') + (banned ? ' · ' + banned : ''), banned ? 'err' : 'ok');
+    D.toast((c.cmb.sw ? 'Набор «' + p.n + '» в руках: смена — одно действие плана' : 'Набор «' + p.n + '» в руках: смена свободна') + (banned ? ' · ' + banned : ''), banned ? 'err' : 'ok');
   };
   A.presetedit = function (id, el) { D.presetModal(+el.dataset.n); };
   A.presetsave = function (id, el) {
