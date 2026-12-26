@@ -114,20 +114,21 @@
   };
   D.campaignHero = function (r) {
     var key = D.campaignKey(r);
-    return key ? D.S.chars.find(function (c) { return c.campaign && c.campaign.key === key; }) || null : null;
+    return key ? D.S.chars.find(function (c) { return c.campaign && c.campaign.key === key&&!c.hostCampaign&&!D.localCampaignRooms(c).length; }) || null : null;
   };
   D.detachCampaign = function (c) {
-    if (c && c.campaign) c.campaign.key = '';
+    if(c){if(c.campaign)c.campaign.key='';c.hostCampaign=null;c.campaignBroken='';}
   };
+  D.localCampaignRooms=function(c){return c?(D.S.rooms||[]).filter(function(r){return r&&((c.hostCampaign&&c.hostCampaign.roomId===r.id)||arr(r.npcs).some(function(n){return n&&n.heroId===c.id;}));}):[];};
   D.campaignHeroEligible = function (c,r) {
-    return !!(c && !(c.campaign && c.campaign.key) && r && r.rulesData && r.rulesRev > 0 &&
+    return !!(c && !(c.campaign && c.campaign.key) && !c.hostCampaign && !D.localCampaignRooms(c).length && r && r.rulesData && r.rulesRev > 0 &&
       r.rulesHave === r.rulesRev && D.heroMatches(c,r.rulesData.sig));
   };
   D.bindCampaignHero = function (c,r) {
     var key = D.campaignKey(r), data = r && D.campaignData(r.rulesData);
     if (!key || !data || !D.campaignHeroEligible(c,r) || D.campaignHero(r)) return false;
     c.campaign = { key:key, name:String(r.name || 'Кампания').slice(0,120), rev:r.rulesHave, data:data };
-    c.rulesSig = data.sig;
+    c.rulesSig = data.sig;c.campaignBroken='';
     return true;
   };
   function rSigStr(v) {
@@ -223,6 +224,7 @@
       rulesSig: '', /* 118: отпечаток правил стола на момент создания героя; '' = не помечен */
       npcOrigin: null, /* b168: source and campaign of an independent NPC sheet */
       netCombatSync: null, /* b172: last confirmed network turn */
+      hostCampaign: null, campaignBroken: '', /* b197: local host folder membership; guest key remains unchanged */
       campaign: null, /* 140: привязка и независимый снимок правил для автономной игры */
       ammoSel: {} /* 125: выбранный основной вид боезапаса по семействам { <family>: <ammoId> } */
     };
@@ -349,7 +351,10 @@
     m.avatar = typeof c.avatar === 'string' ? c.avatar : '';
     var origin=obj(c.npcOrigin);if(origin&&typeof origin.sourceId==='string'&&typeof origin.roomId==='string')m.npcOrigin={sourceId:origin.sourceId.slice(0,100),roomId:origin.roomId.slice(0,100)};
     m.rulesSig = typeof c.rulesSig === 'string' ? c.rulesSig : '';
+    var hc=obj(c.hostCampaign);if(hc&&typeof hc.roomId==='string'&&hc.roomId&&['hero','npc-pending','npc'].includes(hc.role))m.hostCampaign={roomId:hc.roomId.slice(0,100),role:hc.role};
+    m.campaignBroken=typeof c.campaignBroken==='string'?c.campaignBroken.slice(0,120):'';if(c.hostCampaign&&!m.hostCampaign)m.campaignBroken=m.campaignBroken||'Повреждённая привязка мастера';
     var camp = obj(c.campaign), snap = camp && D.campaignData(camp.data);
+    if(camp&&camp.key&&!snap)m.campaignBroken=String(camp.name||'Кампания').slice(0,120);
     if (snap) {
       m.campaign = { key:typeof camp.key === 'string' ? camp.key.slice(0,400) : '',
         name:typeof camp.name === 'string' ? camp.name.slice(0,120) : 'Кампания', rev:Number(camp.rev) || 0, data:snap };
@@ -522,7 +527,7 @@
         var linked = new Set();
         D.S.chars.forEach(function (c) {
           if (!c.campaign || !c.campaign.key) return;
-          if (linked.has(c.campaign.key)) D.detachCampaign(c);
+          if (linked.has(c.campaign.key)) {var nm=c.campaign.name;D.detachCampaign(c);c.campaignBroken=nm||'Повторная привязка';}
           else linked.add(c.campaign.key);
         });
       }

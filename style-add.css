@@ -1939,3 +1939,13 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
   .invhead .invtop>.fr .invfold{margin-left:auto;flex:none}
   .invhead .invtop .invbtns .btn{min-height:32px;padding:4px 7px;font-size:11px}
 }
+
+/* b197: campaign folders are a view, not a second set of sheets. */
+.campaign-folder-list{display:flex;flex-direction:column;gap:7px;min-width:0}
+.campaign-folder{padding:0 10px;margin:0}
+.campaign-folder>summary{font-size:15px;min-height:40px;padding:8px 4px;overflow-wrap:anywhere}
+.campaign-folder-actions{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px;min-width:0}
+.campaign-folder-actions>.btn{white-space:normal;min-height:34px}
+.campaign-folder-grid{min-width:0;gap:8px}
+.campaign-folder-grid>.sub{grid-column:1/-1}
+@media(max-width:720px){.campaign-folder{padding:0 5px}.campaign-folder>summary{font-size:14px}.campaign-folder-actions>.btn{flex:1 1 125px;min-width:0}}

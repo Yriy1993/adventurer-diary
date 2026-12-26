@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b196 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'196'));
+ check('b196 app boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'197'));
  await page.setViewportSize({width:320,height:800});
  await page.evaluate(()=>{
  let D=SW,c=D.norm(D.mk());c.id='b196hero';c.name='Очень длинное имя опытного авантюриста';c.locked=true;c.money=10000;

@@ -1638,8 +1638,33 @@
     return ok;
   };
   var netSave=D.save;
-  D.save=function(){D.npcSyncCombat();if(D.netRoundReconcile)D.netRoundReconcile();D.npcSyncCombat();var api=netOnlApi();if(api&&api.battleChanged)api.battleChanged();return netSave.apply(D,arguments);};
+  D.save=function(){campaignHostFinalize();D.npcSyncCombat();if(D.netRoundReconcile)D.netRoundReconcile();D.npcSyncCombat();var api=netOnlApi();if(api&&api.battleChanged)api.battleChanged();return netSave.apply(D,arguments);};
   function npcRoomFrom(el){return el&&el.dataset&&netRoomGet(el.dataset.room);}
+  /* b197: the room ID identifies a host's local membership. Guest keys remain
+     untouched. NPC drafts become existing canonical room.npcs records on lock. */
+  A.campaignHostNew=function(id,el){
+    var r=netRoomGet(id),role=el&&el.dataset.role==='npc'?'npc-pending':'hero';if(r&&!D.netIsGuest()&&!r.rulesData)netRulesEnsure(r);var snap=r&&D.campaignData(r.rulesData);
+    if(!r||D.netIsGuest()||!snap||role==='npc-pending'&&npcList(r).length>=200){D.toast('Кампания или правила недоступны','err');return;}
+    var c=D.mk();c.hostCampaign={roomId:r.id,role:role};c.campaign={key:'',name:r.name||'Кампания',rev:r.rulesRev||1,data:snap};c.rulesSig=snap.sig;
+    D.S.chars.unshift(c);if(!D.save()){D.S.chars=D.S.chars.filter(function(x){return x!==c;});D.toast('Не удалось сохранить новый лист','err');return;}
+    D.mc();D.ui.tab='build';A.open(c.id);
+  };
+  function campaignHostFinalize(){
+    if(!npcReady||D.netIsGuest())return;
+    D.S.chars.forEach(function(c){
+      var h=c.hostCampaign;if(!h||h.role!=='npc-pending'||!c.locked||c.quillMode||c.campaign&&c.campaign.key)return;
+      var r=netRoomGet(h.roomId);if(!r||npcList(r).length>=200||D.localCampaignRooms(c).length!==1)return;
+      if(npcList(r).some(function(n){return n.heroId===c.id;})){h.role='npc';return;}
+      try{var e=D.withHeroRules(c,function(){return D.gmMake(c.name,'','',true,c.id);});e.side='hero';e.stTimers=D.cp(c.stTimers||{});r.npcs=npcList(r).concat([{id:D.uid(),fighter:npcSnapshot(e),heroId:c.id,heroMode:'link',sheetSync:npcSheetValues(c)}]);h.role='npc';}catch(err){console.warn('NPC draft registration:',err);}
+    });
+  }
+  D.campaignHostFinalize=campaignHostFinalize;
+  A.campaignFolderOpen=function(code){
+    var r=netCampaignRow(code);if(!r)return;
+    if(D.campaignHero(r)){A.netheroback(D.campaignHero(r).id);return;}
+    A.netcampaignlist();
+  };
+
   function npcCards(room){
     return '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnpccreate" data-room="'+esc(room.id)+'">Создать NPC</button><button class="btn bo sm" data-a="netnpcfromhero" data-room="'+esc(room.id)+'">Из группы</button></div>'+
       (npcList(room).map(function(n){var e=npcLive(room,n.id)||n.fighter,live=!!npcLive(room,n.id);
@@ -2413,10 +2438,10 @@
   var npcReuse=null;
   function npcAttach(r,c,h,mode,side){
     if(!r||!npcEligible(c)||!npcEligible(h)||npcList(r).length>=200)return;
-    if(npcSourceLinked(h.id)){D.toast('Этот лист уже связан с NPC кампании','i');return;}
+    if(npcSourceLinked(h.id)||h.hostCampaign&&h.hostCampaign.roomId!==r.id){D.toast('Этот лист уже связан с кампанией','i');return;}
     var e=D.withHeroRules(c,function(){return D.gmMake(h.name,'','',true,c.id);});e.side=side;
     if(mode==='copy'&&h.id!==c.id)h.npcOrigin={sourceId:c.id,roomId:r.id};
-    if(!D.get(h.id))D.S.chars.push(h);
+    if(!D.get(h.id))D.S.chars.push(h);if(h.hostCampaign)h.hostCampaign.role='npc';
     e.stTimers=D.cp(h.stTimers||{});r.npcs=npcList(r).concat([{id:D.uid(),fighter:npcSnapshot(e),heroId:h.id,heroMode:mode}]);
     D.save();npcReuse=null;A.netnoticereturn();D.render(true);D.netRefresh();D.toast('NPC добавлен в кампанию','ok');
   }
@@ -2438,12 +2463,12 @@
     var p=npcReuse,r=p&&netRoomGet(p.room),c=p&&D.get(p.source),id=D.val('npc-reuse'),h=id&&D.get(id);
     if(!r||!npcEligible(c)||id&&(!h||!p.ids.includes(id)))return;
     if(!id)return npcNewCopy(r,c,p.side);
-    if(!npcEligible(h)||npcSourceLinked(h.id)){D.toast('Лист уже связан с NPC; новая копия не создана','i');return;}
+    if(!npcEligible(h)||npcSourceLinked(h.id)||h.hostCampaign&&h.hostCampaign.roomId!==r.id){D.toast('Лист уже связан с кампанией; новая копия не создана','i');return;}
     // Existing sheet: use its current stats, not the original's stats.
     var e=D.withHeroRules(h,function(){return D.gmMake(h.name,'','',true,h.id);});e.side=p.side;e.stTimers=D.cp(h.stTimers||{});
     if(h.id!==c.id)h.npcOrigin={sourceId:c.id,roomId:r.id};
     if(npcList(r).length>=200)return;
-    r.npcs=npcList(r).concat([{id:D.uid(),fighter:npcSnapshot(e),heroId:h.id,heroMode:'copy'}]);
+    r.npcs=npcList(r).concat([{id:D.uid(),fighter:npcSnapshot(e),heroId:h.id,heroMode:'copy'}]);if(h.hostCampaign)h.hostCampaign.role='npc';
     D.save();npcReuse=null;A.netnoticereturn();D.render(true);D.netRefresh();D.toast('Существующий лист NPC добавлен','ok');
   };
   A.netnpcsheet=function(id){if(!D.get(id))return;netParent=null;D.mc();A.open(id);};
@@ -2502,7 +2527,7 @@
   A.netnpcdelete=function(id,el){
     var r=npcRoomFrom(el),n=npcFind(r,id);if(!n||npcLive(r,id))return;
     var root=netRootBody(),pos=root?root.scrollTop:null;
-    D.conf('Удалить NPC?',n.fighter.name,'Удалить',function(){if(npcLive(r,id))return;r.npcs=npcList(r).filter(function(x){return x.id!==id;});D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.toast('NPC удалён','ok');});
+    D.conf('Удалить NPC?',n.fighter.name,'Удалить',function(){if(npcLive(r,id))return;r.npcs=npcList(r).filter(function(x){return x.id!==id;});var c=n.heroId&&D.get(n.heroId);if(c&&c.hostCampaign&&c.hostCampaign.roomId===r.id&&c.hostCampaign.role==='npc')c.hostCampaign=null;D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.toast('NPC удалён','ok');});
   };
   A.netgmroom = function (id) {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id === id; })) return;
@@ -2520,6 +2545,7 @@
     }
     room.rulesData = data;
     room.rulesRev = Math.max(Date.now(), (Number(room.rulesRev) || 0) + 1);
+    D.S.chars.forEach(function(c){if(c.hostCampaign&&c.hostCampaign.roomId===room.id){var data=D.campaignData(room.rulesData);if(data){c.campaign={key:'',name:room.name||'Кампания',rev:room.rulesRev,data:data};c.rulesSig=data.sig;}}});
     D.save(); return true;
   }
   function netRulesEnsure(room) {
@@ -2566,7 +2592,7 @@
   };
   D.campaignHeroLeave = function (r) {
     var c = D.campaignHero(r);
-    if (!c) return;
+    if (!c){if(D.refreshCampaignFolders)D.refreshCampaignFolders();return;}
     D.detachCampaign(c); D.save();
     if (D.render && (D.ui.v === 'list' || D.cur() === c)) D.render(true);
   };
@@ -2594,8 +2620,8 @@
   };
   D.campaignHeroBar = function (c) {
     if(c&&!(c.campaign&&c.campaign.key)){
-      var rs=(D.S.rooms||[]).filter(function(r){return npcList(r).some(function(n){return n.heroId===c.id;});});
-      if(rs.length)return '<div class="net-hero-bar"><span>NPC мастера</span>'+rs.map(function(r){return '<button class="btn bo sm" data-a="netnpcback" data-id="'+esc(r.id)+'">К кампании · '+esc(r.name)+'</button>';}).join('')+'</div>';
+      var rs=D.localCampaignRooms(c);
+      if(rs.length)return '<div class="net-hero-bar"><span>'+ (c.hostCampaign&&c.hostCampaign.role==='hero'?'Герой мастера':c.hostCampaign&&c.hostCampaign.role==='npc-pending'?'Полный NPC · после создания':'NPC мастера')+'</span>'+rs.map(function(r){return '<button class="btn bo sm" data-a="netnpcback" data-id="'+esc(r.id)+'">К кампании · '+esc(r.name)+'</button>';}).join('')+'</div>';
     }
     if (!c || !c.campaign) return '';
     return '<div class="net-hero-bar"><span>' + esc((c.campaign.key ? 'Кампания: ' : 'Правила: ') + c.campaign.name) +
@@ -2990,6 +3016,7 @@
       var rr = netRoomGet(net.state.room); if (rr) updateCampaign('rm-players', netRoomPlayersHtml(rr));
     }
     if(!guest&&cr){if(D.netDamageToastScan)D.netDamageToastScan(cr);if(D.partyRequestScan)D.partyRequestScan(cr);}
+    if(D.refreshCampaignFolders)D.refreshCampaignFolders();
     if(scrollRoot)scrollRoot.scrollTop=scrollTop;
   };
   /* R120: сетевой код из QR-сканера (SWNET1:O:… / SWNET1:A:…) */
@@ -3027,6 +3054,7 @@
     var net = window.SW && window.SW.net, api = netOnlApi();
     if (!net || !api || typeof api.sessionRead !== 'function') return;
     netOnlBind();
+    if(D.refreshCampaignFolders)D.refreshCampaignFolders();
     var rec = api.sessionRead();
     if (!rec || !netOnlReady()) return;
     if (rec.role === 'guest') {
@@ -3146,7 +3174,7 @@
     if (!netHeroFresh(r) || D.campaignHero(r)) { D.toast('Получите правила или отвяжите текущего героя', 'i'); return; }
     var rows = D.S.chars.map(function (c) {
       var allowed = D.campaignHeroEligible(c,r), reason = allowed ? 'Подходит' :
-        (c.campaign && c.campaign.key) ? 'Уже в кампании' : !c.rulesSig ? 'Нет отпечатка правил' : 'Другие правила';
+        (c.campaign && c.campaign.key)||c.hostCampaign||D.localCampaignRooms(c).length ? 'Уже в кампании' : !c.rulesSig ? 'Нет отпечатка правил' : 'Другие правила';
       return '<div class="net-hero-option"><b>' + esc(c.name || 'Без имени') + '</b><span class="sub">' + esc(reason) + '</span>' +
         (allowed ? '<button class="btn bo sm" data-a="netherobind" data-id="' + esc(code) + '" data-hero="' + esc(c.id) + '">Выбрать</button>' : '') + '</div>';
     }).join('');
@@ -3338,7 +3366,7 @@
     D.save();
     if (netTrGet() === 'online' && room.online !== false) netOnlSync();
     D.netModal();
-    D.toast('Комната создана: ' + nm, 'ok');
+    if(D.refreshCampaignFolders)D.refreshCampaignFolders();D.toast('Комната создана: ' + nm, 'ok');
   };
   A.netroomopen = function (id) {
     var net = window.SW && window.SW.net;
@@ -3368,12 +3396,13 @@
     if (!room) return;
     var nm = String(D.val('rm-name') || '').replace(/^\s+|\s+$/g, '') || 'Партия';
     room.name = nm.slice(0,120);
+    D.S.chars.forEach(function(c){if(c.hostCampaign&&c.hostCampaign.roomId===room.id&&c.campaign)c.campaign.name=room.name;});
     room.nameRev = Math.max(Date.now(), (Number(room.nameRev) || 0) + 1);
     D.save();
     var api = netOnlApi();
     if (api && api.campaignChanged) api.campaignChanged();
     D.netModal();
-    D.toast('Комната переименована: ' + room.name, 'ok');
+    if(D.refreshCampaignFolders)D.refreshCampaignFolders();D.toast('Комната переименована: ' + room.name, 'ok');
   };
   A.netrulescapture = function (id) {
     var net = window.SW && window.SW.net, api = netOnlApi();
@@ -3399,9 +3428,10 @@
       var rs = D.S.rooms || [], i;
       for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === room.id) { rs.splice(i, 1); break; }
       (D.S.gm.combat||[]).forEach(function(e){if(e.npcRef&&e.npcRef.roomId===room.id)delete e.npcRef;});
+      D.S.chars.forEach(function(c){if(c.hostCampaign&&c.hostCampaign.roomId===room.id)c.hostCampaign=null;});
       net.state.room = '';
       D.save();
-      D.netModal();
+      if(D.refreshCampaignFolders)D.refreshCampaignFolders();D.netModal();
       D.toast('Комната удалена', 'i');
     });
   };

@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b194 boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'196'));
+ check('b194 boots',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'197'));
  await page.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='veh-sheet';c.name='NPC';c.locked=true;c.money=1000000;D.S.chars=[c];D.S.rules.setting.carryRules=false;let r={id:'r194',name:'Отряд',players:[],npcs:[{id:'full',heroId:c.id,fighter:{name:c.name,side:'hero',wild:true}}]};D.S.rooms=[r];D.partyInit(r);D.partyTest.hostCommand(r,'@master',{id:'stock',type:'add',kind:'item',qty:3,bundle:D.partyTest.makeBundle('dagger',3)});D.save();D.act.netcampaignrules(r.id);});
  await page.setViewportSize({width:320,height:800});
  await page.locator('#party-default-kg').fill('40');await page.locator('#party-grav-kg').fill('155');await page.locator('[data-a="partySettings"]').click();

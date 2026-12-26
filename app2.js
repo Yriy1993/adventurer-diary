@@ -325,11 +325,11 @@
     saveFilters(key);var open=!!(compactState().filters[key]||{}).open,count=D.filterCount(key);
     return '<div class="filter-wrap" data-filter-section="'+esc(key)+'"><div class="filter-row">'+(search||'')+'<button type="button" class="btn bo sm filter-toggle" data-a="filterToggle" data-id="'+esc(key)+'" aria-expanded="'+open+'"><span class="filter-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></span> Фильтры <span class="filter-count">'+count+'</span><span class="filter-chevron" aria-hidden="true">▾</span></button>'+(extra||'')+'</div><div class="filter-body"'+(open?'':' hidden')+'>'+controls+'<button type="button" class="btn bh sm filter-reset" data-a="filterReset" data-id="'+esc(key)+'"'+(!count?' disabled':'')+'>Сбросить фильтры</button></div></div>';
   };
-  D.foldBlock=function(key,label,body,defaultOpen,preview,cls){
-    var m=compactState().folds,open=Object.prototype.hasOwnProperty.call(m,key)?!!m[key]:!!defaultOpen;
-    return '<details class="compact-fold '+esc(cls||'')+'" data-compact-fold="'+esc(key)+'"'+(open?' open':'')+'><summary><b>'+esc(label)+'</b>'+(preview?'<span class="fold-preview">'+esc(preview)+'</span>':'')+'</summary><div class="compact-fold-body">'+body+'</div></details>';
+  D.foldBlock=function(key,label,body,defaultOpen,preview,cls,forceOpen){
+    var m=compactState().folds,open=forceOpen|| (Object.prototype.hasOwnProperty.call(m,key)?!!m[key]:!!defaultOpen);
+    return '<details class="compact-fold '+esc(cls||'')+'" data-compact-fold="'+esc(key)+'"'+(forceOpen?' data-force-open="1"':'')+(open?' open':'')+'><summary><b>'+esc(label)+'</b>'+(preview?'<span class="fold-preview">'+esc(preview)+'</span>':'')+'</summary><div class="compact-fold-body">'+body+'</div></details>';
   };
-  document.addEventListener('toggle',function(e){var el=e.target;if(!el||!el.isConnected||!el.dataset||!el.dataset.compactFold)return;var key=el.dataset.compactFold,m=compactState().folds;if(m[key]!==el.open){m[key]=el.open;saveCompact();}},true);
+  document.addEventListener('toggle',function(e){var el=e.target;if(!el||!el.isConnected||!el.dataset||!el.dataset.compactFold||el.dataset.forceOpen)return;var key=el.dataset.compactFold,m=compactState().folds;if(m[key]!==el.open){m[key]=el.open;saveCompact();}},true);
   D.bagUi=function(hero,mode,available,defaultTab){var m=compactState().bags,key=hero+'|'+mode,x=m[key];if(!x||typeof x!=='object'||Array.isArray(x))x=m[key]={tab:defaultTab,order:[]};var old=JSON.stringify(x);x.order=(Array.isArray(x.order)?x.order:[]).filter(function(k,i,a){return available.includes(k)&&a.indexOf(k)===i;});available.forEach(function(k){if(x.order.indexOf(k)<0)x.order.push(k);});if(!available.includes(x.tab))x.tab=defaultTab;if(old!==JSON.stringify(x))saveCompact();return x;};
   D.bagUiSave=function(){saveCompact();};
   function keepNav(view){
@@ -518,17 +518,33 @@
   }
   D.filtered = filtered;
 
-  D.gridH = function () {
-    var a = filtered();
-    if (!a.length) {
-      return D.S.chars.length
-        ? '<div class="emp in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-compass"/></svg>' +
-          '<h3>Никого не нашли</h3><p>Измените поиск или снимите фильтр.</p><br>' +
-          '<button class="btn bo" data-a="clearf">Сбросить фильтры</button></div>'
-        : '<div class="emp in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-compass"/></svg>' +
-          '<h3>Дневник пуст</h3><p>Создайте героя с нуля, возьмите готовый типаж или примите профиль игрока.</p><br>' +
-          '<button class="btn bp" data-a="new">' + ic('plus') + ' Новый персонаж</button></div>';
-    }
+  /* b197: folders are a projection of authoritative local sheets and campaign IDs.
+     The same card is rendered once even for a broken/ambiguous old association. */
+  D.campaignFolders=function(){
+    var list=[],host=new Map(),guest=new Map(),api=D.net&&D.net.online,activeGuest=!!(api&&api.state&&api.state.active&&api.state.role==='guest');
+    (D.S.rooms||[]).forEach(function(r){if(!r||!r.id)return;var g={id:'host:'+r.id,name:r.name||'Кампания',role:'host',roomId:r.id,canCreate:!activeGuest&&(!r.rulesData||!!D.campaignData(r.rulesData)),rows:[]};host.set(r.id,g);list.push(g);});
+    (api&&api.campaigns?api.campaigns():[]).forEach(function(r){if(!r||!r.code)return;var key=D.campaignKey(r),g={id:'guest:'+(key||r.code),name:r.name||'Кампания',role:'guest',code:r.code,canCreate:!!(key&&r.rulesData&&r.rulesHave===r.rulesRev&&r.rulesRev>0&&!D.campaignHero(r)),rows:[]};if(key&&guest.has(key))return;if(key)guest.set(key,g);list.push(g);});
+    var free={id:'free',name:'Свободные персонажи',role:'free',rows:[]},broken={id:'broken',name:'Требуют проверки привязки',role:'broken',rows:[]};
+    D.S.chars.forEach(function(c){
+      var cs=c.campaign&&c.campaign.key,hs=D.localCampaignRooms(c),g=cs?guest.get(cs):hs.length===1?host.get(hs[0].id):null;
+      // Do not hide malformed/ambiguous legacy sheets, or auto-migrate them.
+      if(c.campaignBroken||hs.length>1||cs&&(hs.length||c.hostCampaign)||c.hostCampaign&&!host.has(c.hostCampaign.roomId)||cs&&!g||c.hostCampaign&&c.hostCampaign.role==='npc'&&!hs.some(function(r){return (Array.isArray(r.npcs)?r.npcs:[]).some(function(n){return n&&n.heroId===c.id;});}))broken.rows.push(c);
+      else (g||free).rows.push(c);
+    });list.push(free);if(broken.rows.length)list.push(broken);return list;
+  };
+  function folderSignature(groups){return JSON.stringify(groups.map(function(g){return [g.id,g.name,g.canCreate,g.rows.map(function(c){return c.id;})];}));}
+  D.refreshCampaignFolders=function(){if(D.ui.v!=='list')return;var el=$('#grid');if(!el)return;var g=D.campaignFolders();if(D.ui.campaignFolderSig!==folderSignature(g))el.innerHTML=D.gridH(g);};
+  D.gridH=function(groups){
+    groups=groups||D.campaignFolders();D.ui.campaignFolderSig=folderSignature(groups);
+    var a=filtered(),search=!!D.ui.q.trim()||D.S.pf.chip!=='all';
+    return groups.map(function(g){
+      var rows=a.filter(function(c){return g.rows.includes(c);});if(search&&!rows.length)return '';
+      var buttons=g.role==='host'?'<button class="btn bo sm" data-a="campaignHostNew" data-id="'+esc(g.roomId)+'" data-role="hero"'+(g.canCreate?'':' disabled')+'>+ Герой мастера</button><button class="btn bo sm" data-a="campaignHostNew" data-id="'+esc(g.roomId)+'" data-role="npc"'+(g.canCreate?'':' disabled')+'>+ Полный NPC</button><button class="btn bo sm" data-a="netnpcback" data-id="'+esc(g.roomId)+'">К кампании</button>':g.role==='guest'?'<button class="btn bo sm" data-a="netheronew" data-id="'+esc(g.code)+'"'+(g.canCreate?'':' disabled')+'>+ Герой игрока</button><button class="btn bo sm" data-a="campaignFolderOpen" data-id="'+esc(g.code)+'">К кампании</button>':g.role==='free'?'<button class="btn bo sm" data-a="new">+ Свободный герой</button>':'';
+      var role=g.role==='host'?'Мастер':g.role==='guest'?'Игрок':g.role==='broken'?'Проверьте кампанию, листы сохранены':'Локально';
+      return D.foldBlock('campaign-folder:'+g.id,g.name+' · '+g.rows.length,'<div class="campaign-folder-actions">'+buttons+'</div><div class="grid campaign-folder-grid">'+(rows.length?cardsH(rows):'<p class="sub">Нет персонажей.</p>')+'</div>',true,role,'campaign-folder',search&&rows.length>0);
+    }).join('')||'<div class="emp"><h3>Никого не нашли</h3><button class="btn bo" data-a="clearf">Сбросить фильтры</button></div>';
+  };
+  function cardsH(a) {
     var draggable = D.S.pf.sort === 'manual';
     return a.map(function (c, i) {
       var d = D.dv(c), sel = D.ui.sel.indexOf(c.id) >= 0;
@@ -547,6 +563,7 @@
         '<div class="bds"><span class="b g">' + D.RK[d.rk] + '</span><span class="b">' + D.RC[c.race].n + '</span>' +
         '<span class="b g">★ Дикая карта</span>' +
         (fo ? '<span class="b bl">' + esc(fo.n) + '</span>' : '') +
+        (c.hostCampaign&&c.hostCampaign.role==='npc-pending'?'<span class="b v">Черновик NPC</span>':D.localCampaignRooms(c).some(function(r){return (Array.isArray(r.npcs)?r.npcs:[]).some(function(n){return n&&n.heroId===c.id;});})?'<span class="b v">NPC мастера</span>':c.hostCampaign?'<span class="b v">Герой мастера</span>':'') +
         (c.campaign ? '<span class="b v">' + esc((c.campaign.key ? 'Кампания: ' : 'Правила: ') + c.campaign.name) + '</span>' : '') +
         '<span class="b bl">Опыт ' + c.xp + '</span>' +
         (c.locked ? '<span class="b g">в игре</span>' : '<span class="b r">черновик</span>') +
@@ -555,7 +572,7 @@
         (bad ? '<span class="b r">⚠ ' + bad + '</span>' : '') + '</div>' +
         '<div class="cf"><time>' + D.fd(c.ut) + '</time>' +
         '<button class="btn bg sm" data-a="open" data-id="' + c.id + '">Открыть</button>' +
-        (c.locked&&!(c.campaign&&c.campaign.key)&&(D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netnpcfromhero" data-id="'+esc(c.id)+'">В NPC</button>':'') +
+        (c.locked&&!(c.campaign&&c.campaign.key)&&!c.hostCampaign&&!D.localCampaignRooms(c).length&&(D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netnpcfromhero" data-id="'+esc(c.id)+'">В NPC</button>':'') +
         '<button class="ib" data-a="folderpick" data-id="' + c.id + '" title="Переместить в папку">' + ic('folder') + '</button>' +
         '<button class="ib" data-a="qrshare" data-id="' + c.id + '" title="Поделиться кодом">' + ic('share') + '</button>' +
         '<button class="ib" data-a="dup" data-id="' + c.id + '" title="Дублировать">' + ic('copy') + '</button>' +
@@ -579,10 +596,10 @@
   D.views.list = function () {
     var chips = [['all', 'Все'], ['draft', 'Черновики'], ['locked', 'В игре'], ['casters', 'Заклинатели'], ['warriors', 'Воины']];
     D.S.folders.forEach(function (f) { chips.push(['folder:' + f.id, f.n]); });
-    var total = D.S.chars.length;
+    var total = D.S.chars.length,groups=D.campaignFolders();
     return '<div class="lh in"><div><h1 class="big">Мои персонажи</h1>' +
       '<p class="sub">' + total + ' ' + D.plu(total, 'персонаж', 'персонажа', 'персонажей') +
-      ' · папок: ' + D.S.folders.length + ' · данные хранятся на этом устройстве</p></div>' +
+      ' · кампаний: '+groups.filter(function(g){return g.role==='host'||g.role==='guest';}).length+' · ручных папок: ' + D.S.folders.length + ' · данные хранятся на этом устройстве</p></div>' +
       '<div style="display:flex;gap:9px;flex-wrap:wrap">' +
       '<button class="btn bo sm" data-a="go" data-v="notes">' + ic('note') + ' Заметки</button>' +
       '<button class="btn bo sm" data-a="qrscan">' + ic('search') + ' Принять по коду</button>' +
@@ -600,7 +617,7 @@
       '<div class="chs sticky in" style="--d:90ms">' + chips.map(function (x) {
         return '<button class="ch' + (D.S.pf.chip === x[0] ? ' on' : '') + '" data-a="chip" data-v="' + esc(x[0]) + '">' + esc(x[1]) + '</button>';
       }).join('') + '</div>' +
-      '<div class="grid" id="grid">' + D.gridH() + '</div>';
+      '<div class="campaign-folder-list" id="grid">' + D.gridH(groups) + '</div>';
   };
 
   /* ---------- окна папок и типажей ---------- */
