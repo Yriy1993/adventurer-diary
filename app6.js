@@ -1334,6 +1334,7 @@
     D.modal(html.replace('data-a="mclose"','data-a="netnoticereturn"'));
     var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netnoticereturn';
   }
+  D.partyHostModal=function(html,keep){if(!keep)netSubModal(html);else{D.modal(html.replace('data-a="mclose"','data-a="netnoticereturn"'));var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netnoticereturn';}};
   A.netnoticereturn=function(){
     var p=netParent;netParent=null;noticeCompose=null;resourceCompose=null;profileCompose=null;
     if(p)D.netModal(p.scroll);else D.mc();
@@ -1562,7 +1563,7 @@
         esc(x.id) + '" aria-pressed="' + (x.id === r.id ? 'true' : 'false') + '">' + esc(x.name || 'Партия') + '</button>'; }).join('') + '</div>';
     return '<div class="net-gm-heading"><div><h3>' + esc(r.name || 'Партия') + '</h3><span class="sub">' +
       (active ? 'Активная сетевая комната' : 'Сохранённые данные кампании') + '</span></div>' +
-      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netcampaignrules" data-id="'+esc(r.id)+'">Правила кампании</button><button class="btn bo sm" data-a="netopen">Комнаты</button></div></div>' + choices +
+      '<div class="net-campaign-actions"><button class="btn bo sm" data-a="netcampaignrules" data-id="'+esc(r.id)+'">Правила кампании</button><button class="btn bo sm" data-a="partyHostOpen" data-id="'+esc(r.id)+'">Общее имущество</button><button class="btn bo sm" data-a="netopen">Комнаты</button></div></div>' + choices +
       '<div class="net-campaign-actions"><button class="btn bg sm" data-a="netnoticeopen" data-id="all"'+(active?'':' disabled')+'>Оповестить всех</button><button class="btn bo sm" data-a="netnoticehistory" data-id="host"'+(active?'':' disabled')+'>История уведомлений</button><button class="btn bo sm" data-a="netresourcehistory"'+(active?'':' disabled')+'>Журнал действий</button></div>'+
       '<div class="net-gm-cards">' + (players.length ? players.map(function (pl) {
         var online = !!(active && netPeerByDid(pl.did));
@@ -2811,6 +2812,7 @@
     }
     return '<div class="fr" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">' +
       '<b style="font-size:15px">' + esc(room.name || 'Партия') + '</b>' +
+      '<button class="btn bo sm" data-a="partyHostOpen" data-id="'+esc(room.id)+'">Общее имущество</button>' +
       '<button class="btn bo sm" data-a="netcampaignlist">К списку</button>' +
       '<button class="btn bo sm" data-a="netroomren">Переименовать</button>' +
       '<button class="btn bd sm" data-a="netroomdel">Удалить комнату</button>' +

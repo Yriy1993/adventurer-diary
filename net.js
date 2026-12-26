@@ -1702,17 +1702,38 @@
   }
   /* b190: independent campaign property channel, over the existing authenticated envelope.
      Transfer command IDs and receipts are persisted by party.js, not this transient assembler. */
-  var partyRx=Object.create(null),partyRxSid=-1;
+  var partyRx=Object.create(null),partyRxDone=Object.create(null),partyRxSid=-1;
+  // b191: commands keep the original limit; full views may exceed it even
+  // with a small item ledger (member names, requests, receipts and journal).
+  // Bound inflated bytes independently of fragment count to prevent zip bombs.
+  var PARTY_PART=1500,PARTY_CMD_PARTS=256,PARTY_VIEW_BYTES=8*1024*1024,
+      PARTY_VIEW_PARTS=Math.ceil(PARTY_VIEW_BYTES*4/3/PARTY_PART)+2,PARTY_RX_TTL=120000;
+  function partyCodec(){return typeof window!=='undefined'&&window.pako;}
+  function partyInflate(bytes){
+    var codec=partyCodec();if(!codec)throw Error('Missing party compression codec');
+    var inflater=new codec.Inflate({chunkSize:16384}),parts=[],len=0;
+    inflater.onData=function(part){len+=part.length;if(len>PARTY_VIEW_BYTES)throw Error('Party view too large');parts.push(part);};
+    if(!inflater.push(bytes,true)||inflater.err||!inflater.ended)throw Error('Invalid compressed party view');
+    var out=new Uint8Array(len),i=0;parts.forEach(function(p){out.set(p,i);i+=p.length;});return out;
+  }
   function partyWireSend(to,data){
     if(!onl.active||!onlConnected()||!data||typeof data!=='object')return Promise.resolve(false);
-    var r=onl.role==='host'?onlCampaignHostRoom():battleRoom(),roomId=r&&(onl.role==='host'?r.id:r.roomId);
-    if(!r||!roomId||(onl.role==='host'?!battleAuthorized(onlPeer(to),{to:deviceId()},r):to!==r.masterDid))return Promise.resolve(false);
-    var wire=onlB64(onlU8(JSON.stringify(data))),n=Math.ceil(wire.length/1500),sid=onl.sid,id=uid();
-    if(n<1||n>256)return Promise.resolve(false);
+    var host=onl.role==='host',r=host?onlCampaignHostRoom():battleRoom(),roomId=r&&(host?r.id:r.roomId);
+    if(!r||!roomId||(host?!battleAuthorized(onlPeer(to),{to:deviceId()},r):to!==r.masterDid))return Promise.resolve(false);
+    var view=host&&data.type==='view',bytes=onlU8(JSON.stringify(data)),z=0,codec=partyCodec();
+    if(view&&bytes.length>PARTY_VIEW_BYTES)return Promise.resolve(false);
+    var peer=host&&(r.players||[]).find(function(p){return p.did===to;});
+    // b190 peers can still receive uncompressed ordinary b190-sized views.
+    if(view&&bytes.length>PARTY_CMD_PARTS*PARTY_PART*3/4&&codec&&peer&&Number(peer.build)>=191){
+      try{var packed=codec.deflate(bytes);if(packed.length<bytes.length){bytes=packed;z=1;}}catch(e){}
+    }
+    var wire=onlB64(bytes),n=Math.ceil(wire.length/PARTY_PART),sid=onl.sid,id=uid();
+    if(n<1||n>(view?PARTY_VIEW_PARTS:PARTY_CMD_PARTS))return Promise.resolve(false);
     var job=Promise.resolve(true);
     for(var i=0;i<n;i++)(function(j){job=job.then(function(ok){if(!ok||onl.sid!==sid)return false;
-      if(onl.role==='host'&&!battleAuthorized(onlPeer(to),{to:deviceId()},r))return false;
-      return onlSendOne('partyPart',to,{text:JSON.stringify({roomId:roomId,id:id,i:j,n:n,part:wire.slice(j*1500,(j+1)*1500)})},1,sid,true);
+      if(host&&!battleAuthorized(onlPeer(to),{to:deviceId()},r))return false;
+      var packet={roomId:roomId,id:id,i:j,n:n,part:wire.slice(j*PARTY_PART,(j+1)*PARTY_PART)};if(z)packet.z=1;
+      return onlSendOne('partyPart',to,{text:JSON.stringify(packet)},1,sid,true);
     });})(i);
     return job;
   }
@@ -1720,15 +1741,33 @@
     var r=host?onlCampaignHostRoom():battleRoom(),v;
     if(!r||m.to!==deviceId()||(host?!battleAuthorized(p,m,r):m.from!==r.masterDid))return;
     try{v=JSON.parse(m.text||'');}catch(e){return;}
-    if(!v||v.roomId!==(host?r.id:r.roomId)||typeof v.id!=='string'||!v.id||v.id.length>80||!Number.isInteger(v.n)||v.n<1||v.n>256||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||!v.part.length||v.part.length>1500||!/^[A-Za-z0-9+/=]+$/.test(v.part))return;
-    if(partyRxSid!==onl.sid){partyRxSid=onl.sid;partyRx=Object.create(null);}
-    var now=Date.now(),key=JSON.stringify([m.from,v.id]);
-    Object.keys(partyRx).forEach(function(k){if(now-partyRx[k].at>120000)delete partyRx[k];});
-    var x=partyRx[key];if(!x){if(Object.keys(partyRx).length>=32)return;x=partyRx[key]={at:now,n:v.n,parts:new Array(v.n),count:0};}
-    if(x.n!==v.n)return;
-    if(x.parts[v.i]===undefined)x.count++;else if(x.parts[v.i]!==v.part){delete partyRx[key];return;}
+    if(!v||v.roomId!==(host?r.id:r.roomId)||typeof v.id!=='string'||!v.id||v.id.length>80||!Number.isInteger(v.n)||v.n<1||v.n>(host?PARTY_CMD_PARTS:PARTY_VIEW_PARTS)||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||!v.part.length||v.part.length>PARTY_PART||v.i<v.n-1&&v.part.length!==PARTY_PART||!/^[A-Za-z0-9+/=]+$/.test(v.part)||v.z!==undefined&&(v.z!==1||host))return;
+    if(partyRxSid!==onl.sid){partyRxSid=onl.sid;partyRx=Object.create(null);partyRxDone=Object.create(null);}
+    var now=Date.now(),key=JSON.stringify([v.roomId,m.from,v.id]),keys=Object.keys(partyRx);
+    keys.forEach(function(k){if(now-partyRx[k].at>PARTY_RX_TTL)delete partyRx[k];});
+    Object.keys(partyRxDone).forEach(function(k){if(now-partyRxDone[k]>PARTY_RX_TTL)delete partyRxDone[k];});
+    if(partyRxDone[key])return;
+    var x=partyRx[key];if(!x){
+      var active=Object.keys(partyRx),maxParts=host?PARTY_CMD_PARTS:PARTY_VIEW_PARTS;
+      // Retain at most 32 command assemblers / two large views. A fresh
+      // retry can replace the oldest incomplete view, never a delivered one.
+      var maxActive=host?32:2;
+      if(active.length>=maxActive){
+        if(host)return;
+        active.sort(function(a,b){return partyRx[a].at-partyRx[b].at;});delete partyRx[active[0]];
+      }
+      x=partyRx[key]={at:now,n:v.n,z:v.z||0,parts:new Array(Math.min(v.n,maxParts)),count:0};
+    }
+    if(x.n!==v.n||x.z!==(v.z||0)){delete partyRx[key];return;}
+    if(x.parts[v.i]===undefined){x.count++;x.at=now;}else if(x.parts[v.i]!==v.part){delete partyRx[key];return;}
     x.parts[v.i]=v.part;if(x.count!==x.n)return;delete partyRx[key];
-    try{var data=JSON.parse(new TextDecoder().decode(onlUnb64(x.parts.join(''))));
+    try{var bytes=onlUnb64(x.parts.join(''));if(x.z)bytes=partyInflate(bytes);
+      if(!host&&bytes.length>PARTY_VIEW_BYTES)return;
+      var data=JSON.parse(new TextDecoder().decode(bytes));if(!host&&(x.z||x.n>PARTY_CMD_PARTS)&&data.type!=='view')return;
+      // The transport de-duplicates complete packets only transiently; the
+      // persisted operation/receipt IDs in party.js remain authoritative.
+      if(Object.keys(partyRxDone).length>=256){var oldest=Object.keys(partyRxDone).sort(function(a,b){return partyRxDone[a]-partyRxDone[b];})[0];delete partyRxDone[oldest];}
+      partyRxDone[key]=now;
       if(host&&SW.partyHostMessage)SW.partyHostMessage(r,p.did,data);
       else if(!host&&SW.partyGuestMessage)SW.partyGuestMessage(r,data);
     }catch(e){console.warn('Party message:',e);}

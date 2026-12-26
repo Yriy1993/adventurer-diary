@@ -1810,3 +1810,26 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 
 /* b186 — единая форма правил кампании, в том числе на узком экране. */
 .net-campaign-rules h4{margin:12px 0 6px}.net-campaign-checks{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.net-campaign-checks .tg{display:flex;min-height:36px;overflow-wrap:anywhere}.net-campaign-checks input{flex:none;width:18px;height:18px}.net-campaign-rules select{max-width:100%;min-width:0}.net-gm-heading{flex-wrap:wrap}.net-gm-heading>.net-campaign-actions{margin-top:0}
+
+/* b191: inventory-style party rows, name has its own minimum-width area;
+   on narrow screens actions wrap as a group rather than crushing the name. */
+.party-panel{display:block;width:auto;height:auto;min-width:0;max-width:100%;margin:8px 0 0}
+.party-item.eqrow{display:flex;align-items:center;gap:6px 10px;padding:6px 8px;min-width:0}
+.party-item-name{display:flex;align-items:center;gap:8px;flex:1 1 190px;min-width:0;max-width:100%}
+.party-item-name .eqmain{flex:1;min-width:0;overflow-wrap:anywhere;word-break:normal}
+.party-item-name .eqmain b{display:block;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.party-item-name .party-count{white-space:nowrap;color:var(--g2);font-family:var(--mo)}
+.party-item-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px;max-width:100%;margin-left:auto}
+.party-item-actions .party-qty{box-sizing:border-box;width:60px;min-width:0;max-width:100%;padding:5px 3px;text-align:center}
+.party-item-actions .btn{min-width:0;white-space:nowrap}
+.party-log.party-panel{padding:3px 0}
+.party-log-toggle{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:var(--tx);background:none;border:0;padding:4px 0;font:inherit;font-weight:600;cursor:pointer}
+.party-log-chevron{margin-left:auto;transition:transform .15s}
+.party-log-toggle[aria-expanded="true"] .party-log-chevron{transform:rotate(180deg)}
+.party-log .row{padding-block:3px;min-height:0}
+@media(max-width:480px){
+  .party-item.eqrow{gap:4px 8px}
+  .party-item-name{flex-basis:100%}
+  .party-item-actions{margin-left:0;padding-left:0}
+  .party-item-actions .btn{min-height:36px;padding:4px 8px}
+}

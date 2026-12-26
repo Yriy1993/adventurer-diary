@@ -277,6 +277,7 @@
         D.touch(c); D.render(true); return;
       }
       if (k === 'slot') {
+        if (t.value === 'party:chest' && D.partyMove) { D.partyMove(c,t.dataset.id); return; }
         /* R69-W8: выбор надетого контейнера в селекторе места — «cont:<uid>» → A.contplace (R69-W6);
            build 91: в этом IIFE нет алиаса A (var A = D.act объявлен в patch-IIFE) — зовём через D.act */
         if (String(t.value).indexOf('cont:') === 0) { D.act.contplace(t.dataset.id, String(t.value).slice(5)); return; }
@@ -8013,7 +8014,7 @@ A.mn = function (id) {
         /* R69-W8: надетые контейнеры, принимающие вещь (R69-W6: D.findContainersFor) — выбор уносит вещь в контейнер (A.contplace) */
         D.findContainersFor(b, c).map(function (co) { return '<option value="cont:' + co.uid + '"' + (co.free ? '' : ' disabled') + '>' + esc(co.label) + (co.free ? '' : ' · полно') + '</option>'; }).join('') +
         /* R71-W1: в базовом режиме земли нет — опция «Кинуть на землю» только при carryRules */
-        (D.setOn('carryRules') ? '<option value="ground" style="color:var(--fa)">Кинуть на землю</option>' : '') + '</select>' + a + '</div>';
+        (D.setOn('carryRules') ? '<option value="ground" style="color:var(--fa)">Кинуть на землю</option>' : '') + (D.partyMoveOption?D.partyMoveOption(c,g):'') + '</select>' + a + '</div>';
     }
     var packRows = packSrc.map(packRow).join('');
 
@@ -8235,7 +8236,8 @@ A.mn = function (id) {
         '<div class="fr" style="gap:5px;align-items:center;margin-top:4px">' + btn + '</div></div>';
     }
     var rows = cont.map(function (x) {
-      return ciRow(x, '<button class="btn bo xs" data-a="contout" data-id="' + g.uid + '" data-v="' + x.uid + '">→ В рюкзак</button>');
+      var opt=D.partyMoveOption?D.partyMoveOption(c,x):'';
+      return ciRow(x, (opt?'<select data-gdest="'+esc(x.uid)+'" title="Куда положить"><option value="">Рюкзак</option>'+opt+'</select>':'')+'<button class="btn bo xs" data-a="contout" data-id="' + g.uid + '" data-v="' + x.uid + '">'+(opt?'Переместить':'→ В рюкзак')+'</button>');
     }).join('');
     /* R69-W3: «→ В контейнер» только для предметов, разрешённых фильтром контейнера (D.contAllowed);
        «→ В рюкзак» (A.contout) остаётся без условий */
@@ -8261,6 +8263,7 @@ A.mn = function (id) {
     var k = -1;
     g.contents.forEach(function (x, n) { if (x && x.uid === iu) k = n; });
     if (k < 0) return;
+    if(gDestPick(iu)==='party:chest'&&D.partyMove){D.partyMove(c,iu);return;}
     var xo = g.contents.splice(k, 1)[0];
     xo.slot = ''; xo.car = ''; delete xo.landedAt;
     c.ge.push(xo);
@@ -8318,6 +8321,7 @@ A.mn = function (id) {
     if (!g || !it) { D.SND.play('err'); return; }
     var carUid = g.car, cr = D.findU(c.ge, carUid) || D.findU(c.ground || [], carUid);
     var cn = cr && D.gd(cr.id) ? D.gd(cr.id).n : 'переноска', qty = g.qty || 1, want = gDestPick(uid);
+    if(want==='party:chest'&&D.partyMove){D.partyMove(c,uid);return;}
     /* R69-W6: целью может быть надетый контейнер ('cont:<uid>') */
     if (want && want.indexOf('cont:') === 0) { A.contplace(uid, want.slice(5)); return; }
     /* R75-W2: целью может быть гравиконтейнер ('grav:<uid>'); отказ D.gravWhy — тост внутри D.gravPut */
@@ -8518,7 +8522,8 @@ A.mn = function (id) {
     var sl = gDestSlots(c, it, recG);
     /* R69-W6: подходящие надетые контейнеры — первыми в списке (колчан, патронташ, свой контейнер) */
     var cts = D.findContainersFor(it, c);
-    if (!sl.length && !cts.length && !gIn) return '';
+    var partyOpt=D.partyMoveOption&&recG?D.partyMoveOption(c,recG):'';
+    if (!sl.length && !cts.length && !gIn && !partyOpt) return '';
     return '<select data-gdest="' + uid + '" title="Куда положить" style="font-size:11px;padding:2px 5px;border-radius:8px;background:#0b2120;color:var(--tx);border:1px solid var(--ln)">' +
       ((D.setOn('carryRules') && !gIn) ? '' : '<option value="">Рюкзак</option>') +
       cts.map(function (k) {
@@ -8526,7 +8531,7 @@ A.mn = function (id) {
       }).join('') +
       sl.map(function (s) {
         return '<option value="' + s.id + '"' + (s.free ? '' : ' disabled') + '>' + s.n + (s.free ? '' : ' · занято') + '</option>';
-      }).join('') + '</select>';
+      }).join('') + partyOpt + '</select>';
   }
   /* выбор из селектора строки земли читаем в момент нажатия — состояние не нужно,
      data-gdest не пересекается с глобальными change-обработчиками (они смотрят data-c) */
@@ -8690,6 +8695,7 @@ A.mn = function (id) {
     var it = g ? D.gd(g.id) : null;
     if (!g || !it) { D.SND.play('err'); return; }
     var qty = g.qty || 1, want = gDestPick(uid);
+    if(want==='party:chest'&&D.partyMove){D.partyMove(c,uid);return;}
     if (want) {
       /* R69-W6: целью может быть надетый контейнер ('cont:<uid>') */
       if (want.indexOf('cont:') === 0) { A.contplace(uid, want.slice(5)); return; }
