@@ -1949,3 +1949,25 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 .campaign-folder-grid{min-width:0;gap:8px}
 .campaign-folder-grid>.sub{grid-column:1/-1}
 @media(max-width:720px){.campaign-folder{padding:0 5px}.campaign-folder>summary{font-size:14px}.campaign-folder-actions>.btn{flex:1 1 125px;min-width:0}}
+
+/* b198: scoped campaign control surface; existing dialogs keep their handlers. */
+.campaign-panel{min-width:0;max-width:100%}
+.campaign-panel-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.campaign-panel-head>div{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.campaign-panel-head>div>b{display:block;color:var(--g2);font-size:15px;line-height:1.28}
+.campaign-panel-head>div>small{display:block;font-size:11px;color:var(--dim)}
+.campaign-panel-nav{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:4px 0 6px;margin:0 0 8px;position:sticky;top:0;background:#102b29;z-index:5;min-width:0;max-width:100%}
+.campaign-panel-tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none;min-width:72px;max-width:120px;min-height:45px;padding:4px 7px;border:1px solid var(--ln);border-radius:8px;color:var(--dim);background:rgba(15,37,35,.95);font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
+.campaign-panel-tab.on{border-color:var(--gold);color:var(--g2);background:rgba(233,171,52,.12)}
+.campaign-panel-tab .ic{width:17px;height:17px}
+.campaign-badge{position:absolute;top:2px;right:2px;border-radius:20px;min-width:15px;padding:1px 3px;color:#1a1102;background:#eebd5b;font-size:10px;line-height:13px;font-weight:700}
+.campaign-badge[hidden],.campaign-pending[hidden]{display:none}
+.campaign-pending{padding:5px 8px;border-radius:8px;border:1px solid var(--lg);color:var(--g2);margin:4px 0;font-size:12px}
+.campaign-panel-content{min-width:0;overflow-wrap:anywhere}
+.campaign-danger{margin:12px 0 0;padding-top:8px;border-top:1px solid var(--ln)}
+@media(max-width:720px){.campaign-panel-head>div{flex-basis:100%}.campaign-panel-head>button{flex:1 1 90px;min-height:34px}.campaign-panel-tab{min-width:67px;padding:4px 5px}}
+/* The fixed app header uses 9700. Long mobile dialogs must stay above it;
+   interactive notifications and fatal diagnostics remain above the dialog. */
+#md{z-index:9800}
+#ts{z-index:9900}
+#ft{z-index:9950}

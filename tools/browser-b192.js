@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.act.partyHostOpen&&document.querySelector('#view')?.innerHTML.length>100);
- check('b192 boots with real Chromium',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'197'));
+ check('b192 boots with real Chromium',await page.evaluate(expected=>window.SW_BUILD===expected&&SW_BOOT_ERRORS.length===0,process.env.BROWSER_BUILD||'198'));
 
  await page.evaluate(()=>{
   const D=SW;D.S.rules.setting.carryRules=false;let r={id:'shopRoom',name:'Кампания',online:false,players:[],npcs:[]};D.S.rooms=[r];D.partyInit(r);

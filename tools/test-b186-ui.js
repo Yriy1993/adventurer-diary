@@ -78,7 +78,9 @@ hero.res.effects=[];check('expiry preserves base sheet',D.ec(hero,'block')===0&&
 // Full app6 module, not extracted settings functions.
 vm.runInContext(read('app6.js'),sandbox,{filename:'app6.js'});
 D.netModal();
-check('campaign rules in main master room screen before any combat',html.includes('Правила кампании')&&html.includes('net-auto-damage')&&html.includes('net-auto-hits')&&html.includes('net-auto-effects')&&html.includes('net-damage-mode'));
+check('main campaign panel offers rules before any combat',html.includes('data-section="rules"'));
+D.act.netcampaignrules('r');
+check('campaign rules form before any combat',html.includes('Правила кампании')&&html.includes('net-auto-damage')&&html.includes('net-auto-hits')&&html.includes('net-auto-effects')&&html.includes('net-damage-mode'));
 check('old damage section contains no duplicate settings button',!html.includes('data-a="netdamagemode"')&&(html.match(/id="net-damage-mode"/g)||[]).length===1);
 check('legacy defaults rendered as enabled',(html.match(/id="net-auto-[^"]+" checked/g)||[]).length===3);
 fields['net-damage-mode']={value:'auto'};fields['net-auto-damage']={checked:false};fields['net-auto-hits']={checked:false};fields['net-auto-effects']={checked:true};
@@ -86,7 +88,7 @@ D.act.netdamagemodeok('r');
 check('save persists settings and notifies snapshot pipeline',saved>0&&snapshotPush>0&&room.battleDamageMode==='auto'&&room.battleAutomation.damage===false&&room.battleAutomation.hits===false&&room.battleAutomation.effects===true);
 check('room rules snapshot unaffected',room.rulesRev===1&&room.rulesData.sig==='test');
 check('settings serialized in campaign record',JSON.parse(stored).rooms[0].battleAutomation.effects===true&&JSON.parse(stored).rooms[0].battleAutomation.damage===false);
-D.netModal();check('reopen reflects saved settings',html.includes('id="net-auto-damage">')&&html.includes('id="net-auto-effects" checked')&&html.includes('value="auto" selected'));
+D.act.netcampaignrules('r');check('reopen reflects saved settings',html.includes('id="net-auto-damage">')&&html.includes('id="net-auto-effects" checked')&&html.includes('value="auto" selected'));
 check('GM roster has direct rules entry',D.netGmRosterHtml().includes('data-a="netcampaignrules"'));
 D.act.netcampaignrules('r');check('GM shortcut renders same common form',html.includes('Правила кампании · Тестовая кампания')&&html.includes('net-auto-effects'));
 const other={...room,id:'other',name:'Другая кампания',battleAutomation:undefined,battleDamageMode:undefined};D.S.rooms.push(other);D.act.netcampaignrules('other');check('other campaign starts with independent defaults',(html.match(/id="net-auto-[^"]+" checked/g)||[]).length===3);

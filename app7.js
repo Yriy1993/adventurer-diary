@@ -326,7 +326,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      if (!$('#md').hidden) {var back=$('#md .mh [data-a="netprofileback"], #md .mh [data-a="netnoticereturn"]');if(back&&D.act[back.dataset.a])D.act[back.dataset.a]();else D.mc();}
+      if (!$('#md').hidden) {var back=$('#md .mh [data-a="netprofileback"], #md .mh [data-a="netnoticereturn"], #md .mh [data-a="campaignConfirmNo"]');if(back&&D.act[back.dataset.a])D.act[back.dataset.a]();else D.mc();}
       else if (D.ui.sel.length) { D.ui.sel = []; D.render(true); }
       return;
     }
