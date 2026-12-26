@@ -658,37 +658,50 @@
 
   /* ---------- предметы ---------- */
   D.carrierStat = function (gid, k, c) {
-    var ov = D.rulesFor(c).carrierOv[gid];
+    var g=typeof gid==='object'?gid:null,id=g?g.id:gid;
+    if(g&&g.ov&&g.ov.def&&Object.prototype.hasOwnProperty.call(g.ov.def,k))return g.ov.def[k];
+    var ov = D.rulesFor(c).carrierOv[id];
     if (ov && ov[k] != null) return ov[k];
-    var i = D.gd(gid);
+    var i = D.gd(id);
     return i ? (i[k] || 0) : 0;
   };
-  /* R8: способ крепления переноски — 'back' | 'belt' | 'stationary' | 'mobile'. Единственная точка умолчания:
-     запись без mount (старая своя переноска) считается 'back'. Переопределение редактора — D.S.rules.carrierOv[id].mount,
-     как у carrierStat. Принимает запись вещи (it), а не uid. */
   D.mountOf = function (i) {
     if (!i) return 'back';
     var ov = D.rulesFor().carrierOv[i.id];
-    var m = (ov && ov.mount) || i.mount;
+    var m = i.__instanceEffective?i.mount:(ov&&ov.mount)||i.mount;
     return m === 'belt' || m === 'stationary' || m === 'mobile' ? m : 'back';
   };
-  // One effective catalogue/instance unit weight; explicit zero is valid.
   D.effectiveWeight=function(g,it){
     function valid(v){return (typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>=0;}
-    return g&&g.ov&&valid(g.ov.w)?Number(g.ov.w):it&&valid(it.w)?Number(it.w):0;
+    return g&&g.ov&&g.ov.def&&valid(g.ov.def.w)?Number(g.ov.def.w):g&&g.ov&&valid(g.ov.w)?Number(g.ov.w):it&&valid(it.w)?Number(it.w):0;
+  };
+  // Instance overrides live on the record, never in the catalogue. This base
+  // deliberately excludes temporary/permanent enchantment bonuses when editing.
+  var instanceStrings=['n','c','era','sz','d','note','useRules','dmg','rg','ammo','tpl','ammoFor','eff','effpw','mountZone','mount','icon','img','full'];
+  var instanceNumbers=['p','w','rof','sh','ap','ms','par','reach','ar','arBullet','apCancel','covArmor','reload','two','auto','semi','burst3','shotgun','heavy','preload','handable','fantasy','rechargeable','useItem','focus','focusBonus','cons','uses','effv','ammoOnly','weaponOnly','quiverOnly','capacity','armBody','clothing','capM','capL','capO','loadPlus','beltMax','backMax'];
+  var instanceArrays=['allowCats','allowItems','armCells'];
+  D.instancePatchValid=function(v){
+    if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>90)return false;
+    return Object.keys(v).every(function(k){var x=v[k];
+      if(instanceStrings.includes(k)){if(typeof x!=='string'||x.length>20000)return false;if(k==='n')return !!x.trim()&&x.length<=160;if(k==='sz')return ['xs','s','m','l','xl'].includes(x);if(k==='c')return ['melee','ranged','ammo','armor','shield','rig','carrier','misc'].includes(x);if(k==='mount')return ['back','belt','stationary','mobile',''].includes(x);if(k==='img')return !x||/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x);return true;}
+      if(instanceNumbers.includes(k))return typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1000000&&(!['w','p','capacity','capM','capL','capO','sh','uses','rof','beltMax','backMax'].includes(k)||x>=0)&&(!['capacity','capM','capL','capO','sh','uses','rof','beltMax','backMax'].includes(k)||Number.isSafeInteger(x));
+      if(instanceArrays.includes(k))return Array.isArray(x)&&x.length<=200&&x.every(function(y){return typeof y==='string'&&y.length<=80;});
+      if(k==='isContainer')return typeof x==='boolean';
+      if(k==='zoneCaps')return !!x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).every(function(z){return ['belt','back','chest','pocket','thighL','thighR'].includes(z)&&Number.isSafeInteger(x[z])&&x[z]>=0&&x[z]<=100;});
+      return false;
+    });
+  };
+  D.instanceEditable=function(c,g){var o=D.instanceBase(c,g),out={};if(!o)return null;if(!o.sz)o.sz='m';if(!o.era)o.era='ancient';if(o.handable==null)o.handable=1;if(o.c==='carrier'&&!o.mount)o.mount='back';instanceStrings.concat(instanceNumbers,instanceArrays,['isContainer','zoneCaps']).forEach(function(k){if(Object.prototype.hasOwnProperty.call(o,k)){var x={};x[k]=o[k];if(D.instancePatchValid(x))out[k]=cp(o[k]);}});return out;};
+  D.instanceBase=function(c,g,resolve){
+    var base=(resolve||D.gd)(g.id,g);if(!base)return null;var o=cp(base),ov=g.ov||{},rule=!resolve&&((D.rulesFor(c)||{}).carrierOv||{})[g.id];
+    if(base.c==='carrier'&&rule)['capM','capL','capO','loadPlus','mount','w','p'].forEach(function(k){if(rule[k]!=null)o[k]=rule[k];});
+    if(ov.n)o.n=ov.n;if(ov.dmg!=null&&ov.dmg!=='')o.dmg=ov.dmg;if(ov.rg!=null&&ov.rg!=='')o.rg=ov.rg;
+    if(ov.ar!=null){if(base.c==='shield')o.par=ov.ar;else o.ar=ov.ar;}if(ov.note!=null)o.note=ov.note;
+    if(ov.def&&D.instancePatchValid&&D.instancePatchValid(ov.def))Object.keys(ov.def).forEach(function(k){o[k]=cp(ov.def[k]);});
+    o.w=D.effectiveWeight(g,o);Object.defineProperty(o,'__instanceEffective',{value:true,enumerable:false});if(ov.def&&Object.prototype.hasOwnProperty.call(ov.def,'capacity'))Object.defineProperty(o,'__instanceCapacity',{value:true,enumerable:false});return o;
   };
   D.itemOf = function (c, g, resolve) {
-    var base = (resolve || D.gd)(g.id);
-    if (!base) return null;
-    var o = cp(base);
-    o.w=D.effectiveWeight(g,base);
-    if (g.ov) {
-      if (g.ov.n) o.n = g.ov.n;
-      if (g.ov.dmg != null && g.ov.dmg !== '') o.dmg = g.ov.dmg;
-      if (g.ov.rg != null && g.ov.rg !== '') o.rg = g.ov.rg;
-      if (g.ov.ar != null) { if (base.c === 'shield') o.par = g.ov.ar; else o.ar = g.ov.ar; }
-      if (g.ov.note != null) o.note = g.ov.note;
-    }
+    var o=D.instanceBase(c,g,resolve);if(!o)return null;
     if (g.ench && g.ench.perm) {
       var p = g.ench.perm;
       if (p.dmg) o.dmg = (o.dmg || 'Сила') + (p.dmg > 0 ? '+' + p.dmg : String(p.dmg));
@@ -1006,12 +1019,12 @@
     var out = [];
     (c.ge || []).forEach(function (g) {
       if (g.slot !== 'worn') return;
-      if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
+      var it=D.itemOf(c,g)||{};if (!(g.isContainer || it.isContainer || (it.quiverOnly && it.c !== 'ammo'))) return;
       if (!Array.isArray(g.contents)) return;
-      var mz = g.mountZone || g.qz || (D.gd(g.id) || {}).mountZone || 'back';
+      var mz = g.mountZone || g.qz || it.mountZone || 'back';
       g.contents.forEach(function (x) {
         if (!x || !x.id) return;
-        var b = D.gd(x.id);
+        var b = D.itemOf(c,x);
         if (!b || x.isContainer || b.isContainer) return;
         if (x.car && D.setOn('carryRules')) {
           var cr = D.findU(c.ge, x.car) || D.findU(c.ground || [], x.car);
@@ -1036,7 +1049,7 @@
     var out = null;
     (c.ge || []).forEach(function (g) {
       if (out || g.slot !== 'worn' || !Array.isArray(g.contents)) return;
-      if (!(g.isContainer || (D.gd(g.id) || {}).isContainer)) return;
+      if (!(g.isContainer || (D.itemOf(c,g) || {}).isContainer)) return;
       for (var k = 0; k < g.contents.length; k++) {
         if (g.contents[k] && g.contents[k].uid === uid) { out = g.contents.splice(k, 1)[0]; break; }
       }
@@ -1079,7 +1092,7 @@
     var extOn = D.rulesFor(c).setting.carryRules===true;
     var belt = extOn ? 0 : 3, back = 1 + Math.floor(D.stIdx(D.atBase(c, 'strength')) / 2), loadPlus = 0, capM = 0, capL = 0, capO = 0;
     c.ge.forEach(function (g) {
-      var i = D.gd(g.id);
+      var i = D.itemOf(c,g);
       if (!i || g.slot !== 'worn') return;
       if (i.beltMax) belt = Math.max(belt, i.beltMax);
       if (!extOn) return;
@@ -1088,10 +1101,10 @@
         if (i.loadPlus) loadPlus += i.loadPlus;
       }
       if (i.c === 'carrier') {
-        capM += D.carrierStat(g.id, 'capM',c);
-        capL += D.carrierStat(g.id, 'capL',c);
-        capO += D.carrierStat(g.id, 'capO',c);
-        loadPlus += D.carrierStat(g.id, 'loadPlus',c);
+        capM += D.carrierStat(g, 'capM',c);
+        capL += D.carrierStat(g, 'capL',c);
+        capO += D.carrierStat(g, 'capO',c);
+        loadPlus += D.carrierStat(g, 'loadPlus',c);
       }
     });
     if(D.zoneCap&&D.ZONES){var bz=D.ZONES.find(function(z){return z.id==='belt';}),sz=D.ZONES.find(function(z){return z.id==='back';});if(bz)belt=D.zoneCap(c,bz);if(sz)back=D.zoneCap(c,sz);}
@@ -1107,7 +1120,7 @@
     if (D.isGrav(g)) return true;
     if (!g.car || g.slot !== '') return false;
     /* R5: переноска ищется и в c.ge, и на земле — содержимое упавшей переноски тоже вне пула */
-    var h = D.findU(c.ge, g.car) || D.findU(c.ground || [], g.car), hb = h ? D.gd(h.id) : null;
+    var h = D.findU(c.ge, g.car) || D.findU(c.ground || [], g.car), hb = h ? D.itemOf(c,h) : null;
     if (!hb || hb.c !== 'carrier') return false;
     return h.slot !== 'worn';
   };
@@ -1135,7 +1148,7 @@
     var n = { s: 0, m: 0, l: 0, xl: 0 };
     c.ge.forEach(function (g) {
       if (D.gravHidden(c, g)) return;
-      var i = D.gd(g.id);
+      var i = D.itemOf(c,g);
       if (!i || g.slot === 'worn') return;
       var q = g.qty || 1, sz = i.sz || 'm';
       if (!D.rulesFor(c).setting.carryRules) { if (sz === 'l') n.l += q; else if (sz === 'm') n.m += q; else n.s += q; return; }
@@ -1461,7 +1474,7 @@
   /* ---------- инвентарь и стаки ---------- */
   function mergeInto(c, g) {
     /* переход в рюкзак — через единый гейт: не влезло → часть/всё на землю (carryRules OFF: fit = qty) */
-    var it0 = D.gd(g.id), qty0 = g.qty || 1, fit0 = it0 ? D.sizeFits(c, it0, qty0, '', g) : qty0;
+    var it0 = D.itemOf(c,g), qty0 = g.qty || 1, fit0 = it0 ? D.sizeFits(c, it0, qty0, '', g) : qty0;
     if(fit0<qty0){
       var over0=qty0-fit0,rec=over0<qty0&&D.splitStackRecord?D.splitStackRecord(c,g,over0):null;
       if(!rec){rec=g;c.ge=c.ge.filter(function(x){return x!==g;});if(c.cmb&&c.cmb.wpn===g.uid)c.cmb.wpn='none';}
@@ -1489,7 +1502,7 @@
   D.mergeInto = mergeInto;
 
   D.oSlot = function (c, uid, slot) {
-    var g = D.findU(c.ge, uid), i = g ? D.gd(g.id) : null;
+    var g = D.findU(c.ge, uid), i = g ? D.itemOf(c,g) : null;
     if (!g || !i) return { ok: false, why: 'нет предмета' };
     if (slot === g.slot) return { ok: true };
     /* FIX 1: снятие переноски/разгрузки уменьшает вместимость — после смены слота перепроверяем рюкзак */
@@ -1548,7 +1561,7 @@
   /* FIX 3: мелкое (xs/s) лежит в рюкзаке свободно только при надетой переноске;
      без переноски своего пула у него нет — только карманы и быстрые слоты, вручную */
   D.hasCarrier = function (c) {
-    return (c.ge || []).some(function (g) { var i = D.gd(g.id); return !!i && g.slot === 'worn' && i.c === 'carrier'; });
+    return (c.ge || []).some(function (g) { var i = D.itemOf(c,g); return !!i && g.slot === 'worn' && i.c === 'carrier'; });
   };
   /* R12: force — для переноски, вложенной в переноску, вместимость считается без льготы carryExempt */
   D.sizeFits = function (c, it, qty, slot, excl, force) {
@@ -1557,7 +1570,7 @@
     if (!D.rulesFor(c).setting.carryRules || !it || slot || (D.carryExempt(it) && !force)) return qty;
     if (['m', 'l', 'xl'].indexOf(sz) < 0) return D.hasCarrier(c) ? qty : 0;
     var rig = D.rigLimits(c), used = D.sizeCounts(c);
-    if(excl&&c.ge.indexOf(excl)>=0&&D.inSizePool(c,excl,D.gd(excl.id)))used[sz]-=excl.qty||1;
+    if(excl&&c.ge.indexOf(excl)>=0&&D.inSizePool(c,excl,D.itemOf(c,excl)))used[sz]-=excl.qty||1;
     var cap = sz === 'm' ? rig.capM : sz === 'l' ? rig.capL : rig.capO;
     return Math.max(0, Math.min(qty, cap - used[sz]));
   };
@@ -1625,7 +1638,7 @@
     var cap = { m: rig.capM, l: rig.capL, xl: rig.capO };
     c.ground = c.ground || [];
     for (var k = c.ge.length - 1; k >= 0; k--) {
-      var g = c.ge[k], i = D.gd(g.id);
+      var g = c.ge[k], i = D.itemOf(c,g);
       if (!i || g.slot !== '' || D.carryExempt(i) || D.carExcluded(c, g)) continue;
       var sz = i.sz || 'm';
       if (!cap.hasOwnProperty(sz) || used[sz] <= cap[sz]) continue;

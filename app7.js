@@ -144,6 +144,7 @@
         D.save(); D.render(true); return;
       }
       if (k === 'gearcat') {
+        if(D.ui.instanceEdit){var ed=D.ui.instanceEdit,copy=D.readGearFields(D.cp(ed.draft),D.val('f-n').trim(),true);copy.c=t.value;ed.draft=copy;D.withHeroRules(ed.rulesHero||D.cur(),function(){D.customForm('gear',ed.baseId,false);});return;}
         var draft = {};
         [['f-n', 'n'], ['f-p', 'p'], ['f-w', 'w'], ['f-dmg', 'dmg'], ['f-rg', 'rg'], ['f-note', 'note'], ['f-era', 'era'], ['f-sz', 'sz']]
           .forEach(function (pr) { var el = document.getElementById(pr[0]); if (el) draft[pr[1]] = el.value; });
@@ -773,7 +774,7 @@
   }
 
   D.quickUse = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     if (it.c === 'ammo' && it.tpl) { D.grenadeModal(uid); return; }
     if ((it.id === 'healerKit' || it.id === 'medkit') || (it.eff === 'heal' && (it.uses || 1) > 1)) {
@@ -786,7 +787,7 @@
   };
 
   D.takeHand = function (uid, slot) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     if (['melee', 'ranged'].indexOf(it.c) < 0) { D.toast('В руки берётся только оружие', 'err'); return; }
     if (it.two && slot !== 'hands') { D.toast('Двуручное оружие берётся в две руки', 'err'); return; }
@@ -808,7 +809,7 @@
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     var maxD = D.dmgMax(it.dmg || '3d6', D.atBase(c, 'strength'));
     D.modal(D.mh('Использовать: ' + it.n,
@@ -847,7 +848,7 @@
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     var bonus = it.id === 'medkit' ? 2 : 1;
     D.modal(D.mh('Использовать: ' + it.n,
@@ -1072,7 +1073,7 @@
   };
 
   A.shoot = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w || !w.ammo) return;
     var cost = shotCost(w, c.cmb.mn);
     var am = null;
@@ -1085,7 +1086,7 @@
 
   var oldUseq = A.useq;
   A.useq = function (uid, el) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (it && it.cons && +el.dataset.n < 0) { D.quickUse(uid); return; }
     if (oldUseq) oldUseq(uid, el);
   };
@@ -1104,7 +1105,7 @@
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     if (!D.actGate(c)) return;
     var r = grenadeRead();
@@ -1124,7 +1125,7 @@
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     if (!D.actGate(c)) return;
     var r = healRead();
@@ -1256,7 +1257,7 @@
 
   var oldSlot = D.oSlot;
   D.oSlot = function (c, uid, slot) {
-    var g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return { ok: false, why: 'нет предмета' };
     var z = ZONES.filter(function (x) { return x.id === slot; })[0];
     if (z) {
@@ -1667,7 +1668,7 @@
       if (g.id !== ammoId || need <= 0) return;
       var take = Math.min(need, g.left || 0);
       g.left -= take; need -= take;
-      if (g.left <= 0 && (D.gd(g.id).uses || 1) <= 1) D.oGeDel(c, g.uid);
+      if (g.left <= 0 && (D.itemOf(c,g).uses || 1) <= 1) D.oGeDel(c, g.uid);
     });
     return n - need;
   }
@@ -1696,7 +1697,7 @@
     return { reserve: reserve, spare: spare, acts: acts, need: (g.magMax || w.sh) - (g.mag || 0) };
   };
   A.reload = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!g || !w || !w.sh) return;
     var info = D.reloadInfo(c, g);
     if (info.need <= 0) { D.toast('Магазин уже полон', 'i'); return; }
@@ -1726,7 +1727,7 @@
 
   var oldShoot = A.shoot;
   A.shoot = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!g || !w) return;
     if (w.sh) {
       var cost = D.shotCost ? D.shotCost(w, c.cmb.mn) : 1;
@@ -2252,7 +2253,7 @@
   /* ---------- использование предметов как действие ---------- */
   var oldQuick = D.quickUse;
   D.quickUse = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     if (oldQuick) oldQuick(uid);
     addAction(c, 'использовать ' + it.n);
@@ -2745,7 +2746,7 @@
   function unitW(it) { var w=D.effectiveWeight(null,it);return it&&Number(it.uses)>0?w/Number(it.uses):w; }
   D.unitW = unitW;
   function itemOwnWeight(c,g,resolve) {
-    resolve=resolve||D.gd;var it=g&&resolve(g.id);if(!it)return 0;
+    var it=g&&D.itemOf(c,g,resolve);if(!it)return 0;resolve=resolve||D.gd;
     function nonnegative(v,fallback){return (typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):fallback;}
     var qty=nonnegative(g.qty,1),uses=nonnegative(it.uses,1)||1;
     if(it.c==='ammo')return D.effectiveWeight(g,it)/uses*nonnegative(g.left,uses*qty);
@@ -2835,7 +2836,7 @@
     if(extOn&&z.id==='pocket'&&D.pocketIds)return D.pocketIds(c).length;
     var n = z.id === 'pocket' ? D.pocketCount(c) : (z.id === 'belt' && extOn) ? 0 : z.id==='back'&&extOn?1+Math.floor(D.stIdx(D.atBase(c,'strength'))/2):z.base;
     c.ge.forEach(function (g) {
-      var it = D.gd(g.id); if (!it || g.slot !== 'worn') return;
+      var it = D.itemOf(c,g); if (!it || g.slot !== 'worn') return;
       /* R69-W2: контейнер крепится к своей зоне (mountZone, у колчана ещё g.qz) и приносит ей одну ячейку;
          у колчана/патронташа это единственный «+1» — его zoneCaps не дублируем, иначе зона растёт на 2 */
       var contIt = it.isContainer || !!(it.quiverOnly && it.c !== 'ammo');
@@ -3258,7 +3259,7 @@
   D.backPackDest = backPackDest;
   /* одна точка выхода: '' (рюкзак) | 'ground' | 'car:<uid>'; тост ровно один — ветку земли глушим флагом */
   function backGo(c, uid, dest) {
-    var g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g) return false;
     /* R69-W1: контейнер при снятии всегда уходит в рюкзак, содержимое остаётся внутри (только carryRules) */
     if (it && it.isContainer && D.setOn('carryRules') && dest === 'ground') dest = '';
@@ -3289,7 +3290,7 @@
     return true;
   }
   A.slotback = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g) return;
     /* OFF и сами переноски — прежний маршрут */
     if (!D.setOn('carryRules') || !it || it.c === 'carrier') { backGo(c, uid, ''); return; }
@@ -3314,7 +3315,7 @@
   };
   /* бой «Убрать» (рука): предмет возвращается в зону, из которой брали (homeSlot), иначе — свободная зона; без места — в рюкзак */
   A.handback = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g) return;
     var t = handHome(c, g, it) || freeSlot(c, it);
     if (t) { g.slot = t; g.instance = true; D.toast(it.n + ' → ' + D.ZONES.filter(function (z) { return z.id === t; })[0].n, 'ok'); }
@@ -3327,7 +3328,7 @@
   A.takehand = function (uid, el) {
     var c = D.cur(), slot = el.dataset.n, g = D.findU(c.ge, uid);
     if (!g && D.contPull) g = D.contPull(c, uid);
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g) return;
     if (!D.actGate(c)) return;
     /* Stage 10.1: щит берётся в руку наравне с оружием (ближнее, дальнее, щит) */
@@ -3395,7 +3396,7 @@
     return !!(it && D.ammoFits({ ammo: fam }, it));
   };
   /* то же для лежащей стопки/записи контейнера (используем её id) */
-  D.ammoIdFitsStack = function (g, ammoId) { return !!g && D.ammoKindFits(ammoId, g.id); };
+  D.ammoIdFitsStack = function (g, ammoId) { if(!g||!ammoId)return false;var it=D.instanceBase(null,g);return !!(it&&D.ammoFits({ammo:ammoId},it)); };
   /* build 125: название семейства боезапаса для выбора основного вида */
   D.ammoFamName = function (fam) {
     if (!fam) return '';
@@ -3483,7 +3484,7 @@
   }
   D.giveAmmo = giveAmmo;
   A.reload = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w || !w.sh) return;
     var pool = D.setOn('carryRules') ? quickReserve(c, w.ammo) : reserve(c, w.ammo);
     var need = (g.magMax || w.sh) - (g.mag || 0);
@@ -3495,7 +3496,7 @@
     D.toast('Магазин ' + g.mag + '/' + g.magMax, 'ok');
   };
   A.unload = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w || !g.mag) return;
     if (!D.actGate(c)) return;
     giveAmmo(c, w.ammo, g.mag);
@@ -3552,7 +3553,7 @@
     if (ends) D.smiteEndHand(c, slot);
   };
   A.shoot = function (uid, el) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w) return;
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(count){return A.shoot(uid,{dataset:{n:slot,netResolved:true,netShots:count}});},slot||g.slot,uid))return;}
     /* TASK A: искалеченная рука не стреляет — проверка до actGate, чтобы запрет не зависел от «При смерти» */
@@ -3604,7 +3605,7 @@
   D.hmTwoHanded = function (c) {
     var g = hmHandItem(c, 'hand1');
     if (!g) return false;
-    var b = D.gd(g.id), it = D.itemOf(c, g);
+    var it=D.itemOf(c,g),b=it;
     return g.slot === 'hands' || !!(b && b.two) || !!(it && (it.two || it.twoHanded));
   };
   D.hmShieldLocked = function (c) {
@@ -3697,7 +3698,7 @@
     D.ui.handRes[c.id + ':' + slot] = txt;
   };
   A.strike = function (uid, el) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w || (w.c !== 'melee' && !(w.c === 'shield' && w.dmg))) return;
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,D.itemOf(c,g)||w,hand&&hand.man||c.cmb.mn,function(){return A.strike(uid,{dataset:{n:slot,netResolved:true}});},slot||g.slot,uid))return;}
     /* TASK A: искалеченная рука не бьёт — проверка до actGate, чтобы запрет не зависел от «При смерти» */
@@ -3764,7 +3765,7 @@
   }
   /* RUN 57: привязка к оружию — hand (слот для карточки руки), wpn (uid), shots (счёт только у дальнего не-магазинного, не метательного) */
   D.smiteBind = function (c, uid) {
-    var g = uid ? D.findU(c.ge, uid) : null, w = g ? D.gd(g.id) : null;
+    var g = uid ? D.findU(c.ge, uid) : null, w = g ? D.itemOf(c,g) : null;
     if (!g || !w) return null;
     var hand = g.slot === 'hand2' ? 'hand2' : (g.slot === 'hand1' || g.slot === 'hands') ? 'hand1' : '';
     var counts = w.c === 'ranged' && !w.sh && w.sk !== 'throwing';
@@ -4359,7 +4360,7 @@ if (!g && slot === 'hand2') {
     D.touch(c); D.SND.play('tick'); D.render(true);
   };
   var oldQuickUse = D.quickUse;
-  D.quickUse = function (uid) { var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null; if (oldQuickUse) oldQuickUse(uid); if (it) act(c, 'Использовать ' + it.n); D.touch(c); D.render(true); };
+  D.quickUse = function (uid) { var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null; if (oldQuickUse) oldQuickUse(uid); if (it) act(c, 'Использовать ' + it.n); D.touch(c); D.render(true); };
   A.quickuse = function (uid) { D.quickUse(uid); };
 
   /* Этап 1: смена силы в руке — бесплатно (без act/addAction/plan.left); либо оружие, либо сила;
@@ -4660,7 +4661,7 @@ if (!g && slot === 'hand2') {
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it || g.slot==='pocketRecovery') return;
     if (!D.actGate(c)) return;
     if (it.tpl) { D.grenadeModal(uid); return; }
@@ -4676,7 +4677,7 @@ if (!g && slot === 'hand2') {
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     if (!D.actGate(c)) return;
     var self = document.getElementById('cu-self') ? document.getElementById('cu-self').checked : true;
@@ -4821,7 +4822,7 @@ if (!g && slot === 'hand2') {
     return { ok: false, why: why };
   }
   D.oSlot = function (c, uid, slot) {
-    var g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return { ok: false, why: 'нет предмета' };
     if(D.pocketEnabled&&D.pocketEnabled(c)&&(slot==='pocket'||slot.indexOf('pocket:')===0)){
       if(D.inGrav(c,g)||g.car&&D.carExcluded(c,g))return {ok:false,why:'Сначала извлеките из недоступной переноски'};
@@ -5090,7 +5091,7 @@ if (!g && slot === 'hand2') {
   D.canLoad = canLoad;
 
   A.reload = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!canLoad(w)) { D.SND.play('err'); D.toast('Это оружие не заряжается заранее', 'err'); return; }
     var need = (g.magMax || w.sh) - (g.mag || 0);
     if (need <= 0) { D.toast('Магазин полон', 'i'); return; }
@@ -5107,7 +5108,7 @@ if (!g && slot === 'hand2') {
     D.toast('Заряжено ' + got + ' · магазин ' + g.mag + '/' + g.magMax, 'ok');
   };
   A.chargefrom = function (uid) {
-    var c = D.cur(), src = D.findU(c.ge, uid), ammo = src ? D.gd(src.id) : null;
+    var c = D.cur(), src = D.findU(c.ge, uid), ammo = src ? D.itemOf(c,src) : null;
     if (!src || !ammo) return;
     var total = 0;
     c.ge.forEach(function (g) {
@@ -6313,7 +6314,7 @@ A.mn = function (id) {
 
   /* ---------- карточка экипировки ---------- */
   function eqCard(c, d, g) {
-    var it = D.itemOf(c, g), b = D.gd(g.id);
+    var it = D.itemOf(c,g), b = it;
     if (!it) return '';
     var acts = '<button class="btn bh xs" data-a="slotback" data-id="' + g.uid + '">Снять</button>';
     if (D.canLoad(b)) acts += '<button class="btn bo xs" data-a="reload" data-id="' + g.uid + '">Зарядить</button><button class="btn bh xs" data-a="unload" data-id="' + g.uid + '">Разрядить</button>';
@@ -6336,7 +6337,7 @@ A.mn = function (id) {
 
   /* ---------- контейнеры ---------- */
   function contCard(c, d, g, isQuick) {
-    var b = D.gd(g.id), it = D.itemOf(c, g);
+    var it=D.itemOf(c,g),b=it;
     if (!b) return '';
     var open = !!D.ui.openCont[g.uid];
     var inside = isQuick ? c.ge.filter(function (x) { return x.slot === g.slot && x.uid !== g.uid; }) : [];
@@ -6457,7 +6458,7 @@ A.mn = function (id) {
       }).join('') + '</div></div></div>';
 
     var packRows = pack.map(function (g) {
-      var it = D.itemOf(c, g), b = D.gd(g.id);
+      var it = D.itemOf(c,g), b = it;
       if (!it) return '';
       var opts = D.validSlots(c, g, b);
       var acts = '';
@@ -6469,7 +6470,7 @@ A.mn = function (id) {
         '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>' +
         '<button class="ib xs" data-a="itemshare" data-id="' + g.uid + '">' + ic('share') + '</button>' +
         '<button class="ib xs" data-a="gedel" data-id="' + g.uid + '">' + ic('trash') + '</button>';
-      return '<div class="eqrow"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
+      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
         '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) +
         ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
         (D.canLoad(b) ? ' <span class="tag ed">маг ' + (g.mag || 0) + '/' + (g.magMax || b.sh) + '</span>' : '') +
@@ -6541,7 +6542,7 @@ A.mn = function (id) {
   /* R69-W5: цена и вес — в блок «Основное» формы; переноска читает значения через carrierStat */
   D.gearPW = function (cat, o) {
     if (cat === 'carrier') {
-      var cvpw = function (k) { return o.id ? D.carrierStat(o.id, k) : (o[k] || 0); };
+      var cvpw = function(k){return D.ui.instanceEdit?(o[k]??0):o.id?D.carrierStat(o.id,k):(o[k]||0);};
       return D.fld('Цена, $', D.inp('f-p', cvpw('p'), 'number')) + D.fld('Вес, кг', D.inp('f-w', cvpw('w'), 'number'));
     }
     return D.fld('Цена, $', D.inp('f-p', o.p || 0, 'number')) + D.fld('Вес, кг', D.inp('f-w', o.w || 0, 'number'));
@@ -6598,9 +6599,9 @@ A.mn = function (id) {
       D.fld('Броня издалека', D.inp('f-covarmor', o.covArmor || 0, 'number'));
     else if (cat === 'carrier') {
       /* переноска: характеристики читаются через D.carrierStat (сначала D.S.rules.carrierOv, затем запись вещи) */
-      var cvv = function (k) { return o.id ? D.carrierStat(o.id, k) : (o[k] || 0); };
+      var cvv = function(k){return D.ui.instanceEdit?(o[k]??0):o.id?D.carrierStat(o.id,k):(o[k]||0);};
       /* R8: способ крепления обязателен. Новая запись — умолчание 'back'; своя старая переноска без mount — пусто */
-      var mnt = o.id ? (D.carrierStat(o.id, 'mount') || '') : (o.mount || 'back');
+      var mnt=D.ui.instanceEdit?(o.mount||'back'):o.id?(D.carrierStat(o.id,'mount')||''):(o.mount||'back');
       stats = D.fld('Вмещает средних', D.inp('f-capm', cvv('capM'), 'number')) +
         D.fld('Вмещает крупных', D.inp('f-capl', cvv('capL'), 'number')) +
         D.fld('Вмещает огромных', D.inp('f-capo', cvv('capO'), 'number')) +
@@ -6672,7 +6673,7 @@ A.mn = function (id) {
   D._oldCustomForm = D._oldCustomForm || D.customForm;
   D.customForm = function (kind, id, addInv) {
     if (kind !== 'gear') return D._oldCustomForm(kind, id, addInv);
-    var found = id ? D.gd(id) : null, o = found ? D.cp(found) : (D.ui.draft || {});
+    var instance=D.ui.instanceEdit,found=instance?instance.draft:id?D.gd(id):null,o=found?D.cp(found):(D.ui.draft||{});if(instance&&o.handable==null)o.handable=1;
     D.ui.gearAdd = !!addInv;
     var cat = o.c || 'misc';
     var caps = o.zoneCaps || {};
@@ -6680,9 +6681,9 @@ A.mn = function (id) {
     var focusOn = cat === 'misc' || cat === 'melee' || cat === 'ranged';
     var zoneOn = cat === 'rig' || cat === 'carrier';
     var body = '<div class="fg fgform"><div class="fbox"><div class="fbt">Основное</div><div class="fg">' +
-      '<div class="fld full"><label>Режим сохранения</label><div class="fr" style="margin:0;gap:12px">' +
+      (instance?'<p class="sub">Редактируется конкретный экземпляр ×'+instance.qty+' · каталог не меняется.</p>':'<div class="fld full"><label>Режим сохранения</label><div class="fr" style="margin:0;gap:12px">' +
       '<label class="tg"><input type="radio" name="f-mode" value="replace"' + (found ? ' checked' : '') + '> заменить существующий</label>' +
-      '<label class="tg"><input type="radio" name="f-mode" value="new"' + (found ? '' : ' checked') + '> создать новый</label></div></div>' +
+      '<label class="tg"><input type="radio" name="f-mode" value="new"' + (found ? '' : ' checked') + '> создать новый</label></div></div>') +
       D.fld('Название *', D.inp('f-n', o.n || ''), true) +
       D.fld('Категория', '<select id="f-c" data-c="gearcat">' +
         [['melee', 'Ближний бой'], ['ranged', 'Дальнее оружие'], ['ammo', 'Боезапас'], ['armor', 'Доспехи'],
@@ -6730,7 +6731,7 @@ A.mn = function (id) {
       (D.setOn('carryRules') ? '<label class="tg"><input type="checkbox" id="f-quiver"' + (o.quiverOnly ? ' checked' : '') + '> колчан (стрелы/болты)</label>' : '') + '</div></div>' +
       '</div></div>' : '') +
       '</div>';
-    D.modal(D.mh((found ? 'Правка' : 'Новая запись') + ' · вещь', body,
+    D.modal(D.mh((instance?'Редактировать экземпляр':found?'Правка':'Новая запись')+' · вещь', body,
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bg" data-a="savegear" data-id="' + (id || '') + '">' + ic('check') + (addInv ? ' Создать и в инвентарь' : ' Сохранить') + '</button>'));
     setTimeout(function () {
@@ -6760,6 +6761,81 @@ A.mn = function (id) {
     D.ui.pendingImg = '';
     var p = document.getElementById('imgprev'); if (p) p.textContent = 'своя картинка не загружена';
   };
+  D.readGearFields=function(o,name,instance){
+    o.n = name;if(!instance)o.custom=true;
+    o.c = D.val('f-c'); o.era = D.val('f-era'); o.sz = D.val('f-sz') || 'm';
+    o.p = Math.max(0, D.numv('f-p')); o.w = Math.max(0, D.numv('f-w'));
+    o.d = D.val('f-d'); o.note = D.val('f-note'); o.useRules = D.val('f-userules');
+    var dmgCat = ['melee', 'ranged', 'shield'].indexOf(o.c) >= 0;
+    if (dmgCat) {
+      /* Stage 10: урон = [атрибут+][кол-во]кость[±бонус]; без кости строка не собирается — прежний dmg сохраняется */
+      var gdie = D.val('f-dmg-die'), gattr = D.val('f-dmg-attr'), gcnt = Math.max(1, Math.round(D.numv('f-dmg-cnt')) || 1), gbn = Math.round(D.numv('f-dmg-bonus'));
+      if (gdie) o.dmg = (gattr && gattr !== 'none' ? gattr + '+' : '') + (gcnt > 1 ? gcnt : '') + gdie + (gbn ? (gbn > 0 ? '+' + gbn : '' + gbn) : '');
+    } else if(!instance||document.getElementById('f-dmg')){var dv=D.val('f-dmg');if(dv||instance)o.dmg=dv;else delete o.dmg;}
+    ['rg', 'ammo', 'tpl'].forEach(function (k) { if(instance&&!document.getElementById('f-'+k))return;var v = D.val('f-' + k); if (v||instance) o[k] = v; else delete o[k]; });
+    /* build 123: семейство боезапаса для категории «боеприпасы» (к оружию с каким w.ammo подходит) */
+    if (o.c === 'ammo') { var _afam = D.val('f-ammofor'); if (_afam||instance) o.ammoFor = _afam; else delete o.ammoFor; }
+    [['rof', 'rof'], ['sh', 'sh'], ['ap', 'ap'], ['ms', 'ms'], ['par', 'par'], ['reach', 'reach'], ['ar', 'ar'],
+     ['arbullet', 'arBullet'], ['apcancel', 'apCancel'], ['covarmor', 'covArmor'], ['reload', 'reload']].forEach(function (m) {
+      if(instance&&!document.getElementById('f-'+m[0]))return;var v = D.numv('f-' + m[0]); if (v||instance) o[m[1]] = v; else delete o[m[1]];
+    });
+    ['two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'preload'].forEach(function (k) {
+      if(instance&&!document.getElementById('f-'+k))return;if (D.chk('f-' + k)) o[k] = 1; else if(instance)o[k]=0;else delete o[k];
+    });
+    o.handable = D.chk('f-handable') ? 1 : 0;
+    o.fantasy = D.chk('f-fantasy') ? 1 : 0;
+    o.rechargeable = D.chk('f-recharge') ? 1 : 0;
+    /* TASK 3: применяемое (гранаты/мины) — только для боезапаса; у остальных флаг снимается */
+    if (o.c === 'ammo' && D.chk('f-useitem')) o.useItem = 1; else if(instance&&document.getElementById('f-useitem'))o.useItem=0;else if(!instance)delete o.useItem;
+    /* R69-W5: фокус и зоны пишем только если поля отрисованы — скрытые для категории поля не затираются */
+    if (document.getElementById('f-focus')) {
+      o.focus = D.chk('f-focus') ? 1 : 0;
+      o.focusBonus = D.numv('f-focusbonus') || 0;
+    }
+    if (D.chk('f-cons')) {
+      o.cons = 1; o.uses = Math.max(1, D.numv('f-uses2'));
+      o.eff = D.val('f-eff'); o.effv = D.numv('f-effv') || 1; o.effpw = D.val('f-effpw');
+      if (!o.eff&&!instance) { delete o.eff; delete o.effpw; }
+    } else { if(instance){o.cons=0;o.eff='';o.effpw='';}else {delete o.cons;delete o.eff;delete o.effpw;} if (o.c === 'ammo') o.uses = Math.max(1, D.numv('f-uses')); }
+    if (document.getElementById('f-zone-belt')) {
+      var caps = instance?D.cp(o.zoneCaps||{}):{};
+      ['belt', 'back', 'chest', 'pocket', 'thighL', 'thighR'].forEach(function (z) { if(instance&&!document.getElementById('f-zone-'+z))return;var v = D.numv('f-zone-' + z); if (v||instance) caps[z] = v; });
+      if (Object.keys(caps).length||instance) o.zoneCaps = caps; else delete o.zoneCaps;
+      o.ammoOnly = D.chk('f-ammoonly') ? 1 : 0;
+      o.weaponOnly = D.chk('f-weapononly') ? 1 : 0;
+      /* R71-W4: в базовом режиме галочки колчана нет — скрытое поле не затираем */
+      if (D.setOn('carryRules')) o.quiverOnly = D.chk('f-quiver') ? 1 : 0;
+    }
+    /* R69-W1: контейнер — флаг, вместимость, зона крепления (mountZone: chest | back | thighs | belt) */
+    if (D.chk('f-iscont')) {
+      o.isContainer = true;
+      o.capacity = Math.max(0, Math.round(D.numv('f-capacity')) || 0);
+      o.mountZone = D.val('f-mountzone') || 'back';
+    } else if(instance){if(document.getElementById('f-iscont')){o.isContainer=false;o.capacity=0;}}else { delete o.isContainer; delete o.capacity; delete o.mountZone; }
+    /* R69-W3: фильтр содержимого контейнера из формы; оба массива пустые = класть нельзя ничего, поля не удаляем */
+    if (document.getElementById('f-allowbox')) {
+      var priorItems=instance?(o.allowItems||[]).filter(function(k){return !Array.from(document.querySelectorAll('#f-allowbox input.f-ai')).some(function(el){return el.dataset.ai===k;});}):[];
+      o.allowCats = D.CONT_CATS.filter(function (k) { return D.chk('f-ac-' + k); });
+      o.allowItems = priorItems.concat( [].map.call(document.querySelectorAll('#f-allowbox input.f-ai'), function (el) {
+        return el.checked ? el.getAttribute('data-ai') : '';
+      }).filter(function (v) { return !!v; }));
+    }
+    /* R14c: ячейки брони и флаг одежды — только из формы, явно (иначе код опирался бы на эпоху) */
+    if (o.c === 'armor') {
+      /* R14d: блок галочек мог не отрисоваться (правка из другого места) — тогда данные формы не затираем:
+         раньше сохранение писало armCells: [] и проверка ячеек молча выключалась */
+      if (document.getElementById('f-arm-' + D.ARM_CELLS[0][0]) || document.getElementById('f-arm-' + D.ARM_CELLS[2][0])) {
+        var acv = D.ARM_CELLS.filter(function (x) { return D.chk('f-arm-' + x[0]); }).map(function (x) { return x[0]; });
+        o.armCells = acv;
+        if (acv.length === 4) o.armBody = 1; else if(instance)o.armBody=0;else delete o.armBody;
+      }
+    } else if(!instance){delete o.armCells;delete o.armBody;}
+    if (D.chk('f-clothing')) o.clothing = 1; else if(instance&&document.getElementById('f-clothing'))o.clothing=0;else if(!instance)delete o.clothing;
+    if (D.ui.pendingIcon) { o.icon = D.ui.pendingIcon; D.ui.pendingIcon = null; }
+    if (D.ui.pendingImg !== undefined && D.ui.pendingImg !== null) { if (D.ui.pendingImg) o.img = D.ui.pendingImg; else if(instance)o.img='';else delete o.img; D.ui.pendingImg = null; }
+    if (!o.icon) o.icon = '📦';
+    return o;
+  };
   A.savegear = function (id) {
     var name = D.val('f-n').trim();
     if (!name) { D.SND.play('err'); D.toast('Впишите название', 'err'); return; }
@@ -6774,77 +6850,7 @@ A.mn = function (id) {
       o.id = 'u_' + D.uid(); o.origin = 'player'; src.push(o);
     }
     D.ui.lastGear = o.id;
-    o.n = name; o.custom = true;
-    o.c = D.val('f-c'); o.era = D.val('f-era'); o.sz = D.val('f-sz') || 'm';
-    o.p = Math.max(0, D.numv('f-p')); o.w = Math.max(0, D.numv('f-w'));
-    o.d = D.val('f-d'); o.note = D.val('f-note'); o.useRules = D.val('f-userules');
-    var dmgCat = ['melee', 'ranged', 'shield'].indexOf(o.c) >= 0;
-    if (dmgCat) {
-      /* Stage 10: урон = [атрибут+][кол-во]кость[±бонус]; без кости строка не собирается — прежний dmg сохраняется */
-      var gdie = D.val('f-dmg-die'), gattr = D.val('f-dmg-attr'), gcnt = Math.max(1, Math.round(D.numv('f-dmg-cnt')) || 1), gbn = Math.round(D.numv('f-dmg-bonus'));
-      if (gdie) o.dmg = (gattr && gattr !== 'none' ? gattr + '+' : '') + (gcnt > 1 ? gcnt : '') + gdie + (gbn ? (gbn > 0 ? '+' + gbn : '' + gbn) : '');
-    } else { var dv = D.val('f-dmg'); if (dv) o.dmg = dv; else delete o.dmg; }
-    ['rg', 'ammo', 'tpl'].forEach(function (k) { var v = D.val('f-' + k); if (v) o[k] = v; else delete o[k]; });
-    /* build 123: семейство боезапаса для категории «боеприпасы» (к оружию с каким w.ammo подходит) */
-    if (o.c === 'ammo') { var _afam = D.val('f-ammofor'); if (_afam) o.ammoFor = _afam; else delete o.ammoFor; }
-    [['rof', 'rof'], ['sh', 'sh'], ['ap', 'ap'], ['ms', 'ms'], ['par', 'par'], ['reach', 'reach'], ['ar', 'ar'],
-     ['arbullet', 'arBullet'], ['apcancel', 'apCancel'], ['covarmor', 'covArmor'], ['reload', 'reload']].forEach(function (m) {
-      var v = D.numv('f-' + m[0]); if (v) o[m[1]] = v; else delete o[m[1]];
-    });
-    ['two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'preload'].forEach(function (k) {
-      if (D.chk('f-' + k)) o[k] = 1; else delete o[k];
-    });
-    o.handable = D.chk('f-handable') ? 1 : 0;
-    o.fantasy = D.chk('f-fantasy') ? 1 : 0;
-    o.rechargeable = D.chk('f-recharge') ? 1 : 0;
-    /* TASK 3: применяемое (гранаты/мины) — только для боезапаса; у остальных флаг снимается */
-    if (o.c === 'ammo' && D.chk('f-useitem')) o.useItem = 1; else delete o.useItem;
-    /* R69-W5: фокус и зоны пишем только если поля отрисованы — скрытые для категории поля не затираются */
-    if (document.getElementById('f-focus')) {
-      o.focus = D.chk('f-focus') ? 1 : 0;
-      o.focusBonus = D.numv('f-focusbonus') || 0;
-    }
-    if (D.chk('f-cons')) {
-      o.cons = 1; o.uses = Math.max(1, D.numv('f-uses2'));
-      o.eff = D.val('f-eff'); o.effv = D.numv('f-effv') || 1; o.effpw = D.val('f-effpw');
-      if (!o.eff) { delete o.eff; delete o.effpw; }
-    } else { delete o.cons; delete o.eff; delete o.effpw; if (o.c === 'ammo') o.uses = Math.max(1, D.numv('f-uses')); }
-    if (document.getElementById('f-zone-belt')) {
-      var caps = {};
-      ['belt', 'back', 'chest', 'pocket', 'thighL', 'thighR'].forEach(function (z) { var v = D.numv('f-zone-' + z); if (v) caps[z] = v; });
-      if (Object.keys(caps).length) o.zoneCaps = caps; else delete o.zoneCaps;
-      o.ammoOnly = D.chk('f-ammoonly') ? 1 : 0;
-      o.weaponOnly = D.chk('f-weapononly') ? 1 : 0;
-      /* R71-W4: в базовом режиме галочки колчана нет — скрытое поле не затираем */
-      if (D.setOn('carryRules')) o.quiverOnly = D.chk('f-quiver') ? 1 : 0;
-    }
-    /* R69-W1: контейнер — флаг, вместимость, зона крепления (mountZone: chest | back | thighs | belt) */
-    if (D.chk('f-iscont')) {
-      o.isContainer = true;
-      o.capacity = Math.max(0, Math.round(D.numv('f-capacity')) || 0);
-      o.mountZone = D.val('f-mountzone') || 'back';
-    } else { delete o.isContainer; delete o.capacity; delete o.mountZone; }
-    /* R69-W3: фильтр содержимого контейнера из формы; оба массива пустые = класть нельзя ничего, поля не удаляем */
-    if (document.getElementById('f-allowbox')) {
-      o.allowCats = D.CONT_CATS.filter(function (k) { return D.chk('f-ac-' + k); });
-      o.allowItems = [].map.call(document.querySelectorAll('#f-allowbox input.f-ai'), function (el) {
-        return el.checked ? el.getAttribute('data-ai') : '';
-      }).filter(function (v) { return !!v; });
-    }
-    /* R14c: ячейки брони и флаг одежды — только из формы, явно (иначе код опирался бы на эпоху) */
-    if (o.c === 'armor') {
-      /* R14d: блок галочек мог не отрисоваться (правка из другого места) — тогда данные формы не затираем:
-         раньше сохранение писало armCells: [] и проверка ячеек молча выключалась */
-      if (document.getElementById('f-arm-' + D.ARM_CELLS[0][0]) || document.getElementById('f-arm-' + D.ARM_CELLS[2][0])) {
-        var acv = D.ARM_CELLS.filter(function (x) { return D.chk('f-arm-' + x[0]); }).map(function (x) { return x[0]; });
-        o.armCells = acv;
-        if (acv.length === 4) o.armBody = 1; else delete o.armBody;
-      }
-    } else { delete o.armCells; delete o.armBody; }
-    if (D.chk('f-clothing')) o.clothing = 1; else delete o.clothing;
-    if (D.ui.pendingIcon) { o.icon = D.ui.pendingIcon; D.ui.pendingIcon = null; }
-    if (D.ui.pendingImg !== undefined && D.ui.pendingImg !== null) { if (D.ui.pendingImg) o.img = D.ui.pendingImg; else delete o.img; D.ui.pendingImg = null; }
-    if (!o.icon) o.icon = '📦';
+    D.readGearFields(o,name,false);
     /* описание берётся только из поля формы; строка параметров (D.gst) в поле описания не пишется — она выводится отдельно */
     var addInv = D.ui.gearAdd; D.ui.gearAdd = false; D.ui.draft = null;
     if (addInv) { var c = D.cur(); if (c) { D.oGe(c, o.id, 1, '', true); D.touch(c); } }
@@ -7143,19 +7149,19 @@ A.mn = function (id) {
     var n = 0;
     c.ge.forEach(function (x) {
       if (x === self || x.car !== cr.uid || x.slot !== '') return;
-      var i = resolve(x.id, x);
+      var i = D.itemOf(c,x,resolve);
       if (i && (i.sz || 'm') === sz) n += x.qty || 1;
     });
     return n;
   };
   D.carCapOf = function (cr, sz,c) {
-    return D.carrierStat(cr.id, sz === 'm' ? 'capM' : sz === 'l' ? 'capL' : 'capO',c);
+    return D.carrierStat(cr, sz === 'm' ? 'capM' : sz === 'l' ? 'capL' : 'capO',c);
   };
   /* причина (или ''), почему qty штук не войдут в переноску cr; xs/s собственных чисел у переноски нет — их ведёт общий предел (D.sizeFits) */
   D.carWhy = function (c, cr, it, qty, self) {
     /* R5: гейт carryRules — при выключенных правилах вместимость переносок не проверяется */
     if (!D.rulesFor(c).setting.carryRules) return '';
-    var ci = cr ? D.gd(cr.id) : null;
+    var ci=cr?D.itemOf(c,cr):null;
     var link=D.containerLinkWhy(c,self,cr);if(link)return link;
     if (!cr || cr.slot !== 'worn' || !ci || ci.c !== 'carrier') return 'переноска не надета';
     /* R14: броня и разгрузка кладутся в переноску наравне с прочим — старый отказ снят,
@@ -7178,7 +7184,7 @@ A.mn = function (id) {
   }
   D.gravUsedKg=function(c,id,skip){return D.withHeroRules(c,function(){var seen=new Set();return c.ge.filter(function(g){return g.car===id&&g.slot===''&&(!skip||skip.uid!==g.uid);}).reduce(function(n,g){return n+gravWeight(c,g,g.qty||1,seen);},0);});};
   D.gravWhy = function (c, gravUid, g, qty) {
-    var rec = (g && g.uid) ? g : null, it = g ? D.gd(g.id) : null;
+    var rec = (g && g.uid) ? g : null, it = g ? D.itemOf(c,g) : null;
     if (!it) return 'нет предмета';
     var dest=D.findU(c.ge,gravUid);if(!dest||!D.isGrav(dest))return 'Гравиконтейнер недоступен';
     var cycle=D.containerLinkWhy(c,rec,dest);if(cycle)return cycle;
@@ -7196,7 +7202,7 @@ A.mn = function (id) {
   };
   /* подпись переноски с остатком по размерам (как на карточке: ср / кр / огр) */
   D.carLabel = function (c, cr) {
-    var ci = D.gd(cr.id), left = function (sz) { return Math.max(0, D.carCapOf(cr, sz,c) - D.carUsed(c, cr, sz, null)); };
+    var ci = D.itemOf(c,cr), left = function (sz) { return Math.max(0, D.carCapOf(cr, sz,c) - D.carUsed(c, cr, sz, null)); };
     return ci.n + ' · ср ' + left('m') + ' · кр ' + left('l') + ' · огр ' + left('xl');
   };
   // b206: physical pocket identity is separate from slot='pocket'. IDs belong
@@ -7365,7 +7371,7 @@ A.mn = function (id) {
   D.pools = pools;
 
   A.reload = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!D.canLoad(w)) { D.SND.play('err'); D.toast('Это оружие не заряжается заранее', 'err'); return; }
     if (!D.actGate(c)) return;
     var need = (g.magMax || w.sh || 1) - (g.mag || 0);
@@ -7387,7 +7393,7 @@ A.mn = function (id) {
     var c = D.cur(), total = 0;
     if (!D.actGate(c)) return;
     c.ge.forEach(function (g) {
-      var w = D.gd(g.id);
+      var w = D.itemOf(c,g);
       if (!D.canLoad(w) || !D.ammoKindFits(w.ammo, ammoId)) return; /* build 123: семейство боезапаса */
       var need = (g.magMax || w.sh || 1) - (g.mag || 0);
       pools(c, ammoId).forEach(function (p) {
@@ -7408,7 +7414,7 @@ A.mn = function (id) {
     if (!D.actGate(c)) return;
     var total = 0;
     c.ge.forEach(function (g) {
-      var w = D.gd(g.id);
+      var w = D.itemOf(c,g);
       if (!D.canLoad(w) || !D.ammoKindFits(w.ammo, src.id)) return; /* build 123: семейство боезапаса */
       var need = (g.magMax || w.sh || 1) - (g.mag || 0);
       if (need <= 0 || (src.left || 0) <= 0) return;
@@ -7488,7 +7494,7 @@ A.mn = function (id) {
   /* подтверждение выбора: зона пишется в экземпляр (g.qz), дальше — обычная носка (slot 'worn') */
   A.qmount = function (uid, el) {
     if (!D.setOn('carryRules')) return;
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     var zid = (el && el.dataset) ? (el.dataset.n || '') : '';
     var z = D.ZONES.filter(function (x) { return x.id === zid; })[0];
     A.mclose();
@@ -7532,8 +7538,8 @@ A.mn = function (id) {
   D.contFilter = function (cont,resolve) {
     if (!cont) return { cats: [], items: [] };
     var b = (cont.id && typeof D.gd === 'function') ? (resolve||D.gd)(cont.id) : null;
-    var cats = Array.isArray(cont.allowCats) ? cont.allowCats : (b && Array.isArray(b.allowCats) ? b.allowCats : null);
-    var items = Array.isArray(cont.allowItems) ? cont.allowItems : (b && Array.isArray(b.allowItems) ? b.allowItems : null);
+    var patch=cont.ov&&cont.ov.def||{},cats=Array.isArray(patch.allowCats)?patch.allowCats:Array.isArray(cont.allowCats)?cont.allowCats:(b&&Array.isArray(b.allowCats)?b.allowCats:null);
+    var items=Array.isArray(patch.allowItems)?patch.allowItems:Array.isArray(cont.allowItems)?cont.allowItems:(b&&Array.isArray(b.allowItems)?b.allowItems:null);
     if (!cats && !items) {
       var cc = String((b && b.c) || cont.c || '');
       if ((cont.quiverOnly || (b && b.quiverOnly)) && cc !== 'ammo') items = (D.ammoFilterList ? D.ammoFilterList() : ['arrows', 'arrowsDeadly', 'arrowsTeflon', 'bolts']); /* build 123: + пользовательские стрелы/болты */
@@ -7566,7 +7572,7 @@ A.mn = function (id) {
     if (!item || !c || !D.setOn('carryRules')) return out;
     (c.ge || []).forEach(function (x) {
       if (x.slot !== 'worn') return;
-      var b = D.gd(x.id);
+      var b = D.itemOf(c,x);
       if (!b) return;
       if (!(b.isContainer || (b.quiverOnly && b.c !== 'ammo') || /^(quiver|cartridge|bandolier)/i.test(String(x.id || '')))) return;
       if (item.c==='carrier'||!D.contAllowed(item,x))return;
@@ -7575,7 +7581,7 @@ A.mn = function (id) {
       var zn = x.qz || x.mountZone || b.mountZone || ((b.quiverOnly && b.c !== 'ammo') ? 'back' : 'chest');
       out.push({ uid: x.uid, g: x, b: b, cap: cap, used: used, zone: zn,
         label: (b.n || 'контейнер') + ' (' + (D.CONT_ZONE_N[zn] || zn) + ', ' + used + (cap ? '/' + cap : '') + ')',
-        free: !cap || used < cap });
+        free: (!cap&&!b.__instanceCapacity) || used < cap });
     });
     return out;
   };
@@ -7908,13 +7914,13 @@ A.mn = function (id) {
   function innerList(c, items) {
     if (!items.length) return '<div class="contlist"><span class="sub" style="font-size:9px">Пусто.</span></div>';
     return '<div class="contlist">' + items.map(function (g) {
-      var b = D.gd(g.id), it = D.itemOf(c, g);
+      var it=D.itemOf(c,g),b=it;
       if (!b) return '';
-      return '<div class="ci2"><div class="l1">' + icoHtml(b, 'ci') + '<b>' + esc(it.n) + '</b>' +
+      return '<div class="ci2" data-item-uid="'+esc(g.uid)+'"><div class="l1">' + icoHtml(b, 'ci') + '<b>' + esc(it.n) + '</b>' +
         (g.qty > 1 ? '<span style="font-size:9px;color:var(--fa)">×' + g.qty + '</span>' : '') +
         (g.left != null ? '<span style="font-size:9px;color:var(--g2);font-family:var(--mo)">' + g.left + '</span>' : '') + '</div>' +
         '<small>' + esc(D.brief(b) || D.gst(b, null)) + '</small>' +
-        '<div class="ia">' + itemBtns(c, g, b, true) + (D.pocketEnabled(c)&&(g.slot==='pocket'||D.contWorn(c).some(function(w){return w.g===g;}))?'<select class="mi" data-c="slot" data-id="'+esc(g.uid)+'">'+D.validSlots(c,g,it).filter(function(o){return g.slot==='pocket'||o[0].indexOf('pocket:')===0;}).map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]==='pocket:'+g.pocketId?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>':'') + ((g.qty || 1) > 1 && b.c !== 'carrier' ? '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Разделить стак">÷</button>' : '') + '</div></div>';
+        '<div class="ia">' + (D.itemActionButton?D.itemActionButton(c,g):'') + '<button class="btn bh xs" data-a="sell" data-id="'+esc(g.uid)+'">Продать</button>' + itemBtns(c, g, b, true) + (D.pocketEnabled(c)&&(g.slot==='pocket'||D.contWorn(c).some(function(w){return w.g===g;}))?'<select class="mi" data-c="slot" data-id="'+esc(g.uid)+'">'+D.validSlots(c,g,it).filter(function(o){return g.slot==='pocket'||o[0].indexOf('pocket:')===0;}).map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]==='pocket:'+g.pocketId?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>':'') + ((g.qty || 1) > 1 && b.c !== 'carrier' ? '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Разделить стак">÷</button>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
   function summary(c, d) {
@@ -7934,7 +7940,7 @@ A.mn = function (id) {
       (d.loadPen ? '<span style="color:var(--r2)">Перегруз −' + d.loadPen + ' к Ловкости и Силе</span>' : '<span style="color:var(--grn)">Нагрузка в норме</span>') + '</div>';
   }
   function eqCard(c, d, g) {
-    var it = D.itemOf(c, g), b = D.gd(g.id);
+    var it = D.itemOf(c,g), b = it;
     if (!it) return '';
     var a = '<button class="btn bh xs" data-a="slotback" data-id="' + g.uid + '">Снять</button>';
     if (D.canLoad(b)) a += '<button class="btn bo xs" data-a="reload" data-id="' + g.uid + '">Зарядить</button><button class="btn bh xs" data-a="unload" data-id="' + g.uid + '">Разрядить</button>';
@@ -8045,21 +8051,21 @@ A.mn = function (id) {
 
     /* R9: при carryRules ON в «Переноски» — только надетые переноски с креплением (c==='carrier'); OFF — как было (переноски + разгрузки) */
     var rOn = D.setOn('carryRules');
-    var contSrc = rOn ? carriers.filter(function (g) { return ['back', 'belt', 'stationary', 'mobile'].indexOf(D.mountOf(D.gd(g.id))) >= 0; }) : carriers.concat(rigs);
+    var contSrc = rOn ? carriers.filter(function (g) { return ['back', 'belt', 'stationary', 'mobile'].indexOf(D.mountOf(D.itemOf(c,g))) >= 0; }) : carriers.concat(rigs);
     /* R10b: общая оболочка карточки переносок/разгрузок (тот же markup, что у остальных карточек) — сборка кнопок у вызывающего */
     function contCard(g, acts) {
-      var b = D.gd(g.id), it = D.itemOf(c, g);
+      var it=D.itemOf(c,g),b=it;
       if (!b || !it) return '';
       /* R44: подпись ёмкостей берёт место крепления колчана (g.qz), а не общий zoneCaps */
       var rc = D.rigCaps(g, b);
       /* R72-W5: в базовом режиме (carryRules OFF) ёмкости по размерам не существует — строку «ср/кр/огр» не выводим; подписи креплений (Пояс+2, Карманы+4) остаются */
-      var caps = Object.keys(rc).length ? Object.keys(rc).map(function (z) { var zz = D.ZONES.filter(function (x) { return x.id === z; })[0]; return (zz ? zz.n : z) + '+' + rc[z]; }).join(' ') : (D.setOn('carryRules') ? ('ср ' + D.carrierStat(g.id, 'capM') + ' кр ' + D.carrierStat(g.id, 'capL') + ' огр ' + D.carrierStat(g.id, 'capO')) : '');
-      return '<div class="cont"><div class="ch">' + icoHtml(b, 'ci') + '<b>' + esc(it.n) + '</b></div>' + (caps ? '<div class="cmeta">' + esc(caps) + '</div>' : '') +
-        '<div class="cacts">' + acts + (D.partyLoanButton?D.partyLoanButton(c,g):'') + '</div></div>';
+      var caps = Object.keys(rc).length ? Object.keys(rc).map(function (z) { var zz = D.ZONES.filter(function (x) { return x.id === z; })[0]; return (zz ? zz.n : z) + '+' + rc[z]; }).join(' ') : (D.setOn('carryRules') ? ('ср ' + D.carrierStat(g,'capM',c) + ' кр ' + D.carrierStat(g,'capL',c) + ' огр ' + D.carrierStat(g,'capO',c)) : '');
+      return '<div class="cont" data-item-uid="'+esc(g.uid)+'"'+(rOn&&b.c==='carrier'?' data-pocket-drop="car:'+esc(g.uid)+'"':rOn&&b.isContainer?' data-pocket-drop="cont:'+esc(g.uid)+'"':'')+'><div class="ch">' + icoHtml(b, 'ci') + '<b>' + esc(it.n) + '</b></div>' + (caps ? '<div class="cmeta">' + esc(caps) + '</div>' : '') +
+        '<div class="cacts">' + (D.itemActionButton?D.itemActionButton(c,g):'') + acts + (D.partyLoanButton?D.partyLoanButton(c,g):'') + '</div></div>';
     }
 
     var contCards = contSrc.map(function (g) {
-      return contCard(g, (rOn ? (['back', 'belt'].indexOf(D.mountOf(D.gd(g.id))) >= 0 ? '<button class="btn bh xs" data-a="carview" data-id="' + g.uid + '">Открыть</button>' : '') : (D.setOn('carryRules') ? '<button class="btn bo xs" data-a="carview" data-id="' + g.uid + '">Открыть</button>' : '')) + '<button class="btn bh xs" data-a="slotback" data-id="' + g.uid + '">Снять</button>' +
+      return contCard(g, (rOn ? (['back', 'belt'].indexOf(D.mountOf(D.itemOf(c,g))) >= 0 ? '<button class="btn bh xs" data-a="carview" data-id="' + g.uid + '">Открыть</button>' : '') : (D.setOn('carryRules') ? '<button class="btn bo xs" data-a="carview" data-id="' + g.uid + '">Открыть</button>' : '')) + '<button class="btn bh xs" data-a="slotback" data-id="' + g.uid + '">Снять</button>' +
         '<button class="btn bh xs" data-a="iteminfo" data-id="' + g.uid + '">Описание</button>' +
         /* Баг #7: кнопка «Содержимое» на карточке надетого контейнера (колчан/патронташ/своя вещь с isContainer) */
         ((D.setOn('carryRules') && (g.isContainer || (D.gd(g.id) || {}).isContainer)) ? '<button class="btn bo xs" data-a="contview" data-id="' + g.uid + '">Содержимое</button>' : '') +
@@ -8086,7 +8092,7 @@ A.mn = function (id) {
     var zoneCards = zoneList.map(function (z) {
       if(z.id==='pocket'&&D.pocketEnabled(c)){
         return D.pocketIds(c).map(function(id){var u=D.pocketUsage(c,id),l=D.pocketLimits(c),items=c.ge.filter(function(g){return g.slot==='pocket'&&g.pocketId===id;}),open=!!D.ui.openCont['z_pocket:'+id];
-          return '<div class="cont q"><div class="ch"><span class="ci">👖</span><b>'+esc(D.pocketLabel(c,id))+'</b></div><div class="cmeta">мел. '+u.xs+'/'+l.xs+' · мал. '+u.s+'/'+l.s+'</div><div class="cacts"><button class="btn bh xs" data-a="zonefold" data-id="pocket:'+esc(id)+'">'+(open?'▾':'▸')+' '+items.length+'</button></div>'+(open?innerList(c,items):'')+'</div>';
+          return '<div class="cont q" data-pocket-drop="pocket:'+esc(id)+'"><div class="ch"><span class="ci">👖</span><b>'+esc(D.pocketLabel(c,id))+'</b></div><div class="cmeta">мел. '+u.xs+'/'+l.xs+' · мал. '+u.s+'/'+l.s+'</div><div class="cacts"><button class="btn bh xs" data-a="zonefold" data-id="pocket:'+esc(id)+'">'+(open?'▾':'▸')+' '+items.length+'</button></div>'+(open?innerList(c,items):'')+'</div>';
         }).join('');
       }
       var info = zoneInfo(c, z.id);
@@ -8110,7 +8116,7 @@ A.mn = function (id) {
       return '<button class="bagfold" data-a="bagfold" data-id="' + k + '" type="button" aria-expanded="' + (on ? 'false' : 'true') +
         '" aria-label="' + (on ? 'Развернуть блок' : 'Свернуть блок') + '" title="' + (on ? 'Развернуть' : 'Свернуть') + '">' + ic('chev') + '</button>';
     }
-    var containers = '<div class="gt gtfold' + (foldC ? ' collapsed' : '') + '" data-layout-id="inventory-containers">Переноски и быстрый доступ' +
+    var containers = (D.itemMultiBar?D.itemMultiBar(c):'')+'<div class="gt gtfold' + (foldC ? ' collapsed' : '') + '" data-layout-id="inventory-containers">Переноски и быстрый доступ' +
       '<span class="bagsum">' + (contSrc.length + (rOn ? rigs.length : 0)) + ' перен. · ' + zoneList.length + ' зон</span>' + foldBtn('carriers', foldC) + '</div>' +
       '<div class="contone">' +
       '<div class="contsec">' + ic('bag') + ' Переноски</div><div class="cgrid4" data-layout-id="inventory-carriers-grid">' + ((contCards + rigCards) || '<span class="sub">Нет переносок.</span>') + '</div>' +
@@ -8125,7 +8131,7 @@ A.mn = function (id) {
     var backCar = null, beltCar = null;
     if (rOn) {
       carriers.forEach(function (g) {
-        var m = D.mountOf(D.gd(g.id));
+        var m = D.mountOf(D.itemOf(c,g));
         if (m === 'back' && !backCar) backCar = g;
         if (m === 'belt' && !beltCar) beltCar = g;
       });
@@ -8143,7 +8149,7 @@ A.mn = function (id) {
     /* смена набора надетых переносок: выбор вкладки, которой больше нет, сбрасывается на «Общие» */
     var namedCar = (rOn && D.ui.bagCar) ? carriers.filter(function (g) { return g.uid === D.ui.bagCar; })[0] || null : null;
     if (!namedCar) D.ui.bagCar = null;
-    function holds(g) { var b = D.gd(g.id); return !!b.zoneCaps || (D.carrierStat(g.id, 'capM') + D.carrierStat(g.id, 'capL') + D.carrierStat(g.id, 'capO')) > 0; }
+    function holds(g) { var b = D.itemOf(c,g); return !!b.zoneCaps || (D.carrierStat(g,'capM',c) + D.carrierStat(g,'capL',c) + D.carrierStat(g,'capO',c)) > 0; }
     var others = (rOn && anyCar) ? carriers.filter(function (g) { return g !== backCar && g !== beltCar && holds(g); }) : [];
     function ownOther(g) { return !!g.car && others.some(function (o) { return o.uid === g.car; }); }
     var activeAll = !!(rOn && !namedCar && !D.ui.bagGround && !gravUid);
@@ -8155,7 +8161,7 @@ A.mn = function (id) {
     /* R75-W1: гравиконтейнер и его содержимое скрыты из обычного списка рюкзака/переносок */
     packSrc = packSrc.filter(function (g) { return !D.gravHidden(c, g); });
     function packRow(g) {
-      var it = D.itemOf(c, g), b = D.gd(g.id);
+      var it = D.itemOf(c,g), b = it;
       if (!it) return '';
       var opts = D.validSlots(c, g, b), a = '';
       /* R71-W2: базовый режим — грудь/бёдра не предлагаются в селекторе места */
@@ -8179,11 +8185,11 @@ A.mn = function (id) {
       if (D.setOn('carryRules') && (g.isContainer || b.isContainer || (b.quiverOnly && b.c !== 'ammo'))) a += '<button class="btn bh xs" data-a="contview" data-id="' + g.uid + '">Содержимое' + (Array.isArray(g.contents) && g.contents.length ? ' (' + g.contents.length + ')' : '') + '</button>';
       /* R14c: деление стака в рюкзаке — тот же движок (отделённая часть уходит на землю) */
       if ((g.qty || 1) > 1 && b.c !== 'carrier') a += '<button class="btn bh xs" data-a="bagsplit" data-id="' + g.uid + '" title="Разделить стак">÷</button>';
-      a += '<button class="btn bh xs" data-a="iteminfo" data-id="' + g.uid + '">Описание</button>' +
+      a += (D.itemActionButton?D.itemActionButton(c,g):'') + '<button class="btn bh xs" data-a="sell" data-id="'+esc(g.uid)+'">Продать</button>' + '<button class="btn bh xs" data-a="iteminfo" data-id="' + g.uid + '">Описание</button>' +
         '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>' +
         '<button class="ib xs" data-a="itemshare" data-id="' + g.uid + '">' + ic('share') + '</button>' +
         '<button class="ib xs" data-a="gedel" data-id="' + g.uid + '">' + ic('trash') + '</button>';
-      return '<div class="eqrow"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
+      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
         '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) + ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
         (D.canLoad(b) ? ' <span class="tag ed">маг ' + (g.mag || 0) + '/' + (g.magMax || b.sh || 1) + '</span>' : '') +
         (b.c === 'ammo' ? ' <span class="tag ed">запас ' + (g.left || 0) + '</span>' : '') +
@@ -8229,7 +8235,7 @@ A.mn = function (id) {
     var groundRows = (c.ground || []).filter(function (g) { return catPass(g) && !D.gravHidden(c, g); }).map(function (g) {
       var b = D.gd(g.id), it = D.itemOf(c, g) || b;
       var mins = Math.floor((20 * 60 * 1000 - (Date.now() - (g.landedAt || Date.now()))) / 60000);
-      return '<div class="eqrow"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
+      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
         '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) + ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
         '<small>' + esc(D.brief(b) || D.gst(it, c)) + '</small>' +
         '<small style="color:var(--l2)">' + (Math.round(D.itemWeight(c, g) * 100) / 100) + ' кг · ' + (mins >= 1 ? 'осталось ' + mins + ' мин' : 'меньше минуты') + '</small></div>' +
@@ -8382,7 +8388,7 @@ A.mn = function (id) {
      Всё только при включённом режиме переносок (carryRules); содержимое живёт в g.contents. */
   A.contview = function (uid) {
     if (!D.setOn('carryRules')) return;
-    var c = D.cur(), g = D.findU(c.ge, uid) || D.findU(c.ground || [], uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid) || D.findU(c.ground || [], uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
     var cont = Array.isArray(g.contents) ? g.contents : [];
     var cap = D.containerSlots(it);
@@ -8405,12 +8411,12 @@ A.mn = function (id) {
       if (x === g || x.slot !== '') return false;
       /* R69-W7: в «Рюкзак» окна попадают и вещи надетой переноски (тег car на worn); запечатанное — нет */
       if (x.car) { var hx = D.findU(c.ge, x.car); if (!hx || hx.slot !== 'worn') return false; }
-      return D.contAllowed(D.gd(x.id), g);
+      return D.contAllowed(D.itemOf(c,x), g);
     });
     var backRows = inbox.map(function (x) {
       return ciRow(x, '<button class="btn bh xs" data-a="contin" data-id="' + g.uid + '" data-v="' + x.uid + '">→ В контейнер</button>');
     }).join('');
-    var body = '<p class="sub">Мест занято: ' + cont.length + (cap ? ' / ' + cap : '') + ' · зона: ' + esc(it.mountZone || 'back') + '</p>' +
+    var body = '<p class="sub">Мест занято: ' + cont.length + (cap||it.__instanceCapacity ? ' / ' + cap : '') + ' · зона: ' + esc(it.mountZone || 'back') + '</p>' +
       (rows ? '<div class="contlist">' + rows + '</div>' : '<p class="sub">Контейнер пуст.</p>') +
       '<div class="gt">Рюкзак</div>' +
       (backRows ? '<div class="contlist">' + backRows + '</div>' : '<p class="sub">В рюкзаке нет подходящих вещей.</p>');
@@ -8437,16 +8443,16 @@ A.mn = function (id) {
   };
   A.contin = function (uid, el) {
     if (!D.setOn('carryRules')) return;
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null, iu = el && el.dataset ? el.dataset.v : '';
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null, iu = el && el.dataset ? el.dataset.v : '';
     if (!g || !it) return;
     var cap = D.containerSlots(it);
     if (!Array.isArray(g.contents)) g.contents = [];
-    if (cap && g.contents.length >= cap) { D.SND.play('err'); D.toast('Контейнер заполнен', 'err'); return; }
+    if ((cap||it.__instanceCapacity) && g.contents.length >= cap) { D.SND.play('err'); D.toast('Контейнер заполнен', 'err'); return; }
     var k = -1;
     c.ge.forEach(function (x, n) { if (x.uid === iu && x !== g) k = n; });
     if (k < 0) return;
     /* R69-W3: повторная проверка фильтра при укладке (кнопка могла остаться от старого окна) */
-    var child=c.ge[k],baseChild=D.gd(child.id),owner=child.car&&D.findU(c.ge,child.car);if(child.slot!==''||child.car&&(!owner||owner.slot!=='worn')||!baseChild||D.containerLinkWhy(c,child,g)||baseChild.c==='carrier'||(child.contents||[]).length||c.ge.some(function(x){return x.car===child.uid;})){D.SND.play('err');D.toast('Нельзя вложить эту переноску или контейнер с содержимым','err');return;}
+    var child=c.ge[k],baseChild=D.itemOf(c,child),owner=child.car&&D.findU(c.ge,child.car);if(child.slot!==''||child.car&&(!owner||owner.slot!=='worn')||!baseChild||D.containerLinkWhy(c,child,g)||baseChild.c==='carrier'||(child.contents||[]).length||c.ge.some(function(x){return x.car===child.uid;})){D.SND.play('err');D.toast('Нельзя вложить эту переноску или контейнер с содержимым','err');return;}
     if (!D.contAllowed(baseChild, g)) { D.SND.play('err'); D.toast('Эта вещь не подходит для контейнера', 'err'); return; }
     child.slot='';child.car='';delete child.landedAt;g.contents.push(c.ge.splice(k, 1)[0]);
     D.touch(c); D.SND.play('ok'); D.mc(); D.render(true); A.contview(uid);
@@ -8456,7 +8462,7 @@ A.mn = function (id) {
   A.contplace = function (uid, cu) {
     if (!D.setOn('carryRules')) return;
     var c = D.cur(), g = D.findU(c.ge, uid) || D.findU(c.ground || [], uid), cont = D.findU(c.ge, cu);
-    var it = g ? D.gd(g.id) : null, cb = cont ? D.gd(cont.id) : null;
+    var it = g ? D.itemOf(c,g) : null, cb = cont ? D.itemOf(c,cont) : null;
     if (!g || !it || !cont || !cb || cont.slot!=='worn' || g === cont) { D.SND.play('err'); return; }
     if (D.containerLinkWhy(c,g,cont)||c.ge.some(function(x){return x.car===g.uid;})){D.SND.play('err');D.toast('Нельзя вложить контейнер с содержимым','err');return;}
     if (!D.contAllowed(it, cont)) { D.SND.play('err'); D.toast('Эта вещь не подходит для контейнера', 'err'); return; }
@@ -8465,7 +8471,7 @@ A.mn = function (id) {
     }
     var cap = D.containerSlots(cb);
     if (!Array.isArray(cont.contents)) cont.contents = [];
-    if (cap && cont.contents.length >= cap) { D.SND.play('err'); D.toast('Контейнер заполнен', 'err'); return; }
+    if ((cap||cb.__instanceCapacity) && cont.contents.length >= cap) { D.SND.play('err'); D.toast('Контейнер заполнен', 'err'); return; }
     var onGround = !D.findU(c.ge, uid);
     if (onGround) c.ground = (c.ground || []).filter(function (x) { return x !== g; });
     else c.ge = c.ge.filter(function (x) { return x !== g; });
@@ -8479,7 +8485,7 @@ A.mn = function (id) {
      тег снимается. Иначе — D.oSlot (его обёртка снимает тег и откатывает при отказе). Отказ — тост в стиле groundtake.
      R12b: хозяин может быть надет или вложен — окно содержимого перерисовывается по записанному хозяину. */
   A.carviewtake = function (uid) {
-    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null;
+    var c = D.cur(), g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null;
     if (!g || !it) { D.SND.play('err'); return; }
     var carUid = g.car, cr = D.findU(c.ge, carUid) || D.findU(c.ground || [], carUid);
     var cn = cr && D.gd(cr.id) ? D.gd(cr.id).n : 'переноска', qty = g.qty || 1, want = gDestPick(uid);
@@ -8569,13 +8575,13 @@ A.mn = function (id) {
       c.ge.some(function(x){return x.car===g.uid;});
   }
   D.stackReferenced=stackReferenced;
-  D.stackCompatible=function(c,a,b){var it=D.gd(a.id),sa=stackSignature(a,it);return !!sa&&sa===stackSignature(b,it)&&!stackReferenced(c,a)&&!stackReferenced(c,b);};
+  D.stackCompatible=function(c,a,b){var it=D.itemOf(c,a),sa=stackSignature(a,it);return !!sa&&sa===stackSignature(b,D.itemOf(c,b))&&!stackReferenced(c,a)&&!stackReferenced(c,b);};
   D.mergeStacks = function(c) {
     if(!c||!Array.isArray(c.ge))return 0;
     if(D.pocketNeedsReconcile(c))D.pocketReconcile(c);
     var killed=0,lists=new Map();
     D.netGearRows(c).forEach(function(row){
-      var x=row.g,it=D.gd(x.id),sig=stackSignature(x,it);
+      var x=row.g,it=D.itemOf(c,x),sig=stackSignature(x,it);
       if(!sig||row.list===c.ground||stackReferenced(c,x)||D.pocketEnabled(c)&&x.slot==='pocket'&&!x.pocketId||x.slot==='pocketRecovery')return;
       if(row.list===c.ge&&x.slot&&!D.ZONES.some(function(z){return z.id===x.slot;}))return;
       var groups=lists.get(row.list);if(!groups){groups=new Map();lists.set(row.list,groups);}
@@ -8784,7 +8790,7 @@ A.mn = function (id) {
      поэтому D.sizeFits (пул) не проверяется — только D.gravWhy (лимиты размеров в ON, запреты всегда).
      Тег car заменяется на uid гравиконтейнера, слот '', прочие метки размещения снимаются как в gCarPut. */
   D.gravPut = function (c, uid, gravUid) {
-    var g = D.findU(c.ge, uid), it = g ? D.gd(g.id) : null, grav = D.findU(c.ge, gravUid);
+    var g = D.findU(c.ge, uid), it = g ? D.itemOf(c,g) : null, grav = D.findU(c.ge, gravUid);
     if (!g || !it || !grav || !D.isGrav(grav)) { D.toast('гравиконтейнер не найден', 'err'); return false; }
     var gw = D.gravWhy(c, gravUid, g, g.qty || 1);
     if (gw) { D.toast(gw, 'err'); return false; }
@@ -8794,7 +8800,7 @@ A.mn = function (id) {
   };
   /* R75-W2: то же для записи на земле (c.ground): конвертация в запись c.ge (как gPlaceGround для рюкзака), но с car = gravUid */
   D.gravPutGround = function (c, uid, gravUid) {
-    var g = (c.ground || []).filter(function (x) { return x.uid === uid; })[0], it = g ? D.gd(g.id) : null, grav = D.findU(c.ge, gravUid);
+    var g = (c.ground || []).filter(function (x) { return x.uid === uid; })[0], it = g ? D.itemOf(c,g) : null, grav = D.findU(c.ge, gravUid);
     if (!g || !it || !grav || !D.isGrav(grav)) { D.toast('гравиконтейнер не найден', 'err'); return false; }
     var gw = D.gravWhy(c, gravUid, g, g.qty || 1);
     if (gw) { D.toast(gw, 'err'); return false; }
@@ -8850,7 +8856,7 @@ A.mn = function (id) {
     /* R71-W1: базовый режим — земли нет, обработчик недоступен */
     if (!D.setOn('carryRules')) { D.SND.play('err'); D.toast('Земли нет в базовом режиме', 'err'); return; }
     var c = D.cur(), g = (c.ground || []).filter(function (x) { return x.uid === uid; })[0];
-    var it = g ? D.gd(g.id) : null;
+    var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) { D.SND.play('err'); return; }
     var qty = g.qty || 1, want = gDestPick(uid);
     if(want.indexOf('party:')===0&&D.partyMove){D.partyMove(c,uid,want.slice(6));return;}
@@ -8964,7 +8970,7 @@ A.mn = function (id) {
   // b192: one strict placement primitive for purchase and divided stacks.
   // Never use the overflow-to-ground path for a chosen destination.
   function strictPlace(c,g,dest){
-    var it=D.itemOf(c,g)||D.gd(g.id),base=D.gd(g.id),q=g.qty;if(!it||!base||!Number.isSafeInteger(q)||q<1)return 'Некорректный предмет';
+    var it=D.itemOf(c,g)||D.gd(g.id),base=it,q=g.qty;if(!it||!base||!Number.isSafeInteger(q)||q<1)return 'Некорректный предмет';
     g.slot='';g.car='';g.homeSlot='';delete g.landedAt;delete g.pocketId;delete g.pocketRecovery;delete g.pocketFormer;
     if(D.pocketEnabled(c)&&(dest==='pocket'||dest.indexOf('pocket:')===0)){if(!D.pocketAssign(c,g,dest==='pocket'?'':dest.slice(7)))return 'В выбранном кармане нет места для всего количества';c.ge.push(g);return '';}
     if(dest==='ground'){if(!D.setOn('carryRules'))return 'Земля недоступна в базовых правилах';g.landedAt=Date.now();D.groundAdd(c,g);return '';}
@@ -9024,7 +9030,7 @@ A.mn = function (id) {
       var it=D.gd(old.id),part=D.splitStackRecord(h,old,n);if(!part){why='Эту запись нельзя безопасно разделить';return false;}
       if(action==='same'){
         if(r.list===h.ge&&old.slot&&!(old.slot==='pocket'&&D.pocketEnabled(h))){var z=D.ZONES.find(function(x){return x.id===old.slot;});if(!z||D.zoneCount(h,z.id)>=D.zoneCap(h,z)){why='В текущей зоне нет свободной ячейки';return false;}}
-        if(r.list!==h.ge&&r.list!==h.ground){var parent=D.netGearRows(h).find(function(x){return x.g.contents===r.list;}),def=parent&&D.gd(parent.g.id),cap=def&&D.containerSlots(def);if(!parent||cap&&r.list.length>=cap){why='Контейнер заполнен';return false;}}
+        if(r.list!==h.ge&&r.list!==h.ground){var parent=D.netGearRows(h).find(function(x){return x.g.contents===r.list;}),def=parent&&D.itemOf(h,parent.g),cap=def&&D.containerSlots(def);if(!parent||(cap||def&&def.__instanceCapacity)&&r.list.length>=cap){why='Контейнер заполнен';return false;}}
         r.list.push(part);
       }else if(action==='move'||action==='ground'){why=strictPlace(h,part,action==='ground'?'ground':dest);if(why)return false;}
       else if(action!=='discard'){why='Выберите действие';return false;}
@@ -9190,6 +9196,35 @@ A.mn = function (id) {
     }
     walk(c.ge,'Рюкзак',0);walk(c.ground,'Земля',0);
     return out;
+  };
+  D.applyInstancePatch=function(c,uid,baseId,patch){
+    if(!D.instancePatchValid(patch)||!Object.keys(patch).length)return 'Некорректные поля экземпляра';
+    var rows=D.netGearRows(c).filter(function(r){return r.g.uid===uid;}),g=rows.length===1&&rows[0].g;
+    if(!g||g.id!==baseId)return 'Экземпляр изменился';
+    var old=D.instanceBase(c,g),saved=D.cp(g),oldRig=D.rigLimits(c),oldSize=D.sizeCounts(c),hasChildren=D.hasInventoryChildren(c,g);
+    function fail(msg){Object.keys(g).forEach(function(k){delete g[k];});Object.assign(g,saved);return msg;}
+    g.ov=g.ov||{};g.ov.def=Object.assign({},g.ov.def||{},D.cp(patch));
+    var it=D.instanceBase(c,g);
+    if(!it)return fail('Некорректный экземпляр');
+    var structural=['c','mount','mountZone','isContainer','quiverOnly','armCells','clothing'];
+    function sem(o,k){if(k==='mount')return o.mount||'back';if(k==='mountZone')return o.mountZone||'back';if(k==='armCells')return o.armCells||[];if(['isContainer','quiverOnly','clothing'].includes(k))return !!o[k];return o[k];}
+    if(structural.some(function(k){return JSON.stringify(sem(it,k))!==JSON.stringify(sem(old,k));})&&(g.slot||g.car||hasChildren||stackReferenced(c,g)))return fail('Сначала освободите и снимите предмет; связанное состояние защищено');
+    if(it.c!==old.c&&(g.mag!=null||g.left!=null||g.cap!=null||g.ench))return fail('Категория предмета с ресурсами не меняется');
+    if(it.sh!==old.sh&&g.mag!=null){if(g.mag>Number(it.sh||0)||g.magMax!=null&&g.magMax!==old.sh)return fail('Освободите магазин или сохраните его отдельный лимит');g.magMax=it.sh||0;}
+    if(it.uses!==old.uses&&g.left!=null&&g.left>(it.uses||0)*g.qty)return fail('Новый запас меньше оставшихся зарядов');
+    if(Object.prototype.hasOwnProperty.call(patch,'allowCats')&&g.isContainer)g.allowCats=D.cp(it.allowCats);if(Object.prototype.hasOwnProperty.call(patch,'allowItems')&&g.isContainer)g.allowItems=D.cp(it.allowItems);
+    if(g.contents&&g.contents.length){if(!it.isContainer&&!it.quiverOnly||Object.prototype.hasOwnProperty.call(patch,'capacity')&&g.contents.length>it.capacity)return fail('Содержимое не помещается');if(patch.allowCats||patch.allowItems){if(g.contents.some(function(x){return !D.contAllowed(D.itemOf(c,x),g);}))return fail('Новый фильтр не принимает содержимое');}}
+    if(it.c==='carrier')for(var sz of ['m','l','xl'])if(D.carUsed(c,g,sz)>D.carCapOf(g,sz,c))return fail('Освободите переноску: новый объём меньше содержимого');
+    if(g.slot==='pocket'&&D.pocketEnabled(c)&&D.pocketFit(c,it,g.qty,g.pocketId,g)!==g.qty)return fail('Новый размер не помещается в карман');
+    if(g.slot&&D.ZONES.some(function(z){return z.id===g.slot;})&&!D.zoneFits(c,D.ZONES.find(function(z){return z.id===g.slot;}),it))return fail('Предмет не подходит своему месту');
+    if(g.car&&D.setOn('carryRules')){var parent=D.findU(c.ge,g.car);if(parent&&!D.isGrav(parent)&&D.carWhy(c,parent,it,g.qty,g))return fail('Новый размер не помещается в переноску');}
+    var rig=D.rigLimits(c),size=D.sizeCounts(c);
+    if(D.setOn('carryRules')&&['m','l','xl'].some(function(k){var field=k==='m'?'capM':k==='l'?'capL':'capO';return size[k]>rig[field]&&(size[k]>oldSize[k]||rig[field]<oldRig[field]);}))return fail('Новый лимит меньше личного содержимого');
+    if(D.pocketNeedsReconcile(c))return fail('Сначала освободите затронутые карманы и крепления');
+    if(Object.prototype.hasOwnProperty.call(patch,'capacity')&&g.isContainer)g.capacity=it.capacity;
+    if(Object.prototype.hasOwnProperty.call(patch,'allowCats')&&g.isContainer)g.allowCats=D.cp(it.allowCats);
+    if(Object.prototype.hasOwnProperty.call(patch,'allowItems')&&g.isContainer)g.allowItems=D.cp(it.allowItems);
+    return '';
   };
   D.netGearTakeWhy=function(c,g){
     var it=g&&D.itemOf(c,g),rows=D.netGearRows(c),matches=g&&rows.filter(function(r){return r.g.uid===g.uid;});
@@ -9487,7 +9522,7 @@ A.mn = function (id) {
     setTimeout(function () {
       var mb = document.querySelector('#md .mb .fg');
       if (!mb || document.getElementById('f-full')) return;
-      var o = (id && D.gd(id)) || {};
+      var o = D.ui.instanceEdit?D.ui.instanceEdit.draft:(id&&D.gd(id))||{};
       var wrap = document.createElement('div');
       wrap.className = 'fld full';
       wrap.innerHTML = '<label>Подробное описание (для кнопки «Описание»)</label><textarea id="f-full" style="min-height:90px">' + esc(o.full || '') + '</textarea>';
@@ -9499,6 +9534,14 @@ A.mn = function (id) {
   };
   var prevSave = A.savegear;
   A.savegear = function (id, el, ev) {
+    if(D.ui.instanceEdit){var ed=D.ui.instanceEdit,name=D.val('f-n').trim();if(!name){D.toast('Впишите название','err');return;}
+      var edited=D.withHeroRules(ed.rulesHero||D.cur(),function(){return D.readGearFields(D.cp(ed.draft),name,true);});if(document.getElementById('f-full'))edited.full=D.val('f-full');
+      if(edited.c==='carrier'){['capm','capl','capo','loadplus'].forEach(function(k){var fields={capm:'capM',capl:'capL',capo:'capO',loadplus:'loadPlus'};if(document.getElementById('f-'+k))edited[fields[k]]=D.numv('f-'+k);});edited.mount=D.val('f-mount')||edited.mount||'back';}
+      var patch={},invalid=false;Object.keys(edited).forEach(function(k){var p={};p[k]=edited[k];if(JSON.stringify(edited[k])!==JSON.stringify(ed.original[k])){if(D.instancePatchValid(p))patch[k]=edited[k];else invalid=true;}});if(invalid){D.toast('Одно из изменённых полей недопустимо','err');return;}
+      if(!Object.keys(patch).length){D.toast('Нет изменений','i');return;}var result=ed.commit(patch);
+      if(!result||!result.ok){D.toast(result&&result.why||'Изменение не сохранено','err');return;}
+      D.ui.instanceEdit=null;D.mc();D.render(true);D.toast(result.pending?'Изменение отправлено, ожидаем игрока':'Изменён только выбранный экземпляр','ok');if(ed.after)ed.after();return;
+    }
     var full = document.getElementById('f-full') ? document.getElementById('f-full').value : null;
     /* R8: для переноски «куда крепится» обязательно — без выбора запись не сохраняется */
     var mv = D.val('f-mount');
@@ -9523,14 +9566,96 @@ A.mn = function (id) {
   };
 
   /* переноска: «Редактировать» клонирует вещь с новым id — переносим её оверрайды вместимости/веса/цены на клон */
-  var prevEdit = A.edititem;
-  A.edititem = function (uid) {
-    var c0 = D.cur(), g0 = c0 ? D.findU(c0.ge, uid) : null, base0 = g0 ? D.gd(g0.id) : null;
-    var ov0 = base0 && D.S.rules.carrierOv[base0.id] ? D.cp(D.S.rules.carrierOv[base0.id]) : null;
-    prevEdit(uid);
-    if (ov0 && g0 && base0 && g0.id !== base0.id) { D.S.rules.carrierOv[g0.id] = ov0; D.save(); }
+  D.openInstanceEditor=function(ctx){D.ui.pendingIcon=null;D.ui.pendingImg=null;D.ui.instanceEdit=Object.assign({},ctx,{draft:D.cp(ctx.original)});D.withHeroRules(ctx.rulesHero||D.cur(),function(){D.customForm('gear',ctx.baseId,false);});};
+  A.edititem=function(uid){var c=D.cur(),row=c&&D.netGearRows(c).find(function(x){return x.g.uid===uid;});if(!row)return;var g=row.g,original=D.instanceEditable(c,g),hid=c.id,baseId=g.id,stamp=JSON.stringify(g);
+    D.openInstanceEditor({qty:g.qty,baseId:baseId,original:original,rulesHero:c,commit:function(patch){var why='Не удалось сохранить',ok=D.inventoryCommit(function(){var h=D.get(hid),r=h&&D.netGearRows(h).find(function(x){return x.g.uid===uid;});if(!r||JSON.stringify(r.g)!==stamp){why='Предмет изменился, откройте заново';return false;}why=D.applyInstancePatch(h,uid,baseId,patch);if(why)return false;h.ut=Date.now();return true;});if(ok&&D.campaignHeroChanged)D.campaignHeroChanged();return {ok:!!ok,why:why};}});};
+  var oldInstanceClose=D.mc;D.mc=function(){D.ui.instanceEdit=null;return oldInstanceClose.apply(D,arguments);};
+  // b207: inventory actions operate on physical rows, not catalogue IDs.
+  function actionRow(c,uid){var r=D.netGearRows(c).filter(function(x){return x.g.uid===uid;});return r.length===1?r[0]:null;}
+  function accessible(c,row){if(!row)return false;var g=row.g;if(row.list===c.ground)return true;if(row.list===c.ge)return !(g.car&&D.carExcluded(c,g)&&!D.inGrav(c,g));return !!(D.contWorn&&D.contWorn(c).some(function(w){return w.g===g;}));}
+  function destructiveWhy(c,row){var g=row&&row.g;if(!g||!accessible(c,row))return 'Предмет недоступен';if(D.hasInventoryChildren(c,g))return 'Сначала освободите контейнер';if(stackReferenced(c,g))return 'Сначала снимите связи с набором или эффектом';if(row.list===c.ge&&g.slot&&!['pocket','pocketRecovery'].includes(g.slot))return 'Сначала снимите экипировку';return '';}
+  function removePart(c,row,q){var g=row.g;if(q===g.qty){row.list.splice(row.list.indexOf(g),1);if(c.cmb&&c.cmb.wpn===g.uid)c.cmb.wpn='none';return g;}return D.splitStackRecord(c,g,q);}
+  D.inventoryDispose=function(c,uid,q,action,price){
+    var hid=c.id,why='Не удалось сохранить',ok=D.inventoryCommit(function(){var h=D.get(hid),r=actionRow(h,uid),g=r&&r.g;
+      if(!g||!Number.isSafeInteger(q)||q<1||q>g.qty){why='Количество изменилось';return false;}
+      why=destructiveWhy(h,r);if(why)return false;
+      if(action==='sell'&&(r.list===h.ground||!Number.isFinite(price)||price<0||!Number.isFinite(h.money+price*q))){why='Нельзя продать';return false;}
+      if(action==='ground'&&!D.pocketEnabled(h)){why='В базовой игре земли нет';return false;}
+      if(!['sell','discard','ground'].includes(action))return false;
+      var part=removePart(h,r,q);if(!part){why='Запись нельзя безопасно разделить';return false;}
+      if(action==='sell')h.money+=price*q;
+      if(action==='ground'){why=D.strictInventoryPlace(h,part,'ground');if(why)return false;}
+      h.ut=Date.now();return true;
+    });if(ok&&D.campaignHeroChanged)D.campaignHeroChanged();return {ok:!!ok,why:why||'Не удалось сохранить'};
   };
-
+  D.sellModal=function(uid){var c=D.cur(),r=c&&actionRow(c,uid),g=r&&r.g,it=g&&D.itemOf(c,g);if(!it)return;var why=destructiveWhy(c,r);if(why||r.list===c.ground){D.toast(why||'Сначала подберите предмет','i');return;}
+    D.modal(D.mh('Продажа: '+it.n,'<div class="fg"><div class="fld"><label>Количество (1–'+g.qty+')</label><input id="sl-q" type="number" min="1" max="'+g.qty+'" value="1"></div>'+D.fld('Цена за штуку, $',D.inp('sl-p',Math.floor((it.p||0)/2),'number'))+'</div><p class="sub" id="sell-total">Итого: '+D.mn(Math.floor((it.p||0)/2))+'</p>','<button class="btn bh" data-a="mclose">Отмена</button><button class="btn bg" data-a="sellok" data-id="'+esc(uid)+'">Продать</button>'));
+  };
+  A.sell=function(uid){D.sellModal(uid);};
+  A.sellok=function(uid){var c=D.cur(),q=Number(D.val('sl-q')),price=Number(D.val('sl-p')),r=D.inventoryDispose(c,uid,q,'sell',price);if(r.ok){D.mc();D.render(true);D.toast('Продано на '+D.mn(price*q),'ok');}else D.toast(r.why,'err');};
+  function disposeModal(uid){var c=D.cur(),row=c&&actionRow(c,uid),g=row&&row.g,it=g&&D.itemOf(c,g);if(!it)return;var why=destructiveWhy(c,row);if(why){D.toast(why,'i');return;}
+    D.modal(D.mh('Убрать: '+it.n,'<div class="fld"><label>Количество (1–'+g.qty+')</label><input id="dispose-q" min="1" max="'+g.qty+'" type="number" value="1"></div><p class="sub">Выбросить навсегда — необратимо. На земле действует прежний таймер.</p>','<button class="btn bo" data-a="mclose">Отмена</button>'+(D.pocketEnabled(c)&&row.list!==c.ground?'<button class="btn bo" data-a="disposeok" data-id="'+esc(uid)+'" data-mode="ground">На землю</button>':'')+'<button class="btn bd" data-a="disposeok" data-id="'+esc(uid)+'" data-mode="discard">Выбросить навсегда</button>'));
+  }
+  A.gedel=disposeModal;A.gravdel=disposeModal;
+  A.disposeok=function(uid,el){var q=Number(D.val('dispose-q')),action=el.dataset.mode,c=D.cur(),row=actionRow(c,uid);if(!row||!Number.isSafeInteger(q)||q<1||q>row.g.qty){D.toast('Проверьте количество','err');return;}
+    D.conf(action==='ground'?'Бросить на землю?':'Удалить навсегда?','Количество: '+q,action==='ground'?'Бросить':'Удалить',function(){var r=D.inventoryDispose(c,uid,q,action,0);if(r.ok){D.mc();D.render(true);D.toast(action==='ground'?'Предмет на земле':'Предмет удалён','ok');}else D.toast(r.why,'err');});};
+  function actualDest(c,g){return g.car?(D.inGrav(c,g)?'grav:':'car:')+g.car:g.slot==='pocket'&&g.pocketId?'pocket:'+g.pocketId:g.slot||'pack';}
+  D.inventoryMoveMany=function(c,ids,dest,stackUid){
+    if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)return {ok:false,why:'Выберите предметы'};
+    var hid=c.id,why='Не удалось сохранить',ok=D.inventoryCommit(function(){var h=D.get(hid);for(var id of ids){var r=actionRow(h,id),g=r&&r.g;if(!g||!accessible(h,r)||D.hasInventoryChildren(h,g)||stackReferenced(h,g)){why='Предмет недоступен, содержит имущество или связан с набором';return false;}
+      var target=stackUid&&actionRow(h,stackUid);if(stackUid&&(!target||target.g===g||!accessible(h,target))){why='Стак изменился';return false;}
+      var to=target?actualDest(h,target.g):dest;
+      if(target&&target.list!==h.ge){why='Выберите явный контейнер';return false;}
+      if(!to||to.indexOf('party:')===0||to==='ground'){why='Выберите допустимое личное место';return false;}
+      var oldSlot=g.slot,oldPid=g.pocketId;r.list.splice(r.list.indexOf(g),1);why=D.strictInventoryPlace(h,g,to);if(why)return false;
+      if(oldSlot==='pocket'&&['hand1','hand2','hands'].includes(to)){g.homeSlot='pocket';g.homePocketId=oldPid;}
+      if(target){if(!D.stackCompatible(h,target.g,g)){why='Стаки несовместимы';return false;}if(!Number.isSafeInteger(target.g.qty+g.qty)||g.left!=null&&!Number.isSafeInteger(target.g.left+g.left)||g.cap!=null&&!Number.isSafeInteger(target.g.cap+g.cap)){why='Слишком большое количество';return false;}
+        target.g.qty+=g.qty;if(g.left!=null)target.g.left+=g.left;if(g.cap!=null)target.g.cap+=g.cap;h.ge=h.ge.filter(function(x){return x!==g;});delete target.g.splitKeep;
+      }
+    }h.ut=Date.now();return true;});
+    if(ok&&D.campaignHeroChanged)D.campaignHeroChanged();return {ok:!!ok,why:why||'Не удалось сохранить'};
+  };
+  function selected(c){var s=D.ui.itemMulti;if(!s||s.hero!==c.id)D.ui.itemMulti={hero:c.id,ids:[]};return D.ui.itemMulti.ids;}
+  function moveModal(ids){var c=D.cur(),first=actionRow(c,ids[0]);if(!first)return;var g=first.g,it=D.itemOf(c,g),rows=D.validSlots(c,g,it).map(function(o){return {id:o[0]||'pack',n:o[1]};});
+    if(!D.pocketEnabled(c))rows.unshift({id:'pack',n:'Рюкзак'});
+    D.findContainersFor(it,c).forEach(function(x){if(x.free)rows.push({id:'cont:'+x.uid,n:x.label});});
+    rows=rows.filter(function(r,i,a){return a.findIndex(function(x){return x.id===r.id;})===i;});
+    var party=ids.length===1&&D.partyMoveOption?D.partyMoveOption(c,g):'';
+    D.ui.itemMove={hero:c.id,ids:ids.slice()};D.modal(D.mh('Переместить · '+ids.length+' записей','<p class="sub">Все выбранные личные вещи проверяются одной операцией.</p><div class="fld"><label>Назначение</label><select id="item-move-dest">'+rows.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.n)+'</option>';}).join('')+party+'</select></div>','<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="itemmoveok">Переместить</button>'));
+  }
+  A.itemmoveok=function(){var m=D.ui.itemMove,c=D.cur(),dest=D.val('item-move-dest');if(!m||m.hero!==c.id)return;if(dest.indexOf('party:')===0&&m.ids.length===1){D.mc();D.partyMove(c,m.ids[0],dest.slice(6));return;}
+    var r=D.inventoryMoveMany(c,m.ids,dest);if(r.ok){D.ui.itemMulti=null;D.ui.itemMove=null;D.mc();D.render(true);D.toast('Перемещено','ok');}else D.toast(r.why,'err');};
+  A.itemmove=function(uid){moveModal([uid]);};
+  A.itemmultitoggle=function(uid){var c=D.cur(),ids=selected(c),i=ids.indexOf(uid);if(i<0)ids.push(uid);else ids.splice(i,1);D.mc();D.render(true);};
+  A.itemmultimove=function(){var c=D.cur(),ids=selected(c);if(ids.length)moveModal(ids);};
+  A.itemmulticlear=function(){D.ui.itemMulti=null;D.render(true);};
+  D.itemMultiBar=function(c){var ids=selected(c);return ids.length?'<div class="fr" data-item-multi><span class="b">Выбрано: '+ids.length+'</span><button class="btn bo sm" data-a="itemmultimove">Переместить</button><button class="btn bh sm" data-a="itemmulticlear">Снять выбор</button></div>':'';};
+  D.itemActionButton=function(c,g){return '<button class="btn bh xs item-action-handle" data-item-handle="'+esc(g.uid)+'" data-a="itemmenu" data-id="'+esc(g.uid)+'" aria-label="Действия с предметом" title="Действия / перетащить" style="touch-action:none">'+(selected(c).includes(g.uid)?'☑':'⋯')+'</button>';};
+  A.itemmenu=function(uid){var c=D.cur(),row=c&&actionRow(c,uid),g=row&&row.g,it=g&&D.itemOf(c,g);if(!it)return;
+    var can=!destructiveWhy(c,row),btn=function(a,t){return '<button class="btn bo sm" data-a="'+a+'" data-id="'+esc(uid)+'">'+t+'</button>';};
+    D.modal(D.mh(esc(it.n)+' ×'+g.qty,'<div class="fr" style="flex-wrap:wrap;gap:6px">'+btn('itemmove','Переместить')+(g.qty>1?btn('bagsplit','Разделить'):'')+(can&&row.list!==c.ground?btn('sell','Продать'):'')+(can?btn('gedel','Убрать/выбросить'):'')+btn('iteminfo','Описание')+btn('edititem','Редактировать экземпляр')+btn('itemmultitoggle',selected(c).includes(uid)?'Снять выбор':'Выбрать')+'</div>','<button class="btn bo" data-a="mclose">Закрыть</button>'));
+  };
+  document.addEventListener('input',function(e){if(!['sl-q','sl-p'].includes(e.target.id)||!document.getElementById('sell-total'))return;var q=Number(D.val('sl-q')),p=Number(D.val('sl-p'));document.getElementById('sell-total').textContent=Number.isFinite(q*p)?'Итого: '+D.mn(q*p):'Проверьте числа';});
+  // Row-level context menu; touch scroll cancels before long press. Explicit
+  // handle permits touch drag without disabling scroll on the item card.
+  var press=null,ignoreClickUntil=0,highlight=null;
+  function clearPress(){if(highlight)highlight.style.outline='';highlight=null;press=null;}
+  function itemRow(t){return t&&t.closest&&t.closest('[data-item-uid]');}
+  document.addEventListener('contextmenu',function(e){var r=itemRow(e.target);if(r&&D.ui.tab==='bag'){e.preventDefault();A.itemmenu(r.dataset.itemUid);}});
+  document.addEventListener('pointerdown',function(e){var r=itemRow(e.target),handle=e.target.closest&&e.target.closest('[data-item-handle]');if(!r||D.ui.tab!=='bag'||e.button!==0||!handle&&e.target.closest('button,input,select,a,textarea'))return;
+    press={id:r.dataset.itemUid,pointer:e.pointerId,x:e.clientX,y:e.clientY,at:Date.now(),handle:!!handle,drag:false};
+    if(handle&&handle.setPointerCapture)try{handle.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  document.addEventListener('pointermove',function(e){if(!press||e.pointerId!==press.pointer)return;var dx=e.clientX-press.x,dy=e.clientY-press.y;
+    if(!press.drag&&Math.hypot(dx,dy)>9){if(!press.handle){clearPress();return;}press.drag=true;}
+    if(!press.drag)return;e.preventDefault();var r=document.elementFromPoint(e.clientX,e.clientY),drop=r&&r.closest('[data-pocket-drop],[data-item-uid]');if(highlight&&highlight!==drop)highlight.style.outline='';highlight=drop;if(drop)drop.style.outline='2px solid var(--gold)';
+  },{passive:false});
+  document.addEventListener('pointerup',function(e){if(!press||press.pointer!==e.pointerId)return;var p=press,drop=highlight,c=D.cur();clearPress();
+    if(p.drag){e.preventDefault();ignoreClickUntil=Date.now()+500;if(!drop||!c)return;var dest=drop.dataset.pocketDrop,target=dest?null:drop.dataset.itemUid;if(target===p.id)return;if(target||dest){D.conf('Переместить предмет?','Проверим место и совместимость в момент сохранения.','Переместить',function(){var r=D.inventoryMoveMany(c,[p.id],dest,target);D.toast(r.ok?'Перемещено':r.why,r.ok?'ok':'err');D.render(true);});}return;}
+    if(!p.handle&&Date.now()-p.at>=500){ignoreClickUntil=Date.now()+500;A.itemmenu(p.id);}
+  });
+  document.addEventListener('pointercancel',clearPress);
+  document.addEventListener('click',function(e){if(Date.now()<ignoreClickUntil&&itemRow(e.target)){e.preventDefault();e.stopImmediatePropagation();}},true);
   /* ================= Транспорт ================= */
   /* R15b: лошадь/боевая лошадь — ТОЛЬКО транспорт. Из каталога вещей их снимает единственный фильтр
      D.GEAR (app1.js, D.VEH_ONLY_GEAR) — прежний splice из D.GE убран, он правил данные после загрузки.

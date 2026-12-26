@@ -1,0 +1,72 @@
+'use strict';
+// Controlled delivery and genuine browser handlers; no external MQTT broker.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..'),types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
+let passed=0,failed=0;function check(msg,v){console.log((v?'PASS ':'FAIL ')+msg);v?passed++:failed++;}
+const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);});
+(async()=>{let browser;try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/index.html';
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ let context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
+ let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest);
+ await page.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='instance207';c.name='Контроль';c.locked=true;c.money=1000;D.S.chars=[c];D.ui.id=c.id;D.ui.v='editor';D.ui.tab='bag';D.S.rules.setting.carryRules=true;c.ge=[{uid:'bagA',id:'backpack',qty:1,slot:'worn'},{uid:'bagB',id:'backpack',qty:1,slot:'',car:'bagA'}];D.touch(c);D.act.open(c.id);});
+ let base=await page.evaluate(()=>({cap:SW.gd('backpack').capM,w:SW.gd('backpack').w,custom:SW.S.custom.gear.length}));
+ await page.evaluate(()=>SW.act.edititem('bagA'));
+ check('full existing form in explicit instance context',await page.locator('#f-capm').count()===1&&await page.locator('text=Редактировать экземпляр').count()>0);
+ await page.locator('#f-n').fill('Личный рюкзак A');await page.locator('#f-capm').fill(String((base.cap||0)+5));await page.locator('#f-w').fill('0');await page.waitForTimeout(100);
+ await page.locator('[data-a="savegear"]').click();
+ let edited=await page.evaluate(()=>{let D=SW,c=D.get('instance207'),a=c.ge.find(g=>g.uid==='bagA'),b=c.ge.find(g=>g.uid==='bagB');return {a:a.ov,capA:D.carCapOf(a,'m',c),capB:D.carCapOf(b,'m',c),w:D.itemOf(c,a).w,name:D.itemOf(c,a).n,base:D.gd('backpack').capM,custom:D.S.custom.gear.length};});console.log('edited',JSON.stringify(edited));
+ check('only exact backpack capacity/zero weight/name changed',edited.capA===(base.cap||0)+5&&edited.capB===base.cap&&edited.base===base.cap&&edited.custom===base.custom&&edited.w===0&&edited.name==='Личный рюкзак A');
+ await page.reload();await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.get('instance207'));
+ check('edited backpack F5 no catalogue clone',await page.evaluate(cap=>{let c=SW.get('instance207'),a=c.ge.find(g=>g.uid==='bagA');return SW.carCapOf(a,'m',c)===cap&&SW.itemOf(c,a).w===0&&SW.itemOf(c,a).n==='Личный рюкзак A';},(base.cap||0)+5));
+ let result=await page.evaluate(()=>{let D=SW,c=D.get('instance207'),a=c.ge.find(g=>g.uid==='bagA'),out=[];c.ge.push({uid:'sword',id:'shortSword',qty:1,slot:'',car:'bagA'});D.touch(c);
+ let ok=D.applyInstancePatch(c,'bagA','backpack',{capM:0});out.push(['loaded bag shrink rejected without loss',!!ok&&D.carCapOf(a,'m',c)>0&&c.ge.some(g=>g.uid==='sword')]);
+ c.ge.push({uid:'laser207',id:'laserPistol',qty:1,slot:'hand1',mag:8,magMax:24});let w=c.ge.at(-1),d=D.gd('laserPistol');ok=D.applyInstancePatch(c,w.uid,w.id,{ap:7,dmg:'2d8+1',w:0,n:'Лазер A'});out.push(['effective weapon damage/AP/weight with magazine intact',ok===''&&D.itemOf(c,w).ap===7&&D.itemOf(c,w).dmg==='2d8+1'&&D.itemOf(c,w).w===0&&w.mag===8&&D.gd(w.id).ap===d.ap]);
+ let oldMoney=c.money;c.ge.push({uid:'sell-battery',id:'battery',qty:9,left:216,slot:'',car:'bagA'});D.touch(c);let sold=D.inventoryDispose(c,'sell-battery',3,'sell',7);c=D.get('instance207');let item=c.ge.find(g=>g.uid==='sell-battery');out.push(['partial sale actual transaction 3 of 9 72 charges 21 money',sold.ok&&item.qty===6&&item.left===144&&c.money===oldMoney+21]);
+ let del=D.inventoryDispose(c,'sell-battery',2,'discard',0);c=D.get('instance207');item=c.ge.find(g=>g.uid==='sell-battery');out.push(['partial deletion not whole stack',del.ok&&item.qty===4&&item.left===96]);
+ let refuse=D.inventoryDispose(c,'bagA',1,'discard',0);out.push(['loaded container deletion refused',!refuse.ok&&D.get('instance207').ge.some(g=>g.uid==='sword')]);
+ c=D.get('instance207');c.ge.push({uid:'p1',id:'battery',qty:1,left:24,slot:'pocket',pocketId:'base-0'},{uid:'p2',id:'battery',qty:1,left:24,slot:'pocket',pocketId:'base-1'});D.touch(c);
+ let mv=D.inventoryMoveMany(c,['p1','p2'],'pocket:base-2');c=D.get('instance207');out.push(['batch move atomic to exact pocket',mv.ok&&c.ge.filter(g=>['p1','p2'].includes(g.uid)).every(g=>g.pocketId==='base-2')&&c.ge.filter(g=>['p1','p2'].includes(g.uid)).length===2]);
+ let sm=D.inventoryMoveMany(c,['p1'],null,'p2');c=D.get('instance207');out.push(['explicit compatible stack drop merges in same place',sm.ok&&c.ge.find(g=>g.uid==='p2').qty===2&&c.ge.find(g=>g.uid==='p2').left===48&&!c.ge.some(g=>g.uid==='p1')]);
+ D.ui.tab='bag';D.act.open(c.id);return out;
+ });
+ for(const [msg,v] of result)check(msg,!!v);
+ await page.locator('[data-a="zonefold"][data-id="pocket:base-2"]').click();
+ let card=page.locator('[data-item-uid="p2"]').first();await card.locator('[data-a="itemmenu"]').click();
+ check('visible context menu offers move/sell/delete/select',await page.locator('#md').textContent().then(x=>['Переместить','Продать','Убрать/выбросить','Выбрать'].every(k=>x.includes(k))));
+ await page.locator('[data-a="itemmultitoggle"]').click();check('multiselect bar visible',await page.locator('[data-item-multi]').count()===1);
+ await page.locator('[data-a="itemmulticlear"]').click();
+ await card.click({button:'right'});check('right click context menu',await page.locator('#md [data-a="sell"]').count()===1);await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+
+ await card.scrollIntoViewIfNeeded();
+ let point=await card.boundingBox();
+ await page.mouse.move(point.x+15,point.y+15);await page.mouse.down();await page.waitForTimeout(550);await page.mouse.up();
+ check('long pointer press opens menu',await page.locator('#md [data-a="sell"]').count()===1);await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await page.waitForTimeout(520);await card.evaluate(e=>{e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:22,pointerType:'touch',button:0,clientX:10,clientY:20}));e.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:22,pointerType:'touch',clientX:10,clientY:50}));e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:22,pointerType:'touch',clientX:10,clientY:50}));});
+ check('touch scroll cancels context action',await page.locator('#md [data-a="sell"]').count()===0);
+ await card.evaluate(e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:23,pointerType:'touch',button:0,clientX:10,clientY:20})));await page.waitForTimeout(550);await card.evaluate(e=>e.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:23,pointerType:'touch',clientX:10,clientY:20})));
+ check('touch long press opens context',await page.locator('#md [data-a="sell"]').count()===1);await page.getByRole('button',{name:'Закрыть',exact:true}).click();
+ await page.waitForTimeout(520);
+ await page.evaluate(()=>SW.act.sell('p2'));await page.locator('#sl-q').fill('1');await page.locator('#sl-p').fill('9');
+ check('direct sale shows live total',await page.locator('#sell-total').textContent().then(x=>x.includes('9')));
+ await page.getByRole('button',{name:'Отмена',exact:true}).click();
+ check('cancel sale retains exact count and charges',await page.evaluate(()=>{let g=SW.get('instance207').ge.find(x=>x.uid==='p2');return g.qty===2&&g.left===48;}));
+ await page.evaluate(()=>SW.act.gedel('p2'));check('quantity deletion and separate ground actions',await page.locator('#dispose-q').count()===1&&await page.locator('[data-mode="ground"]').count()===1);await page.getByRole('button',{name:'Отмена',exact:true}).click();
+
+ let drag=async(cancel)=>page.evaluate(cancel=>{let src=document.querySelector('[data-item-handle="p2"]'),dst=document.querySelector('[data-pocket-drop="pocket:base-4"] .ch');let d=dst.getBoundingClientRect(),a=src.getBoundingClientRect(),p={bubbles:true,pointerType:'touch',pointerId:45,button:0};src.dispatchEvent(new PointerEvent('pointerdown',{...p,clientX:a.x,clientY:a.y}));src.dispatchEvent(new PointerEvent('pointermove',{...p,clientX:d.x+10,clientY:d.y+5}));let lit=dst.parentElement.style.outline.includes('2px');src.dispatchEvent(new PointerEvent(cancel?'pointercancel':'pointerup',{...p,clientX:d.x+10,clientY:d.y+5}));return lit;},cancel);
+ check('drag target visibly highlighted then cancelled',await drag(true)&&await page.locator('#md [data-a="mok"]').count()===0);
+ check('touch drag to physical pocket asks confirmation',await drag(false)&&await page.locator('#md [data-a="mok"]').count()===1);
+ if(await page.locator('#md [data-a="mok"]').count())await page.locator('#md [data-a="mok"]').click();check('confirmed drag moved exact stack',await page.evaluate(()=>SW.get('instance207').ge.find(x=>x.uid==='p2').pocketId==='base-4'));
+ await page.evaluate(()=>{let c=SW.get('instance207');SW.inventoryMoveMany(c,['p2'],'pocket:base-2');SW.render(true);});
+ let more=await page.evaluate(()=>{let D=SW,c=D.get('instance207'),out=[],save=localStorage.setItem,bag=c.ge.find(x=>x.uid==='bagA');
+ c.ge.push({uid:'p3',id:'battery',qty:3,left:72,slot:'pocket',pocketId:'base-3'});D.touch(c);let initial=JSON.stringify(c.ge);
+ let mv=D.inventoryMoveMany(c,['p2','p3'],'pocket:base-4');c=D.get('instance207');out.push(['multi move capacity rejects whole selection',!mv.ok&&JSON.stringify(c.ge)===initial]);
+ let old=c.money;let real=Storage.prototype.setItem;Storage.prototype.setItem=function(){throw Error('test quota');};let rs=D.inventoryDispose(c,'p2',1,'sell',10);Storage.prototype.setItem=real;c=D.get('instance207');out.push(['storage failure restores money and exact stack',!rs.ok&&c.money===old&&c.ge.find(x=>x.uid==='p2').qty===2]);
+ rs=D.inventoryDispose(c,'p2',1,'ground',0);c=D.get('instance207');out.push(['ground drop one battery preserves charges and real timestamp',rs.ok&&c.ge.find(x=>x.uid==='p2').left===24&&c.ground.some(x=>x.id==='battery'&&x.left===24&&x.landedAt>0)]);
+ c.ge.push({uid:'portable',id:'shortSword',qty:1,slot:'',car:'bagA',ov:{def:{n:'Личный клинок',w:0,ap:4}}});let ex=D.partyTest.extract(c,'portable',1);out.push(['edited instance travels in existing portable bundle with exact fields',!!ex.bundle&&ex.bundle.root.ov.def.n==='Личный клинок'&&ex.bundle.root.ov.def.w===0&&ex.bundle.root.ov.def.ap===4]);
+ D.S.rules.setting.carryRules=false;D.touch(c);D.act.gedel('p2');out.push(['basic mode no ground action',!document.querySelector('[data-mode="ground"]')]);D.mc();return out;
+ });for(const [msg,v] of more)check(msg,!!v);
+ for(const w of [320,360,390,430,1280]){await page.setViewportSize({width:w,height:800});await page.evaluate(()=>SW.render(true));check('inventory width '+w,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+ check('no page errors',errors.length===0);console.log(passed+' passed, '+failed+' failed');if(failed)process.exitCode=1;
+ }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

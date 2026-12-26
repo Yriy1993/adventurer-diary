@@ -222,7 +222,7 @@ check(D.netCombatSnapshot(r,{order:[],endedEpoch:ongoing})&&!hero.combat.active&
 let targetModule=slice(a,'  var targetCompose=null,','  var powerCompose=null;');
 let draftHero={id:'h',ge:[],cmb:{arm1:{mods:{size:2}},arm2:{mods:{}}}},pview={room:{code:'r',masterBuild:176},e:{id:'p1',turnSerial:1},q:{number:1},b:{fresh:true,data:{battleEpoch:'A',order:[{id:'p1'},{id:'t',name:'Target',targetable:true,targetSize:-4}]}}};
 new Function('D','view','var A={};function personalBattle(){return view;}'+targetModule+'\nD._draft=targetDraft;')(D,pview);
-D.gd=id=>({ap:id==='special'?2:0});D.pools=()=>[{id:'special',left:3}];D.shotCost=()=>1;
+D.gd=id=>({ap:id==='special'?2:0});D.itemOf=(c,g)=>D.gd(g.id);D.pools=()=>[{id:'special',left:3}];D.shotCost=()=>1;
 check(D.netWeaponAP(draftHero,{c:'ranged',sh:24},'').value===''&&D.netWeaponAP(draftHero,{c:'ranged',ap:3,sh:24},'').value===3,'AP blank for no weapon AP, prefilled for weapon AP');
 check(D.netWeaponAP(draftHero,{c:'ranged',ammo:'arrows'},'').value===2&&D.netWeaponAP(draftHero,{c:'ranged',ammo:'bolts',ap:2},'').value===2,'ammo AP available, weapon/standard ammo not counted twice');
 check(D.netAttackSlots({c:'ranged',rof:3},'doubletap')===1&&D.netAttackSlots({c:'ranged',rof:3},'burst3')===1&&D.netAttackSlots({c:'ranged',rof:3},'auto')===3,'Deluxe burst and autofire attack counts');

@@ -1486,7 +1486,7 @@
     out+='<h4>Инвентарь</h4>';
     if(rights&&rights.gear&&inventory){
       out+='<div class="net-campaign-actions"><button class="btn bg sm" data-a="netgearopen" data-id="'+esc(pl.did)+'" data-op="give"'+(!s||!s.locked||!netNoticeCan(room)?' disabled':'')+'>Выдать предмет</button></div>'+
-        (inventory.rows.length?inventory.rows.map(function(g){return '<div class="net-gear-row"><span>'+esc(g.name)+' ×'+g.qty+(g.place?'<small> · '+esc(g.place)+'</small>':'')+(!g.take&&g.why?'<small> · '+esc(g.why)+'</small>':'')+'</span><button class="btn bo sm" data-a="netgearopen" data-op="take" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'"'+(!g.take||!s||!s.locked||!netNoticeCan(room)||(pl.heroFullWanted&&pl.heroFullWanted!==pl.heroFullHave)?' disabled title="'+esc(g.why||'Недоступно: защищённый предмет или ожидается актуальный снимок')+'"':'')+'>'+(g.take?'Изъять 1':'Защищён')+'</button></div>';}).join(''):'<p class="sub">Список пуст.</p>')+
+        (inventory.rows.length?inventory.rows.map(function(g){return '<div class="net-gear-row"><span>'+esc(g.name)+' ×'+g.qty+(g.place?'<small> · '+esc(g.place)+'</small>':'')+(!g.take&&g.why?'<small> · '+esc(g.why)+'</small>':'')+'</span><button class="btn bo sm" data-a="netgearopen" data-op="take" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'"'+(!g.take||!s||!s.locked||!netNoticeCan(room)||(pl.heroFullWanted&&pl.heroFullWanted!==pl.heroFullHave)?' disabled title="'+esc(g.why||'Недоступно: защищённый предмет или ожидается актуальный снимок')+'"':'')+'>'+(g.take?'Изъять 1':'Защищён')+'</button>'+(Number(pl.build)>=207&&g.baseId?'<button class="btn bo sm" data-a="netinstanceedit" data-id="'+esc(pl.did)+'" data-uid="'+esc(g.uid)+'">'+(g.editDef?'Править':'Запросить правку')+'</button>':'')+'</div>';}).join(''):'<p class="sub">Список пуст.</p>')+
         '<p class="sub">Изъятие доступно для свободных вещей, включая оружие в переноске. Экипировка, боевые наборы, заряженные и изменённые вещи, неполные расходники, боеприпасы и контейнеры защищены.'+(inventory.partial?' Показана часть инвентаря.':'')+'</p>';
     }else out+='<p class="sub">Снимок ещё не получен или старая версия игрока не предоставила доступ.</p>';
     if(profile&&rights&&rights.profile){
@@ -1519,6 +1519,13 @@
     if(!s||!s.locked||!pl.heroRights||!pl.heroRights[field]||!netNoticeCan(room)||['xp','money'].indexOf(field)<0||!Number.isFinite(s[field]))return;
     resourceCompose={roomId:room.id,did:did,heroId:pl.heroId,stats:s,progress:true};
     D.modal(D.mh(netRightNames[field]+' · '+pl.heroName,'<p>Текущее значение: <b>'+esc(String(s[field]))+'</b></p><div class="fld"><label>Изменение (+ начислить, − списать)</label><input id="net-res-delta" type="number" step="1" value="1"></div><div class="fld"><label>Сопровождение</label><select id="net-res-mode"><option value="auto">Автоматическое</option><option value="silent">Скрытно</option><option value="custom">Мой текст</option><option value="both">Мой текст + изменение</option></select></div><div class="fld"><label>Текст</label><textarea id="net-res-text" maxlength="340"></textarea></div><div class="fld"><label>Оформление</label><select id="net-res-kind"><option value="normal">Обычное</option><option value="good">Благословение</option><option value="bad">Проклятие</option><option value="story">Событие истории</option></select></div><input type="hidden" id="net-res-action" value="'+field+':0">','<button class="btn bo" data-a="netprofileback">Назад в досье</button><button class="btn bg" data-a="netresourcesend">Отправить</button>').replace('data-a="mclose"','data-a="netprofileback"'));var scrim=document.querySelector('#md .scrim');if(scrim)scrim.dataset.a='netprofileback';
+  };
+  A.netinstanceedit=function(did,el){
+    var p=profileCompose,r=p&&netRoomGet(p.roomId),pl=r&&(r.players||[]).find(function(x){return x.did===did;}),api=netOnlApi(),inv=pl&&D.netInventory(pl.heroInventory),row=inv&&inv.rows.find(function(x){return x.uid===el.dataset.uid;});
+    if(!r||!pl||Number(pl.build)<207||!pl.heroRights||!pl.heroRights.gear||!netNoticeCan(r)||!row||!row.baseId)return;
+    if(!row.editDef){if(api.requestGearDetail(did,row.uid))D.toast('Запрошены данные экземпляра. Откройте правку после обновления досье.','i');return;}
+    if(!pl.heroFullHave||pl.heroFullHave!==pl.heroFullWanted){D.toast('Ожидаем актуальный снимок','i');return;}
+    var sig=inv.sig,uid=row.uid,baseId=row.baseId;D.openInstanceEditor({qty:row.qty,baseId:baseId,original:row.editDef,rulesHero:{campaign:{data:r.rulesData}},after:function(){A.netprofileback();},commit:function(patch){var result=api.inventoryEditQueue(did,sig,{uid:uid,baseId:baseId,patch:patch});return {ok:result.ok,why:result.why,pending:result.ok};}});
   };
   A.netgearopen=function(did,el){
     var p=profileCompose,room=p&&netRoomGet(p.roomId),pl=room&&(room.players||[]).find(function(x){return x&&x.did===did;}),s=pl&&D.netHeroStats(pl.heroStats),inv=pl&&D.netInventory(pl.heroInventory),op=el&&el.dataset.op;
@@ -2402,7 +2409,7 @@
   D.netWeaponAP=function(c,w,man){
     var base=Math.max(0,Number(w&&w.ap)||0),extra=0,mixed=false;
     if(w&&w.c==='ranged'&&!w.sh&&w.ammo&&D.pools){var sources=D.pools(c,w.ammo),need=D.shotCost(w,man)||1,types=new Set();
-      sources.forEach(function(g){if(need<=0)return;var available=g.left!=null?g.left:g.qty;if(!(available>0))return;types.add(Math.max(0,Number((D.gd(g.id)||{}).ap)||0));need-=Math.min(need,available);});
+      sources.forEach(function(g){if(need<=0)return;var available=g.left!=null?g.left:g.qty;if(!(available>0))return;types.add(Math.max(0,Number((D.itemOf(c,g)||{}).ap)||0));need-=Math.min(need,available);});
       if(types.size){extra=types.values().next().value;mixed=types.size>1;}
     }
     return {value:Math.max(base,extra)||'',mixed:mixed,ammoAP:extra};
