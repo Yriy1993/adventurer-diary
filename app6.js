@@ -980,7 +980,7 @@
         return '<div class="setc' + (on ? ' on' : '') + '"><b>' + esc(s.n) + '</b><small>' + esc(s.d) + '</small>' +
           '<label class="tg"><input type="checkbox" data-c="setting" data-k="' + s.id + '"' + (on ? ' checked' : '') + '> включить</label>' +
           (s.params.length && on ? '<div class="fg" style="margin-top:9px;grid-template-columns:1fr">' +
-            s.params.map(function (p) {
+            D.ruleParams(s).map(function (p) {
               return D.fld(p.label, '<input type="' + (p.type === 'num' ? 'number' : 'text') +
                 '" step="0.5" data-c="sparam" data-s="' + s.id + '" data-k="' + p.k +
                 '" value="' + esc(R.sp[s.id] && R.sp[s.id][p.k] != null ? R.sp[s.id][p.k] : p.def) + '">');
@@ -1674,7 +1674,7 @@
     return ok;
   };
   var netSave=D.save;
-  D.save=function(){campaignHostFinalize();D.npcSyncCombat();if(D.netRoundReconcile)D.netRoundReconcile();D.npcSyncCombat();var api=netOnlApi();if(api&&api.battleChanged)api.battleChanged();return netSave.apply(D,arguments);};
+  D.save=function(){campaignHostFinalize();var backup=D.pocketNeedsReconcile&&D.splitStackRecord&&(D.S.chars||[]).some(D.pocketNeedsReconcile)?D.cp(D.S):null;var changed=backup?D.pocketReconcileAll():0;D.npcSyncCombat();if(D.netRoundReconcile)D.netRoundReconcile();D.npcSyncCombat();var api=netOnlApi();if(api&&api.battleChanged)api.battleChanged();var saved=netSave.apply(D,arguments);if(saved===false&&backup)D.S=backup;else if(changed)D.toast('Карманы распределены; излишки в разделе восстановления','i');return saved;};
   function npcRoomFrom(el){return el&&el.dataset&&netRoomGet(el.dataset.room);}
   /* b197: the room ID identifies a host's local membership. Guest keys remain
      untouched. NPC drafts become existing canonical room.npcs records on lock. */

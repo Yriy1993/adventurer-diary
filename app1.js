@@ -163,6 +163,7 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
   }
+  D.ruleParams=function(s){return (s.params||[]).map(function(p){return s.id==='carryRules'&&p.k==='pockets'?Object.assign({},p,{label:'Число базовых карманов'}):p;}).concat(s.id==='carryRules'?[{k:'pocketXs',label:'Мелких в одном кармане',def:6,type:'num'},{k:'pocketS',label:'Маленьких в одном кармане',def:3,type:'num'}]:[]);};
   D.rulesSig = function () {
     var R = (D.S && D.S.rules) || {}, out = {}, keys = {}, all = Object.keys(RULES_DEF).concat(Object.keys(R));
     var i, k, d, v, sub;
@@ -182,8 +183,8 @@
       if (!(R.setting && R.setting[s.id] === true)) continue;
       sOn[s.id] = 1;
       sub = {};
-      for (k = 0; k < (s.params || []).length; k++) {
-        p = s.params[k]; v = (R.sp && R.sp[s.id]) ? R.sp[s.id][p.k] : undefined;
+      var params=D.ruleParams(s);for (k = 0; k < params.length; k++) {
+        p = params[k]; v = (R.sp && R.sp[s.id]) ? R.sp[s.id][p.k] : undefined;
         if (v === undefined || v === null) continue;
         if (rSigStr(v) === rSigStr(p.def)) continue;
         sub[p.k] = v;
@@ -402,6 +403,7 @@
         car: typeof g.car==='string'?g.car:'',
         homeSlot: typeof g.homeSlot==='string'?g.homeSlot:(g.slot||'')
       };
+      if(typeof g.pocketId==='string')o.pocketId=g.pocketId;if(typeof g.homePocketId==='string')o.homePocketId=g.homePocketId;if(typeof g.pocketFormer==='string')o.pocketFormer=g.pocketFormer;if(typeof g.pocketRecovery==='string')o.pocketRecovery=g.pocketRecovery;
       if(g.cap!=null)o.cap=Math.max(0,+g.cap||0);
       if(typeof g.focusMode==='string')o.focusMode=g.focusMode;
       /* R69-W1: контейнер (isContainer / capacity / mountZone / contents) — поля экземпляра переживают загрузку */
@@ -1644,6 +1646,7 @@
     if (!it) return false;
     qty = Math.max(1, qty || 1);
     /* R75-W1: гравиконтейнер не занимает пул и вес — всегда «влезает», перелив не считается */
+    if(D.pocketEnabled&&D.pocketEnabled(c)&&(slot==='pocket'||typeof slot==='string'&&slot.indexOf('pocket:')===0)){var g={uid:D.uid(),id:id,qty:qty,free:!!free,left:it.cons||it.c==='ammo'?(it.uses||1)*qty:null,ov:null,ench:null,instance:true};if(!D.pocketAssign(c,g,slot==='pocket'?'':slot.slice(7)))return false;c.ge.push(g);return true;}
     var fit = id === 'gravPack' ? qty : D.sizeFits(c, it, qty, slot);
     if (fit < qty) { D.dropOverflow(c, it, id, qty - fit, free); qty = fit; if (qty <= 0) return true; }
     if (slot) {
@@ -1679,6 +1682,7 @@
     var hasChildren=D.hasInventoryChildren(c,g);
     if(hasChildren){D.toast('Сначала освободите контейнер','err');return false;}
     if (dir > 0) {
+      if(D.pocketEnabled&&D.pocketEnabled(c)&&g.slot==='pocket'&&D.pocketFit(c,D.itemOf(c,g)||it,g.qty+1,g.pocketId,g)!==g.qty+1){D.toast('Карман заполнен','err');return false;}
       if(D.setOn('carryRules')&&g.slot===''&&!D.inGrav(c,g)&&!D.isGrav(g)&&it){
         var host=g.car&&D.findU(c.ge,g.car),need=(g.qty||1)+1;
         if(g.car&&(!host||D.carWhy(c,host,it,need,g))||D.sizeFits(c,it,need,'',g,!!g.car)<need){D.toast('Не хватает места в переноске','err');return false;}

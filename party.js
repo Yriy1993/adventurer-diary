@@ -16,10 +16,10 @@
   function say(s,k){if(D.toast)D.toast(s,k||'i');}
   function repaint(){if(D.ui.v==='editor'&&(D.ui.tab==='bag'||D.ui.tab==='shop'||D.ui.tab==='veh')&&D.cur())D.render(true);}
   function write(fn,barrier){
-    var before=cp(D.S),out;
-    try{out=fn();if(out===false){D.S=before;return false;}localStorage.setItem(D.KEY,JSON.stringify(D.S));}
+    var before=cp(D.S),out,pocketChanged=0;
+    try{out=fn();if(out===false){D.S=before;return false;}if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))pocketChanged=D.pocketReconcileAll();localStorage.setItem(D.KEY,JSON.stringify(D.S));}
     catch(e){D.S=before;console.warn('Party storage:',e);return false;}
-    if(barrier!==false&&D.netCommandBarrier)D.netCommandBarrier();return out===undefined?true:out;
+    if(pocketChanged&&D.toast)D.toast('Карманы распределены; излишки в разделе восстановления','i');if(barrier!==false&&D.netCommandBarrier)D.netCommandBarrier();return out===undefined?true:out;
   }
   function blank(){return {v:1,rev:0,mode:'free',steward:'',money:0,storages:[{id:'chest',name:'Сундук отряда',kg:20,caps:{xs:null,s:null,m:6,l:2,xl:0},items:[]}],requests:[],holds:[],receipts:[],log:[]};}
   function party(r){return r&&r.party&&r.party.v===1?r.party:blank();}
@@ -893,4 +893,7 @@
   A.vehdel=function(){var c=D.cur(),v=c&&c.vehicles[c.vehActive];if(!v)return;D.conf('Удалить транспорт?','Всё содержимое вернётся в личное хранилище. Если оно не помещается, транспорт останется без изменений.','Удалить',function(){var live=D.cur(),active=live&&live.vehicles[live.vehActive];if(!live||live.id!==c.id||!active||(active.uid||active.id)!==(v.uid||v.id)){say('Выбран другой транспорт','err');return;}cargoAction(function(h,veh){while(veh.items.length){var e=veh.items[0];if(!cargoTake(h,veh,cargoKey(e),e.qty))return 0;}h.vehicles.splice(h.vehicles.indexOf(veh),1);h.vehActive=Math.max(0,Math.min(h.vehActive,h.vehicles.length-1));return 1;});});};
   D.partyTest.addVehicle=addVehicle;D.partyTest.editVehicle=editVehicle;D.partyTest.garageSnapshot=garageSnapshot;D.partyTest.saveGarage=saveGarage;D.partyTest.getGarage=getGarage;D.partyTest.vehicleStamp=vehicleStamp;D.partyTest.cargoAdd=cargoAdd;D.partyTest.cargoTake=cargoTake;
   A.partyDetails=function(id,el){var x=current(),st=x&&x.v&&x.v.storages.find(function(s){return s.id===el.dataset.storage;}),row=st&&st.items.find(function(e){return e.id===id;});if(!row)return;var b=row.bundle,html=D.mh('Предмет: '+itemName(b),allRows(b).map(function(g){var d=D.itemOf(null,g,function(id){return defOf(b,id);});return '<div class="row"><div class="rm"><b>'+esc(d.n)+' ×'+g.qty+'</b><small>'+esc([d.dmg,d.rg,d.w!=null?d.w+' кг':'',d.d,d.note,g.ov&&g.ov.note!==d.note&&g.ov.note,g.mag!=null?'магазин '+g.mag:'',g.left!=null?'остаток '+g.left:'',g.ench&&g.ench.perm&&g.ench.perm.name].filter(Boolean).join(' · '))+'</small></div></div>';}).join(''),x.host?btn('partyHostOpen','Назад к сундуку',x.r.id,'data-back="1"'):btn('mclose','Закрыть',''));if(x.host&&D.partyHostModal)D.partyHostModal(html,true);else D.modal(html);};
+  // The stack splitter is available only after this module loads. Migrate
+  // old physical pocket records now, rather than while app1 parses the save.
+  if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))D.save();
 })();

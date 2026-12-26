@@ -18,11 +18,11 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  let room={id:'r193',name:'Отряд',players:[],npcs:[{id:'full',heroId:c.id,fighter:{name:c.name,side:'hero',wild:true}}]};D.S.rooms=[room];D.partyInit(room);
  let bag={uid:'bag',id:'backpack',qty:1,slot:'worn',car:'',free:false};
  let mk=(id,slot,car,extra={})=>({uid:id,id:'dagger',slot,car,qty:3,free:false,...extra});
- c.ge=[bag,mk('a','belt',''),mk('b','belt','',{splitKeep:true}),mk('c','belt','',{splitKeep:true}),mk('d','','bag'),mk('e','','bag',{ov:{note:'modified'}}),mk('f','','bag',{ov:{note:'modified'}}),mk('g','','bag',{ench:{charges:{left:1,max:2}}}),mk('h','','bag',{ench:{charges:{left:1,max:2}}}),mk('i','','bag',{free:true})];
+ c.ge=[bag,{uid:'belt-rig',id:'rigExo',qty:1,slot:'worn',car:'',free:false},mk('a','belt',''),mk('b','belt','',{splitKeep:true}),mk('c','belt','',{splitKeep:true}),mk('d','','bag'),mk('e','','bag',{ov:{note:'modified'}}),mk('f','','bag',{ov:{note:'modified'}}),mk('g','','bag',{ench:{charges:{left:1,max:2}}}),mk('h','','bag',{ench:{charges:{left:1,max:2}}}),mk('i','','bag',{free:true})];
  D.save();D.ui.tab='bag';D.act.open(c.id);});
  await page.setViewportSize({width:320,height:800});
  await page.locator('[data-a="mergestacks"]').click();let rows=await page.evaluate(()=>SW.get('merge').ge);
- check('three 3-dagger stacks same quick zone explicitly merge including splitKeep',rows.find(g=>g.uid==='a').qty===9&&rows.length===7);
+ check('three 3-dagger stacks on a valid extended belt explicitly merge including splitKeep',rows.find(g=>g.uid==='a').qty===9&&rows.length===8);
  check('compatible modified stack merges; incompatible charged instances and free provenance remain',rows.find(g=>g.uid==='e').qty===6&&rows.filter(g=>g.ench?.charges).length===2&&rows.some(g=>g.uid==='i'&&g.free));
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.get&&SW.get('merge')&&SW.partyTest);
  check('F5 preserves carrier relation and quantities',await page.evaluate(()=>SW.get('merge').ge.find(x=>x.uid==='e').car==='bag'&&SW.get('merge').ge.find(x=>x.uid==='a').qty===9));
