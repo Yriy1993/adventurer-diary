@@ -394,7 +394,7 @@
       var i = D.itemOf(c, g);
       if (!i) return '';
       return '<label class="row" style="cursor:pointer"><input type="checkbox" data-c="itvsel" data-id="' + g.uid + '">' +
-        '<div class="rm"><b>' + esc(i.n) + '</b><small>×' + g.qty + ' · ' + ((i.w || 0) * g.qty).toFixed(1) + ' кг · ' + esc(D.gst(i, c)) + '</small></div></label>';
+        '<div class="rm"><b>' + esc(i.n) + '</b><small>×' + g.qty + ' · ' + (D.itemWeight?D.itemWeight(c,g):0).toFixed(1) + ' кг · ' + esc(D.gst(i, c)) + '</small></div></label>';
     }).join('');
     D.modal(D.mh('Перенести в транспорт',
       '<p>Отсек: <b style="color:var(--g2)">' + esc(v.name || (D.veh(v.vid) || {}).n || 'Транспорт') + '</b>. ' +
@@ -468,7 +468,7 @@
       function nv(k, dflt) { return ov[k] != null ? ov[k] : (def[k] != null ? def[k] : dflt); }
       var load = D.vehicleCargoUsed?D.vehicleCargoUsed(c,v):(v.items || []).reduce(function (s, g) {
         var i = D.gd(g.id);
-        return s + (i ? (i.w || 0) * g.qty : 0);
+        return s+(D.itemOwnWeight?D.itemOwnWeight(c,g):0);
       }, 0);
       var cap = nv('load', 300);
       var items=(v.items||[]).map(function(g){var i=D.gd(g.id),name=D.vehicleCargoName?D.vehicleCargoName(g):i&&i.n,key=esc(D.vehicleCargoKey?D.vehicleCargoKey(g):g.id);if(!name)return '';
@@ -688,7 +688,7 @@
     var gearRows = c.ge.map(function (g) {
       var t = D.itemOf(c, g);
       if (!t) return '';
-      var w = (t.w || 0) * ((t.c === 'armor' || t.c === 'shield') && g.slot !== 'worn' ? 2 : 1) * g.qty;
+      var w = D.itemOwnWeight?D.itemOwnWeight(c,g):0;
       return '<tr><td>' + g.qty + '</td><td>' + esc(t.n) + ' <small style="display:inline">' + D.slotName(g.slot) + '</small>' +
         (g.left != null ? ' <small style="display:inline">ост ' + g.left + '</small>' : '') +
         '<small>' + esc(D.gst(t, null)) + '</small></td><td>' + Math.round(w * 10) / 10 + '</td>' +
@@ -725,7 +725,7 @@
         '<small style="display:block;color:#6d5327;font-size:10.5px">' + (v.tag === 'party' ? 'группы' : 'личный') +
         ' · Уск/ПС ' + nv('acc', 5) + '/' + nv('top', 16) + ' · Стойкость ' + nv('tgh', 10) + ' (' + nv('arm', 2) + ')' +
         ' · ранения ' + (v.wounds || 0) + ' · груз ' + (D.vehicleCargoUsed?D.vehicleCargoUsed(c,v):(v.items || []).reduce(function (s, g) {
-          var it = D.gd(g.id); return s + (it ? (it.w || 0) * g.qty : 0);
+          return s+(D.itemOwnWeight?D.itemOwnWeight(c,g):0);
         }, 0)).toFixed(1) + ' кг</small></span></div>';
     }).join('') + '</div>' : '';
     return '<div class="sw"><div class="stb in">' +
@@ -1735,7 +1735,7 @@
   A.gcust = function () { D.ui.gCust = !D.ui.gCust; D.render(true); };
   A.newgear = function () { D.ui.draft = null; D.customForm('gear', '', true); };
   A.geq = function (uid, el) { var c = D.cur(); D.oGeQty(c, uid, +el.dataset.dir); D.touch(c); D.SND.play('down'); D.render(true); };
-  A.gedel = function (uid) { var c = D.cur(); var g0 = D.findU(c.ge, uid); if (g0 && D.isGrav(g0)) { if (A.gravdel) A.gravdel(uid); return; } D.oGeDel(c, uid); D.touch(c); D.SND.play('down'); D.render(true); };
+  A.gedel = function (uid) { var c = D.cur(); var g0 = D.findU(c.ge, uid); if (g0 && D.isGrav(g0)) { if (A.gravdel) A.gravdel(uid); return; } if(D.hasInventoryChildren(c,g0)){D.toast('Сначала освободите контейнер','err');return;} D.oGeDel(c, uid); D.touch(c); D.SND.play('down'); D.render(true); };
   A.slotback = function (uid) {
     var c = D.cur();
     if (!D.findU(c.ge, uid) && D.contPull) D.contPull(c, uid);
@@ -1785,9 +1785,11 @@
   A.sellok = function (uid) {
     var c = D.cur(), g = D.findU(c.ge, uid);
     if (!g) return;
-    var q = cl(D.numv('sl-q') || 1, 1, g.qty), price = Math.max(0, D.numv('sl-p'));
-    g.qty -= q;
-    if (g.qty <= 0) D.oGeDel(c, uid);
+    if(D.hasInventoryChildren(c,g)){D.toast("Сначала освободите контейнер","err");return;}
+    var q=cl(Math.round(D.numv('sl-q')||1),1,g.qty),price=Math.max(0,D.numv('sl-p'));
+    if(!Number.isSafeInteger(q)||!Number.isFinite(price)||!Number.isFinite(c.money+price*q)){D.toast('Некорректное количество или цена','err');return;}
+    if(q<g.qty){var keep=g.splitKeep,part=D.splitStackRecord&&D.splitStackRecord(c,g,q);if(!part){D.toast('Этот предмет можно продать только целиком','err');return;}if(keep===undefined)delete g.splitKeep;else g.splitKeep=keep;}
+    else D.oGeDel(c,uid);
     c.money += price * q;
     D.touch(c); D.mc(); D.SND.play('coin'); D.render(true);
     D.toast('Продано на ' + D.mn(price * q), 'ok');

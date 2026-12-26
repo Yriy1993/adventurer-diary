@@ -452,14 +452,12 @@
     });
     /* земля: предметы вне c.ge; landedAt — момент падения (мс), старые сейвы дают [] */
     m.ground = arr(c.ground).map(function (g) {
-      return {
-        uid: g.uid || D.uid(), id: g.id, qty: g.qty || 1,
-        free: !!g.free, left: g.left != null ? g.left : null,
-        mag: g.mag != null ? Math.max(0, +g.mag || 0) : null, magMax: g.magMax != null ? Math.max(0, +g.magMax || 0) : null,
-        cap: g.cap != null ? Math.max(0, +g.cap || 0) : null,
-        ov: obj(g.ov) ? cp(g.ov) : null, ench: obj(g.ench) ? cp(g.ench) : null,
-        instance: !!g.instance, splitKeep: !!g.splitKeep, landedAt: g.landedAt || Date.now()
-      };
+      // Ground roots have the same instance data as inventory roots. Keep contents
+      // and personal properties through F5; do not change the 20-minute timer.
+      var o=cp(g);o.uid=g.uid||D.uid();o.qty=g.qty||1;o.slot='';o.car='';o.landedAt=g.landedAt||Date.now();o.free=!!g.free;
+      o.left=g.left!=null?g.left:null;o.mag=g.mag!=null?Math.max(0,+g.mag||0):null;o.magMax=g.magMax!=null?Math.max(0,+g.magMax||0):null;
+      o.cap=g.cap!=null?Math.max(0,+g.cap||0):null;o.ov=obj(g.ov)?cp(g.ov):null;o.ench=obj(g.ench)?cp(g.ench):null;o.instance=!!g.instance;o.splitKeep=!!g.splitKeep;
+      return o;
     /* срок на земле — 20 минут; просроченное не возвращаем при загрузке */
     }).filter(function (g) { return Date.now() - g.landedAt <= 20 * 60 * 1000; });
     /* TASK B: слот искалеченной руки не принимает предметы — eq-флаг и старые записи не возвращаем туда при загрузке */
@@ -510,6 +508,10 @@
     m.cmb.starred = arr(m.cmb.starred).slice();
     m.cmb.bleedShown = !!m.cmb.bleedShown; m.cmb.dyingShown = !!m.cmb.dyingShown; m.cmb.adren = !!m.cmb.adren;
     m.cmb.adrenLeft = Math.max(0, +m.cmb.adrenLeft || 0);
+    // Existing malformed flat cycles cannot describe a location. Break exactly one
+    // link per cycle, retaining all records/UIDs and every inline content array.
+    var links=new Map();m.ge.concat(m.ground).forEach(function(g){if(g&&g.uid&&!links.has(g.uid))links.set(g.uid,g);});
+    m.ge.forEach(function(g){var path=new Set(),x=g;while(x&&x.uid&&x.car){if(path.has(x.uid)){x.car='';break;}path.add(x.uid);x=links.get(x.car);}});
     restoreCombat(m, c, cb);
     m.wild = true;
     m.ct = c.ct || Date.now(); m.ut = c.ut || Date.now();
@@ -647,8 +649,8 @@
   D.stateList = function () { return D.STATES.filter(function (s) { return s.id !== 'incap'; }); };
 
   /* ---------- предметы ---------- */
-  D.carrierStat = function (gid, k) {
-    var ov = D.rulesFor().carrierOv[gid];
+  D.carrierStat = function (gid, k, c) {
+    var ov = D.rulesFor(c).carrierOv[gid];
     if (ov && ov[k] != null) return ov[k];
     var i = D.gd(gid);
     return i ? (i[k] || 0) : 0;
@@ -662,16 +664,21 @@
     var m = (ov && ov.mount) || i.mount;
     return m === 'belt' || m === 'stationary' || m === 'mobile' ? m : 'back';
   };
+  // One effective catalogue/instance unit weight; explicit zero is valid.
+  D.effectiveWeight=function(g,it){
+    function valid(v){return (typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>=0;}
+    return g&&g.ov&&valid(g.ov.w)?Number(g.ov.w):it&&valid(it.w)?Number(it.w):0;
+  };
   D.itemOf = function (c, g, resolve) {
     var base = (resolve || D.gd)(g.id);
     if (!base) return null;
     var o = cp(base);
+    o.w=D.effectiveWeight(g,base);
     if (g.ov) {
       if (g.ov.n) o.n = g.ov.n;
       if (g.ov.dmg != null && g.ov.dmg !== '') o.dmg = g.ov.dmg;
       if (g.ov.rg != null && g.ov.rg !== '') o.rg = g.ov.rg;
       if (g.ov.ar != null) { if (base.c === 'shield') o.par = g.ov.ar; else o.ar = g.ov.ar; }
-      if (g.ov.w != null) o.w = g.ov.w;
       if (g.ov.note != null) o.note = g.ov.note;
     }
     if (g.ench && g.ench.perm) {
@@ -1061,7 +1068,7 @@
        D.stIdx принимает только грани кости (4/6/8/10/12), поэтому сюда нельзя D.atEff — он даёт d8+1 = 9 */
     /* FIX 4 (корр.): базовый пояс 3 — ТОЛЬКО при выключенных carryRules (правила книги: data4.js:254 «Пояс базовый — 3 предмета»);
        при включённых пояс дают лишь надетые разгрузки/переноски с beltMax, без них — 0 */
-    var extOn = D.setOn('carryRules');
+    var extOn = D.rulesFor(c).setting.carryRules===true;
     var belt = extOn ? 0 : 3, back = 1 + Math.floor(D.stIdx(D.atBase(c, 'strength')) / 2), loadPlus = 0, capM = 0, capL = 0, capO = 0;
     c.ge.forEach(function (g) {
       var i = D.gd(g.id);
@@ -1073,12 +1080,13 @@
         if (i.loadPlus) loadPlus += i.loadPlus;
       }
       if (i.c === 'carrier') {
-        capM += D.carrierStat(g.id, 'capM');
-        capL += D.carrierStat(g.id, 'capL');
-        capO += D.carrierStat(g.id, 'capO');
-        loadPlus += D.carrierStat(g.id, 'loadPlus');
+        capM += D.carrierStat(g.id, 'capM',c);
+        capL += D.carrierStat(g.id, 'capL',c);
+        capO += D.carrierStat(g.id, 'capO',c);
+        loadPlus += D.carrierStat(g.id, 'loadPlus',c);
       }
     });
+    if(D.zoneCap&&D.ZONES){var bz=D.ZONES.find(function(z){return z.id==='belt';}),sz=D.ZONES.find(function(z){return z.id==='back';});if(bz)belt=D.zoneCap(c,bz);if(sz)back=D.zoneCap(c,sz);}
     if (!extOn) return { belt: belt, back: back, loadPlus: 0, capM: 0, capL: 0, capO: 0, ext: false };
     return { belt: belt, back: back, loadPlus: loadPlus, capM: capM, capL: capL, capO: capO, ext: true };
   };
@@ -1114,6 +1122,7 @@
     return !!h && D.isGrav(h);
   };
   D.gravHidden = function (c, g) { return D.isGrav(g) || D.inGrav(c, g); };
+  D.inSizePool=function(c,g,i){return !!(g&&i&&g.slot===''&&!D.gravHidden(c,g)&&!D.carryExempt(i)&&!D.carExcluded(c,g));};
   D.sizeCounts = function (c) {
     var n = { s: 0, m: 0, l: 0, xl: 0 };
     c.ge.forEach(function (g) {
@@ -1121,10 +1130,10 @@
       var i = D.gd(g.id);
       if (!i || g.slot === 'worn') return;
       var q = g.qty || 1, sz = i.sz || 'm';
-      if (!D.setOn('carryRules')) { if (sz === 'l') n.l += q; else if (sz === 'm') n.m += q; else n.s += q; return; }
+      if (!D.rulesFor(c).setting.carryRules) { if (sz === 'l') n.l += q; else if (sz === 'm') n.m += q; else n.s += q; return; }
       /* ON: m/l/xl — только предметы в рюкзаке (без слота) и не переноски/броня; s — как раньше, всё без worn */
       if (sz === 'xl' || sz === 'l' || sz === 'm') {
-        if (g.slot === '' && !D.carryExempt(i) && !D.carExcluded(c, g)) { if (sz === 'l') n.l += q; else if (sz === 'xl') n.xl += q; else n.m += q; }
+        if (D.inSizePool(c,g,i)) { if (sz === 'l') n.l += q; else if (sz === 'xl') n.xl += q; else n.m += q; }
       } else n.s += q;
     });
     return n;
@@ -1445,17 +1454,13 @@
   function mergeInto(c, g) {
     /* переход в рюкзак — через единый гейт: не влезло → часть/всё на землю (carryRules OFF: fit = qty) */
     var it0 = D.gd(g.id), qty0 = g.qty || 1, fit0 = it0 ? D.sizeFits(c, it0, qty0, '', g) : qty0;
-    if (fit0 < qty0) {
-      var over0 = qty0 - fit0, leftOver = g.left != null ? g.left - Math.round(g.left * fit0 / qty0) : null;
-      c.ground = c.ground || [];
-      c.ground.push({ uid: D.uid(), id: g.id, qty: over0, slot: '', free: !!g.free, left: leftOver, ov: g.ov, ench: g.ench, instance: !!g.instance, landedAt: Date.now() });
-      D.toast('Не влезло в переноску: ' + it0.n + ' ×' + over0 + ' · упало на землю', 'err');
-      if (fit0 <= 0) {
-        c.ge = c.ge.filter(function (x) { return x !== g; });
-        if (c.cmb.wpn === g.uid) c.cmb.wpn = 'none';
-        return true;
-      }
-      g.qty = fit0; if (g.left != null) g.left -= leftOver;
+    if(fit0<qty0){
+      var over0=qty0-fit0,rec=over0<qty0&&D.splitStackRecord?D.splitStackRecord(c,g,over0):null;
+      if(!rec){rec=g;c.ge=c.ge.filter(function(x){return x!==g;});if(c.cmb&&c.cmb.wpn===g.uid)c.cmb.wpn='none';}
+      rec.slot='';rec.car='';rec.homeSlot='';rec.landedAt=Date.now();c.ground=c.ground||[];c.ground.push(rec);
+      D.toast('Не влезло в переноску: '+(it0?it0.n:g.id)+' ×'+rec.qty+' · упало на землю','err');
+      if(rec===g)return true;
+
     }
     var ex = null;
     c.ge.forEach(function (x) {
@@ -1529,7 +1534,7 @@
     return ['carrier', 'rig', 'armor'].indexOf(i.c) >= 0;
   };
   /* карманы: один источник — параметр carryRules.pockets (ON); OFF — прежнее правило книги, rules.pockets */
-  D.pocketCount = function () { var ru0 = D.rulesFor(); return D.setOn('carryRules') ? Number(D.spv('carryRules', 'pockets', ru0.pockets)) : ru0.pockets; };
+  D.pocketCount = function (c) { var r=D.rulesFor(c),n=r.setting.carryRules&&r.sp&&r.sp.carryRules&&r.sp.carryRules.pockets!=null?Number(r.sp.carryRules.pockets):Number(r.pockets);return Number.isFinite(n)&&n>=0?n:6; };
   /* единый гейт вместимости переносок: сколько единиц влезает (carryRules OFF — всё влезает).
      excl — запись, уже лежащая в рюкзаке (вычитается из занятого, чтобы не считать дважды) */
   /* FIX 3: мелкое (xs/s) лежит в рюкзаке свободно только при надетой переноске;
@@ -1541,10 +1546,10 @@
   D.sizeFits = function (c, it, qty, slot, excl, force) {
     qty = Math.max(0, qty || 0);
     var sz = (it && it.sz) || 'm';
-    if (!D.setOn('carryRules') || !it || slot || (D.carryExempt(it) && !force)) return qty;
+    if (!D.rulesFor(c).setting.carryRules || !it || slot || (D.carryExempt(it) && !force)) return qty;
     if (['m', 'l', 'xl'].indexOf(sz) < 0) return D.hasCarrier(c) ? qty : 0;
     var rig = D.rigLimits(c), used = D.sizeCounts(c);
-    if (excl && excl.slot === '') used[sz] -= (excl.qty || 1);
+    if(excl&&c.ge.indexOf(excl)>=0&&D.inSizePool(c,excl,D.gd(excl.id)))used[sz]-=excl.qty||1;
     var cap = sz === 'm' ? rig.capM : sz === 'l' ? rig.capL : rig.capO;
     return Math.max(0, Math.min(qty, cap - used[sz]));
   };
@@ -1581,6 +1586,14 @@
   /* FIX 1: вместимость переносок уменьшилась — перепроверка рюкзака (slot:'').
      Один проход с конца (последние добавленные вылетают первыми), все излишки — на землю одним тостом.
      Предметы остаются, пока пулы m/l/xl не заполнены; OFF-режим — сразу выходим. */
+  // Move an existing overflow record, not a reconstruction. If a complex stack
+  // cannot be split safely, move the whole record and keep its descendants.
+  function carryOverflow(c,g,q){
+    var qty=g.qty||1,rec=q<qty&&D.splitStackRecord?D.splitStackRecord(c,g,q):null;
+    if(!rec){rec=g;c.ge=c.ge.filter(function(x){return x!==g;});if(c.cmb&&c.cmb.wpn===g.uid)c.cmb.wpn='none';}
+    rec.slot='';rec.car='';rec.homeSlot='';rec.landedAt=Date.now();
+    return {qty:rec.qty||1,grav:D.groundAdd(c,rec)};
+  }
   D.recheckCarry = function (c) {
     if (!c || !c.ge || !D.setOn('carryRules')) return 0;
     var dropped = {}, total = 0;
@@ -1589,18 +1602,13 @@
        Формат записи тот же, что у перелива пула ниже. */
     c.ge.filter(function (x) { var xi = D.gd(x.id); return x.slot === 'worn' && !!xi && xi.c === 'carrier'; }).forEach(function (cr) {
       ['m', 'l', 'xl'].forEach(function (sz) {
-        var over = D.carUsed(c, cr, sz, null) - D.carCapOf(cr, sz);
+        var over = D.carUsed(c, cr, sz, null) - D.carCapOf(cr, sz,c);
         for (var k = c.ge.length - 1; k >= 0 && over > 0; k--) {
           var x = c.ge[k], xi2 = D.gd(x.id);
           if (x.car !== cr.uid || x.slot !== '' || !xi2 || (xi2.sz || 'm') !== sz) continue;
-          var xq = x.qty || 1, part = Math.min(xq, over);
-          over -= part; total += part;
-          var xl = x.left != null ? (part >= xq ? x.left : Math.round(x.left * part / xq)) : null;
-          var recC = { uid: D.uid(), id: x.id, qty: part, slot: '', free: !!x.free, left: xl, ov: x.ov, ench: x.ench, instance: !!x.instance, landedAt: Date.now() };
-          var guC = D.groundAdd(c, recC);
-          if (guC) D.toast(xi2.n + ' - в ' + D.gravLabel(c, guC), 'ok');
-          if (part >= xq) c.ge.splice(k, 1); else { x.qty = xq - part; if (x.left != null) x.left -= xl; }
-          if (!guC) dropped[xi2.n] = (dropped[xi2.n] || 0) + part;
+          var xq=x.qty||1,out=carryOverflow(c,x,Math.min(xq,over));over-=out.qty;total+=out.qty;
+          if(out.grav)D.toast(xi2.n+' - в '+D.gravLabel(c,out.grav),'ok');
+          else dropped[xi2.n]=(dropped[xi2.n]||0)+out.qty;
         }
       });
     });
@@ -1615,15 +1623,9 @@
       if (!cap.hasOwnProperty(sz) || used[sz] <= cap[sz]) continue;
       var q = g.qty || 1, over = Math.min(q, used[sz] - cap[sz]);
       if (over <= 0) continue;
-      used[sz] -= over;
-      var leftOver = g.left != null ? (over >= q ? g.left : Math.round(g.left * over / q)) : null;
-      var recP = { uid: D.uid(), id: g.id, qty: over, slot: '', free: !!g.free, left: leftOver, ov: g.ov, ench: g.ench, instance: !!g.instance, landedAt: Date.now() };
-      var guP = D.groundAdd(c, recP);
-      if (guP) D.toast(i.n + ' - в ' + D.gravLabel(c, guP), 'ok');
-      if (over >= q) c.ge.splice(k, 1);
-      else { g.qty = q - over; if (g.left != null) g.left -= leftOver; }
-      if (!guP) dropped[i.n] = (dropped[i.n] || 0) + over;
-      total += over;
+      var out=carryOverflow(c,g,over);used[sz]-=out.qty;total+=out.qty;
+      if(out.grav)D.toast(i.n+' - в '+D.gravLabel(c,out.grav),'ok');
+      else dropped[i.n]=(dropped[i.n]||0)+out.qty;
     }
     if (!total) return 0;
     var names = Object.keys(dropped).map(function (n) { return n + ' ×' + dropped[n]; }).join(', ');
@@ -1663,11 +1665,18 @@
     }
     return true;
   };
+  D.hasInventoryChildren=function(c,g){return !!(g&&((g.contents||[]).length||(c.ge||[]).some(function(x){return x!==g&&x.car===g.uid;})));};
   D.oGeQty = function (c, uid, dir) {
     var g = D.findU(c.ge, uid);
     if (!g) return false;
     var it = D.gd(g.id);
+    var hasChildren=D.hasInventoryChildren(c,g);
+    if(hasChildren){D.toast('Сначала освободите контейнер','err');return false;}
     if (dir > 0) {
+      if(D.setOn('carryRules')&&g.slot===''&&!D.inGrav(c,g)&&!D.isGrav(g)&&it){
+        var host=g.car&&D.findU(c.ge,g.car),need=(g.qty||1)+1;
+        if(g.car&&(!host||D.carWhy(c,host,it,need,g))||D.sizeFits(c,it,need,'',g,!!g.car)<need){D.toast('Не хватает места в переноске','err');return false;}
+      }
       if(D.inGrav(c,g)&&D.gravWhy){var next=cp(g);next.qty++;if(it&&it.cons)next.left=(g.left||0)+(it.uses||1);var why=D.gravWhy(c,g.car,next,next.qty);if(why){D.toast(why,'err');return false;}}
       g.qty++;
       if (it && it.cons) g.left = (g.left || 0) + (it.uses || 1);

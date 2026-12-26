@@ -86,7 +86,7 @@
   }
   // Use the canonical item-weight calculator (ammo, loaded magazines, armor)
   // and existing per-carrier size counting, with portable definitions.
-  function weight(r,b){var c={ge:[],campaign:{data:r.rulesData||{rules:D.S.rules}}},resolve=function(id){return defOf(b,id);};return D.withHeroRules(c,function(){return allRows(b).reduce(function(n,g){var d=defOf(b,g.id),x=cp(g);if(g.ov&&g.ov.w!=null){d=cp(d);d.w=g.ov.w;}return n+D.itemOwnWeight(c,x,function(id){return id===g.id?d:resolve(id);});},0);});}
+  function weight(r,b){var c={ge:[],campaign:{data:r.rulesData||{rules:D.S.rules}}},resolve=function(id){return defOf(b,id);};return D.withHeroRules(c,function(){return allRows(b).reduce(function(n,g){return n+D.itemOwnWeight(c,g,resolve);},0);});}
   function usage(r,p,st){
     var entries=arr(st.items).concat(arr(p.holds).filter(function(h){return h.kind==='item'&&h.storage===st.id;}).map(function(h){return {bundle:h.bundle};})),fake={ge:entries.map(function(e){return {id:e.bundle.root.id,qty:e.bundle.root.qty,slot:'',car:st.id,bundle:e.bundle};})};
     var used={count:entries.length,kg:entries.reduce(function(n,e){return n+weight(r,e.bundle);},0)};
@@ -218,7 +218,7 @@
   }
   function vehicleCapacity(v){var d=D.veh(v.vid)||{};return Number(v.ov&&v.ov.load!=null?v.ov.load:d.load!=null?d.load:300);}
   function cargoRule(c){return {rulesData:{rules:D.rulesFor(c)}};}
-  function cargoWeight(c,row){if(row.bundle&&validBundle(row.bundle))return weight(cargoRule(c),row.bundle);var d=D.gd(row.id);return d?Number(d.w||0)*row.qty:0;}
+  function cargoWeight(c,row){if(row.bundle&&validBundle(row.bundle))return weight(cargoRule(c),row.bundle);return D.itemOwnWeight(c,row);}
   function cargoUsed(c,v){return arr(v.items).reduce(function(n,e){return n+cargoWeight(c,e);},0);}
   function cargoKey(e){return e.uid||e.id;}
   function cargoName(e){return e.bundle&&validBundle(e.bundle)?itemName(e.bundle):(D.gd(e.id)||{}).n||e.id;}

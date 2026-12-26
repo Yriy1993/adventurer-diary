@@ -507,6 +507,7 @@
     if (!c) return;
     var g = D.findU(c.ge, uid), i = g ? D.itemOf(c, g) : null;
     if (!g || !i) { D.toast('Предмет не найден', 'err'); return; }
+    if(D.hasInventoryChildren(c,g)){D.toast('Код не переносит содержимое. Сначала освободите контейнер или используйте имущество кампании','err');return;}
     var o = { id: g.id, n: i.n, c: i.c, era: i.era, qty: g.qty, free: g.free, ov: g.ov, ench: g.ench };
     ['p', 'w', 'sz', 'dmg', 'rg', 'rof', 'sh', 'ap', 'ms', 'par', 'reach', 'covArmor', 'ar', 'arBullet',
      'apCancel', 'two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'reload', 'positional', 'tpl',
@@ -529,6 +530,7 @@
       if (o.t !== 'item') throw new Error('это код не предмета');
       var c = D.cur();
       if (!c) throw new Error('сначала откройте персонажа-получателя');
+      if(removeUid&&D.hasInventoryChildren(c,D.findU(c.ge,removeUid)))throw new Error('сначала освободите контейнер');
       var d = o.d, nid = D.isCust(d.id) ? d.id : 'u_' + D.uid();
       if (!D.gd(nid)) {
         var it = { id: nid, n: d.n || 'Предмет', c: d.c || 'misc', era: d.era || 'ancient', custom: true };
@@ -2373,7 +2375,7 @@
     slot=targetSlot(c,slot);var rows=targetRows(p),v178=Number(p.room.masterBuild)>=178,max=v178?D.netAttackSlots(w,man):man==='auto'||man==='suppress'?Math.max(1,Math.min(12,w&&w.rof||1)):man==='rapid'?3:1,draft=targetDraft(c,p,slot,uid,true),ap=D.netWeaponAP(c,w,man);
     draft.selected=draft.selected.filter(function(id){return rows.some(function(e){return e.id===id;});}).slice(0,max);
     targetCompose={hero:c.id,code:p.room.code,epoch:p.b.data.battleEpoch,round:p.q?p.q.number:1,serial:p.e.turnSerial||0,rows:rows,max:max,perform:perform,slot:slot,uid:uid,preview:!!preview,draft:draft,v178:v178,man:man,kind:w.c==='ranged'?'ranged':'melee',rof:w.rof||1,v179:Number(p.room.masterBuild)>=179,manualHits:!!(p.b.data.automation&&p.b.data.automation.hits===false)};
-    var sk=D.weaponSkill(w),attack=D.rollParamLabel(c,sk),damage=D.rollFormula(c,w.dmg||w.d||'—');
+    var sk=D.weaponSkill(w),attack=D.rollParamLabel(c,sk),damage=D.rollFormula(c,w.dmg||w.d||'—');if(D.attackPersonalMods){var personal=D.attackPersonalMods(c,slot,sk,w.c==='melee'||w.c==='shield');attack+=' · личные модификаторы '+D.sgn(personal.total);}
     D.modal(D.mh('Цели · '+(w&&w.n||'Удар'),'<div id="net-weapon-draft"><p class="sub">Бросок: '+esc(attack)+' · Урон: '+esc(damage)+(ap.value?' · ББ '+ap.value:'')+(ap.mixed?' · Смешанный боезапас: уточните ББ попаданий вручную.':'')+'</p><p class="sub">'+(preview?'Выберите цели заранее. Счётчик использует размер первой выбранной цели.':v178?'Выберите цели для отдельных атак. Бросок попадания необязателен: без него пустой урон означает промах. Вводите бросок с личными штрафами, но без уже учтённых в сложности модификаторов. Урон — итог за столом, включая бонусы.':'Выберите до '+max+' целей. Введите итог урона за столом, включая бонусы; пустое поле — промах. Боезапас и действие спишутся при применении.')+'</p>'+(v178?weaponShotFields(c,targetCompose,ap.value):weaponTargetFields(c,targetCompose,ap.value))+'</div>','<button class="btn bo" data-a="nettargetclose">Закрыть</button><button class="btn bg" data-a="nettargetapply">'+(preview?'Выбрать':'Применить')+'</button>'));if(v178)saveWeaponDraft();return true;
   };
   A.nettargetclose=function(){saveWeaponDraft();D.mc();D.render(true);};
@@ -3481,8 +3483,9 @@
   A.itemreceive = function () { D.itemReceive(); };
   A.itapply = function () { D.applyItem(D.val('it-in')); };
   A.itemgive = function (uid) {
-    var ta = document.querySelector('#md textarea');
-    if (!ta) return;
+    var ta = document.querySelector('#md textarea'),c=D.cur();
+    if(!ta||!c)return;
+    if(D.hasInventoryChildren(c,D.findU(c.ge,uid))){D.toast('Сначала освободите контейнер','err');return;}
     D.applyItem(ta.value, uid);
     D.toast('Предмет передан: у вас он убран, у получателя добавлен', 'ok');
   };
