@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const PAGE_URL = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
 const SHOT = process.env.SELFTEST_SCREENSHOT || path.join(__dirname, 'selftest.png');
-const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '200').trim();
+const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '201').trim();
 
 const VIEWPORT = { width: 390, height: 844 };
 

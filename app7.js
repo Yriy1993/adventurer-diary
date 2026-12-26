@@ -5582,9 +5582,12 @@ if (!g && slot === 'hand2') {
       return '<svg class="ic" role="img" aria-label="' + esc(lbl) + '" style="color:' + col + '"><use href="#i-' + n + '"/></svg>';
     }
     var wo = res.wo || 0, fa = res.fa || 0;
-    if (res.sh || has('shaken')) out.push(sv('bolt', 'Потрясён', RI_COL.shaken));
-    if (wo > 0) out.push(sv('drop', 'Ран: ' + wo, 'var(--r2)') + '<span class="wcount">' + wo + '</span>');
-    if (has('fatigued') || fa > 0) out.push(sv('spiral', 'Усталость: ' + fa, 'var(--fa)'));
+    function fixed(icon,label,color,active,count) {
+      return '<span class="sticon-fixed'+(active?'':' inactive')+'" title="'+esc(label)+'">'+sv(icon,label,active?color:'var(--dim)')+(count!=null?'<span class="wcount">'+count+'</span>':'')+'</span>';
+    }
+    out.push(fixed('bolt','Шок: '+(res.sh||has('shaken')?'да':'нет'),RI_COL.shaken,!!(res.sh||has('shaken'))));
+    out.push(fixed('drop','Ран: '+wo,'var(--r2)',wo>0,wo));
+    out.push(fixed('spiral','Усталость: '+fa,'var(--fa)',has('fatigued')||fa>0,fa));
     ['dying', 'stunned', 'grappled', 'bound', 'immobil', 'prone'].forEach(function (id) {
       if (!has(id) && !(id === 'immobil' && has('immobilized'))) return;
       out.push(sv(RI_ICO[id], D.stateDef(id).n, RI_COL[id]));
@@ -5639,7 +5642,7 @@ if (!g && slot === 'hand2') {
       (D.contWorn ? D.contWorn(cc) : []).forEach(function (w) { if (!f && w.g.uid === uid) f = w.g; });
       return f || null;
     }
-    var cd = c.res.card;
+    var cd = c.res.card, cardState=D.netMemoCardState?D.netMemoCardState(c):null, cardNeeded=cardState?cardState.needed:cb.active&&!cd;
     // STAGE 10.1b: card click is the manual pick entry point — DO NOT REMOVE
     /* STAGE 10.1b: карта в памятке кликабельна — открывает ручной выбор карты */
     var cardHtml = !cd ? '<div class="minicard" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r" style="color:#8a6a30">?</span></div>'
@@ -5647,7 +5650,7 @@ if (!g && slot === 'hand2') {
       : '<div class="minicard ' + ((cd.s === 2 || cd.s === 1) ? 'red' : '') + '" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r">' + cd.r + '</span><span class="s">' + D.SUITS[cd.s] + '</span></div>';
 
     var top = '<div class="ph" data-layout-id="combat-head"><h2>Бой</h2><span class="lft">Защита ' + d.parry + ' · Стойкость ' + d.tough + (d.arm > 0 ? ' <span class="armchip" style="color:var(--gold)">' + D.ic('shield') + d.arm + '</span>' : '') + ' · Шаг ' + d.pace + D.flawBadge(c, 'pace', 'font-size:9px;padding:1px 4px') + '</span></div>' +
-      '<div class="fr"><div class="presetbar" style="margin:0">' + [0, 1, 2].map(function (i) {
+      '<div class="fr combat-top-controls"><div class="presetbar" style="margin:0">' + [0, 1, 2].map(function (i) {
         var p = c.presets[i], okp = p && p.items.every(function (x) { return !!eqItem(c, x.uid); });
         /* иконки содержимого набора: предметы из рук (иконка по id предмета, иначе 📦) + ✨ при силе в руке */
         var pIco = '';
@@ -5665,11 +5668,11 @@ if (!g && slot === 'hand2') {
            id стабилен (индекс набора), поэтому правка переживает перерисовку вкладки. */
         return '<div class="preset' + (okp ? '' : ' empty') + '" data-layout-id="combat-kit-' + (i + 1) + '"><button class="btn ' + (okp ? 'bo' : 'bh') + ' sm' + (isAct ? ' preset-active' : '') + '" data-a="presetuse" data-n="' + i + '"' + (okp ? '' : ' disabled') + '>' + ic('sword') + ' ' + (p ? esc(p.n) : 'Набор ' + (i + 1)) + (pIco ? ' <span class="preset-ico">' + pIco + '</span>' : '') + '</button>' +
           '<button class="ib" data-a="presetedit" data-n="' + i + '">' + ic('edit') + '</button></div>';
-      }).join('') + '</div><div class="fr" style="margin:0 0 0 auto">' +
+      }).join('') + '</div><div class="fr combat-top-buttons">' +
       (netControls!==null?'<span class="fr" id="net-personal-combat">'+netControls+'</span>':('<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +
       '<button class="btn ' + (cb.active ? 'bh' : 'bp') + ' sm" data-a="combatstart"' + (cb.active ? ' disabled' : '') + '>К бою!</button>' +
       '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
-      '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>')) +
+      '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>'+(D.netOrderLink?D.netOrderLink(c):''))) +
       '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>' +
       '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (D.stateNoActs(c) ? 0 : ((c.combat && c.combat.active && c.cmb.plan) ? c.cmb.plan.left : (c.cmb.atks || 1))) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
@@ -5925,9 +5928,9 @@ if (!g && slot === 'hand2') {
         c.summoned.length + '</small></h4><div class="rows smmlist">' +
         c.summoned.map(summonCard).join('') + '</div></div>';
     }
-    var memo = '<div class="rc" data-layout-id="combat-memo"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button>' +
+    var memo = '<div class="rc" data-layout-id="combat-memo" data-card-needed="'+(cardNeeded?'1':'0')+'"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button>' +
       (!cb.memoOpen && fxStrip ? '<span class="effstrip" title="' + esc(fxFull) + '">' + fxStrip + '</span>' : '') + '</h4>' +
-      '<div class="initcard">' + cardHtml + '<div style="flex:1;min-width:0;font-size:11px;color:var(--dim)">' +
+      '<div id="combat-card-prompt">'+(cardState?cardState.html:cardNeeded?'<p class="combat-card-prompt">Выберите карту раунда вручную или вытяните её.</p>':'')+'</div><div class="initcard">' + cardHtml + '<div style="flex:1;min-width:0;font-size:11px;color:var(--dim)">' +
       'Штраф действий <b style="color:var(--r2)">' + (-2 * Math.max(0, (actTot - fxA.actFree) - 1)) + '</b>' + tgtLine + '<br>' + (mdef ? esc(mdef.n) : 'манёвр не выбран') + '<br>Раунд ' + cb.round + (c.res.card && c.res.card.j ? '<br>+2 к атаке и урону' : '') + '</div></div>' +
       (cb.memoOpen && mdef ? '<p style="font-size:11px;color:var(--dim);line-height:1.55">' + esc(mdef.full) + '</p>' : '') +
       (cb.memoOpen && fxTiles ? '<div class="efftiles">' + fxTiles + '</div>' : '') +

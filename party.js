@@ -31,6 +31,8 @@
   function actorName(r,did){var m=member(r,did);return did===MASTER?'Ведущий':m&&(m.heroName||m.name)||'Участник';}
   function manager(p,did){return did===MASTER||p.mode==='steward'&&p.steward===did;}
   function local(r,create){var k=key(r),list=D.S.partyLocal||(D.S.partyLocal=[]),x=list.find(function(v){return v&&v.key===k;});if(!x&&create&&k){x={key:k,view:null,out:[],delivery:[]};list.push(x);}return x;}
+  // b201 UI: only the already authorised, persisted guest view. No new commands.
+  D.partyGuestPending=function(r){var l=local(r,false),v=l&&l.view;return v?arr(v.requests).filter(function(q){return q.status==='pending'&&(!q.masterOnly||q.did===v.me);}).length:0;};
   function connected(r){var a=api();return !!(r&&a&&a.state&&a.state.active&&a.state.role==='guest'&&a.state.code===r.code&&a.state.masterDid===r.masterDid&&Number(r.masterBuild)>=190&&a.partyConnected&&a.partyConnected());}
   function heroRoom(c){var a=api();return c&&c.campaign&&c.campaign.key&&a&&a.campaigns().find(function(r){return key(r)===c.campaign.key;});}
   function hostRoom(id){return arr(D.S.rooms).find(function(r){return r.id===id;});}

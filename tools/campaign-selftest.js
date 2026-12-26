@@ -1,4 +1,5 @@
-const vm=require('node:vm'), fs=require('node:fs'), assert=require('node:assert/strict');
+const vm=require('node:vm'), fs=require('node:fs'), strictAssert=require('node:assert/strict');
+let checks=0;const assert=Object.assign((...args)=>{strictAssert(...args);checks++;},{equal:(...args)=>{strictAssert.equal(...args);checks++;}});
 // Isolated regression test: actual application handlers, fake MQTT transport, DOM and storage.
 // Run: node tools/campaign-selftest.js (no dependencies; no network or browser).
 const app=fs.readFileSync(__dirname+'/../app6.js','utf8');
@@ -11,11 +12,11 @@ function profile(storage={}, rooms=[]) {
     TextEncoder,TextDecoder,WebSocket:function(){}, console,
     setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},
     localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},
-    document:{getElementById:k=>elements[k]||null,addEventListener(){}},
-    SW:{act:{},views:{},S:{rooms}, save(){},toast(...a){ctx.logs.push(a)},profileName(){return 'Юра'},profileDisplayName:r=>r==='host'?'Мастер Юра':'Алексей',
+    document:{querySelector:()=>null,querySelectorAll:()=>[],getElementById:k=>elements[k]||null,addEventListener(){}},
+    SW:{act:{},views:{},S:{rooms}, cp:x=>JSON.parse(JSON.stringify(x)), save(){},toast(...a){ctx.logs.push(a)},profileName(){return 'Юра'},profileDisplayName:r=>r==='host'?'Мастер Юра':'Алексей',
       esc:s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])),
       ic:()=>'', inp:(id,value)=>'<input id="'+id+'" value="'+ctx.SW.esc(value)+'">', mh:(t,b,f)=>b+f,modal:s=>ctx.html=s,confirmBox:(a,b,fn)=>fn(), val:k=>elements[k]?.value||''}
-  };ctx.window=ctx;vm.createContext(ctx);vm.runInContext(app,ctx);vm.runInContext(net,ctx);return {ctx,storage,elements,D:ctx.SW,A:ctx.SW.act,api:ctx.SW.net.online,st:ctx.SW.net.state};
+  };ctx.window=ctx;vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../app1.js','utf8'),ctx);ctx.SW.S.rooms=rooms;vm.runInContext(app,ctx);vm.runInContext(net,ctx);return {ctx,storage,elements,D:ctx.SW,A:ctx.SW.act,api:ctx.SW.net.online,st:ctx.SW.net.state};
 }
 const count=(p)=>p.api.campaigns().length;
 const room={id:'roomA',name:'Путь <севера>',code:'ABCD2345',players:[]};
@@ -26,7 +27,7 @@ h.ctx.test.host({from:'guest1',t:'join',name:'Алексей'});
 const w=h.ctx.sent.find(m=>m.t==='welcome');assert(w);assert.equal(JSON.parse(w.text).name,room.name);
 g.ctx.test.guest({...w,from:'host1'});assert.equal(count(g),1);assert.equal(g.api.campaigns()[0].name,room.name);assert.equal(g.api.campaigns()[0].roomId,room.id);
 g.ctx.test.guest({...w,from:'host1'});assert.equal(count(g),1);
-g.A.netcampaignlist();assert(g.ctx.html.includes('Путь &lt;севера&gt;'));assert(g.ctx.html.includes('Открыть связь'));assert.equal(g.api.state.active,true);
+g.A.netcampaignlist();assert(g.ctx.html.includes('Путь &lt;севера&gt;'));assert(g.ctx.html.includes('data-a="campaignGuestOpen"'));assert.equal(g.api.state.active,true);
 g.A.nettab('tr:cloud');assert(g.ctx.html.includes('Путь &lt;севера&gt;'));assert(!g.ctx.html.includes('data-a="netcampaignjoin"'));assert.equal(g.api.state.active,true);
 g.A.nettab('tr:local');assert(g.ctx.html.includes('Путь &lt;севера&gt;'));
 g.A.nettab('tr:online');g.A.netcampaignjoin(room.code);assert.equal(g.api.state.active,true);
@@ -45,8 +46,8 @@ g.A.netcampaignforget('BCDE3456');assert.equal(count(g),1);
 g.A.netoff();g.A.netcampaignforget('BCDE3456');assert.equal(count(g),0);
 g.api.guestJoin('CDEF4567');g.ctx.test.guest({t:'welcome',from:'host2',name:'Мастер'});g.A.netoff();
 g.api.guestJoin('DEFG5678');g.ctx.test.guest({t:'welcome',from:'host3',name:'Мастер'});g.A.netoff();assert.equal(count(g),2);
-let mixed=profile(g.storage,[room]);mixed.A.netcampaignlist();assert(mixed.ctx.html.includes('Новое имя'));assert(mixed.ctx.html.includes('Вы мастер'));assert(mixed.ctx.html.includes('Вы игрок'));
+let mixed=profile(g.storage,[room]);mixed.A.netcampaignlist();assert(mixed.ctx.html.includes('Новое имя'));assert(mixed.ctx.html.includes('data-a="netroomopen"'));assert(mixed.ctx.html.includes('data-a="campaignGuestOpen"'));
 mixed.A.netcampaignjoin('CDEF4567');mixed.A.netroomopen(room.id);assert.equal(mixed.api.state.role,'guest');mixed.A.netoff();mixed.A.netroomopen(room.id);assert.equal(mixed.api.state.role,'host');
 mixed.A.netcampaignlist();assert.equal(mixed.api.state.role,'host');mixed.A.netcampaignjoin('DEFG5678');assert.equal(mixed.api.state.role,'host');mixed.A.netroomopen(room.id);assert.equal(mixed.api.state.active,true);
 const bad=profile({'sw.net.campaigns.v1':'[{ "code": "bad" },null,{"code":"ABCD2345","name":"ok"},{"code":"ABCD2345"}]'});assert.equal(count(bad),1);
-console.log('PASS: membership, metadata, deduplication, 3 tabs, offline/restart, kick, legacy, forget, two campaigns, role lock, corrupt storage');
+console.log(checks+' campaign selftest checks passed: membership, metadata, deduplication, 3 tabs, offline/restart, kick, legacy, forget, two campaigns, role lock, corrupt storage');

@@ -58,7 +58,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('nested close returns to NPC list rather than closing everything',await page.locator('#md .mh').innerText().then(s=>s.includes('NPC кампании'))&&await page.locator('#npc-name').count()===0);
  await page.keyboard.press('Escape');check('second close returns to battle view',await page.locator('#md').isHidden()&&await page.evaluate(()=>SW.ui.v==='gm'&&SW.S.gm.combat[0].id==='battle1'));
  await page.evaluate(()=>{SW.act.netroomopen('panel1');SW.S.rooms[0].party.requests.push({id:'pending198',status:'pending',kind:'item',name:'Тест'});SW.S.rooms[0].battleDamageRequests=[{id:'d198',status:'pending',sender:'Игрок',name:'Цель',damage:7}];SW.netRefresh();});
- check('unprocessed requests visible in badges from any section',await nav.locator('[data-campaign-badge="property"]').innerText()==='1'&&await nav.locator('[data-campaign-badge="battle"]').innerText()==='1'&&await panel.locator('.campaign-pending').isVisible());
+ check('unprocessed requests visible in badges from any section',await nav.locator('[data-campaign-badge="property"]').innerText()==='1'&&await nav.locator('[data-campaign-badge="battle"]').innerText()==='1'&&await panel.locator('.campaign-pending').count()===0&&await nav.locator('[data-campaign-badge="members"]').innerText()==='12');
  await tab('chronicle').click();await page.evaluate(()=>{SW.act.netroomopen('panel2');});
  check('other campaign has independent default section',await panel.getAttribute('data-section')==='members');
  await page.evaluate(()=>SW.act.netroomopen('panel1'));check('first campaign retains selected section',await panel.getAttribute('data-section')==='chronicle');

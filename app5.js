@@ -796,7 +796,7 @@
     if(guest)nav=nav.filter(function(x){return x[0]==='combat'||x[0]==='tables';});
     var body = tab === 'combat' ? (guest?D.netGuestGmRoster():D.netGmRoster ? D.netGmRoster() : '') + gmCombat() : tab === 'best' ? gmBest() : tab === 'gen' ? gmGen() : gmTables();
     return '<div class="lh in" data-layout-id="gm-screen"><div><h1 class="big">'+(guest?'Порядок хода':'Окно мастера')+'</h1>' +
-      (guest?'':'<p class="sub">Порядок хода с индивидуальными счётчиками урона, боевой рейтинг и сложность сцены, бестиарий с особенностями типов, два генератора и все таблицы</p>')+'</div></div>' +
+      (guest?(D.ui.netBattleReturn?'<button class="btn bo sm" data-a="netbattleback">Назад к бою</button>':''):'<p class="sub">Порядок хода с индивидуальными счётчиками урона, боевой рейтинг и сложность сцены, бестиарий с особенностями типов, два генератора и все таблицы</p>')+'</div></div>' +
       '<div class="gmwrap" data-gm-role="'+(guest?'guest':'master')+'" data-layout-id="gm-wrap"><aside class="gmnav in" data-layout-id="gm-nav">' + nav.map(function (x) {
         return '<button class="' + (tab === x[0] ? 'on' : '') + '" data-a="gmtab" data-id="' + x[0] + '">' + ic(x[2]) + x[1] + '</button>';
       }).join('') + '</aside><div class="gmsec in" data-layout-id="gm-sec">' + body + '</div></div>';

@@ -49,5 +49,10 @@ function endpoint({host=false,r,did,invites=[]}){
  reverse.forEach(m=>G.wire.publicReceive(m));check('same revision duplicate snapshot no duplication',invitation.publicData.chronicle.length===7);
  G.onl.masterDid='NEWGM';G.wire.onlCampaignRemember({from:'NEWGM',name:'Другой мастер',text:JSON.stringify({campaign:1,id:'room',build:'199',name:'Другая кампания',publicRev:0,rulesRev:0,roster:[]})},true);
  check('reused invite code with different master invalidates old snapshot and bytes',invitation.masterDid==='NEWGM'&&invitation.publicHave===0&&invitation.publicData===null&&invitation.publicRev===0);
+ // b201 optional count metadata remains exact when participant list is truncated.
+ G.wire.onlCampaignRemember({from:'NEWGM',name:'Другой мастер',text:JSON.stringify({campaign:1,id:'room',build:'201',name:'Другая кампания',publicRev:0,rulesRev:0,roster:[{did:'P1'}],rosterPartial:true,rosterCount:29})},true);
+ check('b201 total roster count accepted with partial roster',invitation.rosterCount===29&&invitation.rosterPartial===true);
+ G.wire.onlCampaignRemember({from:'NEWGM',text:JSON.stringify({campaign:1,id:'room',build:'200',roster:[{did:'P1'}],rosterPartial:true})},true);
+ check('older metadata clears stale exact total without inventing count',invitation.rosterCount===null&&invitation.rosterPartial===true);
  console.log(count+' b199 public wire checks passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

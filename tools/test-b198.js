@@ -15,5 +15,5 @@ check('guest cannot select master shop section',!D.set(b,'shop')&&D.pick(b)==='m
 D.set(b,'chronicle');D.state(a).scroll.rules=180;D.state(a).nav=65;D.save();D=boot();
 check('F5 restores independent section, scroll and nav',D.pick(a)==='rules'&&D.pick(b)==='chronicle'&&D.pick(c)==='members'&&D.state(a).scroll.rules===180&&D.state(a).nav===65);
 check('invalid existing section falls back without rewriting others',(D.state(c).section='unknown',D.pick(c)==='members'&&D.pick(a)==='rules'));
-check('pending counts ignore approved/rejected and count unacknowledged notices',JSON.stringify(D.pending({party:{requests:[{status:'pending'},{status:'rejected'}]},battleDamageRequests:[{status:'pending'},{status:'applied'}],noticeOutbox:[{acked:false},{acked:true},{cancelled:true}]}))===JSON.stringify({battle:1,property:1,members:1}));
+check('pending counts ignore approved/rejected and count all participants',JSON.stringify(D.pending('host',{players:[{did:'offline'},{did:'online'}],party:{requests:[{status:'pending'},{status:'rejected'}]},battleDamageRequests:[{status:'pending'},{status:'applied'}],noticeOutbox:[{acked:false},{acked:true},{cancelled:true}]}))===JSON.stringify({members:2,battle:1,property:1}));
 console.log(count+' b198 panel state checks passed');

@@ -274,6 +274,7 @@
       var on = !!openId && id === openId;
       b.classList.toggle('on', on);
       b.setAttribute('aria-expanded', on ? 'true' : 'false');
+      b.classList.toggle('card-needed',id==='combat-memo'&&!!live[id]&&live[id].dataset.cardNeeded==='1');
       b.disabled = !present[id];
       b.setAttribute('aria-disabled', present[id] ? 'false' : 'true');
     });

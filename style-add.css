@@ -2014,3 +2014,20 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
   .notes-ui .ned .fr select{min-width:0;max-width:100%;flex:1 1 140px}
   .notes-ui .ned textarea{min-height:180px}
 }
+
+/* b201 — compact combat, fixed read-only state indicators and card prompt. */
+.combat-top-controls{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:3px 0}
+.combat-top-controls .presetbar{flex-wrap:wrap;gap:3px;min-width:0}
+.combat-top-buttons,#net-personal-combat{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0;margin:0}
+[data-layout-id="combat-actions"]{flex-wrap:wrap;gap:4px;margin:3px 0}
+.sticons{flex-wrap:wrap;flex:0 1 auto}
+.sticon-fixed{display:inline-flex;align-items:center;min-width:27px;gap:1px}
+.sticon-fixed.inactive{opacity:.55;color:var(--dim)}
+.sticon-fixed .wcount{min-width:8px;align-self:center}
+.swdock-b.card-needed,[data-card-needed="1"] [data-a="memo"]{outline:2px solid var(--gold);outline-offset:-2px;background:rgba(233,171,52,.16)}
+.combat-card-prompt{color:var(--g2);font-size:12px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:4px 0}
+[data-layout-id="combat-hands"] .hands2{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:7px}
+[data-layout-id="combat-hands"] .hcard{min-width:0;overflow-wrap:anywhere}
+.net-hero-statgrid.compact{display:flex;flex-wrap:wrap;gap:4px}
+.net-hero-statgrid.compact span{display:inline-flex;align-items:center;gap:3px;padding:2px 6px}
+.ed:has([data-layout-id="combat-head"]):not(:has(> #sum)){grid-template-columns:minmax(0,1fr)}

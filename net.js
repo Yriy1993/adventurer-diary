@@ -1086,7 +1086,7 @@
         if (onlCampaigns.some(function (x) { return x.code === r.code; })) return;
         onlCampaigns.push({ code: r.code, roomId: onlCampaignText(r.roomId, 80),
           name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
-          masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterPartial:!!r.rosterPartial,chat:r.chat===true,masterBuild:onlCampaignText(r.masterBuild,12), allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
+          masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterCount:Number.isSafeInteger(r.rosterCount)&&r.rosterCount>=rosterNorm(r.roster).length?r.rosterCount:null,rosterPartial:!!r.rosterPartial,chat:r.chat===true,masterBuild:onlCampaignText(r.masterBuild,12), allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
           nameRev: Number(r.nameRev) || 0, rulesRev: Number(r.rulesRev) || 0,
           publicRev:Number(r.publicRev)||0,publicHave:publicNorm(r.publicData)?Number(r.publicHave)||0:0,publicData:publicNorm(r.publicData),
           rulesHave: onlRulesValid(r.rulesData) ? Number(r.rulesHave) || 0 : 0,
@@ -1117,7 +1117,7 @@
     if (!room) return '';
     var raw=(room.players||[]).filter(function(p){return p&&p.did;});
     var list=rosterNorm(raw.map(function(p){return {did:p.did,name:p.name,hero:p.heroName,online:!!onlPeerByDid(p.did)};}));
-    var info={campaign:1,id:onlCampaignText(room.id,80),name:onlCampaignText(room.name,120)||'Партия',nameRev:Number(room.nameRev)||0,rulesRev:Number(room.rulesRev)||0,publicRev:Number(room.publicRev)||0,build:onlCampaignText(String(window.SW_BUILD||''),12),chat:true,roster:list,rosterPartial:raw.length>list.length};
+    var info={campaign:1,id:onlCampaignText(room.id,80),name:onlCampaignText(room.name,120)||'Партия',nameRev:Number(room.nameRev)||0,rulesRev:Number(room.rulesRev)||0,publicRev:Number(room.publicRev)||0,build:onlCampaignText(String(window.SW_BUILD||''),12),chat:true,roster:list,rosterCount:raw.length,rosterPartial:raw.length>list.length};
     while(encodeURIComponent(JSON.stringify(info)).length>2450&&list.length){list.pop();info.rosterPartial=true;}return JSON.stringify(info);
   }
   function onlCampaignChanged() {
@@ -1191,18 +1191,18 @@
     }
     function update(k, v) { if (v && r[k] !== v) { r[k] = v; changed = true; } }
     update('master', onlCampaignText(m.name, 80));
-    if(r.masterDid && r.masterDid!==m.from){delete battleViews[r.code];battleReq=null;battleRx=null;r.roomId='';r.masterBuild='';r.chat=false;r.allowMaster=false;r.rights=netRights(null,false);r.publicRev=0;r.publicHave=0;r.publicData=null;publicRx=null;publicReq=null;r.rulesRev=0;r.rulesHave=0;r.rulesData=null;r.nameRev=0;changed=true;}
+    if(r.masterDid && r.masterDid!==m.from){delete battleViews[r.code];battleReq=null;battleRx=null;r.roomId='';r.masterBuild='';r.chat=false;r.rosterCount=null;r.roster=[];r.rosterPartial=false;r.allowMaster=false;r.rights=netRights(null,false);r.publicRev=0;r.publicHave=0;r.publicData=null;publicRx=null;publicReq=null;r.rulesRev=0;r.rulesHave=0;r.rulesData=null;r.nameRev=0;changed=true;}
     update('masterDid', onlCampaignText(m.from, 80));
     if (info) {
       metadataSid=onl.sid;
-      if(r.roomId && r.roomId!==info.id){delete battleViews[r.code];battleReq=null;battleRx=null;r.allowMaster=false;r.rights=netRights(null,false);r.publicRev=0;r.publicHave=0;r.publicData=null;publicRx=null;publicReq=null;r.rulesRev=0;r.rulesHave=0;r.rulesData=null;r.nameRev=0;changed=true;}
+      if(r.roomId && r.roomId!==info.id){r.rosterCount=null;r.roster=[];r.rosterPartial=false;delete battleViews[r.code];battleReq=null;battleRx=null;r.allowMaster=false;r.rights=netRights(null,false);r.publicRev=0;r.publicHave=0;r.publicData=null;publicRx=null;publicReq=null;r.rulesRev=0;r.rulesHave=0;r.rulesData=null;r.nameRev=0;changed=true;}
       update('roomId', onlCampaignText(info.id, 80));
       var build=onlCampaignText(info.build,12);if(r.masterBuild!==build){r.masterBuild=build;changed=true;}
       var nr = Number(info.nameRev) || 0, rr = Number(info.rulesRev) || 0;
       if (nr >= (r.nameRev || 0)) { update('name', onlCampaignText(info.name, 120)); update('nameRev', nr); }
       if (rr > (r.rulesRev || 0)) update('rulesRev', rr);
       if(Number(info.publicRev)>(r.publicRev||0))update('publicRev',Number(info.publicRev));
-      var roster=rosterNorm(info.roster);if(JSON.stringify(r.roster||[])!==JSON.stringify(roster)||r.rosterPartial!==!!info.rosterPartial||r.chat!==(info.chat===true)){r.roster=roster;r.rosterPartial=!!info.rosterPartial;r.chat=info.chat===true;changed=true;}
+      var roster=rosterNorm(info.roster),count=Number.isSafeInteger(info.rosterCount)&&info.rosterCount>=roster.length?info.rosterCount:null;if(r.rosterCount!==count){r.rosterCount=count;changed=true;}if(JSON.stringify(r.roster||[])!==JSON.stringify(roster)||r.rosterPartial!==!!info.rosterPartial||r.chat!==(info.chat===true)){r.roster=roster;r.rosterPartial=!!info.rosterPartial;r.chat=info.chat===true;changed=true;}
     }
     if (changed) {
       onlCampaignSave();
@@ -1560,10 +1560,10 @@
     if(v.to==='all'||v.to==='master'){if(SW.netNoticeToast)SW.netNoticeToast({kind:'normal',text:text,sender:sender});else toast(text,'i');}
     SW.save();onlNotify();
   }
-  function noticeList(code){
+  function noticeList(code,all){
     var r=onlCampaignList().find(function(x){return x.code===code;});if(!r)return [];
-    return noticeRead().concat(guestChatRead()).concat((SW.S.netReceipts||[]).filter(function(x){return x && x.notice;}).map(function(x){return x.notice;}))
-      .filter(function(x){return x && x.roomId===r.roomId && x.masterDid===r.masterDid;}).sort(function(a,b){return a.at-b.at;}).slice(-100);
+    var rows=noticeRead().concat(guestChatRead()).concat((SW.S.netReceipts||[]).filter(function(x){return x && x.notice;}).map(function(x){return x.notice;}))
+      .filter(function(x){return x && x.roomId===r.roomId && x.masterDid===r.masterDid;}).sort(function(a,b){return a.at-b.at;});return all?rows:rows.slice(-100);
   }
   function noticeReceive(m){
     if(m.to!==deviceId() || !onl.masterDid || m.from!==onl.masterDid)return;
