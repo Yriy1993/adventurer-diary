@@ -17,7 +17,7 @@ slice(js,'  function hmHandItem(c, slot)', '  D.hmBtnAttr')+
 slice(js,'  function armSum(arm)', '  /* b189: manual gang-up')+
 js.slice(js.lastIndexOf('  function manRule(c, w, type, mm)'),js.lastIndexOf('  function manVal(mm, c)'))+
 slice(js,'  D.combatBegin =', '  A.combatstart=function')+
-slice(js,'  D.combatTick =', '  A.combatendturn=function')+
+slice(js,'  D.summonTick217=function', '  A.combatendturn=function')+
 slice(js,'  D.powerCheckBonus=', '  D.castModal = function'))(D);
 const c=D.norm(D.mk());c.id='b203';c.locked=true;c.at.strength=6;c.ge=[];c.res.effects=[];D.S.chars=[c];
 D.combatBegin(c,true);c.cmb.arm1={type:'melee',tnBase:4,mods:{}};c.cmb.arm2={type:'melee',tnBase:4,mods:{}};

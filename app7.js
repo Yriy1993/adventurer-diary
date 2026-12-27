@@ -3165,6 +3165,26 @@
     log(c, 'Бой начат');if(D.sceneLocalRound)D.sceneLocalRound(c,true); if(!quiet){D.touch(c); D.SND.play('ok'); D.render(true);}
   };
   A.combatstart=function(){var c=D.cur();if(D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Начало сетевого раунда определяет мастер','i');return;}D.combatBegin(c,false);};
+  D.summonTick217=function(c,quiet,filter){
+    /* R52: призывы героя (c.summoned) тикают по «Конец хода»; «особая» длительность не тикает,
+       снимается вручную кнопкой «Снять» в блоке «Призывы» */
+    if (c.summoned && c.summoned.length) {
+      var smKeep = [], smGone = false, smDrop = [];
+      c.summoned.forEach(function (s) {
+        if ((filter&&!filter(s)) || s.durationType === 'особая' || !(s.remain > 0)) { smKeep.push(s); return; }
+        s.remain--;
+        /* R55: «Форма» (isTransform) тикает тем же счётчиком, но говорит о себе иначе */
+        var F = !!s.isTransform;
+        if (s.remain > 0) { smKeep.push(s); if (s.remain === 1) D.toast((F ? 'Форма «' + s.name + '» спадает — последний раунд' : 'Призыв «' + s.name + '» исчезает — последний раунд'), 'i'); return; }
+        smGone = true; log(c, (F ? 'Форма спала: ' : 'Призыв исчез: ') + s.name); D.toast((F ? 'Форма спала: ' : 'Призыв исчез: ') + s.name, 'i');
+        /* R56c: истёкшая форма возвращает замороженное в руках оружие — герой как до облика */
+        if (F) smDrop.push(s);
+      });
+      c.summoned = smKeep;
+      if (smDrop.length && D.formRestoreWeapons) smDrop.forEach(function (s) { D.formRestoreWeapons(c, s); });
+      if (smGone&&!quiet) D.save();
+    }
+  };
   D.combatTick = function (c,quiet) {
     if (!c||!c.combat.active) return;
     if(c.combat.initiative&&D.initDeckAdvance)D.initDeckAdvance(c.combat.initiative,[]);
@@ -3187,24 +3207,7 @@
       if (si >= 0) { c.states.splice(si, 1); log(c, 'Состояние «' + D.stateDef(sid).n + '» прошло'); D.toast('«' + D.stateDef(sid).n + '» прошло', 'i'); }
     });
     c.stTimers = stT;
-    /* R52: призывы героя (c.summoned) тикают по «Конец хода»; «особая» длительность не тикает,
-       снимается вручную кнопкой «Снять» в блоке «Призывы» */
-    if (c.summoned && c.summoned.length) {
-      var smKeep = [], smGone = false, smDrop = [];
-      c.summoned.forEach(function (s) {
-        if (s.durationType === 'особая' || !(s.remain > 0)) { smKeep.push(s); return; }
-        s.remain--;
-        /* R55: «Форма» (isTransform) тикает тем же счётчиком, но говорит о себе иначе */
-        var F = !!s.isTransform;
-        if (s.remain > 0) { smKeep.push(s); if (s.remain === 1) D.toast((F ? 'Форма «' + s.name + '» спадает — последний раунд' : 'Призыв «' + s.name + '» исчезает — последний раунд'), 'i'); return; }
-        smGone = true; log(c, (F ? 'Форма спала: ' : 'Призыв исчез: ') + s.name); D.toast((F ? 'Форма спала: ' : 'Призыв исчез: ') + s.name, 'i');
-        /* R56c: истёкшая форма возвращает замороженное в руках оружие — герой как до облика */
-        if (F) smDrop.push(s);
-      });
-      c.summoned = smKeep;
-      if (smDrop.length && D.formRestoreWeapons) smDrop.forEach(function (s) { D.formRestoreWeapons(c, s); });
-      if (smGone&&!quiet) D.save();
-    }
+    D.summonTick217(c,quiet,function(s){return s.isTransform||!D.summonsMasterClock217||!D.summonsMasterClock217(c);});
     var mnWas = c.cmb.mn;
     c.res.card=null; // Local next round; network snapshot restores its authoritative card.
     if(D.ui&&D.ui.handRes){delete D.ui.handRes[c.id+':hand1'];delete D.ui.handRes[c.id+':hand2'];}

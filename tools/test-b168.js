@@ -86,7 +86,7 @@ check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.re
 check(D.netRoundApply(r,'a',{target:'p1',heroId:'h',round:2,rev:r.battleRound.rev,action:'prepare',note:'When the gate opens'})==='applied'&&r.battleRound.phase==='finished','prepared action defers');
 check(D.netRoundNext()&&r.battleRound.held.includes('p1')&&r.battleRound.prepared.p1==='When the gate opens','prepared action persists to next round');
 check(p2.netTurnSerial===2&&p1.netTurnSerial===1,'host records each completed personal turn, not holds');
-let js=fs.readFileSync(path.join(root,'app7.js'),'utf8'),tick=slice(js,'  D.combatTick = function','  A.combatendturn=function');
+let js=fs.readFileSync(path.join(root,'app7.js'),'utf8'),tick=slice(js,'  D.summonTick217=function','  A.combatendturn=function');
 let begin=slice(js,'  D.combatBegin = function','  A.combatstart=function');
 let hero={id:'h',res:{card:null,pp:3,effects:[{name:'Buff',remain:2,maintain:1}]},combat:{active:true,round:2,actions:1,log:[]},cmb:{atks:2,plan:{attacks:2,left:1},mn:'defend'},states:['shaken'],stTimers:{shaken:2},summoned:[{name:'Spirit',remain:2}],ge:[]};
 D.cur=()=>null;D.campaignHero=()=>hero;D.withHeroRules=(c,f)=>f();D.addBattleLogEntry=()=>{};D.stateDef=k=>({n:k});D.touch=()=>{};D.STATE_TURNS={shaken:2};D.SND={play:()=>{}};
