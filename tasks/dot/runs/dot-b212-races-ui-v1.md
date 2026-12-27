@@ -3,8 +3,14 @@
 TASK_ID: dot-b212-races-ui-v1
 TASK_SHA: 1a5f3ab75254065660b4002fa9833ac951300255
 BASE_SHA: 67793356150a7e6042b683400d5452c859faa1bc
-STATUS: IN_PROGRESS
+STATUS: DONE
 RUN_ID: dot-b212-races-ui-v1-20261227T111602955Z
 UTC_STARTED: 2026-12-27T11:16:02.955Z
 
 Автоматический старт по подтверждённому расписанию Юры. Проверены READY, точный HEAD develop, отсутствие записи этого ID и других незавершённых runs. На момент регистрации main уже равна принятой b211 67793356150a7e6042b683400d5452c859faa1bc, а не b207 из текста ТЗ; Дот main не меняет и не откатывает, далее строго develop.
+
+UTC_FINISHED: 2026-12-27T11:43:01.317Z
+RESULT_SHA: 8af4e1bfbbc43605fafbbe18490f1dac6097a393
+BUILD: 212
+
+Опубликована одним fast-forward коммитом в develop, точное дерево сверено с локально проверенными исходниками; main неизменна b211. 1698 PASS, 0 FAIL (935 автономных, 49 campaign, 714 Chromium), smoke и синтаксис 88 JS PASS, живой MQTT SKIP (не подключился 45 с). data1–5 и net.js неизменны. 23 файла. TEST_b212.md, AUDIT_b212.md; числовые неоднозначные эффекты и ремонт оставлены manual/вопросы, mixed-version и реальные устройства не закрыты. b213+ не начаты.
