@@ -811,7 +811,7 @@
       l.view=cp(v);l.seenAt=now();return true;
     },false);
     if(!ok){if(!viewSaveError[key(r)])say('Не удалось сохранить снимок имущества; повторим при связи','err');viewSaveError[key(r)]=true;return;}delete viewSaveError[key(r)];
-    if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});pendingNotices.forEach(function(q){if(D.requestToastOnce)notifyPartyRequest(r,q,false);else say('Новый запрос имущества: '+q.name);});var shown=D.ui.partyShownReady,cur=D.cur(),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==!!(localReady(r,cur)&&(D.ui.tab!=='shop'||Number(r.masterBuild)>=192));if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(prevSceneChanged(past,v)&&D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.cur())D.render(true);if(prevSceneChanged(past,v)&&D.ui.v==='gm')D.render(true);if(personal||notices.length)D.partyTick(true);
+    if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});pendingNotices.forEach(function(q){if(D.requestToastOnce)notifyPartyRequest(r,q,false);else say('Новый запрос имущества: '+q.name);});var shown=D.ui.partyShownReady,cur=D.cur(),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==!!(localReady(r,cur)&&(D.ui.tab!=='shop'||Number(r.masterBuild)>=192));if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(prevSceneChanged(past,v)&&D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.cur())D.render(true);if(prevSceneChanged(past,v)&&D.ui.v==='gm')D.render(true);if(personal||notices.length)D.partyTick(true);clockRefreshOverlay215(r);
   };
   var sentAt=0,pollAt=0,inflight=false,lastSid=-1,garageSentAt=0,garageSentSig='';
   D.partyTick=function(force){
@@ -1080,37 +1080,73 @@
   function clockContext(c,master){if(master){var r=hostRoom(D.ui.clockMasterRoom);return r&&canHost()?{r:r,p:party(r),w:party(r).clock,master:true,ready:true}:null;}var x=campContext(c);if(!x)return null;x.w=clockForHero(c);x.master=false;x.ready=x.ready&&clockReady(c);return x;}
   function clockReadDate(prefix){return {day:Number(val(prefix+'day')),time:val(prefix+'time')};}
   function clockInputs(prefix,w){var t=w&&clockValid(w)?w.offset+w.elapsed:null,m=t===null?null:t%1440;var time=m===null?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');return '<div class="fg"><label class="fld">День<input type="number" min="1" step="1" id="'+prefix+'day" value="'+(t===null?'':Math.floor(t/1440)+1)+'"></label><label class="fld">Время<input type="time" id="'+prefix+'time" value="'+time+'"></label></div>'; }
-  function clockPanel(c,x,master){var q=master?clockContext(null,true):clockContext(c,false);if(!q)return '';var w=q.w,controller=master||!q.r,prefix=master?'gm-clock-':'local-clock-',config='data-master="'+(master?'1':'0')+'"';
-    var out='<div class="party-panel clock-panel"><h3>Игровое время</h3>';
+  // b215 / mockup 2: this draft is presentation only. The authoritative
+  // forecast/stamp, vote, commit and display correction remain unchanged.
+  function clockDraftMinutes(hours,minutes){
+    if(hours===''||minutes==='')return null;
+    var h=Number(hours),m=Number(minutes),n=h*60+m;
+    return nonnegative(h)&&nonnegative(m)&&m<60&&positive(n)?n:null;
+  }
+  function clockDraftPreview(q,n){
+    var w=q.w,f=clockForecast(w,n,q.p,q.master?q.r:null,q.c);
+    if(!f)return '<p class="sub">Укажите положительный интервал.</p>';
+    var end=Object.assign({},w,{elapsed:f.end}),consent=q.master&&w.confirm&&n>=w.threshold&&f.required.length;
+    return '<div class="clock-preview-date"><span class="sub">После промотки</span><b>'+esc(clockDate(end))+'</b></div>'+
+      '<div class="clock-preview-meta"><span>Истекут эффекты: <b>'+f.expired.length+'</b></span><span>Нет актуальных сведений: <b>'+f.missing.length+'</b></span></div>'+
+      (f.expired.length?'<p class="sub">'+esc(f.expired.map(function(e){return e.name+': '+e.effect;}).join('; '))+'</p>':'')+
+      (f.missing.length?'<p class="sub">Ожидаем сведения: '+esc(f.missing.join(', '))+'</p>':'')+
+      (f.spring.length?'<p class="sub">Пружина: '+esc(f.spring.map(function(z){return z.name+' · просроченных циклов '+z.cycles+(z.shutdown?' · отключение':'');}).join('; '))+'</p>':'')+
+      '<p class="sub">'+(consent?'Потребуется согласие участников: '+f.required.length:'Дополнительное согласие участников не требуется.')+'</p>';
+  }
+  function clockDraftHtml(q,prefix,config){
+    var off=!!q.w.proposal||!q.ready,disabled=off?' disabled':'';
+    return '<div class="clock-draft215"><h4>Промотать время</h4><div class="fr clock-steps">'+[5,10,30,60,120,240,480].map(function(n){return btn('clockAdvanceAsk',n>=60?'+'+(n/60)+' ч':'+'+n+' мин',String(n),config,off);}).join('')+'</div>'+
+      '<div class="clock-slider215"><div class="clock-slider-label"><label for="'+prefix+'range">Интервал</label><output data-clock-duration>'+5+' мин</output></div><input id="'+prefix+'range" type="range" min="0" max="480" step="5" value="5" data-clock-draft="range"'+disabled+'><div class="clock-ticks"><span>0</span><span>2 ч</span><span>4 ч</span><span>6 ч</span><span>8 ч</span></div></div>'+
+      '<div class="clock-exact215"><label class="fld">Часы<input type="number" min="0" step="1" value="0" data-clock-draft="hours"'+disabled+'></label><label class="fld">Минуты<input type="number" min="0" max="59" step="1" value="5" data-clock-draft="minutes"'+disabled+'></label><input id="'+prefix+'delta" type="hidden" value="5"></div>'+
+      '<div class="clock-preview215" data-clock-preview aria-live="polite">'+(off?'<p class="sub">Промотка сейчас недоступна.</p>':clockDraftPreview(q,5))+'</div>'+
+      '<button class="btn bg clock-advance215" data-a="clockAdvanceAsk" data-id="" '+config+disabled+'>Продолжить · проверить прогноз</button></div>';
+  }
+  function clockPanel(c,x,master,overlay){var q=master?clockContext(null,true):clockContext(c,false);if(!q)return '';var w=q.w,controller=master||!q.r,prefix=master?'gm-clock-':overlay?'overlay-clock-':'local-clock-',config='data-master="'+(master?'1':'0')+'"';
+    var out='<div class="party-panel clock-panel clock-panel215" data-clock-prefix="'+prefix+'"'+(c?' data-clock-hero="'+esc(c.id)+'"':'')+(overlay?' data-clock-overlay="1" data-clock-rev="'+(w?esc(w.id)+':'+w.rev:'')+'"':'')+'><h3>'+D.ic('clock215')+' Игровое время</h3>';
     if(!clockValid(w)){return out+'<p class="sub">Начальная дата ещё не задана.</p>'+(controller?clockInputs(prefix,null)+btn('clockInit','Установить начало','',config):'Мастер задаёт время кампании.')+'</div>';}
-    out+='<b class="clock-date clock-date215">'+esc(clockDate(w))+'</b><p class="sub">Прошло '+w.elapsed+' игровых минут · '+(q.ready?'актуально':'офлайн / устаревшие сведения')+'</p>';
+    out+='<div class="clock-current215"><span class="sub">Сейчас</span><b class="clock-date clock-date215">'+esc(clockDate(w))+'</b><span class="sub">Прошло '+w.elapsed+' игровых минут · '+(q.ready?'актуально':'офлайн / устаревшие сведения')+'</span></div>';
     if(controller){out+='<details><summary>Исправить отображаемую дату (без эффектов)</summary>'+clockInputs(prefix,w)+btn('clockDisplay','Исправить','',config,!!w.proposal)+'</details>';
       if(master)out+='<div class="fld"><label class="tg"><input id="gm-clock-confirm" type="checkbox"'+(w.confirm?' checked':'')+'> Подтверждение игроков от порога (мин)</label>'+inp('gm-clock-threshold',w.threshold,1)+btn('clockPrefs','Сохранить','',config,!!w.proposal)+'</div>';
-      out+='<div class="fr clock-steps" style="flex-wrap:wrap">'+[5,10,30,60,120,240,480].map(function(n){return btn('clockAdvanceAsk',n>=60?'+'+(n/60)+' ч':'+'+n+' мин',String(n),config,!!w.proposal);}).join('')+'</div><div class="fr">'+inp(prefix+'delta',5,1)+btn('clockAdvanceAsk','Произвольно','',config,!!w.proposal)+'</div>';
+      out+=clockDraftHtml(q,prefix,config);
     }
     if(w.proposal){var pr=w.proposal;out+='<div class="party-panel"><b>Предложение: +'+pr.delta+' мин</b><p class="sub">Известных истекающих эффектов: '+pr.known+' · нет актуальных сведений: '+pr.missing.length+'</p>'+(pr.invalid?'<p class="rnote">Прогноз изменился, мастер должен отменить и предложить заново.</p>':'')+pr.required.map(function(a){var v=pr.votes.find(function(x){return x.did===a.did&&x.hero===a.hero;});return '<p class="sub">'+esc(a.name)+': '+(!v?'ожидается':v.yes?'согласен':'отказ')+'</p>';}).join('');
       if(master)out+=btn('clockCommit','Подтвердить промотку',pr.id,config,pr.invalid||!pr.required.every(function(a){return pr.votes.some(function(v){return v.did===a.did&&v.hero===a.hero&&v.yes===true;});}))+btn('clockCancel','Отменить предложение',pr.id,config);
       else if(q.r&&!q.npc&&q.ready&&!pr.invalid&&pr.required.some(function(a){return a.did===q.did&&a.hero===c.id;}))out+=btn('clockVote','Согласен',pr.id,'data-yes="1"')+btn('clockVote','Отказ',pr.id,'data-yes="0"');
       out+='</div>';
     }
-    if(c){var ps=D.POWERS().filter(function(p){return !!longSpec(p,0);});if(ps.length)out+='<details><summary>Отметить применённую за столом длительную силу</summary>'+options(ps.map(function(p){return [p.id,p.n+' · '+longSpec(p,0).duration+' мин'];}),'clock-track-power','')+options([['0','Без подъёма'],['1','1 подъём'],['2','2 подъёма'],['3','3 подъёма']],'clock-track-raises','0')+'<label class="tg"><input type="checkbox" id="clock-track-mine" checked> Моя сила (поддержание моими ОС)</label>'+btn('clockTrack','Отметить только таймер','', '',!q.ready)+'</details>';var rows=timerRows(c,w);if(rows.length)out+='<details><summary>Длительные эффекты · '+rows.length+'</summary>'+rows.map(function(e){var t=D.find(c.res.effects,e.id).gameTime;return '<div class="row"><span>'+esc(e.name)+' · '+Math.max(0,e.ends-w.elapsed)+' мин</span>'+(t.cost?btn('effextend','Продлить · '+t.cost+' ОС',e.id):'')+'</div>';}).join('')+'</details>';}
+    if(c){var ps=D.POWERS().filter(function(p){return !!longSpec(p,0);});if(ps.length&&!overlay)out+='<details><summary>Отметить применённую за столом длительную силу</summary>'+options(ps.map(function(p){return [p.id,p.n+' · '+longSpec(p,0).duration+' мин'];}),'clock-track-power','')+options([['0','Без подъёма'],['1','1 подъём'],['2','2 подъёма'],['3','3 подъёма']],'clock-track-raises','0')+'<label class="tg"><input type="checkbox" id="clock-track-mine" checked> Моя сила (поддержание моими ОС)</label>'+btn('clockTrack','Отметить только таймер','', '',!q.ready)+'</details>';var rows=timerRows(c,w);if(rows.length)out+='<details><summary>Длительные эффекты · '+rows.length+'</summary>'+rows.map(function(e){var t=D.find(c.res.effects,e.id).gameTime;return '<div class="row"><span>'+esc(e.name)+' · '+Math.max(0,e.ends-w.elapsed)+' мин</span>'+(t.cost&&!overlay?btn('effextend','Продлить · '+t.cost+' ОС',e.id):'')+'</div>';}).join('')+'</details>';}
     if(c&&arr(c.gameClockLog).length)out+='<details><summary>Фактические изменения персонажа · '+c.gameClockLog.length+'</summary>'+c.gameClockLog.slice().reverse().map(function(e){return '<p class="sub">'+esc(e.kind==='extend'?'Поддержание: '+e.name+' · −'+e.cost+' ОС':'Применено времени: +'+(e.delta||0)+' мин'+(arr(e.expired).length?' · истекли: '+e.expired.map(function(x){return x.name;}).join(', '):''))+'</p>';}).join('')+'</details>';
     out+='<details><summary>Журнал игрового времени · '+w.log.length+'</summary>'+w.log.slice().reverse().map(function(e){return '<p class="sub">+'+e.delta+' мин · истекло известных: '+e.known+(e.missing?' · неизвестных участников: '+e.missing:'')+(e.expired&&e.expired.length?' · '+esc(e.expired.map(function(x){return x.name+': '+x.effect;}).join(', ')):'')+'</p>';}).join('')+'</details></div>';return out;
   }
   function clockRun(q,cmd){if(!q||!q.ready)return false;if(q.w)cmd.expected=q.w.rev;
     if(q.master){var ret=hostCommand(q.r,MASTER,Object.assign({id:uid()},cmd));say(ret&&ret.ok?(cmd.type==='clockAdvance'||cmd.type==='clockCommit'?'Игровое время / предложение сохранено':'Настройка времени сохранена'):ret&&ret.why||'Операция недоступна',ret&&ret.ok?'ok':'err');if(cmd.rest===true)A.campMasterOpen(q.r.id,{dataset:{back:'1'}});else A.clockMasterOpen(q.r.id,{dataset:{back:'1'}});return !!ret&&ret.ok;}
     if(q.r){if(cmd.type!=='clockVote'||q.npc)return false;cmd.report=clockReport(q.c,q.w);return queue(q.r,q.c,cmd);}
-    var ok=D.gameClockLocal(q.c,cmd);if(ok)D.render(true);else say('Проверьте дату или актуальность прогноза','err');return ok;
+    var ok=D.gameClockLocal(q.c,cmd);if(ok){D.render(true);if(q.prefix==='overlay-clock-')A.clockHeroOpen215(q.c.id);}else say('Проверьте дату или актуальность прогноза','err');return ok;
   }
   A.clockMasterOpen=function(id,el){var r=hostRoom(id);if(!r||!canHost())return;D.ui.clockMasterRoom=id;D.partyHostModal(D.mh('Игровое время · '+r.name,clockPanel(null,null,true),btn('netnoticereturn','Назад','')),!!(el&&el.dataset.back));};
-  function clockActionContext(el){return clockContext(D.cur(),!!(el&&el.dataset.master==='1'));}
-  A.clockInit=function(id,el){var q=clockActionContext(el);if(!q)return;clockRun(q,Object.assign({type:'clockInit'},clockReadDate(q.master?'gm-clock-':'local-clock-')));};
-  A.clockDisplay=function(id,el){var q=clockActionContext(el);if(!q)return;clockRun(q,Object.assign({type:'clockDisplay'},clockReadDate(q.master?'gm-clock-':'local-clock-')));};
+  function clockActionContext(el){var box=el&&el.closest&&el.closest('[data-clock-prefix]'),hero=box&&box.dataset.clockHero?D.get(box.dataset.clockHero):D.cur(),master=!!(el&&el.dataset.master==='1'||box&&box.dataset.clockPrefix==='gm-clock-'),q=clockContext(hero,master);if(q)q.prefix=box?box.dataset.clockPrefix:master?'gm-clock-':'local-clock-';return q;}
+  document.addEventListener('input',function(e){
+    var el=e.target;if(!el||!el.dataset||!el.dataset.clockDraft||!el.closest)return;
+    var box=el.closest('[data-clock-prefix]'),q=clockActionContext(el);if(!box||!q||!q.ready||!q.w||q.w.proposal)return;
+    var hours=box.querySelector('[data-clock-draft="hours"]'),minutes=box.querySelector('[data-clock-draft="minutes"]'),range=box.querySelector('[data-clock-draft="range"]'),total=box.querySelector('input[type="hidden"]'),preview=box.querySelector('[data-clock-preview]'),output=box.querySelector('[data-clock-duration]'),go=box.querySelector('.clock-advance215');
+    if(!hours||!minutes||!range||!total||!preview||!output||!go)return;
+    if(el===range){var n=Number(range.value);hours.value=Math.floor(n/60);minutes.value=n%60;}
+    var delta=clockDraftMinutes(hours.value,minutes.value);
+    if(el!==range&&delta!==null)range.value=Math.min(480,delta);
+    total.value=delta===null?'':delta;output.textContent=delta===null?'Укажите интервал':Math.floor(delta/60)+' ч '+delta%60+' мин';preview.innerHTML=clockDraftPreview(q,delta);go.disabled=delta===null||!clockForecast(q.w,delta,q.p,q.master?q.r:null,q.c);
+  });
+  A.clockInit=function(id,el){var q=clockActionContext(el);if(!q)return;clockRun(q,Object.assign({type:'clockInit'},clockReadDate(q.prefix)));};
+  A.clockDisplay=function(id,el){var q=clockActionContext(el);if(!q)return;clockRun(q,Object.assign({type:'clockDisplay'},clockReadDate(q.prefix)));};
   A.clockPrefs=function(id,el){var q=clockActionContext(el);if(q&&q.master)clockRun(q,{type:'clockPrefs',confirm:D.chk('gm-clock-confirm'),threshold:Number(val('gm-clock-threshold'))});};
-  A.clockAdvanceAsk=function(id,el){var q=clockActionContext(el);if(!q||!q.ready||!q.w||q.w.proposal)return;var n=id?Number(id):Number(val(q.master?'gm-clock-delta':'local-clock-delta')),f=clockForecast(q.w,n,q.p,q.master?q.r:null,q.c);if(!f){say('Интервал должен быть положительным целым числом минут','err');return;}
+  A.clockAdvanceAsk=function(id,el){var q=clockActionContext(el);if(!q||!q.ready||!q.w||q.w.proposal)return;var n=id?Number(id):Number(val(q.prefix+'delta')),f=clockForecast(q.w,n,q.p,q.master?q.r:null,q.c);if(!f){say('Интервал должен быть положительным целым числом минут','err');return;}
     var w=q.w,txt='+'+n+' мин. Истекают известные эффекты: '+(f.expired.length?f.expired.map(function(e){return e.name+': '+e.effect;}).join('; '):'нет')+(f.missing.length?'. Нет актуального отчёта: '+f.missing.join(', ')+'. Их эффекты будут сверены при получении времени.':'')+(q.master&&w.confirm&&n>=w.threshold&&f.required.length?'. Сначала потребуется согласие всех приглашённых; до этого время не изменится.':'')+(el&&el.dataset.rest==='1'?'. Коллективный отдых: планы выполняются в один интервал; провиант, лечение и проверки подтверждаются отдельно. '+(q.p?restPlans(q.p).filter(function(z){return !z.completed;}).map(function(z){return (z.start+z.minutes>n?'НЕ ПОМЕЩАЕТСЯ: ':'')+REST_ACT[z.action]+' '+z.start+'–'+(z.start+z.minutes);}).join('; '):''):'. Без автоматического лечения, отдыха, расхода или изменения раундов.');
     if(f.spring.length)txt+=' Пружина: '+f.spring.map(function(z){return z.name+' · просроченных циклов '+z.cycles+(z.shutdown?' · отключение':'');}).join('; ');if(q.master&&f.required.length)txt+=' Пружины и приватные запасы игроков сверяются на их устройствах; не являются подтверждённым прогнозом мастера.';
-    D.conf('Промотать игровое время?',txt,'Подтвердить',function(){var live=clockContext(q.c&&D.get(q.c.id),q.master);if(!live||!live.w||live.w.rev!==w.rev){say('Время изменилось; откройте новый прогноз','err');return;}clockRun(live,{type:'clockAdvance',delta:n,stamp:f.stamp,rest:!!(el&&el.dataset.rest==='1')});});
+    D.conf('Промотать игровое время?',txt,'Подтвердить',function(){var live=clockContext(q.c&&D.get(q.c.id),q.master);if(!live||!live.w||live.w.rev!==w.rev){say('Время изменилось; откройте новый прогноз','err');return;}live.prefix=q.prefix;clockRun(live,{type:'clockAdvance',delta:n,stamp:f.stamp,rest:!!(el&&el.dataset.rest==='1')});});
   };
   A.clockTrack=function(){var c=D.cur();if(!c)return;var ok=D.gameClockTrack(c,val('clock-track-power'),Number(val('clock-track-raises')),D.chk('clock-track-mine'));say(ok?'Отмечен таймер; эффект и стоимость активации остаются за столом':'Таймер недоступен или эта сила уже отслеживается','i');D.render(true);};
   A.clockVote=function(id,el){var q=clockActionContext(el);if(q)clockRun(q,{type:'clockVote',proposal:id,yes:el.dataset.yes==='1'});};
@@ -1262,8 +1298,20 @@
   var oldConsRest=A.consapply;A.consapply=function(id){var c=D.cur(),row=c&&D.netGearRows(c).find(function(z){return z.g.uid===id;});if(row&&row.g.id==='springCharge')return A.restWind(id);return oldConsRest.apply(this,arguments);};
   A.rest=function(){if(D.cur()){D.ui.tab='camp';D.render(true);}};
   var oldCanAct=D.canAct;D.canAct=function(c){if(c&&repairable(c)&&c.restState&&c.restState.spring&&c.restState.spring.shutdown)return false;return oldCanAct.apply(this,arguments);};
-  A.globalClock=function(){if(!canHost())return;var r=hostRoom(D.net&&D.net.state&&D.net.state.room),rooms=arr(D.S.rooms);if(r)return A.clockMasterOpen(r.id);if(rooms.length===1)return A.clockMasterOpen(rooms[0].id);D.modal(D.mh('Игровое время',rooms.map(function(z){return btn('clockMasterOpen',z.name,z.id);}).join('')||'<p class="sub">Нет кампаний. Локальное время находится во вкладке Лагерь.</p>',btn('mclose','Закрыть','')));};
-  var restRender=D.render;D.render=function(){var out=restRender.apply(this,arguments),e=document.getElementById('global-clock');if(e)e.hidden=!canHost()||!arr(D.S.rooms).length;return out;};
+  function globalClockHero(){
+    var c=D.cur()||D.ui.returnSheet&&D.get(D.ui.returnSheet.id),a=api(),state=a&&a.state;
+    if(!canHost()){
+      var r=state&&a.campaigns().find(function(x){return x.code===state.code;});
+      if(r&&D.campaignHero)c=D.campaignHero(r)||c;
+      if(!c||!heroRoom(c))return null;
+    }
+    return c&&c.locked?c:null;
+  }
+  A.clockHeroOpen215=function(id,el){var c=D.get(id),q=c&&clockContext(c,false);if(!c||!c.locked||!q)return;D.modal(D.mh('Игровое время · '+c.name,clockPanel(c,null,false,true),btn('clockHeroOpen215','Обновить',c.id)+btn('mclose','Закрыть','')));if(el&&q.r&&!q.npc)D.partyTick(true);};
+  function clockRefreshOverlay215(r){var box=document.querySelector&&document.querySelector('#md [data-clock-overlay]');if(!box)return;var c=D.get(box.dataset.clockHero),room=c&&heroRoom(c);if(!room||key(room)!==key(r))return;var w=clockForHero(c),rev=w?w.id+':'+w.rev:'';if(box.dataset.clockRev!==rev)A.clockHeroOpen215(c.id);}
+
+  A.globalClock=function(){var c=globalClockHero();if(!canHost()){if(c)return A.clockHeroOpen215(c.id);return;}var r=hostRoom(D.net&&D.net.state&&D.net.state.room),rooms=arr(D.S.rooms);if(r)return A.clockMasterOpen(r.id);if(c&&solo(c))return A.clockHeroOpen215(c.id);if(rooms.length===1)return A.clockMasterOpen(rooms[0].id);if(!rooms.length&&c)return A.clockHeroOpen215(c.id);D.modal(D.mh('Игровое время',rooms.map(function(z){return btn('clockMasterOpen',z.name,z.id);}).join('')||'<p class="sub">Выберите персонажа или кампанию.</p>',btn('mclose','Закрыть','')));};
+  var restRender=D.render;D.render=function(){var out=restRender.apply(this,arguments),e=document.getElementById('global-clock');if(e)e.hidden=!(canHost()&&arr(D.S.rooms).length||globalClockHero());return out;};
   D.shockRecoveryMod=function(c){return (repairable(c)?2:0)+(D.hs(c,'combatReflexes')?2:0)+D.powerParamBonus(c,'attr:spirit')-D.dv(c).pen;};
   var restCombatTab=D.tabs.cmb&&D.tabs.cmb.f;if(restCombatTab)D.tabs.cmb.f=function(c,d){var html=restCombatTab.apply(this,arguments);return repairable(c)&&D.isShaken(c)?'<div class="party-panel">'+btn('restShock','Выход из шока · '+D.sgn(D.shockRecoveryMod(c)),'')+'</div>'+html:html;};
   A.restShock=function(){var c=D.cur();if(!c||!repairable(c)||!D.isShaken(c))return;D.modal(D.mh('Выход из шока','<p>Характер: '+esc(D.rollParamLabel(c,'attr:spirit'))+' · расовый +2, действующие личные модификаторы: итого '+D.sgn(D.shockRecoveryMod(c))+'</p>'+inp('rest-shock-roll',4,0),btn('restShockOk','Записать бросок','')+btn('mclose','Отмена','')));};
@@ -1362,7 +1410,7 @@
   D.sceneCombatEnded=function(c){if(c&&D.raceTraits(c).repairNotHealing){var s=waterState(c),w=clockForHero(c);if(clockValid(w)){s.inCombat=false;s.lastMinute=w.elapsed;s.clockId=w.id;s.minuteRemainder=0;}}};
   D.sceneNetworkRound=function(c,epoch,round,baseline){if(!c||!D.raceTraits(c).repairNotHealing)return 0;waterSyncClock(c,clockForHero(c));return waterRound(c,epoch,round,null,baseline);};
   D.sceneLocalRound=function(c,start){if(!c||!D.raceTraits(c).repairNotHealing||c.netCombatSync)return;var rc=D.sceneRoundContext&&D.sceneRoundContext(c);if(rc){if(rc.active)D.sceneNetworkRound(c,rc.epoch,rc.round,false);return;}var s=waterState(c);if(start||!validId(s.localEpoch))s.localEpoch='local-'+uid();var w=clockForHero(c);waterSyncClock(c,w);var n=waterRound(c,s.localEpoch,c.combat.round||1,null,false);if(n&&D.cur()===c)say('Погружение: '+n+' новых физических проверок','i');};
-  D.clockTest={newClock:newClock,valid:clockValid,absoluteDate:absoluteDate,date:clockDate,parseLong:longSpec,forecast:clockForecast,apply:clockApplyHero,report:clockReport,saveReport:saveClockReport,forHero:clockForHero};
+  D.clockTest={panel:clockPanel,draftMinutes:clockDraftMinutes,draftPreview:clockDraftPreview,newClock:newClock,valid:clockValid,absoluteDate:absoluteDate,date:clockDate,parseLong:longSpec,forecast:clockForecast,apply:clockApplyHero,report:clockReport,saveReport:saveClockReport,forHero:clockForHero};
   D.placeModel={locations:locations,siteExists:siteExists,present:present,storeAccess:storeAccess,local:localPlace,solo:solo,siteLabel:siteLabel,localPanel:localSitePanel};
   D.partyTest.board=board;
   function refreshHost(r,force){var el=document.getElementById('party-host-board');if(el&&D.ui.partyHostId===r.id){if(!force&&document.activeElement&&el.contains&&el.contains(document.activeElement)&&['INPUT','SELECT'].indexOf(document.activeElement.tagName)>=0)return;el.innerHTML=board(view(r,MASTER,[],D.ui.partyHostOffset||0),null,r,true);}}

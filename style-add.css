@@ -2172,3 +2172,27 @@ body:not(.sw-modal-open) #top:has(#service-menu:not([hidden])){z-index:9920}
 .storage-search215{width:100%;min-width:0}
 .store-focus215{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
 .store-focus215 h3{margin:0;color:var(--g2)}
+
+/* b215 / макет 2: компактное игровое время, поверх текущей вкладки. */
+.clock-panel215{padding:10px;display:grid;gap:8px;min-width:0}
+.clock-panel215>h3{display:flex;align-items:center;gap:6px;margin:0;color:var(--g2)}
+.clock-current215{padding:9px 10px;text-align:center;border:1px solid var(--ln);border-radius:10px;background:var(--s1)}
+.clock-current215 .clock-date215{padding:4px 0;border:0;background:transparent;font-size:clamp(19px,5vw,25px)}
+.clock-draft215{display:grid;gap:9px;border:1px solid var(--ln);border-radius:10px;padding:9px;background:var(--s1)}
+.clock-draft215 h4{margin:0;color:var(--g2)}
+.clock-draft215 .clock-steps{grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:5px}
+.clock-draft215 .clock-steps>.btn{min-height:34px}
+.clock-slider215{display:grid;gap:5px}
+.clock-slider-label,.clock-ticks,.clock-preview-date,.clock-preview-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.clock-slider215 output{color:var(--g2);font-variant-numeric:tabular-nums;font-weight:600}
+.clock-slider215 input[type=range]{width:100%;min-width:0;height:32px;padding:0;accent-color:var(--gold);touch-action:pan-y}
+.clock-ticks{color:var(--fa);font-size:11px}
+.clock-exact215{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.clock-exact215 input{width:100%;min-width:0}
+.clock-preview215{padding:8px;border:1px solid var(--ln);border-radius:8px;background:var(--s2);overflow-wrap:anywhere;display:grid;gap:5px}
+.clock-preview215 p{margin:0}
+.clock-preview-date b{color:var(--g2);font-size:16px;font-variant-numeric:tabular-nums}
+.clock-preview-meta{font-size:12px;color:var(--fa)}
+.clock-advance215{width:100%;justify-content:center;min-height:40px}
+.clock-panel215 details>summary{cursor:pointer;color:var(--g2);font-size:13px;padding:4px 0}
+#global-clock svg{width:19px;height:19px}
