@@ -15,11 +15,11 @@
     custom: { edges: [], hinds: [], powers: [], gear: [], monsters: [], powOv: [], pwHide: [] },
     gm: { combat: [], gen: null, full: null, turn: 0, ben: 3 },
     states: {},
-    rooms: [], netReceipts: [], partyLocal: [], netAttackOutbox: [],
+    rooms: [], tableScene:null, netReceipts: [], partyLocal: [], netAttackOutbox: [],
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
-      restMode:'narrative', springHours:24, springMinutes:5, loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
+      restMode:'narrative', springHours:24, springMinutes:5, nightMode:'distance',nightNear:5,nightFar:10,electricBase:'',wetElectric:2,immersedElectric:4,waterMinutes:1,waterRounds:1,fixedAspect:'', loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
     pf: { sound: true, soundVolume: 38, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
   };
@@ -357,7 +357,7 @@
     if(obj(c.placeState))m.placeState=cp(c.placeState);
     if(obj(c.gameClock))m.gameClock=cp(c.gameClock);if(obj(c.gameClockSeen))m.gameClockSeen=cp(c.gameClockSeen);if(Array.isArray(c.gameClockLog))m.gameClockLog=cp(c.gameClockLog.filter(obj).slice(-100));
     if(obj(c.woundAgeRef))m.woundAgeRef=cp(c.woundAgeRef); // unknown legacy timestamps stay unknown
-    if(obj(c.restState))m.restState=cp(c.restState);
+    if(obj(c.restState))m.restState=cp(c.restState);if(obj(c.sceneState))m.sceneState=cp(c.sceneState);
     m.name = c.name || ''; m.concept = c.concept || '';
     m.race = D.RC[c.race] ? c.race : 'human';
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
@@ -385,7 +385,7 @@
     m.csk = arr(c.csk).map(function (x) { return { id: x.id || ('u_' + D.uid()), n: x.n || 'Навык', a: x.a || 'smarts', v: x.v || 0, b: x.b || 0 }; });
     m.hi = arr(c.hi).map(function (x) { var o = { id: x.id, s: x.s || 'minor', note: x.note || '' }; if (x.narr) o.narr = 1; if (x.temp) o.temp = true; return o; });
     m.ed = arr(c.ed).map(function (x) { return { id: x.id, src: x.src || 'paid', count: x.count || 1, note: x.note || '' }; });
-    m.pw = arr(c.pw).map(function (x) { return { id: x.id, trap: x.trap || '' }; });
+    m.pw=arr(c.pw).map(function(x){var y={id:x.id,trap:x.trap||''};if(typeof x.aspect==='string'&&arr(D.ASPECTS).some(function(a){return a.n===x.aspect;})){y.aspect=x.aspect;var a=arr(D.ASPECTS).find(function(z){return z.n===x.aspect;});if(typeof x.aspectEffect==='string'&&arr(a.fx).some(function(z){return z[0]===x.aspectEffect;}))y.aspectEffect=x.aspectEffect;}return y;});
     m.injuries = arr(c.injuries).map(function (x) { return { id: x.id || D.uid(), n: x.n || 'Увечье', hind: x.hind || '', at: x.at || '', temp: !!x.temp, ut: x.ut || Date.now(), note: x.note || '' }; });
     m.states = arr(c.states).slice();
     m.quill = arr(c.quill).slice();
@@ -563,7 +563,7 @@
       if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;
       if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
       if (Array.isArray(d.netAttackOutbox)) D.S.netAttackOutbox=d.netAttackOutbox.filter(function(x){return x&&typeof x.roomId==='string'&&typeof x.masterDid==='string'&&x.payload&&x.payload.roomId===x.roomId&&x.payload.calc==='raw204'&&['attackBatch','powerBatch'].indexOf(x.payload.type)>=0&&typeof x.payload.id==='string'&&Number.isFinite(x.payload.at);});
-      if (Array.isArray(d.partyLocal)) D.S.partyLocal = d.partyLocal;
+      if (Array.isArray(d.partyLocal)) D.S.partyLocal = d.partyLocal;if(obj(d.tableScene))D.S.tableScene=cp(d.tableScene);
       if (obj(d.rules)) {
         D.carryRuleMigrate(d.rules);
         for (var q in D.S.rules) {
@@ -703,6 +703,12 @@
     var map={'Звук':'sound','Кислота':'acid','Огонь / Жар':'fire','Свет':'light','Темнота':'darkness','Холод / Лёд':'cold','Электричество':'electricity','Некромантия':'necromancy'};
     return p&&p.cat==='attack'&&p.aspect&&Object.prototype.hasOwnProperty.call(map,p.aspect)?map[p.aspect]:'unknown';
   };
+  D.aspectChoiceValid=function(aspect,effect){if(aspect==='')return !effect;var a=arr(D.ASPECTS).find(function(z){return z.n===aspect;});return !!a&&(!effect||arr(a.fx).some(function(z){return z[0]===effect;}));};
+  // Explicit catalogue wording: attack-only (actual damage) or non-attack
+  // effects. Others require the table's agreement and remain descriptive.
+  D.aspectEffectCompatible=function(p,aspect,effect){if(!D.aspectChoiceValid(aspect,effect))return false;if(!effect)return true;if(!p)return false;var key=aspect+'|'+effect,attack=['Звук|Глухота','Звук|Шум в воде','Кислота|Ожог','Некромантия|Осколки','Огонь / Жар|Бронебойность','Свет|Луч','Электричество|Бронебойность','Электричество|Проводник'],nonAttack=['Звук|Поглощение','Огонь / Жар|Аура','Некромантия|Ложная нежить','Темнота|Скрытность','Холод / Лёд|Доспех','Холод / Лёд|Прогулка','Электричество|Встряска','Электричество|Энергетик'];if(key==='Свет|Усиление')return p.id==='light';return (!attack.includes(key)||p.cat==='attack')&&(!nonAttack.includes(key)||p.cat!=='attack');};
+  D.aspectCastExtra=function(p){return p&&p.cat==='attack'&&p.aspect==='Огонь / Жар'&&p.aspectEffect==='Бронебойность'?{pp:1,ap:2}:{pp:0,ap:0};};
+  D.heroPower=function(c,pid){var p=D.pwr(pid),row=c&&arr(c.pw).find(function(z){return z.id===pid;});if(!p)return null;var out=cp(p);delete out.aspect;delete out.aspectEffect;if(row&&D.aspectChoiceValid(row.aspect||'',row.aspectEffect||'')&&row.aspect){out.aspect=row.aspect;if(row.aspectEffect&&D.aspectEffectCompatible(p,row.aspect,row.aspectEffect))out.aspectEffect=row.aspectEffect;}return out;};
   D.impactLabel=function(it){var x=D.impactOf(it);return 'Физический: '+D.PHYSICAL_TYPES[x.physical]+' · воздействие: '+D.IMPACT_TYPES[x.extra];};
   var instanceStrings=['n','c','era','sz','d','note','useRules','dmg','rg','ammo','tpl','ammoFor','eff','effpw','mountZone','mount','icon','img','full','physicalType','extraImpact'];
   var instanceNumbers=['p','w','rof','sh','ap','ms','par','reach','ar','arBullet','apCancel','covArmor','reload','two','auto','semi','burst3','shotgun','heavy','preload','handable','fantasy','rechargeable','useItem','focus','focusBonus','cons','uses','effv','ammoOnly','weaponOnly','quiverOnly','capacity','armBody','clothing','capM','capL','capO','loadPlus','beltMax','backMax'];
