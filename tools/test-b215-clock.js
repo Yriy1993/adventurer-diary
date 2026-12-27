@@ -36,7 +36,7 @@ check('preview does not mutate live clock or effects',JSON.stringify(C())===seri
 let panel=t.panel(C(),null,false,true);
 check('overlay IDs scoped separately from camp',panel.includes('id="overlay-clock-range"')&&panel.includes('id="overlay-clock-delta"')&&!panel.includes('id="local-clock-day"'));
 check('slider and separate exact fields, preview on same view',panel.includes('max="480"')&&panel.includes('data-clock-draft="hours"')&&panel.includes('data-clock-draft="minutes"')&&panel.includes('data-clock-preview'));
-check('quick advance buttons keep original handler and 8h preset',panel.includes('data-a="clockAdvanceAsk" data-id="480"'));
+check('quick duration buttons set draft and keep 8h preset',panel.includes('data-a="clockPreset216" data-id="480"'));
 check('display-only correction stays explicit',panel.includes('Исправить отображаемую дату (без эффектов)'));
 check('existing timers are visible but no duplicate external-action controls',panel.includes('Длительные эффекты')&&!panel.includes('data-a="clockTrack"')&&!panel.includes('data-a="effextend"'));
 const r={id:'room1',name:'Кампания',players:[{did:'P1',heroId:'h1',heroName:'Игрок',build:210,heroRights:{gear:true}}],rulesData:{rules:clone(D.S.rules),states:{},sig:D.rulesSig()}};D.S.rooms=[r];D.partyInit(r);

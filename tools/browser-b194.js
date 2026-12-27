@@ -31,9 +31,9 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();await buyUI(page.locator('[data-a="buydest"][data-v="party:'+id+'"]'));
  check('shop buys into same canonical cargo',await page.evaluate(()=>SW.S.rooms[0].party.storages[0].items.reduce((n,e)=>n+e.bundle.root.qty,0)===4&&SW.cur().ge.length===0));
  await page.evaluate(()=>{SW.ui.tab='veh';SW.render(true);});await page.locator('[data-a="partyVehicleCargo"]').click();
- check('transport cargo shortcut opens same shared inventory expanded',await page.locator('.party-store-toggle[data-id="'+id+'"]').getAttribute('aria-expanded')==='true'&&await page.locator('.party-item').count()===2);
+ check('transport cargo shortcut opens same shared inventory expanded',await page.locator('.party-storage-screen215').count()===1&&await page.locator('.party-storage-screen215 h3').textContent().then(t=>t.includes('Баркас'))&&await page.locator('.party-item').count()===2);
  await page.evaluate(()=>{SW.mc();SW.act.partyHostOpen('r194');});
- await page.locator('.party-store-toggle[data-id="'+id+'"]').click().catch(()=>{});
+ if(await page.locator('.party-store-toggle[data-id="'+id+'"]').isVisible())await page.locator('.party-store-toggle[data-id="'+id+'"]').click();
  if(!await page.locator('[data-a="partyDestroyAsk"][data-id="'+id+'"]').isVisible())await page.locator('.party-store-toggle[data-id="'+id+'"]').click();
  await page.locator('[data-a="partyDestroyAsk"][data-id="'+id+'"]').click();
  for(const x of await page.locator('select[id^="party-destroy-"]').all())await selectUI(x,'chest');

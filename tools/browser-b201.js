@@ -31,7 +31,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  if(await page.locator('#swDockPanel').count()&&await dock.getAttribute('aria-expanded')==='true')await dock.click();
  for(let width of [320,360,390,430,1280]){
   await page.setViewportSize({width,height:800});
-  await page.waitForTimeout(100);
+  await page.locator('[data-a="handLayout215"][data-id="'+(width===1280?'side':'stack')+'"]').click();await page.waitForTimeout(100);
   check('combat fits '+width,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('[data-layout-id="combat-hands"] .hcard')].every(e=>{let r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1;})));
   check('hand arrangement '+width,await page.evaluate(w=>{let h=[...document.querySelectorAll('[data-layout-id="combat-hands"] .hcard')];if(h.length!==2)return false;let a=h[0].getBoundingClientRect(),b=h[1].getBoundingClientRect();return w===1280?Math.abs(a.top-b.top)<2:b.top>a.top;},width));
  }

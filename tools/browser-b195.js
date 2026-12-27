@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.get&&SW.get('npc195')&&SW.partyTest);
  check('personal cargo bundle survives real F5',await page.evaluate(()=>SW.get('npc195').vehicles[0].items[0].bundle.root.qty===2));
  await page.evaluate(()=>{SW.ui.tab='veh';SW.act.open('npc195');});
- await page.locator('[data-a="vehout"]').first().click();
+ await page.locator('[data-a="personalVehicleOpen216"]').first().click();await page.locator('[data-a="vehout"]').first().click();
  check('actual personal cargo withdrawal preserves full record and decrements exact quantity',await page.evaluate(()=>SW.get('npc195').ge.some(g=>g.id==='dagger'&&g.qty===1)&&SW.get('npc195').vehicles[0].items[0].bundle.root.qty===1));
  await page.locator('[data-a="vehq"][data-dir="1"]').first().click();
  check('personal cargo plus restores compatible stack without losing quantity',await page.evaluate(()=>SW.get('npc195').vehicles[0].items.reduce((n,e)=>n+e.qty,0)===2&&SW.get('npc195').ge.length===0));

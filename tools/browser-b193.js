@@ -30,7 +30,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.evaluate(()=>SW.act.partyHostOpen('r193'));
  check('all stores collapsed by default',await page.locator('.party-store-toggle').count()===1&&await page.locator('.party-store-toggle').getAttribute('aria-expanded')==='false');
  await page.evaluate(()=>{let r=SW.S.rooms[0];r.players.push({did:'HOLD',heroId:'heldhero',heroName:'Ожидает выдачу',build:196});let h=SW.partyTest.hostCommand;h(r,'@master',{id:'hold-add',type:'add',kind:'item',qty:1,bundle:SW.partyTest.makeBundle('dagger',1)});h(r,'@master',{id:'hold-grant',type:'grant',kind:'item',qty:1,item:r.party.storages[0].items[0].id,to:'HOLD',storage:'chest'});});
- await page.locator('#party-new-store').selectOption('trunk');await page.locator('[data-a="partyNewStore"]').click();
+ if(!await page.locator('#party-new-store').isVisible())await page.locator('[data-a="campOpenDetails215"][data-id="party-add-store215"]').click();await page.locator('#party-new-store').selectOption('trunk');await page.locator('[data-a="partyNewStore"]').click();
  await page.locator('#party-store-kg').fill('40');await page.locator('[data-a="partyStoreComposeDo"]').click();
  check('master adds catalogue container via actual UI',await page.evaluate(()=>SW.S.rooms[0].party.storages.length===2&&SW.S.rooms[0].party.storages[1].kg===40));
  let id=await page.evaluate(()=>SW.S.rooms[0].party.storages[1].id);

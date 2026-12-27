@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  if(!await choice.isVisible())await page.evaluate(()=>SW.act.netgmroom('roomB'));else await choice.click();
  let gm=page.locator('#view [data-a="partyHostOpen"][data-id="roomB"]');
  if(!await gm.isVisible())await gm.evaluate(e=>e.click());else await gm.click();
- check('master screen selects second campaign and same modal, isolated balance',await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания B'))&&await page.locator('#party-host-board').innerText().then(s=>s.includes('Хранилище пусто')));
+ await page.locator('#party-host-board .party-store-toggle').first().click();check('master screen selects second campaign and same modal, isolated balance',await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания B'))&&await page.locator('#party-host-board').innerText().then(s=>s.includes('Хранилище пусто')));
  await page.evaluate(()=>{SW.mc();SW.ui.tab='bag';SW.act.open('npc-sheet');});
  check('full NPC sheet shows personal and common tabs in actual UI',await page.locator('[data-a="partyMode"][data-v="personal"]').isVisible()&&await page.locator('[data-a="partyMode"][data-v="party"]').isVisible());
  let sel=page.locator('select[data-c="slot"][data-id="npc-dagger"]');check('existing personal move selector includes shared chest',await sel.locator('option[value="party:chest"]').count()===1);

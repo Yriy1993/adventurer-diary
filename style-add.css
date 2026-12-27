@@ -2474,3 +2474,13 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .clock-draft215 .clock-steps{grid-template-columns:repeat(4,minmax(0,1fr))}
 .clock-draft215 .clock-steps .btn{min-width:0;padding:4px 2px;font-size:11px}
 @media(max-width:349px){.presetbar215{grid-template-columns:repeat(3,minmax(0,1fr))}.presetbar215 .preset>.ib{flex-basis:23px;width:23px}.presetbar215 .preset>.btn{padding-inline:1px}.presetbar215 .preset{gap:2px}}
+
+/* b216: parameter text takes the whole hand width; use existing property card style. */
+.hcard .hand-params216{display:block;min-height:0;padding:5px 0}
+.hcard .hand-params216>span,.hcard .hand-params216>b{display:block;width:100%;max-width:100%;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.hcard .hand-params216>b{line-height:1.35;margin-top:3px}
+.personal-vehicles216 .party-store-toggle{border:0;background:none;color:var(--g2);cursor:pointer}
+.personal-cargo-row216[hidden]{display:none!important}
+.duration-presets216{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:4px;margin:6px 0;min-width:0}
+.duration-presets216>.btn{justify-content:center;min-height:30px;padding:4px 5px;font-size:11px;white-space:nowrap}
+.duration-presets216>.btn[aria-pressed=true]{border-color:var(--gold);color:var(--g2);background:var(--s2)}

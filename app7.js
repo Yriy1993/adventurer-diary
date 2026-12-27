@@ -5508,7 +5508,7 @@ if (!g && slot === 'hand2') {
       if (!itWpn && it.d && !it.note) gstT = gstT ? gstT + ' · ' + it.d : it.d;
       h += (itWpn ? '<div class="hrow"><span>Бросок</span><b title="Кость указана вместе с постоянным бонусом; все перечисленные поправки уже в сложности">' + esc(D.skName(c, sk2)) + ' ' + D.traitTxt(D.sv(c, sk2), D.sb(c, sk2)) + personalTag + '</b></div>' + (!mirror?attackHandSummary(c,armH,it):'') +
         '<div class="hrow"><span>Урон/эффект</span><b>' + esc(D.rollFormula(c,it.dmg || it.d || '—')) + (dmgBonus?' <small style="color:var(--gold)">('+D.sgn(dmgBonus)+' авто)</small>':'') + '</b></div>' : '') +
-        '<div class="hrow"><span>Параметры</span><b>' + esc(gstT) + '</b></div>' +
+        '<div class="hrow hand-params216"><span>Параметры</span><b>' + esc(gstT) + '</b></div>' +
         (canLoad(base) ? '<div class="hrow"><span>Магазин</span><b>' + (g.mag || 0) + '/' + g.magMax + '</b></div>' : '') +
         /* RUN 57: на оружии, к которому привязано дальнее Сокрушение — остаток снарядов */
         (smBound ? '<div class="hrow"><span>Сокрушение</span><b>осталось ' + (20 - smBound.shots) + ' снарядов</b></div>' : '') +
