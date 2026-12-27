@@ -1,10 +1,10 @@
 # Очередь Дота
 
 STATUS: READY
-TASK_ID: dot-b212-races-ui-v1
-TASK_FILE: tasks/dot/TASK_dot-b212-races-ui-v1.md
-BASE_SHA: 67793356150a7e6042b683400d5452c859faa1bc
-TARGET_BUILD: 212
+TASK_ID: dot-b213-b214-rest-scene-v1
+TASK_FILE: tasks/dot/TASK_dot-b213-b214-rest-scene-v1.md
+BASE_SHA: 8af4e1bfbbc43605fafbbe18490f1dac6097a393
+TARGET_BUILD: 213–214
 APPROVED_BY: Юра (27.12.2026)
 
-Утверждено владельцем продолжение: оставшиеся UI-доработки и ревизия рас, типов воздействия и аспектов. Ручной старт по команде Юры или подтверждённое собственное расписание. До работы зарегистрировать IN_PROGRESS и проверить точную базу по tasks/README.md. Только develop; b213+ не начинать.
+Согласовано продолжение по лагерю, ремонту, выживанию, сцене и аспектам. Ручной старт или подтверждённый мониторинг Дота. Строго две последовательные сборки, только develop; b215+ не начинать. Зарегистрировать IN_PROGRESS и точную базу по tasks/README.md.
