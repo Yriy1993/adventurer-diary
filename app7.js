@@ -3931,7 +3931,7 @@
     if(selected.edgeId){e.edgeId=selected.edgeId;e.name+=' · '+selected.label;}
     if(selected.traitId){e.traitType=selected.traitType;e.traitId=selected.traitId;e.steps=selected.direction*(r?2:1);e.name+=' · '+selected.label;}
     if(remote){e.by='remote';e.maintain=0;}
-    c.res.effects.push(e);
+    c.res.effects.push(e);if(D.gameClockTag)D.gameClockTag(c,e,p);
     return e;
   }
   D.netApplyTimedPower=function(c,pid,roll,choice){return !!(D.netTimedPower(pid)&&Number.isInteger(roll)&&roll>=4&&pushBuff(c,pid,roll>=8?1:0,null,choice,true));};
@@ -4128,6 +4128,7 @@
     var c = D.cur(), e = D.find(c.res.effects, id); if (!e) return;
     /* RUN 48: без таймера (remain === 0) — продление ничего не делает и не запускает счётчик */
     if (e.by==='remote'){D.toast('Поддержание чужой силы согласуйте с заклинателем','i');return;}
+    if(e.gameTime&&D.gameClockExtend){D.gameClockExtend(c,id);return;}
     if (e.remain === 0) return;
     var cost = e.maintain || 1;
     if (c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает ОС на продление', 'err'); return; }
@@ -5342,7 +5343,7 @@ if (!g && slot === 'hand2') {
     return c.res.effects.filter(function (e) { return (e.hand || '') === hand; }).map(function (e) {
       /* RUN 48: remain === 0 — эффект без таймера: подпись «без таймера», warn только для remain === 1 */
       return '<div class="effbox' + (e.remain === 1 ? ' warn' : '') + '"><b>' + esc(e.name) + '</b>' +
-        '<small>' + esc(e.desc || '') + ' · ' + (e.dtxt || (e.remain === 0 ? 'без таймера' : 'остаток ' + e.remain + ' рнд')) + (e.maintain ? ' · ' + e.maintain + ' ОС/рнд' : '') + '</small>' +
+        '<small>' + esc(e.desc || '') + ' · ' + ((D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e))||e.dtxt || (e.remain === 0 ? 'без таймера' : 'остаток ' + e.remain + ' рнд')) + (e.maintain ? ' · ' + e.maintain + ' ОС/рнд' : '') + '</small>' +
         '<div class="fr" style="margin:0;gap:4px"><button class="btn bv sm" data-a="effextend" data-id="' + e.id + '">Продлить</button>' +
         '<button class="btn bh sm" data-a="effstop" data-id="' + e.id + '">Стоп</button></div></div>';
     }).join('');
@@ -5888,7 +5889,7 @@ if (!g && slot === 'hand2') {
       /* RUN 54: долгая сила — r = текст длительности («1 час»), без счётчика; lg → приглушённый цвет */
       /* RUN 57: дальнее Сокрушение — подпись остатка снарядов (20 − счёт) */
       var smL = (e.powerId === 'smite' && e.shots != null) ? ' · осталось ' + (20 - e.shots) + ' снарядов' : '';
-      return { id: e.id, n: e.name + smL, r: (e.dtxt || (e.remain > 0 ? e.remain : null)), lg: !!e.dtxt, act: 'effstop', st: false, warn: (e.remain === 1) };
+      return { id: e.id, n: e.name + smL, r: ((D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e))||e.dtxt || (e.remain > 0 ? e.remain : null)), lg: !!e.dtxt, act: 'effstop', st: false, warn: (e.remain === 1) };
     }));
     /* «×» с собственным data-a: клик по нему находится через closest раньше плитки,
        поэтому снятие эффекта не открывает подсказку */

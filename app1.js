@@ -355,6 +355,8 @@
     for (k in base) m[k] = base[k];
     m.id = c.id || base.id;
     if(obj(c.placeState))m.placeState=cp(c.placeState);
+    if(obj(c.gameClock))m.gameClock=cp(c.gameClock);if(obj(c.gameClockSeen))m.gameClockSeen=cp(c.gameClockSeen);if(Array.isArray(c.gameClockLog))m.gameClockLog=cp(c.gameClockLog.filter(obj).slice(-100));
+    if(obj(c.woundAgeRef))m.woundAgeRef=cp(c.woundAgeRef); // Reserved for a future treatment wave; never infer or rewrite old wounds.
     m.name = c.name || ''; m.concept = c.concept || '';
     m.race = D.RC[c.race] ? c.race : 'human';
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
