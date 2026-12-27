@@ -1,0 +1,35 @@
+'use strict';
+// Isolated tests of the new presentation helpers, using the original catalogue.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+let count=0;function check(n,x){assert.ok(x,n);console.log('PASS '+n);count++;}
+const src=read('app7.js'),html=read('index.html');
+const map=new Map(),storage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)};
+const ctx=vm.createContext({window:{innerWidth:390},localStorage:storage});
+vm.runInContext(read('data2.js'),ctx);
+const D=ctx.window.SW;D.act={};D.S={custom:{gear:[]}};D.find=(a,id)=>a.find(x=>x.id===id);D.esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');D.ic=k=>'<svg><use href="#i-'+k+'"/></svg>';D.render=()=>{};
+vm.runInContext('var D=window.SW;'+src.slice(src.indexOf('  D.handLayout215='),src.indexOf('  /* ---------- клик ---------- */')),ctx);
+check('phone default stacked',D.handLayout215()==='stack');ctx.window.innerWidth=1024;
+check('desktop default two columns',D.handLayout215()==='side');D.act.handLayout215('stack');
+check('explicit user choice persists on desktop',D.handLayout215()==='stack');D.act.handLayout215('side');ctx.window.innerWidth=320;
+check('explicit user choice persists on phone',D.handLayout215()==='side');D.act.handLayout215('unknown');
+check('unknown layout ignored',D.handLayout215()==='side');
+check('all catalogue items produce a valid glyph or preserved icon',D.GE.every(x=>{const out=D.gearGlyph215(x),m=out.match(/href="#i-([^"]+)"/);return !!out&&(!m||html.includes('id="i-'+m[1]+'"'));}));
+check('axe and bow differ',D.gearGlyph215(D.find(D.GE,'battleAxe')).includes('axe215')&&D.gearGlyph215(D.find(D.GE,'longbow')).includes('bow215'));
+check('custom image is retained',D.gearGlyph215({id:'c',img:'data:image/png;base64,abc'}).includes('data:image/png;base64,abc'));
+check('custom icon is escaped and retained',D.gearGlyph215({id:'custom',icon:'<custom>'})==='&lt;custom>');
+check('return button is present and not shown before a character',html.includes('id="return-hero215" data-a="returnHero215" hidden'));
+check('existing sprite has all introduced symbol IDs', ['ammo215','armor215','axe215','bow215','med215','food215','key215','tent215','vehicle215'].every(k=>html.includes('id="i-'+k+'"')));
+const a2=read('app2.js'),hero={id:'npc-1',name:'  Тупак Мл'},button={setAttribute(k,v){this[k]=v;}},nav={ui:{v:'editor',id:hero.id,tab:'cmb'},cur:()=>hero,get:id=>id===hero.id?hero:null},actions={open(id){nav.ui.v='editor';nav.ui.id=id;},sheet(id){nav.ui.v='sheet';nav.ui.id=id;}},events={},win={scrollY:185,scrollTo(x,y){this.scrollY=y;}}; 
+const isolated=vm.createContext({D:nav,A:actions,$:()=>button,window:win,document:{addEventListener:(k,fn)=>events[k]=fn}});
+vm.runInContext(a2.slice(a2.indexOf('  function rememberSheet(){'),a2.indexOf('  D.render = function (soft)'))+a2.slice(a2.indexOf('  A.returnHero215=function(){'),a2.indexOf('  A.sheet = function')),isolated);
+vm.runInContext('rememberSheet();returnButton()',isolated);
+check('NPC return uses uppercase first character of actual name',button.textContent==='Т'&&button.hidden===false);
+events.click({target:{closest:()=>true}});nav.ui.v='gm';nav.ui.id=null;nav.ui.tab='main';
+actions.returnHero215();
+check('return restores character tab and captured scroll',nav.ui.id===hero.id&&nav.ui.tab==='cmb'&&win.scrollY===185);
+hero.name='  ';vm.runInContext('returnButton()',isolated);
+check('empty name uses safe fallback',button.textContent==='Г');
+nav.get=()=>null;vm.runInContext('returnButton()',isolated);
+check('deleted character hides return button',button.hidden===true);
+console.log(count+' b215 presentation helper checks passed');

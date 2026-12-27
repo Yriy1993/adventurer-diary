@@ -342,6 +342,21 @@
 
   window.addEventListener('pagehide',function(){var nav=document.querySelector('#view nav.tabs[data-hero]');if(nav){compactState().nav[nav.dataset.hero]=nav.scrollLeft;saveCompact();}});
   /* ---------- отрисовка ---------- */
+  // b215: remember only a real local sheet (including a master's NPC), not a roster identity.
+  function rememberSheet(){
+    if(!['editor','sheet'].includes(D.ui.v)||!D.cur())return;
+    var c=D.cur(),old=D.ui.returnSheet;
+    D.ui.returnSheet={id:c.id,v:D.ui.v,tab:D.ui.tab,scroll:old&&old.id===c.id&&old.tab===D.ui.tab?old.scroll:0};
+  }
+  function returnButton(){
+    var state=D.ui.returnSheet,c=state&&D.get(state.id),el=$('#return-hero215');if(!el)return;
+    el.hidden=!c;if(!c)return;
+    var name=String(c.name||'').trim()||'Герой';el.textContent=Array.from(name)[0].toLocaleUpperCase('ru');el.title='К персонажу: '+name;el.setAttribute('aria-label',el.title);
+  }
+  document.addEventListener('click',function(e){
+    if(!e.target.closest||!e.target.closest('#top [data-a="go"],[data-a="netbattlequick"]'))return;
+    rememberSheet();if(D.ui.returnSheet&&['editor','sheet'].includes(D.ui.v))D.ui.returnSheet.scroll=window.scrollY||0;
+  },true);
   D.render = function (soft) {
     try {
       var view = $('#view');
@@ -356,6 +371,7 @@
       var sum = $('#sum'), st = sum ? sum.scrollTop : 0;
       document.body.dataset.v = D.ui.v;
       if ((D.ui.v === 'editor' || D.ui.v === 'sheet') && !D.cur()) { D.ui.v = 'list'; D.ui.id = null; }
+      rememberSheet();returnButton();
       if (!soft) { D.nav(); D.crumbs(); }
       var fn = D.views[D.ui.v] || D.views.list;
       view.innerHTML = fn();
@@ -680,6 +696,13 @@
     var c = D.get(id);
     if (c && c.locked && D.ui.tab === 'build') D.ui.tab = 'main';
     D.SND.play('tab'); D.render(); window.scrollTo(0, 0);
+  };
+  A.returnHero215=function(){
+    var z=D.ui.returnSheet;if(!z||!D.get(z.id))return;var y=z.scroll||0;
+    if(D.ui.id===z.id&&D.ui.v===z.v)return;
+    D.ui.tab=z.tab;delete D.ui.netBattleReturn;
+    if(z.v==='sheet')A.sheet(z.id);else A.open(z.id);
+    window.scrollTo(0,y);
   };
   A.sheet = function (id) { D.ui.v = 'sheet'; D.ui.id = id; D.SND.play('tab'); D.render(); window.scrollTo(0, 0); };
   A.tab = function (id, el) {

@@ -2133,3 +2133,42 @@ body:not(.sw-modal-open) #top:has(#service-menu:not([hidden])){z-index:9920}
 
 /* b214: target controls use small horizontal wrapping choices, no long selects. */
 .scene-target-controls{margin:6px 0;padding:6px;border:1px solid var(--ln);border-radius:8px;min-width:0}.scene-pills{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:5px 0}.scene-pills>.sub{flex-basis:100%}.scene-pill{position:relative;display:inline-flex;min-width:0;cursor:pointer}.scene-pill input{position:absolute;opacity:0;width:1px;height:1px}.scene-pill span{border:1px solid var(--ln);border-radius:6px;padding:5px 7px;font-size:11px;line-height:1.2;color:var(--tx);background:var(--bg)}.scene-pill input:checked+span,.scene-pills [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:rgba(195,153,66,.13)}.scene-pill input:focus-visible+span{outline:2px solid var(--gold)}.scene-summary{margin:6px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* b215: compact visual layer, no changes to combat/party transaction rules. */
+#return-hero215[hidden]{display:none!important}
+#return-hero215{flex:0 0 34px;width:34px;min-width:34px;height:36px;border-color:var(--gold);color:var(--gold);font:600 19px/1 Georgia,serif;background:var(--s1);padding:0}
+#top #nav{min-width:0}
+@media(max-width:360px){#return-hero215{flex-basis:28px;width:28px;min-width:28px;height:36px}#top #nav .nv{padding:3px 1px;min-width:0}#top #nav .nv svg{width:17px;height:17px}#top .top-tools212{gap:2px!important}#top .top-tools212 .ib{min-width:31px;width:31px;padding:2px}}
+.hand-layout215{display:flex;gap:4px;margin-left:auto}
+.hand-layout215 button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:var(--s2)}
+[data-layout-id="combat-hands"] .hands2.hand-layout-stack{grid-template-columns:minmax(0,1fr)}
+[data-layout-id="combat-hands"] .hands2.hand-layout-side{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-layout-id="combat-hands"] .hcard{min-width:0;overflow-wrap:anywhere}
+[data-layout-id="combat-hands"] .hcard select{min-width:0;max-width:100%}
+[data-layout-id="combat-hands"] [data-layout-id="combat-actions"]{margin:4px 0 8px;gap:5px;flex-wrap:wrap}
+[data-layout-id="combat-hands"] .ftitle{display:flex;align-items:center}
+[data-layout-id="combat-hands"] .hand-layout-side .hcard h5{flex-wrap:wrap}
+.powers-quick215{display:grid;gap:7px;min-width:0}
+.powers-section215{color:var(--v2);margin:4px 0}
+.powers-quick215 .sl{gap:6px;min-width:0;padding:5px 0}
+.powers-quick215 .sl .nm{min-width:0;overflow-wrap:anywhere}
+.aspect215{display:inline!important;color:var(--v2)!important}
+.external-powers215{margin-top:4px}
+.gm-add215{padding:6px;border:1px solid var(--ln);border-radius:8px;margin-bottom:8px}
+.gm-add215>summary{cursor:pointer;color:var(--g2);font-size:13px;font-weight:600;padding:5px}
+.gm-add215:not([open])>.fr{display:none}
+.gear-glyph215{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;color:var(--g2);max-width:100%;flex-shrink:0}
+.gear-glyph215>.ic{width:1.15em;height:1.15em}
+.gear-glyph215.gear-ammo{color:#a7cddf}
+.gear-glyph215.gear-armor,.gear-glyph215.gear-shield{color:#a7c9bd}
+.slotico .gear-glyph215>.ic,.ico .gear-glyph215>.ic,.ci .gear-glyph215>.ic{width:20px;height:20px;max-width:100%}
+.camp-place-card h3,.camp-place-card h4,.camp-assets h4,.camp-vehicles h4{display:flex;gap:6px;align-items:center;color:var(--g2)}
+.camp-place-card .camp-kind{color:var(--g2)}
+.clock-date215{display:block;text-align:center;padding:8px;background:var(--s1);border:1px solid var(--ln);border-radius:9px;font-size:21px;color:var(--g2);font-variant-numeric:tabular-nums}
+.clock-steps{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(67px,1fr));gap:5px}
+.clock-steps>.btn{justify-content:center;white-space:nowrap;min-width:0}
+.party-item .eqmain small{overflow-wrap:anywhere;white-space:normal}
+.party-item[hidden]{display:none!important}
+.storage-search215{width:100%;min-width:0}
+.store-focus215{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.store-focus215 h3{margin:0;color:var(--g2)}

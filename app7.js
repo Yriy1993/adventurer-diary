@@ -22,6 +22,19 @@
     'longbow': '🏹', 'crossbow': '🎯', 'sling': '🪃'
   };
   D.ITEM_ICONS = ITEM_ICONS;
+  D.handLayout215=function(){try{var v=localStorage.getItem('sw.handLayout215');if(v==='side'||v==='stack')return v;}catch(e){}return window.innerWidth>720?'side':'stack';};
+  D.act.handLayout215=function(id){if(id!=='side'&&id!=='stack')return;try{localStorage.setItem('sw.handLayout215',id);}catch(e){}D.render(true);};
+  // Original SVG symbols in the existing offline sprite. No catalog or item mutation.
+  D.gearGlyph215=function(it){
+    if(!it)return D.ic('bag');var id=String(it.id||''),n=id+' '+String(it.n||''),c=it.c||'',custom=D.S&&D.S.custom&&D.S.custom.gear&&D.S.custom.gear.some(function(x){return x.id===id;});
+    if(it.img)return '<img src="'+D.esc(it.img)+'" alt="">';
+    if(it.icon&&(custom||!D.find(D.GE,id)||it.icon!==D.find(D.GE,id).icon))return D.esc(it.icon);
+    var key=c==='melee'?'sword':c==='ranged'?'target':c==='ammo'?'ammo215':c==='armor'?'armor215':c==='shield'?'shield':c==='rig'||c==='carrier'?'bag':'bag';
+    if(/axe|топор|секира/i.test(n))key='axe215';else if(/bow|crossbow|лук|арбалет/i.test(n)&&c==='ranged')key='bow215';
+    else if(/battery|батаре|аккумулятор/i.test(n))key='bolt';else if(/arrow|bolts|стрелы|болты/i.test(n)&&c==='ammo')key='ammo215';
+    else if(c==='misc'){if(/med|heal|аптеч|лечени|бинт/i.test(n))key='med215';else if(/food|ration|провиант|еда|па[её]к/i.test(n))key='food215';else if(/water|фляг|вода/i.test(n))key='drop';else if(/potion|mana|зелье|настой/i.test(n))key='flask';else if(/key|ключ/i.test(n))key='key215';else if(/tool|ремонт|инструмент/i.test(n))key='gear';else if(/tent|палат|лагерь/i.test(n))key='tent215';else if(/book|scroll|книг|свиток/i.test(n))key='book';else if(/rope|вер[её]в|цепь/i.test(n))key='chains';else if(/light|torch|факел|фонар/i.test(n))key='spark';}
+    return '<span class="gear-glyph215 gear-'+D.esc(c||'misc')+'">'+D.ic(key)+'</span>';
+  };
 
   /* ---------- клик ---------- */
   document.addEventListener('click', function (ev) {
@@ -5439,7 +5452,7 @@ if (!g && slot === 'hand2') {
     });
     /* TASK 9: иконка из ITEM_ICONS перед названием предмета/силы */
     var icoMap = D.ITEM_ICONS || {},
-      ico = it ? (icoMap[g.id] || icoMap['empty'] || '') : (usePower ? (icoMap[p.id] || '') : (icoMap['empty'] || ''));
+      ico = it ? D.gearGlyph215(it) : (usePower ? (icoMap[p.id] || '') : (icoMap['empty'] || ''));
     var h = '<div class="hcard' + (mirror ? ' dim' : '') + (injRec ? ' hcard-inj' : '') + '" data-layout-id="combat-hand-' + slot + '"' + (injRec ? ' style="position:relative;overflow:hidden"' : '') + '>' + injOv + '<h5>' + title + '<small>' + (g && (g.slot === 'hands' || (it && (it.two || it.twoHanded))) && (base && ['melee', 'ranged', 'shield'].indexOf(base.c) >= 0) ? '<span style="color:var(--gold);font-size:9px;margin-left:4px">⚔ ДВУРУЧНОЕ</span>' : '') + (it ? (ico ? ico + ' ' : '') + esc(it.n) + (base && g.slot === 'hands' && ['melee', 'ranged', 'shield'].indexOf(base.c) < 0 ? ' (двумя руками)' : '') + (c.res.card && c.res.card.j && !mirror && base && (base.c === 'melee' || base.c === 'ranged' || (base.c === 'shield' && it.dmg)) ? ' <span style="background:linear-gradient(160deg,#ffe9a8,#f0c860);color:#7a4a16;border-radius:6px;font-size:9px;padding:0 5px;margin-left:4px">+2</span>' : '') : usePower ? (ico ? ico + ' ' : '') + esc(p.n) : 'пусто') + '</small>' +
       (!mirror && g && g.ench && g.ench.charges ? '<button class="btn bv sm" data-a="usecharge" data-id="' + g.uid + '" title="' + esc(g.ench.charges.eff || '') + '">✦' + g.ench.charges.left + '</button>' : '') + '</h5>';
     if (base && base.focus && (base.c === 'melee' || base.c === 'ranged')) {
@@ -5747,7 +5760,7 @@ if (!g && slot === 'hand2') {
           (p.items || []).forEach(function (x) {
             if (['hand1', 'hand2', 'hands'].indexOf(x.slot) < 0) return;
             var gi = eqItem(c, x.uid), fromC = gi && !D.findU(c.ge, x.uid);
-            pIco += (fromC ? '📦' : '') + ((gi && D.ITEM_ICONS && D.ITEM_ICONS[gi.id]) || '📦');
+            pIco += (fromC ? '📦' : '') + (gi ? D.gearGlyph215(D.itemOf(c,gi)) : D.ic('bag'));
           });
           if (p.power1 || p.power2) pIco += '✨';
         }
@@ -5762,13 +5775,14 @@ if (!g && slot === 'hand2') {
       '<button class="btn ' + (cb.active ? 'bh' : 'bp') + ' sm" data-a="combatstart"' + (cb.active ? ' disabled' : '') + '>К бою!</button>' +
       '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
       '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>'+(D.netOrderLink?D.netOrderLink(c):''))) +
-      '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>' +
-      '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (c.cmb.atks || 1) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
+      '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>';
+    var actions215 = '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (c.cmb.atks || 1) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
       '<span class="b r">Штраф ' + actPenalty + '</span>' +
       '<span class="b">План <b>' + plan.attacks + '</b> · осталось <b>' + plan.left + '</b>' + (plan.frozen ? ' · <span class="frz">заморожено</span>' : '') + (frozenOn ? ' · <span class="frz">заморожено: ' + esc(D.frozenBy(c) || 'оборона') + '</span>' : '') + '</span></div>';
 
-    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="ftitle">' + ic('sword') + ' Руки</div>' + D.hmSwitchHtml(c) + '<div class="hands2">' +
+    var layout215=D.handLayout215();
+    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" title="Друг под другом">▤</button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" title="Рядом">▥</button></span></div>'+actions215+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
       handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div></div>';
 
     /* patch7: сегменты per-руки */
@@ -5870,15 +5884,15 @@ if (!g && slot === 'hand2') {
     var magic = '';
     if (d.arc) {
       magic = '<div class="bframe violet cmbspan" data-layout-id="combat-powers"><div class="ftitle">' + ic('flask') + ' Силы · ' + esc(d.arc.n) +
-        '<span style="margin-left:auto;font-family:var(--mo);color:var(--v2)">ОС ' + c.res.pp + '/' + d.ppM + '</span></div>' +
-        D.powerSkillHtml(c) + '<div class="hands2"><div>' +
+        '<span style="margin-left:auto;font-family:var(--mo);color:var(--v2)">ПС ' + c.res.pp + '/' + d.ppM + '</span></div>' +
+        D.powerSkillHtml(c) + '<div class="powers-quick215"><div><div class="sub powers-section215">Быстрое применение</div>' +
         '<div class="rows">' + c.cmb.quickPowers.map(function (pid) {
-          var p = D.pwr(pid); if (!p) return '';
-          return '<div class="sl" style="font-size:11.5px"><span class="nm">' + esc(p.n) + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + (p.nofx ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика за столом</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
+          var p = D.pwr(pid); if (!p) return ''; var personal=D.heroPower&&D.heroPower(c,pid);
+          return '<div class="sl" style="font-size:11.5px"><span class="nm">' + esc(p.n) + (personal&&personal.aspect?' <small class="aspect215">'+esc(personal.aspect)+'</small>':'') + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + (p.nofx ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика за столом</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
             '<button class="btn bv sm" data-a="quickcast" data-id="' + pid + '"' + (noAct ? ' disabled' : '') + '>Применить</button></div>';
         }).join('') + '</div>' + effBox(c, '') +
-        '<div class="rq2"><button data-a="quickpick">Выбрать силы</button><button data-a="ppq" data-n="-1">−1 ОС</button><button data-a="ppq" data-n="1">+1 ОС</button><button data-a="ppfull">Полный</button></div></div>' +
-        '<div>' + nsRows(c) + '</div></div></div>';
+        '<div class="rq2"><button data-a="quickpick">Выбрать силы</button><button data-a="ppq" data-n="-1">−1 ПС</button><button data-a="ppq" data-n="1">+1 ПС</button><button data-a="ppfull">Полный</button></div></div>' +
+        D.foldBlock('external-powers215:'+c.id,'Внешние эффекты на себя',nsRows(c),!(c.campaign&&c.campaign.key),'Ручной режим · без своих ПС','external-powers215') + '</div></div>';
     }
 
     var allies = supportAlliesHtml(c, act);
@@ -6267,7 +6281,7 @@ A.mn = function (id) {
   D.canLoad = function (w) { return !!(w && w.c === 'ranged' && (w.sh || w.preload)); };
   function icoHtml(it, cls) {
     if (it.img) return '<span class="' + cls + '"><img src="' + it.img + '" alt=""></span>';
-    return '<span class="' + cls + '">' + (it.icon || DEF_ICO[it.c] || '📦') + '</span>';
+    return '<span class="' + cls + '">' + D.gearGlyph215(it) + '</span>';
   }
   function brief(it) {
     if (it.d) return it.d;
@@ -6479,7 +6493,7 @@ A.mn = function (id) {
         '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>' +
         '<button class="ib xs" data-a="itemshare" data-id="' + g.uid + '">' + ic('share') + '</button>' +
         '<button class="ib xs" data-a="gedel" data-id="' + g.uid + '">' + ic('trash') + '</button>';
-      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
+      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : D.gearGlyph215(b)) + '</span>' +
         '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) +
         ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
         (D.canLoad(b) ? ' <span class="tag ed">маг ' + (g.mag || 0) + '/' + (g.magMax || b.sh) + '</span>' : '') +
@@ -7636,7 +7650,7 @@ A.mn = function (id) {
   D.brief = function (b) { return b.d || b.note || ''; };
   function infoBody(b, it, g) {
     return '<div style="display:flex;gap:12px;align-items:flex-start">' +
-      '<span class="ico" style="width:42px;height:42px;font-size:20px">' + (b.img ? '<img src="' + b.img + '">' : (b.icon || '📦')) + '</span>' +
+      '<span class="ico" style="width:42px;height:42px;font-size:20px">' + (b.img ? '<img src="' + b.img + '">' : D.gearGlyph215(b)) + '</span>' +
       '<div style="flex:1"><div class="pwmeta">' +
       [['Размер', D.sizeName(b.sz)], ['Категория', b.c], ['Вес', (b.w || 0) + ' кг'], ['Цена', D.mn(b.p || 0)], ['Эпоха', b.era]]
         .map(function (x) { return '<span><i>' + x[0] + '</i><b>' + esc(x[1] || '—') + '</b></span>'; }).join('') + '</div></div></div>' +
@@ -7893,7 +7907,7 @@ A.mn = function (id) {
 
   /* ================= Инвентарь ================= */
   function icoHtml(b, cls) {
-    return '<span class="' + cls + '">' + (b.img ? '<img src="' + b.img + '" alt="">' : (b.icon || '📦')) + '</span>';
+    return '<span class="' + cls + '">' + (b.img ? '<img src="' + b.img + '" alt="">' : D.gearGlyph215(b)) + '</span>';
   }
   function itemBtns(c, g, b, compact) {
     var x = compact ? ' xs' : ' sm', a = '';
@@ -8202,7 +8216,7 @@ A.mn = function (id) {
         '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>' +
         '<button class="ib xs" data-a="itemshare" data-id="' + g.uid + '">' + ic('share') + '</button>' +
         '<button class="ib xs" data-a="gedel" data-id="' + g.uid + '">' + ic('trash') + '</button>';
-      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
+      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : D.gearGlyph215(b)) + '</span>' +
         '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) + ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
         (D.canLoad(b) ? ' <span class="tag ed">маг ' + (g.mag || 0) + '/' + (g.magMax || b.sh || 1) + '</span>' : '') +
         (b.c === 'ammo' ? ' <span class="tag ed">запас ' + (g.left || 0) + '</span>' : '') +
@@ -8248,7 +8262,7 @@ A.mn = function (id) {
     var groundRows = (c.ground || []).filter(function (g) { return catPass(g) && !D.gravHidden(c, g); }).map(function (g) {
       var b = D.gd(g.id), it = D.itemOf(c, g) || b;
       var mins = Math.floor((20 * 60 * 1000 - (Date.now() - (g.landedAt || Date.now()))) / 60000);
-      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : (b.icon || '📦')) + '</span>' +
+      return '<div class="eqrow" data-item-uid="'+esc(g.uid)+'"><span class="slotico">' + (b.img ? '<img src="' + b.img + '" style="width:100%;height:100%;object-fit:cover;border-radius:8px">' : D.gearGlyph215(b)) + '</span>' +
         '<div class="eqmain"><b>' + esc(it.n) + '</b>' + (g.qty > 1 ? ' ×' + g.qty : '') + D.tagHtml(b) + ' <span class="tag">' + D.sizeName(b.sz) + '</span>' +
         '<small>' + esc(D.brief(b) || D.gst(it, c)) + '</small>' +
         '<small style="color:var(--l2)">' + (Math.round(D.itemWeight(c, g) * 100) / 100) + ' кг · ' + (mins >= 1 ? 'осталось ' + mins + ' мин' : 'меньше минуты') + '</small></div>' +
