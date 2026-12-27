@@ -3876,7 +3876,7 @@
     if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
     var choice=D.chosenTimed(c,pid,false);if(castRoll(c)>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     var netRoll=castRoll(c),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
-    if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)&&!D.racialHealGuard(c,'heal'))return;
+    if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы; рассмотрите время и исключения с мастером','i');return;}}
     if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
       if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(c))return false;
       if(!D.setOn('noPP'))c.res.pp-=cost;D.addAction(c,'Сила: '+p.n);log(c,p.n+': заявка на сетевые цели');D.touch(c);if(hand)D.setHandRes(c,hand,'Сетевая заявка');D.render(true);return true;
@@ -3901,7 +3901,7 @@
       var dur = parseDur(p.du);
       var lng = durLong(p.du); /* RUN 54: долгая длительность — без тика, текст в dtxt */
       if (dur > 0 || lng) { var effect=pushBuff(c,pid,r,bind,choice);if(effect){effect.hand=hand||effect.hand;out='Наложено на себя · '+(lng?durText(p.du):dur+' рнд');} }
-      else if (pid === 'healing' || pid === 'greaterHealing') { c.res.wo = Math.max(0, c.res.wo - (r ? 2 : 1)); out = 'Исцелено ' + (r ? 2 : 1) + ' ран'; }
+      else if (pid === 'healing' || pid === 'greaterHealing') { var healed=r?2:1;if(D.magicHealApply)healed=D.magicHealApply(c,pid,healed);else c.res.wo=Math.max(0,c.res.wo-healed);out='Исцелено '+healed+' ран'; }
       else if (pid === 'succor') { c.res.fa = Math.max(0, c.res.fa - (r ? 2 : 1)); c.res.sh = false; c.states = c.states.filter(function (s) { return s !== 'shaken'; }); out = 'Усталость и шок сняты'; }
       else out = 'Эффект применён';
       D.injHealCheck(c);
@@ -3913,7 +3913,7 @@
     if (!hand) D.toast(out, 'ok');
   };
   D.netPowerHeal=function(c,pid,roll){if(!c||!c.res||!Number.isInteger(roll)||roll<4)return false;var count=roll>=8?2:1;
-    if(pid==='healing'||pid==='greaterHealing'){if(D.racialHealPolicy&&D.racialHealPolicy(c,'heal'))return false;c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
+    if(pid==='healing'||pid==='greaterHealing'){if(D.racialHealPolicy&&D.racialHealPolicy(c,'heal'))return false;if(D.magicHealApply){if(D.magicHealApply(c,pid,count)===false)return false;}else c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
     else if(pid==='succor'){c.res.fa=Math.max(0,c.res.fa-count);c.res.sh=false;c.states=(c.states||[]).filter(function(k){return k!=='shaken';});if(c.stTimers)delete c.stTimers.shaken;}else return false;return true;
   };
   /* RUN 46: единая сборка эффекта наложенной силы — единственный путь push в c.res.effects */
@@ -3976,7 +3976,7 @@
   /* Наложенная сила — без затрат ОС, эффект как от силы, действует на персонажа */
   A.buffcast = function (pid) {
     var c = D.cur(); if (!c || !c.res) return;
-    if(D.isHealingPower&&D.isHealingPower(pid)&&!D.racialHealGuard(c,'heal'))return;
+    if(D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы','i');return;}}
     var p = D.pwr(pid);
     if (!p) return;
     /* R60: в облике силы недоступны — блок «Наложено на себя» тоже не накладывает */
@@ -4018,7 +4018,7 @@
       D.mc();
       if (!hOk) hOut = 'Провал · лечения нет';
       else if (c.res.wo <= 0) hOut = 'Ран нет · лечить нечего';
-      else { var hh = hRaise ? 2 : 1; c.res.wo = Math.max(0, c.res.wo - hh); hOut = 'Исцелено ран: ' + hh; D.injHealCheck(c); }
+      else { var hh = hRaise ? 2 : 1;if(D.magicHealApply)hh=D.magicHealApply(c,pid,hh);else c.res.wo=Math.max(0,c.res.wo-hh);hOut='Исцелено ран: '+hh; D.injHealCheck(c); }
       log(c, p.n + ': ' + hOut);
       D.touch(c); D.SND.play(hOk ? 'ok' : 'err'); D.render(true); D.toast(hOut, hOk ? 'ok' : 'err');
       return;
@@ -9464,7 +9464,7 @@ A.mn = function (id) {
       '<button class="btn bo sm" data-a="shopbuy" data-id="' + g.id + '">Купить</button>' +
       (bought ? '<button class="btn bo sm" data-a="draftreturnid" data-id="' + esc(g.id) + '">Вернуть 1</button>' : '') +
       '<button class="btn bh sm" data-a="shopfree" data-id="' + g.id + '">Нашёл</button>' +
-      '<button class="btn bh sm" data-a="shopinfo" data-id="' + g.id + '">Описание</button>' + (master?'':
+      '<button class="btn bh sm" data-a="shopinfo" data-id="' + g.id + '">Описание</button>' + (master?'<button class="ib" data-a="editshop" data-id="'+esc(g.id)+'" title="Каталожная копия">'+ic('edit')+'</button>':
       /* R39e: код предмета прямо из лавки — экземпляра в инвентаре ещё нет, поэтому A.shopshare, а не A.itemshare */
       '<button class="ib" data-a="shopshare" data-id="' + g.id + '" title="Поделиться кодом предмета">' + ic('share') + '</button>' +
       '<button class="ib" data-a="editshop" data-id="' + g.id + '">' + ic('edit') + '</button>' +
@@ -9502,7 +9502,7 @@ A.mn = function (id) {
         (d.fl < 0 ? '<small>Перерасход — верните лишние покупки перед завершением создания.</small>' : '') + '</div>';
     }
     /* R39e: «Принять» — тот же приём по коду, что в шапке листа (A.qrscan → D.qrReceive) */
-    return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>'+(master?'Лавка мастера':'Лавка и трофеи')+'</h2>' + (master?'':
+    return '<div class="shophead" data-layout-id="shop-head"><div class="ph"><h2>'+(master?'Лавка мастера':'Лавка и трофеи')+'</h2>' + (master?'<button class="btn bo sm shop-head-icon" data-a="masterGearImport" title="Импорт кода каталога">'+ic('up')+'<span>Импорт</span></button><button class="btn bo sm shop-head-icon" data-a="newgear" title="Своя вещь">'+ic('plus')+'<span>Своя вещь</span></button>':
       '<button class="btn bo sm shop-head-icon" data-a="qrscan" aria-label="Принять" style="margin-left:auto" title="Принять по коду: предмет, транспорт, персонаж">' + ic('up') + ' <span>Принять</span></button>' +
       '<button class="btn bo sm shop-head-icon" data-a="newgear" aria-label="Своя вещь" title="Своя вещь">' + ic('plus') + ' <span>Своя вещь</span></button>')+'</div>' + (master?opts.controls:'')+budget +(c&&D.partyShopPending?D.partyShopPending(c):'')+
       D.filterPanel(fk,'<label class="sr">'+ic('search')+'<input id="shopq" data-i="shopq" placeholder="Поиск по названию…" value="'+esc(D.ui.shopQ)+'"></label>',

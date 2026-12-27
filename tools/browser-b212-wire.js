@@ -65,7 +65,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
 
  await snapshot();let b=await view();check('real host snapshot ready without explicit race of target',b.canDamage&&b.order.some(x=>x.id==='E')&&!JSON.stringify(b.order.find(x=>x.id==='E')).includes('automaton'));
  await g.evaluate(()=>SW.castModal('healing',''));await g.locator('#cp-roll').fill('8');await g.locator('#cp-final').check();await g.locator('#cp-self').uncheck();
- await g.locator('[data-a="castapply"][data-id="healing"]').click();await g.locator('[data-net-target="0"]').check();await g.locator('[data-a="netpowerapply"]').click();
+ await g.locator('[data-a="castapply"][data-id="healing"]').click();await g.locator('[data-net-target="0"]').check();if(await g.locator('#net-heal-confirm').count()){await g.locator('[data-a="netpowerapply"]').click();check('unconfirmed target has no cost or command',await g.evaluate(()=>SW.get('wirehero').res.pp===10)&&!(await drain(g)).some(m=>m.t==='battleCmd'));await g.locator('#net-heal-confirm').check();}await g.locator('[data-a="netpowerapply"]').click();
  let cmd=(await drain(g)).find(m=>m.t==='battleCmd');check('actual existing powerBatch sent after explicit choice',!!cmd&&JSON.parse(cmd.text).powerId==='healing');
  const id=JSON.parse(cmd.text).id;
  await deliver(h,[cmd,cmd]);check('host full local automaton refuses and duplicate does not heal',await h.evaluate(id=>{let r=SW.S.rooms[0],c=SW.get('robot212');return c.res.wo===2&&r.battleReceipts.filter(x=>x.id===id).length===1&&r.battleDamageRequests.find(x=>x.requestId===id+':0').status==='rejected';},id));

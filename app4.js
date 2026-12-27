@@ -41,11 +41,12 @@
        героя в форме заморожены: D.formHit ниже не трогает c.res.wo/c.res.fa/c.res.sh. */
     var fm = (typeof D.formOf === 'function') ? D.formOf(c) : null;
     if (fm && typeof D.formHit === 'function') return D.formHit(c, fm, res,quiet);
+    if(D.woundBefore)D.woundBefore(c);
     if (!res.hit) { c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость' }); }
     else {
       c.res.sh = true;
       if (c.states.indexOf('shaken') < 0) c.states.push('shaken');
-      c.res.wo = Math.min(4, c.res.wo + res.wounds);
+      c.res.wo = Math.min(4, c.res.wo + res.wounds);if(D.woundAfterDamage)D.woundAfterDamage(c);
       if(quiet){if(c.res.wo>3&&c.states.indexOf('dying')<0)c.states.push('dying');}else D.dyingCheck(c);
       c.res.log.unshift({ t: Date.now(), txt: 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') });
     }
@@ -630,7 +631,7 @@
         (ench ? '<div class="gt">Зачарованные предметы</div><div class="res" data-layout-id="res-enchanted">' + ench + '</div>' : '') +
         (cons ? '<div class="gt">Расходники из инвентаря</div><div class="res" data-layout-id="res-consumables">' + cons + '</div>' : '') +
         '<div style="margin-top:14px;display:flex;gap:9px;flex-wrap:wrap" data-layout-id="res-actions">' +
-        '<button class="btn bh sm" data-a="rest">↺ Отдых: раны, усталость, шок, ОС и монеты</button>' +
+        '<button class="btn bh sm" data-a="rest">Отдых и лечение · лагерь</button>' +
         '<button class="btn bo sm" data-a="natheal">' + ic('flask') + ' Естественное лечение</button>' +
         '<button class="btn bo sm" data-a="injury">' + ic('skull') + ' Таблица увечий</button></div>';
     }

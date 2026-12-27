@@ -1167,7 +1167,7 @@
       e.sh = true;
       if (e.states.indexOf('shaken') < 0) e.states.push('shaken');
       var cap = e.wild ? 3 : 1;
-      e.wo = Math.min(cap + 1, (e.wo || 0) + res.wounds);
+      var oldWo=e.wo||0;e.wo=Math.min(cap+1,oldWo+res.wounds);if(e.wo>oldWo&&D.markGmWound)D.markGmWound(e);
       if (e.wo > cap && e.states.indexOf('dying') < 0) e.states.push('dying');
       e.log.unshift('Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : ''));
     }

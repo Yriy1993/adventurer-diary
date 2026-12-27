@@ -19,7 +19,7 @@
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
-      loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
+      restMode:'narrative', springHours:24, springMinutes:5, loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
     pf: { sound: true, soundVolume: 38, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
   };
@@ -356,7 +356,8 @@
     m.id = c.id || base.id;
     if(obj(c.placeState))m.placeState=cp(c.placeState);
     if(obj(c.gameClock))m.gameClock=cp(c.gameClock);if(obj(c.gameClockSeen))m.gameClockSeen=cp(c.gameClockSeen);if(Array.isArray(c.gameClockLog))m.gameClockLog=cp(c.gameClockLog.filter(obj).slice(-100));
-    if(obj(c.woundAgeRef))m.woundAgeRef=cp(c.woundAgeRef); // Reserved for a future treatment wave; never infer or rewrite old wounds.
+    if(obj(c.woundAgeRef))m.woundAgeRef=cp(c.woundAgeRef); // unknown legacy timestamps stay unknown
+    if(obj(c.restState))m.restState=cp(c.restState);
     m.name = c.name || ''; m.concept = c.concept || '';
     m.race = D.RC[c.race] ? c.race : 'human';
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
@@ -1256,7 +1257,7 @@
     shields.forEach(function (i) { sld = Math.max(sld, i.par || 0); covA = Math.max(covA, i.covArmor || 0); });
     weapons.forEach(function (i) { wpar = Math.max(wpar, i.par || 0); });
     var wo = cl(c.res.wo, 0, 4), fa = cl(c.res.fa, 0, 3);
-    var wpen = Math.max(0, Math.min(wo, 3) - D.fxSum(c, 'woundIgnore'));
+    var wpen = D.raceTraits(c).repairNotHealing?0:Math.max(0, Math.min(wo, 3) - D.fxSum(c, 'woundIgnore'));
     var fpen = Math.min(fa, 2);
     var pen = wpen + fpen;
     /* «Хромота» (lame) в данных без fx — штраф добавляется здесь, минимум 1 сохраняется */
@@ -1767,6 +1768,7 @@
   D.useConsumable = function (c, g, delta) {
     var it = D.gd(g.id);
     if (!it) return null;
+    if(delta<0&&it.id==='springCharge'&&D.restAction)return null; // use the timed winding route
     if(delta<0&&it.eff==='heal'&&!D.racialHealGuard(c,'heal'))return null;
     var max = (it.uses || 1) * g.qty;
     var before = g.left || 0;

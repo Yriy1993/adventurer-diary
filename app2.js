@@ -348,6 +348,8 @@
       if (!view) return;
       var y = window.scrollY;
       var oldNav=view.querySelector('nav.tabs[data-hero]');if(oldNav){compactState().nav[oldNav.dataset.hero]=oldNav.scrollLeft;saveCompact();}
+      // A details toggle event is asynchronous. Capture actual open state before a synchronous rerender replaces its DOM.
+      if(oldNav&&D.ui.openCont)view.querySelectorAll('details[data-zone-group]').forEach(function(e){D.ui.openCont['b211-zone:'+oldNav.dataset.hero+':'+e.dataset.zoneGroup]=e.open;});
       var ae = document.activeElement;
       var fk = ae && ae.dataset ? ae.dataset.fk : null;
       var ss = ae && ae.selectionStart;

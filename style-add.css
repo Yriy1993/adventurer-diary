@@ -2125,3 +2125,8 @@ body.sw-modal-open{position:fixed;top:var(--sw-modal-top,0px);left:0;right:0;wid
 body:not(.sw-modal-open) #top:has(#service-menu:not([hidden])){z-index:9920}
 [data-layout-id="inventory-carriers-grid"]{grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr))}
 @media(max-width:360px){[data-layout-id="inventory-carriers-grid"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* b213 clock remains a compact overlay entry, never a second calendar. */
+#global-clock{font-size:21px;line-height:1;flex:0 0 auto;}
+#global-clock[hidden]{display:none!important;}
+@media(max-width:430px){#global-clock{width:32px;min-width:32px;padding:0}.top-tools212{gap:3px}}

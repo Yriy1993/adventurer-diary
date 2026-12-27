@@ -46,7 +46,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.evaluate(()=>SW.act.itemshare('gear'));let code=await page.locator('#md textarea').inputValue();await page.locator('#md [data-a="mclose"]').last().click();await page.evaluate(v=>SW.applyItem(v),code);
  check('existing QR import preserves explicit typed metadata and original source record',await page.evaluate(()=>{let c=SW.cur();return c.ge.some(x=>x.uid==='gear')&&c.ge.some(x=>x.uid!=='gear'&&SW.itemOf(c,x).extraImpact==='electricity'&&SW.itemOf(c,x).physicalType==='pierce'&&x.ov.def.w===0);}));
 
- check('internal and displayed version from same source, formatting edges',await page.evaluate(()=>SW_BUILD==='212'&&document.querySelector('#bldg').textContent==='2.12'&&document.querySelector('#boot-version').textContent==='2.12'&&[207,210,212,299,300].map(SW_DISPLAY_VERSION).join()==='2.07,2.10,2.12,2.99,3.00'));
+ check('internal and displayed version from same source, formatting edges',await page.evaluate(build=>SW_BUILD===build&&document.querySelector('#bldg').textContent===SW_DISPLAY_VERSION(build)&&document.querySelector('#boot-version').textContent===SW_DISPLAY_VERSION(build)&&[207,210,212,299,300].map(SW_DISPLAY_VERSION).join()==='2.07,2.10,2.12,2.99,3.00',String(process.env.BROWSER_BUILD||212)));
  for(const w of [320,360,390,430,1280]){
   await page.setViewportSize({width:w,height:820});await page.waitForTimeout(100);await page.evaluate(()=>SW.render(true));
   const before=await page.evaluate(()=>({y:scrollY,top:document.querySelector('#view').getBoundingClientRect().top}));

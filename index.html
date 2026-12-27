@@ -122,7 +122,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 </defs></svg>
 <header id="top">
   <nav id="nav"></nav>
-  <div class="tools top-tools212"><span id="net" class="off">запуск…</span><button class="ib" id="snd" data-a="soundpanel" aria-label="Настройки звука" title="Настройки звука"><svg class="ic"><use href="#i-sound"/></svg></button><button class="ib" id="service-menu-toggle" data-a="servicemenu" aria-label="Служебное меню" aria-expanded="false">⋯</button></div>
+  <div class="tools top-tools212"><span id="net" class="off">запуск…</span><button class="ib" id="global-clock" hidden data-a="globalClock" aria-label="Игровое время" title="Игровое время">◷</button><button class="ib" id="snd" data-a="soundpanel" aria-label="Настройки звука" title="Настройки звука"><svg class="ic"><use href="#i-sound"/></svg></button><button class="ib" id="service-menu-toggle" data-a="servicemenu" aria-label="Служебное меню" aria-expanded="false">⋯</button></div>
   <div id="service-menu" class="service-menu212" hidden><div id="crumbs"></div><button class="btn bo sm" id="ledw" data-a="layoutedit" title="Редактор интерфейса" aria-label="Редактор интерфейса" aria-pressed="false"><svg class="ic"><use href="#i-pencil"/></svg>Редактировать экран</button><button class="btn bo sm" id="inst" data-a="install" aria-label="Установить приложение"><svg class="ic"><use href="#i-inst"/></svg>Установить приложение</button><div class="service-version">Версия <span id="bldg"></span></div></div>
 </header>
 <main id="view"></main><div id="ts"></div><div id="md" hidden></div><div id="bk" hidden></div><div id="ft"></div>
@@ -130,7 +130,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '212';
+  var BUILD = '213';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
