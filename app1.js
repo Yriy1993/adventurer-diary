@@ -21,7 +21,7 @@
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
       loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
-    pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop'] }
+    pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
   };
   D.ui = {
     v: 'list', id: null, tab: 'main', q: '', sel: [], pop: null, cf: null,
@@ -492,7 +492,7 @@
         speed: v.speed || 0, wounds: v.wounds || 0, crits: arr(v.crits).slice(),
         ov: obj(v.ov) ? cp(v.ov) : {},
         price: v.price != null && !isNaN(+v.price) ? +v.price : null,
-        free: !!v.free
+        free: !!v.free, placeSite: typeof v.placeSite==='string'?v.placeSite:''
       };
     });
     m.vehActive = cl(c.vehActive || 0, 0, Math.max(0, m.vehicles.length - 1));
@@ -573,8 +573,9 @@
       }
       if (obj(d.pf)) for (var p in D.S.pf) if (d.pf[p] !== undefined) D.S.pf[p] = d.pf[p];
       if (!Array.isArray(D.S.pf.tabOrder) || !D.S.pf.tabOrder.length) {
-        D.S.pf.tabOrder = ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop'];
+        D.S.pf.tabOrder = ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'];
       }
+      if(!D.S.pf.tabOrder.includes('camp'))D.S.pf.tabOrder.push('camp');
       return true;
     } catch (e) { return false; }
   };
