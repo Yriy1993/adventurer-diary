@@ -36,8 +36,8 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.setViewportSize({width:360,height:800});
  await page.locator('#party-host-board .party-item [data-a="partyDetails"]').first().click();
  check('item details open full catalogue description',await page.locator('#md').innerText().then(s=>s.includes('Индивидуальное описание для проверки')));
- await page.locator('#md [data-a="partyHostOpen"][data-back="1"]').click();
- check('item details return to same campaign board',await page.locator('#party-host-board').isVisible()&&await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания A')));
+ await page.locator('#party-host-board .party-item [data-a="partyDetails"]').first().click();
+ check('inline description closes within same campaign board',await page.locator('#party-host-board').isVisible()&&await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания A')));
  check('journal initially collapsed',await page.locator('.party-log .party-log-toggle').getAttribute('aria-expanded')==='false'&&await page.locator('.party-log .row').count()===0);
  await page.locator('.party-log .party-log-toggle').click();check('journal opens existing history',await page.locator('.party-log .row').count()===2);
  await page.locator('.party-log .party-log-toggle').click();check('journal closes without deleting history',await page.locator('.party-log .row').count()===0&&await page.evaluate(()=>SW.S.rooms[0].party.log.length)===2);
@@ -50,7 +50,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  if(!await choice.isVisible())await page.evaluate(()=>SW.act.netgmroom('roomB'));else await choice.click();
  let gm=page.locator('#view [data-a="partyHostOpen"][data-id="roomB"]');
  if(!await gm.isVisible())await gm.evaluate(e=>e.click());else await gm.click();
- check('master screen selects second campaign and same modal, isolated balance',await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания B'))&&await page.locator('#party-host-board').innerText().then(s=>s.includes('Сундук пуст')));
+ check('master screen selects second campaign and same modal, isolated balance',await page.locator('#md .mh').innerText().then(s=>s.includes('Кампания B'))&&await page.locator('#party-host-board').innerText().then(s=>s.includes('Хранилище пусто')));
  await page.evaluate(()=>{SW.mc();SW.ui.tab='bag';SW.act.open('npc-sheet');});
  check('full NPC sheet shows personal and common tabs in actual UI',await page.locator('[data-a="partyMode"][data-v="personal"]').isVisible()&&await page.locator('[data-a="partyMode"][data-v="party"]').isVisible());
  let sel=page.locator('select[data-c="slot"][data-id="npc-dagger"]');check('existing personal move selector includes shared chest',await sel.locator('option[value="party:chest"]').count()===1);
