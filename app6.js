@@ -2347,13 +2347,14 @@
     }
     D.withHeroRules(c,apply);if(changed&&D.cur()===c&&D.ui.v==='editor'&&D.ui.tab==='cmb')D.render(true);return changed;
   };
-  D.netCombatControlHtml=function(c){var p=personalBattle(c);if(!p||!p.e&&!D.netCombatManaged(c))return null;if(!p.b||!p.e)return '<span class="b">Ожидаем свежий порядок хода от мастера</span>'+orderLink(p.room);var b=p.b,e=p.e,q=p.q,fresh=b.fresh,code=esc(p.room.code),id=esc(e.id);
+  D.netCombatControlHtml=function(c,splitLeave){var p=personalBattle(c);if(!p||!p.e&&!D.netCombatManaged(c))return null;if(!p.b||!p.e)return '<span class="b">Ожидаем свежий порядок хода от мастера</span>'+orderLink(p.room);var b=p.b,e=p.e,q=p.q,fresh=b.fresh,code=esc(p.room.code),id=esc(e.id);
     function btn(action,label,cls){return '<button class="btn '+cls+' sm" data-a="netguestturn" data-action="'+action+'" data-code="'+code+'" data-id="'+id+'">'+label+'</button>';}
     return '<span class="b g">Раунд '+(q?q.number:1)+'</span><span class="b">'+(!fresh?'Ожидаем мастера':e.dead?'Выбыл':!q||q.phase==='cards'?'Выбор карт':e.held?(e.cardValue&&e.cardValue.j?'Джокер · ждёт своего момента':'Ход отложен'):e.active?'Ваш ход':e.waitingNext?'Ожидает следующего раунда':e.completed?'Ход завершён':'Ожидание хода')+'</span>'+
       quickOrder215(p.room,b)+
       (fresh&&q&&q.phase==='active'&&e.active?btn('finish',e.last?'Завершить раунд':'Завершить ход','bg')+btn('hold','Отложить','bo')+btn('prepare','Заготовить','bo'):'')+
-      (fresh&&q&&q.phase!=='cards'&&e.held?btn('resume',e.cardValue&&e.cardValue.j?'Начать ход (джокер)':'Вернуться в ход','bo'):'')+(fresh&&Number(p.room.masterBuild)>=176?'<button class="btn bh sm" data-a="netbattleleave">Выйти из боя</button>':'');
+      (fresh&&q&&q.phase!=='cards'&&e.held?btn('resume',e.cardValue&&e.cardValue.j?'Начать ход (джокер)':'Вернуться в ход','bo'):'')+(splitLeave?'':D.netCombatLeaveHtml(c));
   };
+  D.netCombatLeaveHtml=function(c){var p=personalBattle(c);return p&&p.e&&p.b&&p.b.fresh&&Number(p.room.masterBuild)>=176?'<button class="btn bh sm" data-a="netbattleleave">Выйти из боя</button>':'';};
   D.netCombatEndTurn=function(c){var p=personalBattle(c);if(!p||!p.e&&!(!p.b&&c.netCombatSync))return false;if(!p.b||!p.e||!p.b.fresh||!p.q||!p.e.active||p.q.phase!=='active'){D.toast('Сейчас не ваш ход или нет свежего снимка','i');return true;}
     A.netguestturn(p.e.id,{dataset:{code:p.room.code,action:'finish'}});return true;
   };
@@ -3136,7 +3137,7 @@
     document.querySelectorAll('[data-damage-room]').forEach(function(el){var r=netRoomGet(el.dataset.damageRoom);if(r){var h=damageMasterHtml(r);if(el._netHtml!==h){el.innerHTML=h;el._netHtml=h;}}});
     var gmWrap=document.querySelector('.gmwrap[data-gm-role]'),guest=D.netIsGuest();if(D.ui.v==='gm'&&gmWrap&&gmWrap.dataset.gmRole!==(guest?'guest':'master'))D.render();
     var nav=document.querySelector('[data-a="go"][data-v="gm"] span');if(nav)nav.textContent=guest?'Порядок хода':'Мастер';
-    var personal=document.getElementById('net-personal-combat');if(personal){var c=D.cur(),h=D.netCombatControlHtml(c);if(h!==null)updateCampaign('net-personal-combat',h);else if(!document.getElementById('md').innerHTML||document.getElementById('md').hidden)D.render(true);}
+    var personal=document.getElementById('net-personal-combat');if(personal){var c=D.cur(),h=D.netCombatControlHtml(c,true);if(h!==null){updateCampaign('net-personal-combat',h);if(document.getElementById('net-personal-leave215'))updateCampaign('net-personal-leave215',D.netCombatLeaveHtml(c));}else if(!document.getElementById('md').innerHTML||document.getElementById('md').hidden)D.render(true);}
     var prompt=document.getElementById('combat-card-prompt');if(prompt){var cs=D.netMemoCardState(D.cur());if(cs){updateCampaign('combat-card-prompt',cs.html);var memo=prompt.closest('[data-layout-id="combat-memo"]');if(memo)memo.dataset.cardNeeded=cs.needed?'1':'0';var dock=document.querySelector('[data-dock-btn="combat-memo"]');if(dock)dock.classList.toggle('card-needed',cs.needed);}}
     if(document.getElementById('gm-guest-order'))updateCampaign('gm-guest-order',battleGuestHtml(activeGuestRoom()));
     if(document.getElementById('gm-guest-roster'))updateCampaign('gm-guest-roster',D.netGuestGmRosterHtml());

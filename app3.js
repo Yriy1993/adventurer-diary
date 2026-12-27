@@ -374,7 +374,7 @@
         var powers = c.pw.length ? '<div data-layout-id="main-powers"' + (FM.powers ? ' class="folded"' : '') + '><div class="gt" data-fold="powers">Силы · '+c.pw.length+'</div><p class="main-fold-preview">'+esc(c.pw.map(function(e){return (D.pwr(e.id)||{}).n||e.id;}).join(' · '))+'</p><div class="power-main215"><span class="b">Пункты силы: '+c.res.pp+'/'+d.ppM+'</span><button class="btn bo sm" data-a="quickpick">Быстрые силы</button></div><div class="rows trait-selected">' + c.pw.map(function (p) {
           var f = D.pwr(p.id);
           if (!f) return '';
-          return '<div class="row"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + f.pp + ' ПС</span>' +
+          return '<div class="row"><div class="rm"><b>' + (D.powerGlyph215?D.powerGlyph215(f):'') + esc(f.n) + '</b> <span class="pp">' + f.pp + ' ПС</span>' +
             '<small>' + esc(f.d || '') + (p.aspect ? ' · аспект: ' + esc(p.aspect) + (p.aspectEffect?' · '+esc(p.aspectEffect):'') : '') + (p.trap ? ' · личное название: ' + esc(p.trap) : '') + '</small></div>' +
             '<div class="power-main-actions215"><button class="btn bv sm" data-a="pwinfo" data-id="' + p.id + '">' + ic('book') + ' Описание</button><button class="btn bo sm" data-a="powerAspectOpen" data-id="'+esc(p.id)+'">Аспект</button>'+(!(c.combat&&c.combat.active)?'<button class="btn bv sm" data-a="quickcast" data-id="'+esc(p.id)+'">Применить</button>':'')+'</div></div>';
         }).join('') + '</div></div>' : '';
@@ -680,7 +680,7 @@
       var rankLock = c.locked || (!c.quillMode && (p.r || 0) > d.rk);
       var full = !c.quillMode && d.arc && c.pw.length >= d.slots;
       return '<div class="cc' + (rankLock || full ? ' lock' : '') + (D.isCust(p.id) ? ' cust' : '') + '" style="border-color:rgba(169,127,255,.28)">' +
-        '<h4>' + esc(p.n) + (D.isEmptyPower(p) ? ' <span style="font-size:9.5px;color:var(--dim);margin-left:6px">механика не реализована</span>' : '') + ' <span class="pp">' + esc(p.pp) + ' ОС</span>' +
+        '<h4>' + (D.powerGlyph215?D.powerGlyph215(p):'') + esc(p.n) + (D.isEmptyPower(p) ? ' <span style="font-size:9.5px;color:var(--dim);margin-left:6px">механика не реализована</span>' : '') + ' <span class="pp">' + esc(p.pp) + ' ОС</span>' +
         (D.isCust(p.id) ? ' <span class="sev cust">своё</span>' : '') + '</h4>' +
         '<div class="rq"><span class="' + (rankLock ? 'no' : '') + '">' + D.RK[p.r || 0] + '</span>' +
         '<span style="border-color:rgba(169,127,255,.4);color:var(--v2)">' + esc(p.rg || '') + '</span>' +

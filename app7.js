@@ -53,6 +53,13 @@
     return '<span class="gear-glyph215 gear-'+D.esc(c||'misc')+'">'+D.ic(key)+'</span>';
   };
 
+  D.powerGlyph215=function(p){
+    if(typeof p==='string')p=D.pwr(p);
+    if(!p)return D.ic('spark');
+    var keys={greaterHealing:'med215',healing:'med215',succor:'heart215',blast:'burst215',burst:'burst215',wave:'wave215',armor:'armor215',warriorGift:'sword',beastFriend:'paw215',slow:'clock215',envProtection:'shield',zombie:'skull',farsight:'target',banish:'portal215',drainPP:'drop',puppet:'puppet215',disguise:'mask215',invisibility:'eyeoff215',intangibility:'ghost215',darksight:'moon215',stun:'bolt',blind:'eyeoff215',wallWalker:'web215',burrow:'shovel215',fly:'wing215',speakLanguage:'chat215',shapeChange:'spiral',quickness:'steps215',summonAlly:'users',divination:'eye215',entangle:'chains',damageField:'burst215',dispel:'spark',light:'sun215',havoc:'wave215',confusion:'spiral',smite:'sword',slumber:'zz',barrier:'wall215',bolt:'arrow215',telekinesis:'hand215',teleport:'portal215',growthShrink:'size215',detectArcana:'eye215',fear:'skull',elemental:'flame215',boostLower:'size215',speed:'steps215',mindReading:'eye215',deflection:'shield'};
+    var key=keys[p.id]||({attack:'burst215',control:'chains',support:'shield',summon:'users',utility:'spark'})[p.cat]||'spark';
+    return '<span class="power-glyph215" aria-hidden="true">'+D.ic(key)+'</span>';
+  };
   /* ---------- клик ---------- */
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest ? ev.target.closest('[data-a]') : null;
@@ -4174,7 +4181,7 @@
     var c = D.cur();
     D.modal(D.mh('Быстрый доступ к магии', '<div class="chips">' + c.pw.map(function (p) {
       var f = D.pwr(p.id), on = c.cmb.quickPowers.indexOf(p.id) >= 0;
-      return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-c="qpick" data-id="' + p.id + '"' + (on ? ' checked' : '') + '> ' + esc(f ? f.n : p.id) + '</label>';
+      return '<label class="' + (on ? 'on' : '') + '"><input type="checkbox" data-c="qpick" data-id="' + p.id + '"' + (on ? ' checked' : '') + '> ' + (f?D.powerGlyph215(f):'') + esc(f ? f.n : p.id) + '</label>';
     }).join('') + '</div>', '<button class="btn bg" data-a="mclose">Готово</button>'));
   };
 
@@ -5469,7 +5476,7 @@ if (!g && slot === 'hand2') {
     });
     /* TASK 9: иконка из ITEM_ICONS перед названием предмета/силы */
     var icoMap = D.ITEM_ICONS || {},
-      ico = it ? D.gearGlyph215(it) : (usePower ? (icoMap[p.id] || '') : (icoMap['empty'] || ''));
+      ico = it ? D.gearGlyph215(it) : (usePower ? D.powerGlyph215(p) : (icoMap['empty'] || ''));
     var h = '<div class="hcard' + (mirror ? ' dim' : '') + (injRec ? ' hcard-inj' : '') + '" data-layout-id="combat-hand-' + slot + '"' + (injRec ? ' style="position:relative;overflow:hidden"' : '') + '>' + injOv + '<h5>' + title + '<small>' + (g && (g.slot === 'hands' || (it && (it.two || it.twoHanded))) && (base && ['melee', 'ranged', 'shield'].indexOf(base.c) >= 0) ? '<span style="color:var(--gold);font-size:9px;margin-left:4px">⚔ ДВУРУЧНОЕ</span>' : '') + (it ? (ico ? ico + ' ' : '') + esc(it.n) + (base && g.slot === 'hands' && ['melee', 'ranged', 'shield'].indexOf(base.c) < 0 ? ' (двумя руками)' : '') + (c.res.card && c.res.card.j && !mirror && base && (base.c === 'melee' || base.c === 'ranged' || (base.c === 'shield' && it.dmg)) ? ' <span style="background:linear-gradient(160deg,#ffe9a8,#f0c860);color:#7a4a16;border-radius:6px;font-size:9px;padding:0 5px;margin-left:4px">+2</span>' : '') : usePower ? (ico ? ico + ' ' : '') + esc(p.n) : 'пусто') + '</small>' +
       (!mirror && g && g.ench && g.ench.charges ? '<button class="btn bv sm" data-a="usecharge" data-id="' + g.uid + '" title="' + esc(g.ench.charges.eff || '') + '">✦' + g.ench.charges.left + '</button>' : '') + '</h5>';
     if (base && base.focus && (base.c === 'melee' || base.c === 'ranged')) {
@@ -5727,7 +5734,7 @@ if (!g && slot === 'hand2') {
 
   /* ---------- вкладка ---------- */
   D.tabs.cmb.f = function (c, d) {
-    var cb = c.combat,netControls=D.netCombatControlHtml?D.netCombatControlHtml(c):null;
+    var cb = c.combat,netControls=D.netCombatControlHtml?D.netCombatControlHtml(c,true):null;
     /* R58: набор «Выбрать силы» возвращается из localStorage при открытии вкладки */
     pwfLoad(c);
     /* GROUP-ACTIONS: actFree (+действие без штрафа) и actCap (потолок действий) из эффектов сил */
@@ -5768,8 +5775,8 @@ if (!g && slot === 'hand2') {
       : cd.j ? '<div class="minicard jok" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r" style="font-size:9px">ДЖОКЕР</span><span class="s">🃏</span></div>'
       : '<div class="minicard ' + ((cd.s === 2 || cd.s === 1) ? 'red' : '') + '" data-a="cardpick" style="cursor:pointer" title="Выбрать карту вручную"><span class="r">' + cd.r + '</span><span class="s">' + D.SUITS[cd.s] + '</span></div>';
 
-    var top = '<div class="ph" data-layout-id="combat-head"><h2>Бой</h2><span class="lft">Защита ' + d.parry + ' · Стойкость ' + d.tough + (d.arm > 0 ? ' <span class="armchip" style="color:var(--gold)">' + D.ic('shield') + d.arm + '</span>' : '') + ' · Шаг ' + d.pace + D.flawBadge(c, 'pace', 'font-size:9px;padding:1px 4px') + '</span></div>' +
-      '<div class="fr combat-top-controls"><div class="presetbar" style="margin:0">' + [0, 1, 2].map(function (i) {
+    var top = '<div class="ph" data-layout-id="combat-head"><h2>Бой</h2><span class="lft">Защита ' + d.parry + ' · Стойкость ' + d.tough + (d.arm > 0 ? ' <span class="armchip" style="color:var(--gold)">' + D.ic('shield') + d.arm + '</span>' : '') + ' · Шаг ' + d.pace + D.flawBadge(c, 'pace', 'font-size:9px;padding:1px 4px') + '</span><div class="combat-status215">'+D.statusIcons(c)+'</div></div>' +
+      '<div class="fr combat-top-controls"><div class="presetbar presetbar215" style="margin:0">' + [0, 1, 2].map(function (i) {
         var p = c.presets[i], okp = p && p.items.every(function (x) { return !!eqItem(c, x.uid); });
         /* иконки содержимого набора: предметы из рук (иконка по id предмета, иначе 📦) + ✨ при силе в руке */
         var pIco = '';
@@ -5779,7 +5786,7 @@ if (!g && slot === 'hand2') {
             var gi = eqItem(c, x.uid), fromC = gi && !D.findU(c.ge, x.uid);
             pIco += (fromC ? '📦' : '') + (gi ? D.gearGlyph215(D.itemOf(c,gi)) : D.ic('bag'));
           });
-          if (p.power1 || p.power2) pIco += '✨';
+          if (p.power1) pIco += D.powerGlyph215(p.power1); if (p.power2) pIco += D.powerGlyph215(p.power2);
         }
         /* подсветка активного набора (выставляется в presetuse, сохраняется через конец боя) */
         var isAct = !!p && c.cmb.activePreset === i;
@@ -5790,17 +5797,16 @@ if (!g && slot === 'hand2') {
       }).join('') + '</div><div class="fr combat-top-buttons">' +
       (netControls!==null?'<div class="fr" id="net-personal-combat">'+netControls+'</div>':('<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +
       '<button class="btn ' + (cb.active ? 'bh' : 'bp') + ' sm" data-a="combatstart"' + (cb.active ? ' disabled' : '') + '>К бою!</button>' +
-      '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
-      '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>'+(D.netOrderLink?D.netOrderLink(c):''))) +
-      '<button class="btn bh sm" data-a="freehands">Освободить руки</button>' + D.statusIcons(c) + '</div></div>';
+      '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +(D.netOrderLink?D.netOrderLink(c):''))) + '</div></div>';
+    var handFooter215='<div class="hands-footer215"><button class="btn bh sm" data-a="freehands">Освободить руки</button>'+(netControls!==null?'<span id="net-personal-leave215">'+(D.netCombatLeaveHtml?D.netCombatLeaveHtml(c):'')+'</span>':'<button class="btn bd sm" data-a="combatend"'+(cb.active?'':' disabled')+'>Конец боя</button>')+'</div>';
     var actions215 = '<div class="fr" data-layout-id="combat-actions"><div class="qty"><span class="sub">Действий</span><button class="sb" data-a="atks" data-n="-1">' + ic('minus') + '</button><b>' + (c.cmb.atks || 1) + '</b><button class="sb" data-a="atks" data-n="1">' + ic('plus') + '</button></div>' +
       
       '<span class="b r">Штраф ' + actPenalty + '</span>' +
       '<span class="b">План <b>' + plan.attacks + '</b> · осталось <b>' + plan.left + '</b>' + (plan.frozen ? ' · <span class="frz">заморожено</span>' : '') + (frozenOn ? ' · <span class="frz">заморожено: ' + esc(D.frozenBy(c) || 'оборона') + '</span>' : '') + '</span></div>';
 
     var layout215=D.handLayout215();
-    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" title="Друг под другом">▤</button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" title="Рядом">▥</button></span></div>'+actions215+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
-      handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div></div>';
+    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" aria-label="Руки друг под другом" title="Друг под другом"><span class="layout-glyph215 stack"></span></button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" aria-label="Руки рядом" title="Рядом"><span class="layout-glyph215 side"></span></button></span></div>'+actions215+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
+      handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div>'+handFooter215+'</div>';
 
     /* patch7: сегменты per-руки */
     function seg(k, label, list, compact) {
@@ -5890,7 +5896,7 @@ if (!g && slot === 'hand2') {
       }
       var html = rows.map(function (p) {
         var on = st.indexOf(p.id) >= 0;
-        return '<div class="sl" style="font-size:11.5px"><span class="nm">' + esc(p.n) + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
+        return '<div class="sl" style="font-size:11.5px"><span class="nm">' + D.powerGlyph215(p) + esc(p.n) + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
           '<button class="btn bh sm" data-a="starToggle" data-id="' + p.id + '">' + (on ? '★' : '☆') + '</button>' +
           '<button class="btn bv sm" data-a="buffcast" data-id="' + p.id + '">Применить</button></div>';
       }).join('');
@@ -5905,11 +5911,11 @@ if (!g && slot === 'hand2') {
         D.powerSkillHtml(c) + '<div class="powers-quick215"><div><div class="sub powers-section215">Быстрое применение</div>' +
         '<div class="rows">' + c.cmb.quickPowers.filter(function(pid){return c.pw.some(function(x){return x.id===pid;});}).map(function (pid) {
           var p = D.pwr(pid); if (!p) return ''; var personal=D.heroPower&&D.heroPower(c,pid);
-          return '<div class="sl" style="font-size:11.5px"><span class="nm">' + esc(p.n) + (personal&&personal.aspect?' <small class="aspect215">'+esc(personal.aspect)+'</small>':'') + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + (p.nofx ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика за столом</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
+          return '<div class="sl" style="font-size:11.5px"><span class="nm">' + D.powerGlyph215(p) + esc(p.n) + (personal&&personal.aspect?' <small class="aspect215">'+esc(personal.aspect)+'</small>':'') + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + (p.nofx ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика за столом</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
             '<button class="btn bv sm" data-a="quickcast" data-id="' + pid + '"' + (noAct ? ' disabled' : '') + '>Применить</button></div>';
         }).join('') + '</div>' + effBox(c, '') +
         '<div class="rq2"><button data-a="quickpick">Настроить быстрые силы</button></div></div>' +
-        D.foldBlock('learned-powers215:'+c.id,'Изученные силы · '+c.pw.length,'<div class="rows">'+c.pw.map(function(x){var p=D.heroPower?D.heroPower(c,x.id):D.pwr(x.id);if(!p)return '';return '<div class="sl learned-power215"><span class="nm">'+esc(p.n)+' <small class="aspect215">'+esc(p.aspect||'')+'</small><small>'+esc(p.d||'')+'</small></span><button class="btn bh xs" data-a="pwinfo" data-id="'+esc(x.id)+'">'+ic('book')+'</button><button class="btn bv sm" data-a="quickcast" data-id="'+esc(x.id)+'"'+(noAct?' disabled':'')+'>Применить</button></div>';}).join('')+'</div>',false,'','learned-powers215')+
+        D.foldBlock('learned-powers215:'+c.id,'Изученные силы · '+c.pw.length,'<div class="rows">'+c.pw.map(function(x){var p=D.heroPower?D.heroPower(c,x.id):D.pwr(x.id);if(!p)return '';return '<div class="sl learned-power215"><span class="nm">'+D.powerGlyph215(p)+esc(p.n)+' <small class="aspect215">'+esc(p.aspect||'')+'</small><small>'+esc(p.d||'')+'</small></span><button class="btn bh xs" data-a="pwinfo" data-id="'+esc(x.id)+'">'+ic('book')+'</button><button class="btn bv sm" data-a="quickcast" data-id="'+esc(x.id)+'"'+(noAct?' disabled':'')+'>Применить</button></div>';}).join('')+'</div>',false,'','learned-powers215')+
         D.foldBlock('manual-pp215:'+c.id,'Пункты силы · управление','<div class="rq2"><button data-a="ppq" data-n="-1">−1 ПС</button><button data-a="ppq" data-n="1">+1 ПС</button><button data-a="ppfull">Полный</button></div>',!(c.campaign&&c.campaign.key),'','manual-pp215')+
         D.foldBlock('external-powers215:'+c.id,'Внешние эффекты на себя',nsRows(c),!(c.campaign&&c.campaign.key),'Ручной режим · без своих ПС','external-powers215') + '</div></div>';
     }
@@ -7869,7 +7875,7 @@ A.mn = function (id) {
     var fk=D.filterScope('hero-powers','powers',{pwRank:'all',pwCat:'all',pOnly:false,pCust:false}),foldKey='hero:'+c.id+':powers:'+(c.locked?'locked':'edit');
     var chosen = c.pw.map(function (p) {
       var f=D.heroPower?D.heroPower(c,p.id):D.pwr(p.id); if (!f) return '';
-      return '<div class="row" style="border-color:rgba(169,127,255,.3)"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + esc(f.pp) + ' ПС</span>' +
+      return '<div class="row" style="border-color:rgba(169,127,255,.3)"><div class="rm"><b>' + D.powerGlyph215(f) + esc(f.n) + '</b> <span class="pp">' + esc(f.pp) + ' ПС</span>' +
         (f.aspect ? ' <span class="sev" title="Аспект конкретной силы">' + esc(f.aspect)+(f.aspectEffect?' · '+esc(f.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(f).pp?' (ББ2, +1 ПС)':' (вручную)'):'') + '</span>' : '') +
         '<small>' + esc(f.d || '') + '</small><input class="trp" data-i="trap" data-id="' + p.id + '" value="' + esc(p.trap || '') + '" placeholder="личное название / старый текст…"></div>' +
         '<button class="btn bh sm" data-a="pwinfo" data-id="' + p.id + '">Описание</button>' +
@@ -7897,7 +7903,7 @@ A.mn = function (id) {
       '<button class="ch' + (D.ui.pOnly ? ' on' : '') + '" data-a="ponly">Доступные</button><button class="ch' + (D.ui.pCust ? ' on' : '') + '" data-a="pcust">Своё</button></div>')+
       D.foldBlock(foldKey+':catalog','Каталог сил · '+list.length,'<div class="cat">'+ (list.map(function (p) {
         var dis = c.locked || (!c.quillMode && ((p.r || 0) > d.rk || !d.arc || c.pw.length >= d.slots));
-        return '<div class="cc' + (dis ? ' lock' : '') + '" style="border-color:rgba(169,127,255,.28)"><h4>' + esc(p.n) + ' <span class="pp">' + esc(p.pp) + ' ОС</span></h4>' +
+        return '<div class="cc' + (dis ? ' lock' : '') + '" style="border-color:rgba(169,127,255,.28)"><h4>' + D.powerGlyph215(p) + esc(p.n) + ' <span class="pp">' + esc(p.pp) + ' ОС</span></h4>' +
           '<p>' + esc(p.d || '') + '</p><div class="cf2">' + (d.arc || c.quillMode ? '<button class="btn bv sm" data-a="pw" data-id="' + p.id + '"' + (dis ? ' disabled' : '') + '>Изучить</button>' : '') +
           '<button class="btn bh sm" data-a="pwinfo" data-id="' + p.id + '">Описание</button>' + '<button class="btn bo sm" data-a="editpow" data-id="' + p.id + '" title="Изменить силу в каталоге">' + ic('edit') + ' Изменить</button>' + (D.isCust(p.id) ? (!c.locked ? '<button class="ib" data-a="delpow" data-id="' + p.id + '">' + ic('trash') + '</button>' : '') : '<button class="btn bh sm" data-a="hidepow" data-id="' + p.id + '">Скрыть</button>') + '</div></div>';
       }).join('') || '<p class="sub">Ничего не найдено.</p>')+'</div>',!c.locked);
