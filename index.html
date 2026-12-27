@@ -67,9 +67,9 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 </head>
 <body>
 <div id="boot">
-  <div class="bs">⚜</div>
+  <div class="bs"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-seal"/></svg></div>
   <div class="bt">Дневник Авантюриста · Deluxe</div>
-  <div class="stamp">загрузчик · сборка <b>200</b></div>
+  <div class="stamp">загрузчик · версия <b id="boot-version"></b></div>
   <div class="loadbar"><i id="lbar"></i></div>
   <div id="bm">Определяем состав папки…</div>
 </div>
@@ -121,22 +121,24 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <symbol id="i-seal" viewBox="0 0 48 48"><polygon points="24,3 44,17.5 36.5,42 11.5,42 4,17.5" fill="rgba(233,171,52,.12)" stroke="#e9ab34" stroke-width="2.4"/><polygon points="24,12 35,20 31,34 17,34 13,20" fill="none" stroke="#e0452c" stroke-width="2"/><circle cx="24" cy="25" r="3.4" fill="#e0452c"/></symbol>
 </defs></svg>
 <header id="top">
-  <button class="brand" data-a="go" data-v="list"><svg viewBox="0 0 48 48"><use href="#i-seal"/></svg><span><b>Дневник Авантюриста</b><i>Savage Worlds Deluxe</i></span></button>
-  <nav id="nav"></nav><div id="crumbs"></div>
-  <div class="tools"><span id="net" class="off">запуск…</span><button class="ib" id="ledw" data-a="layoutedit" title="Редактор интерфейса" aria-label="Редактор интерфейса" aria-pressed="false"><svg class="ic"><use href="#i-pencil"/></svg></button><button class="ib" id="snd" data-a="sound" aria-label="Звук"><svg class="ic"><use href="#i-sound"/></svg></button><button class="ib" id="inst" data-a="install" aria-label="Установить" hidden><svg class="ic"><use href="#i-inst"/></svg></button></div>
-<span id="bldg" aria-hidden="true"></span>
+  <nav id="nav"></nav>
+  <div class="tools top-tools212"><span id="net" class="off">запуск…</span><button class="ib" id="snd" data-a="soundpanel" aria-label="Настройки звука" title="Настройки звука"><svg class="ic"><use href="#i-sound"/></svg></button><button class="ib" id="service-menu-toggle" data-a="servicemenu" aria-label="Служебное меню" aria-expanded="false">⋯</button></div>
+  <div id="service-menu" class="service-menu212" hidden><div id="crumbs"></div><button class="btn bo sm" id="ledw" data-a="layoutedit" title="Редактор интерфейса" aria-label="Редактор интерфейса" aria-pressed="false"><svg class="ic"><use href="#i-pencil"/></svg>Редактировать экран</button><button class="btn bo sm" id="inst" data-a="install" aria-label="Установить приложение"><svg class="ic"><use href="#i-inst"/></svg>Установить приложение</button><div class="service-version">Версия <span id="bldg"></span></div></div>
 </header>
 <main id="view"></main><div id="ts"></div><div id="md" hidden></div><div id="bk" hidden></div><div id="ft"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <script>
 (function () {
   'use strict';
-  var BUILD = '211';
+  var BUILD = '212';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
   var BLDG = document.getElementById('bldg');
-  if (BLDG) BLDG.textContent = 'сб. ' + BUILD;
+  function displayVersion(build){var n=Number(build);return Math.floor(n/100)+'.'+String(n%100).padStart(2,'0');}
+  window.SW_DISPLAY_VERSION=displayVersion;
+  if (BLDG) {BLDG.textContent=displayVersion(BUILD);BLDG.dataset.build=BUILD;}
+  var bootVer=document.getElementById('boot-version');if(bootVer)bootVer.textContent=displayVersion(BUILD);
   window.addEventListener('error', function (e) {
     if (e && e.message) { var f = (e.filename || '').split('/').pop() || '?'; ERRORS.push(f + ': ' + e.message + (e.lineno ? ' (строка ' + e.lineno + ')' : '')); }
   }, true);

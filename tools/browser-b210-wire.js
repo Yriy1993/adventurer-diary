@@ -66,9 +66,9 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('actual fragmented duplicated vote recorded once and no advance', (await state()).proposal.votes.length===1&&(await state()).proposal.votes[0].yes&&(await state()).elapsed===0);
  await h.evaluate(()=>SW.act.clockMasterOpen('roomtime',{dataset:{back:'1'}}));await h.locator('[data-a="clockCommit"]').click();
  check('explicit master commit advances exact 480 minutes', (await state()).elapsed===480&&(await state()).log.length===1);
- await g.reload();await g.waitForFunction(()=>window.SW&&SW.fixWire&&SW.get('clockwire'));await g.evaluate(r=>{SW.fixWire.setup('guest',r);SW.ui.tab='camp';SW.act.open('clockwire');},room);
+ await g.reload();await g.waitForFunction(()=>window.SW&&SW.fixWire&&SW.clockTest&&SW.get('clockwire'));await g.evaluate(r=>{SW.fixWire.setup('guest',r);SW.ui.tab='camp';SW.act.open('clockwire');},room);
  check('guest before new view did not advance on F5',await g.evaluate(()=>SW.clockTest.forHero(SW.cur()).elapsed===0&&SW.cur().res.effects.length===1));
  await poll();await poll();check('new clock applies one expiry after F5 and duplicate packets, no PP spend',await g.evaluate(()=>SW.clockTest.forHero(SW.cur()).elapsed===480&&SW.cur().res.effects.length===0&&SW.cur().res.pp===10));
- await h.reload();await h.waitForFunction(()=>window.SW&&SW.fixWire&&SW.S.rooms.length);await h.evaluate(()=>SW.fixWire.setup('host',SW.S.rooms[0]));check('master F5 persists exact one advancement', (await state()).elapsed===480&&(await state()).log.length===1);
+ await h.reload();await h.waitForFunction(()=>window.SW&&SW.fixWire&&SW.clockTest&&SW.S.rooms.length);await h.evaluate(()=>SW.fixWire.setup('host',SW.S.rooms[0]));check('master F5 persists exact one advancement', (await state()).elapsed===480&&(await state()).log.length===1);
  check('no page errors',errors.length===0);console.log(passed+' b210 controlled browser wire checks passed');
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

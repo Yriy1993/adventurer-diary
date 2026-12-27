@@ -829,6 +829,7 @@
       D.fld('Постоянный бонус урона', D.inp('en-dmg', (e.perm && e.perm.dmg) || 0, 'number')) +
       D.fld('Постоянная броня', D.inp('en-ar', (e.perm && e.perm.ar) || 0, 'number')) +
       D.fld('Постоянная Защита', D.inp('en-par', (e.perm && e.perm.par) || 0, 'number')) +
+      D.fld('Доп. воздействие чар (описательно)',D.sel('en-impact',Object.entries(D.IMPACT_TYPES),D.impactOf(i).extra),true) +
       D.fld('Запас зарядов, 0 — нет', D.inp('en-max', e.charges ? e.charges.max : 0, 'number')) +
       D.fld('Осталось зарядов', D.inp('en-left', e.charges ? e.charges.left : 0, 'number')) +
       D.fld('Сила в зарядах', D.sel('en-pw', pwOpts, (e.charges && e.charges.pw) || ''), true) +
@@ -1726,9 +1727,9 @@
     if (!sub) return;
     D.injManualRecord(c, row, el.dataset.perm === '1', sub);
   };
-  A.natheal = function () { D.natHealModal(); };
+  A.natheal = function () { if(D.racialHealGuard(D.cur(),'heal'))D.natHealModal(); };
   A.nathealok = function () {
-    var c = D.cur(), roll = D.numv('nh-r'), w = D.numv('nh-w');
+    var c = D.cur(), roll = D.numv('nh-r'), w = D.numv('nh-w');if(!D.racialHealGuard(c,'heal'))return;
     var heal = roll >= 8 ? 2 : roll >= 4 ? 1 : 0;
     c.res.wo = Math.max(0, w - heal);
     D.injHealCheck(c);
@@ -1778,6 +1779,7 @@
     if (!g || !g.ench || !g.ench.charges || g.ench.charges.left <= 0) {
       D.SND.play('err'); D.toast('Зарядов не осталось', 'err'); return;
     }
+    if(/ран/.test((g.ench.charges.eff||'').toLowerCase())&&!D.racialHealGuard(c,'heal'))return;
     g.ench.charges.left--;
     var eff = (g.ench.charges.eff || '').toLowerCase();
     var msg = g.ench.charges.eff || 'заряд использован';
@@ -1829,6 +1831,7 @@
     var c = D.cur(), g = D.findU(c.ge, uid);
     if (!g) return;
     var mx = Math.max(0, D.numv('en-max'));
+    var impactEl=document.getElementById('en-impact');if(impactEl){var v=D.impactValue('extraImpact',impactEl.value),old=D.impactOf(D.itemOf(c,g)).extra;if(v!==old){g.ov=g.ov||{};g.ov.impact=Object.assign({},g.ov.impact||{},{extraImpact:v});}}
     g.ench = {
       perm: { name: D.val('en-n'), dmg: D.numv('en-dmg'), ar: D.numv('en-ar'), par: D.numv('en-par') },
       charges: mx ? { max: mx, left: cl(D.numv('en-left'), 0, mx), eff: D.val('en-eff'), pw: D.val('en-pw') } : null

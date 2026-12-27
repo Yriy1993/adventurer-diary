@@ -562,6 +562,8 @@
   })();
 
   /* ---------- PWA ---------- */
+  window.addEventListener('appinstalled',function(){var b=$('#inst');if(b)b.hidden=true;window._installPrompt=null;});
+  if(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches){var installBtn=$('#inst');if(installBtn)installBtn.hidden=true;}
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     window._installPrompt = e;
@@ -845,6 +847,7 @@
   }
 
   D.healKitModal = function (uid) {
+    if(!D.racialHealGuard(D.cur(),'heal'))return;
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
@@ -1122,6 +1125,7 @@
     D.SND.play('flip');
   };
   A.healkitapply = function (uid) {
+    if(!D.racialHealGuard(D.cur(),'heal'))return;
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
@@ -3816,7 +3820,7 @@
     var selfable = p.cat !== 'attack' && !D.pwRouteable(p), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
-      '<p>' + esc(p.full || p.d || '') + '</p><div class="fg">' +
+      '<p>' + esc(p.full || p.d || '') + '</p>'+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+' · уточнить за столом</p>':'')+'<div class="fg">' +
       D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
       '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
@@ -3872,6 +3876,7 @@
     if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
     var choice=D.chosenTimed(c,pid,false);if(castRoll(c)>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     var netRoll=castRoll(c),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);
+    if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)&&!D.racialHealGuard(c,'heal'))return;
     if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
       if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(c))return false;
       if(!D.setOn('noPP'))c.res.pp-=cost;D.addAction(c,'Сила: '+p.n);log(c,p.n+': заявка на сетевые цели');D.touch(c);if(hand)D.setHandRes(c,hand,'Сетевая заявка');D.render(true);return true;
@@ -3908,7 +3913,7 @@
     if (!hand) D.toast(out, 'ok');
   };
   D.netPowerHeal=function(c,pid,roll){if(!c||!c.res||!Number.isInteger(roll)||roll<4)return false;var count=roll>=8?2:1;
-    if(pid==='healing'||pid==='greaterHealing'){c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
+    if(pid==='healing'||pid==='greaterHealing'){if(D.racialHealPolicy&&D.racialHealPolicy(c,'heal'))return false;c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
     else if(pid==='succor'){c.res.fa=Math.max(0,c.res.fa-count);c.res.sh=false;c.states=(c.states||[]).filter(function(k){return k!=='shaken';});if(c.stTimers)delete c.stTimers.shaken;}else return false;return true;
   };
   /* RUN 46: единая сборка эффекта наложенной силы — единственный путь push в c.res.effects */
@@ -3971,6 +3976,7 @@
   /* Наложенная сила — без затрат ОС, эффект как от силы, действует на персонажа */
   A.buffcast = function (pid) {
     var c = D.cur(); if (!c || !c.res) return;
+    if(D.isHealingPower&&D.isHealingPower(pid)&&!D.racialHealGuard(c,'heal'))return;
     var p = D.pwr(pid);
     if (!p) return;
     /* R60: в облике силы недоступны — блок «Наложено на себя» тоже не накладывает */
@@ -3988,6 +3994,7 @@
   /* RUN 46: подтверждение из D.buffModal — подъёмы 0-3 (вне диапазона → 0), затем pushBuff */
   A.buffapply = function (pid) {
     var c = D.cur(); if (!c || !c.res) return;
+    if(D.isHealingPower&&D.isHealingPower(pid)&&!D.racialHealGuard(c,'heal'))return;
     var p = D.pwr(pid);
     if (!p || !p.du) return;
     if (D.stateNoActs(c)) { D.mc(); return; }
@@ -4678,8 +4685,9 @@ if (!g && slot === 'hand2') {
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
     var it = g ? D.itemOf(c,g) : null;
     if (!g || !it) return;
-    if (!D.actGate(c)) return;
     var self = document.getElementById('cu-self') ? document.getElementById('cu-self').checked : true;
+    if(self&&it.eff==='heal'&&!D.racialHealGuard(c,'heal'))return;
+    if (!D.actGate(c)) return;
     var v = it.effv || 1, msg = it.useRules || 'использовано';
     if (self) {
       if (it.eff === 'heal') { c.res.wo = Math.max(0, c.res.wo - v); msg = 'Исцелено ' + v + ' ран'; }
@@ -6761,11 +6769,15 @@ A.mn = function (id) {
     D.ui.pendingImg = '';
     var p = document.getElementById('imgprev'); if (p) p.textContent = 'своя картинка не загружена';
   };
+  var fields212=D.gearFields;
+  D.gearFields=function(cat,o){var html=fields212(cat,o);if(!['melee','ranged','ammo','shield'].includes(cat))return html;var x=D.impactOf(o);
+    return html+D.fld('Физический тип (описательно)',D.sel('f-physicalType',Object.entries(D.PHYSICAL_TYPES),x.physical))+D.fld('Доп. воздействие (за столом)',D.sel('f-extraImpact',Object.entries(D.IMPACT_TYPES),x.extra));};
   D.readGearFields=function(o,name,instance){
     o.n = name;if(!instance)o.custom=true;
     o.c = D.val('f-c'); o.era = D.val('f-era'); o.sz = D.val('f-sz') || 'm';
     o.p = Math.max(0, D.numv('f-p')); o.w = Math.max(0, D.numv('f-w'));
     o.d = D.val('f-d'); o.note = D.val('f-note'); o.useRules = D.val('f-userules');
+    ['physicalType','extraImpact'].forEach(function(k){var el=document.getElementById('f-'+k);if(el)o[k]=D.impactValue(k,el.value);});
     var dmgCat = ['melee', 'ranged', 'shield'].indexOf(o.c) >= 0;
     if (dmgCat) {
       /* Stage 10: урон = [атрибут+][кол-во]кость[±бонус]; без кости строка не собирается — прежний dmg сохраняется */
@@ -7629,7 +7641,7 @@ A.mn = function (id) {
         .map(function (x) { return '<span><i>' + x[0] + '</i><b>' + esc(x[1] || '—') + '</b></span>'; }).join('') + '</div></div></div>' +
       '<p style="margin-top:10px;line-height:1.7">' + esc(fullDesc(b)) + '</p>' +
       (b.useRules && b.full ? '<h4>Правила использования</h4><p>' + esc(b.useRules) + '</p>' : '') +
-      '<h4>Параметры</h4><p>' + esc(D.gst(it || b, D.cur())) + '</p>' +
+      '<h4>Параметры</h4><p>' + esc(D.gst(it || b, D.cur())) + '</p>' + (['melee','ranged','shield','ammo'].includes((it||b).c)?'<p class="sub">'+esc(D.impactLabel(it||b))+' · уточняется за столом</p>':'')+
       (b.focus ? '<div class="rnote">Предмет фокусировки: +' + (b.focusBonus || 1) + ' к проверке сил в режиме фокуса.</div>' : '') +
       (b.quiverOnly ? '<div class="rnote">Хранится только в колчане или на спине. Заранее не заряжается.</div>' : '') +
       (g && g.ench ? '<h4>Зачарование</h4><p>' + esc((g.ench.perm && g.ench.perm.name) || 'без имени') +
@@ -7952,6 +7964,20 @@ A.mn = function (id) {
     D.ui.slotReturn={hero:c.id,id:id};D.modal(D.mh(cell.label, '<div class="slot-modal">'+(cell.usage?'<p class="sub">Внутри: мелкие '+cell.usage.xs+'/'+cell.limits.xs+' · маленькие '+cell.usage.s+'/'+cell.limits.s+'</p>':'')+body+'</div>','<button class="btn bo" data-a="mclose">Закрыть</button>'));
     var closeButton=document.querySelector('#md .mf [data-a="mclose"]');if(closeButton)closeButton.focus({preventScroll:true});
   }
+  function carrierTileMeta(c,g,it){
+    var rc=D.rigCaps(g,it),keys=Object.keys(rc);
+    if(keys.length)return keys.map(function(z){var zz=D.ZONES.find(function(x){return x.id===z;});return (zz?zz.n:z)+'+'+rc[z];}).join(' · ');
+    if(D.setOn('carryRules')&&it.c==='carrier'&&['back','belt'].includes(D.mountOf(it)))return ['m','l','xl'].map(function(k,i){return ['ср','кр','огр'][i]+' '+D.carUsed(c,g,k)+'/'+D.carCapOf(g,k,c);}).join(' · ');
+    return D.setOn('carryRules')&&(it.isContainer||g.isContainer)?(g.contents||[]).length+'/'+D.containerSlots(it):it.loadPlus?'+'+it.loadPlus+' кг':'Надето';
+  }
+  A.carrierTile=function(uid){var c=D.cur(),g=c&&D.findU(c.ge,uid),it=g&&D.itemOf(c,g);if(!it||g.slot!=='worn')return;
+    var ext=D.setOn('carryRules'),carrier=it.c==='carrier',own=D.isCust(g.id)||it.origin,cont=ext&&(g.isContainer||it.isContainer||it.quiverOnly&&it.c!=='ammo'),movable=carrier&&ext&&['back','belt'].includes(D.mountOf(it));
+    function bt(a,t){return '<button class="btn bo sm" data-a="'+a+'" data-id="'+esc(uid)+'">'+t+'</button>';}
+    var bp=D.backPackDest(c)==='car:'+uid;var rows=(g.contents||[]).concat(c.ge.filter(function(x){return x.uid!==uid&&x.slot===''&&(x.car===uid||bp&&!x.car);}));
+    var body='<div class="slot-modal"><p class="sub">'+esc(carrierTileMeta(c,g,it))+'</p>'+ (rows.length?'<div class="contlist">'+rows.map(function(x){var def=D.itemOf(c,x);return '<div class="ci2"><b>'+esc(def?def.n:x.id)+' ×'+x.qty+'</b>'+(x.left!=null?'<small>Осталось '+x.left+'</small>':'')+'</div>';}).join('')+'</div>':'<p class="sub">Нет записей непосредственно внутри.</p>')+
+      '<div class="fr">'+(movable?bt('carview','Открыть переноску'):'')+(cont?bt('contview','Содержимое'):'')+bt('slotback','Снять')+bt('iteminfo','Описание')+bt('edititem','Редактировать')+(!carrier&&own?bt('itemshare','Поделиться')+bt('gedel','Убрать'):'')+bt('itemmenu','Действия')+(D.partyLoanButton?D.partyLoanButton(c,g):'')+'</div></div>';
+    D.ui.slotReturn={hero:c.id,id:uid,carrier:true};D.modal(D.mh(it.n,body,'<button class="btn bo" data-a="mclose">Закрыть</button>'));var b=document.querySelector('#md .mf [data-a="mclose"]');if(b)b.focus({preventScroll:true});
+  };
   function summary(c, d) {
     var worn = c.ge.filter(function (g) { return g.slot === 'worn'; }).map(function (g) { return D.itemOf(c, g); }).filter(Boolean);
     var focus = 0, ch = [];
@@ -8082,38 +8108,12 @@ A.mn = function (id) {
     var rOn = D.setOn('carryRules');
     var contSrc = rOn ? carriers.filter(function (g) { return ['back', 'belt', 'stationary', 'mobile'].indexOf(D.mountOf(D.itemOf(c,g))) >= 0; }) : carriers.concat(rigs);
     /* R10b: общая оболочка карточки переносок/разгрузок (тот же markup, что у остальных карточек) — сборка кнопок у вызывающего */
-    function contCard(g, acts) {
-      var it=D.itemOf(c,g),b=it;
-      if (!b || !it) return '';
-      /* R44: подпись ёмкостей берёт место крепления колчана (g.qz), а не общий zoneCaps */
-      var rc = D.rigCaps(g, b);
-      /* R72-W5: в базовом режиме (carryRules OFF) ёмкости по размерам не существует — строку «ср/кр/огр» не выводим; подписи креплений (Пояс+2, Карманы+4) остаются */
-      var caps = Object.keys(rc).length ? Object.keys(rc).map(function (z) { var zz = D.ZONES.filter(function (x) { return x.id === z; })[0]; return (zz ? zz.n : z) + '+' + rc[z]; }).join(' ') : (D.setOn('carryRules') ? ('ср ' + D.carrierStat(g,'capM',c) + ' кр ' + D.carrierStat(g,'capL',c) + ' огр ' + D.carrierStat(g,'capO',c)) : '');
-      return '<div class="cont" data-item-uid="'+esc(g.uid)+'"'+(rOn&&b.c==='carrier'?' data-pocket-drop="car:'+esc(g.uid)+'"':rOn&&b.isContainer?' data-pocket-drop="cont:'+esc(g.uid)+'"':'')+'><div class="ch">' + icoHtml(b, 'ci') + '<b>' + esc(it.n) + '</b>'+ (D.partyLoanButton?D.partyLoanButton(c,g):'') +'</div>' + (caps ? '<div class="cmeta">' + esc(caps) + '</div>' : '') +
-        '<div class="cacts">' + (D.itemActionButton?D.itemActionButton(c,g):'') + acts + '</div></div>';
+    function contCard(g) {
+      var it=D.itemOf(c,g);if(!it)return '';
+      var meta=carrierTileMeta(c,g,it);
+      return '<div class="slot-cell occupied carrier-tile" data-item-uid="'+esc(g.uid)+'"'+(rOn&&it.c==='carrier'?' data-pocket-drop="car:'+esc(g.uid)+'"':rOn&&it.isContainer?' data-pocket-drop="cont:'+esc(g.uid)+'"':'')+'><div class="ch"><button class="slot-open" data-a="carrierTile" data-id="'+esc(g.uid)+'" aria-label="'+esc(it.n+' · '+meta)+'"><span>'+icoHtml(it,'ci')+'<b>'+esc(it.n)+'</b></span><small>'+esc(meta)+'</small></button>'+(D.itemActionButton?D.itemActionButton(c,g):'')+'</div></div>';
     }
-
-    var contCards = contSrc.map(function (g) {
-      return contCard(g, (rOn ? (['back', 'belt'].indexOf(D.mountOf(D.itemOf(c,g))) >= 0 ? '<button class="btn bh xs" data-a="carview" data-id="' + g.uid + '">Открыть</button>' : '') : (D.setOn('carryRules') ? '<button class="btn bo xs" data-a="carview" data-id="' + g.uid + '">Открыть</button>' : '')) + '<button class="btn bh xs" data-a="slotback" data-id="' + g.uid + '">Снять</button>' +
-        '<button class="btn bh xs" data-a="iteminfo" data-id="' + g.uid + '">Описание</button>' +
-        /* Баг #7: кнопка «Содержимое» на карточке надетого контейнера (колчан/патронташ/своя вещь с isContainer) */
-        ((D.setOn('carryRules') && (g.isContainer || (D.gd(g.id) || {}).isContainer)) ? '<button class="btn bo xs" data-a="contview" data-id="' + g.uid + '">Содержимое</button>' : '') +
-        '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>');
-    }).join('');
-
-    /* R10b: надетые разгрузки/пояса при ON — та же карточка (contCard), полный набор действий как до R9; «Открыть» не возвращаем */
-    var rigCards = rOn ? rigs.map(function (g) {
-      var b = D.gd(g.id), own = !!(b && (D.isCust(g.id) || b.origin));
-      /* R72-W1: надетый контейнер (колчан/патронташ/своя вещь-контейнер) — кнопка «Содержимое», только при carryRules ON */
-      var contB = D.setOn('carryRules') && (g.isContainer || !!(b && (b.isContainer || (b.quiverOnly && b.c !== 'ammo'))));
-      return contCard(g, '<button class="btn bh xs" data-a="slotback" data-id="' + g.uid + '">Снять</button>' +
-        (contB ? '<button class="btn bo xs" data-a="contview" data-id="' + g.uid + '">Содержимое</button>' : '') +
-        '<button class="btn bh xs" data-a="iteminfo" data-id="' + g.uid + '">Описание</button>' +
-        (own ? '<button class="ib xs" data-a="edititem" data-id="' + g.uid + '">' + ic('edit') + '</button>' +
-          '<button class="ib xs" data-a="itemshare" data-id="' + g.uid + '">' + ic('share') + '</button>' +
-          '<button class="ib xs" data-a="gedel" data-id="' + g.uid + '">' + ic('trash') + '</button>' : ''));
-    }).join('') : '';
-
+    var contCards=contSrc.map(contCard).join(''),rigCards=rOn?rigs.map(contCard).join(''):'';
     /* R46: список зон быстрого доступа считается заранее — нужен и для карточек, и для сводки */
     var zoneList = D.ZONES.filter(function (z) {
       return (z.always || z.id === 'pocket' || D.setOn('carryRules')) && D.zoneCap(c, z) > 0;
@@ -8131,7 +8131,7 @@ A.mn = function (id) {
     var containers = (D.itemMultiBar?D.itemMultiBar(c):'')+'<div class="gt gtfold' + (foldC ? ' collapsed' : '') + '" data-layout-id="inventory-containers">Переноски и быстрый доступ' +
       '<span class="bagsum">' + (contSrc.length + (rOn ? rigs.length : 0)) + ' перен. · ' + zoneList.length + ' зон</span>' + foldBtn('carriers', foldC) + '</div>' +
       '<div class="contone">' +
-      '<div class="contsec">' + ic('bag') + ' Переноски</div><div class="cgrid4" data-layout-id="inventory-carriers-grid">' + ((contCards + rigCards) || '<span class="sub">Нет переносок.</span>') + '</div>' +
+      '<details class="slot-group carrier-group" data-zone-group="carriers"'+(D.ui.openCont['b211-zone:'+c.id+':carriers']!==false?' open':'')+'><summary>'+ic('bag')+' <b>Переноски ·</b><span>'+(contSrc.length+(rOn?rigs.length:0))+'</span></summary><div class="slot-cells" data-layout-id="inventory-carriers-grid">' + ((contCards + rigCards) || '<span class="sub">Нет переносок.</span>') + '</div></details>' +
       '<div class="contdiv"></div>' +
       '<div class="contsec q' + (foldQ ? ' collapsed' : '') + '">' + ic('shield') + ' Быстрый доступ' +
       '<span class="bagsum">занято ' + zUse + '/' + zCapS + '</span>' + foldBtn('quick', foldQ) + '</div>' +
@@ -9212,7 +9212,7 @@ A.mn = function (id) {
     if(!g||g.id!==baseId)return 'Экземпляр изменился';
     var old=D.instanceBase(c,g),saved=D.cp(g),oldRig=D.rigLimits(c),oldSize=D.sizeCounts(c),hasChildren=D.hasInventoryChildren(c,g);
     function fail(msg){Object.keys(g).forEach(function(k){delete g[k];});Object.assign(g,saved);return msg;}
-    g.ov=g.ov||{};g.ov.def=Object.assign({},g.ov.def||{},D.cp(patch));
+    g.ov=g.ov||{};var defPatch=D.cp(patch);['physicalType','extraImpact'].forEach(function(k){if(Object.prototype.hasOwnProperty.call(defPatch,k)){g.ov.impact=Object.assign({},g.ov.impact||{});g.ov.impact[k]=defPatch[k];delete defPatch[k];}});if(Object.keys(defPatch).length)g.ov.def=Object.assign({},g.ov.def||{},defPatch);
     var it=D.instanceBase(c,g);
     if(!it)return fail('Некорректный экземпляр');
     var structural=['c','mount','mountZone','isContainer','quiverOnly','armCells','clothing'];
@@ -9401,6 +9401,7 @@ A.mn = function (id) {
     var g = D.gd(id);
     if (!g) { D.toast('Предмет не найден', 'err'); return; }
     var o = { id: g.id, n: g.n, c: g.c, era: g.era, qty: 1, free: true };
+    if(D.impactOf&&['melee','ranged','ammo','shield'].includes(g.c)){var impact=D.impactOf(g);if(impact.physical!=='unknown'||impact.extra!=='unknown'||g.physicalType!=null||g.extraImpact!=null)o.ov={impact:{physicalType:impact.physical,extraImpact:impact.extra}};}
     ['p', 'w', 'sz', 'dmg', 'rg', 'rof', 'sh', 'ap', 'ms', 'par', 'reach', 'covArmor', 'ar', 'arBullet',
      'apCancel', 'two', 'auto', 'semi', 'burst3', 'shotgun', 'heavy', 'reload', 'positional', 'tpl',
      'capM', 'capL', 'beltMax', 'backMax', 'loadPlus', 'cons', 'uses', 'eff', 'effv', 'effpw', 'note', 'ammo', 'd']
@@ -9575,7 +9576,7 @@ A.mn = function (id) {
   };
 
   /* переноска: «Редактировать» клонирует вещь с новым id — переносим её оверрайды вместимости/веса/цены на клон */
-  D.openInstanceEditor=function(ctx){D.ui.pendingIcon=null;D.ui.pendingImg=null;D.ui.instanceEdit=Object.assign({},ctx,{draft:D.cp(ctx.original)});D.withHeroRules(ctx.rulesHero||D.cur(),function(){D.customForm('gear',ctx.baseId,false);});};
+  D.openInstanceEditor=function(ctx){D.ui.pendingIcon=null;D.ui.pendingImg=null;var original=D.cp(ctx.original);if(['melee','ranged','ammo','shield'].includes(original.c)){var impact=D.impactOf(Object.assign({id:ctx.baseId},original));original.physicalType=impact.physical;original.extraImpact=impact.extra;}D.ui.instanceEdit=Object.assign({},ctx,{original:original,draft:D.cp(original)});D.withHeroRules(ctx.rulesHero||D.cur(),function(){D.customForm('gear',ctx.baseId,false);});};
   A.edititem=function(uid){var c=D.cur(),row=c&&D.netGearRows(c).find(function(x){return x.g.uid===uid;});if(!row)return;var g=row.g,original=D.instanceEditable(c,g),hid=c.id,baseId=g.id,stamp=JSON.stringify(g);
     D.openInstanceEditor({qty:g.qty,baseId:baseId,original:original,rulesHero:c,commit:function(patch){var why='Не удалось сохранить',ok=D.inventoryCommit(function(){var h=D.get(hid),r=h&&D.netGearRows(h).find(function(x){return x.g.uid===uid;});if(!r||JSON.stringify(r.g)!==stamp){why='Предмет изменился, откройте заново';return false;}why=D.applyInstancePatch(h,uid,baseId,patch);if(why)return false;h.ut=Date.now();return true;});if(ok&&D.campaignHeroChanged)D.campaignHeroChanged();return {ok:!!ok,why:why};}});};
   var oldInstanceClose=D.mc;D.mc=function(){D.ui.instanceEdit=null;return oldInstanceClose.apply(D,arguments);};
@@ -10414,7 +10415,7 @@ A.mn = function (id) {
   D.mc=function(){var target=D.ui.slotReturn;D.ui.slotReturn=null;var result=closeExisting.apply(D,arguments);
     if(target&&typeof requestAnimationFrame==='function')requestAnimationFrame(function(){
       var md=document.getElementById('md'),c=D.cur();if(!md||!md.hidden||!c||c.id!==target.hero)return;
-      var b=Array.from(document.querySelectorAll('[data-a="zonefold"]')).find(function(el){return el.dataset.id===target.id;});if(b)b.focus({preventScroll:true});
+      var b=Array.from(document.querySelectorAll(target.carrier?'[data-a="carrierTile"]':'[data-a="zonefold"]')).find(function(el){return el.dataset.id===target.id;});if(b)b.focus({preventScroll:true});
     });return result;};
   function rows(s){return Array.from(s.options).map(function(o,i){
     var group=o.parentElement.tagName==='OPTGROUP'?o.parentElement.label:
@@ -10448,7 +10449,7 @@ A.mn = function (id) {
     render(null,false);dia.showModal();var first=list.querySelector('button:not(:disabled),input');if(first)first.focus();
   }
   function sync(s){
-    var r=rows(s),wrap=s._b211Choice;if(!wrap||!wrap.isConnected){wrap=document.createElement('span');wrap.className='choice211';s.after(wrap);s._b211Choice=wrap;s.classList.add('choice211-source');}
+    var r=rows(s),wrap=s._b211Choice;if(!wrap||!wrap.isConnected){if(s.nextElementSibling&&s.nextElementSibling.classList.contains('choice211'))s.nextElementSibling.remove();wrap=document.createElement('span');wrap.className='choice211';s.after(wrap);s._b211Choice=wrap;s.classList.add('choice211-source');}
     var stamp=JSON.stringify([r,s.selectedIndex]);if(wrap._stamp===stamp)return;wrap._stamp=stamp;wrap.replaceChildren();
     if(r.length<=3&&r.every(function(x){return x.label.length<=38;})){
       r.forEach(function(x){var b=button(x.label,function(){choose(s,x.i);},x.disabled);b.dataset.choiceIndex=x.i;b.setAttribute('aria-pressed',String(s.selectedIndex===x.i));wrap.append(b);});

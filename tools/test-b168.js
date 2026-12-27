@@ -162,6 +162,14 @@ check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===0,'power heals l
 ally.wo=1;check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===1,'duplicate power does not heal twice');
 check(D.netBattlePowerBatch(r,'a',{...power,id:'heal2',targets:[{id:'p2',damage:0,ap:0}]})==='queued','healing remote hero queues delivery');
 check(D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='heal'&&x.powerId==='healing'),'target receives healing metadata');
+// b212 host capability: old target must be adjudicated manually, no new
+// healing delivery to a client lacking authoritative racial refusal.
+D.racialHealPolicy=()=>'';D.isHealingPower=id=>id==='healing'||id==='greaterHealing';
+check(D.netBattlePowerBatch(r,'a',{...power,id:'heal-legacy-212',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='heal-legacy-212:0'&&x.powerKind==='manual'&&!x.delivery),'b212 old recipient wound healing manual, no delivery');
+let oldMon212=D.mon,oldMid212=ally.mid;ally.mid='automatonS';ally.wo=2;D.mon=id=>id==='automatonS'?{t:'construct'}:null;
+check(D.netBattlePowerBatch(r,'a',{...power,id:'construct212'})==='rejected'&&ally.wo===2&&r.battleDamageRequests.some(x=>x.requestId==='construct212:0'&&x.status==='rejected'),'b212 known construct target rejects wound healing without wound change');
+D.mon=oldMon212;ally.mid=oldMid212;delete D.racialHealPolicy;delete D.isHealingPower;
+
 check(D.netBattlePowerBatch(r,'a',{...power,id:'manual',powerId:'armor',targets:[{id:'companion',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='manual:0'&&x.mode==='manual'),'unsupported effect requires explicit manual adjudication even in auto mode');
 // b183: only supported target versions receive structured effects; manual remains for NPC/older peers.
 D.netTimedPower=id=>['armor','warriorGift','boostLower'].includes(id);D.timedPowerChoice=(id,choice,rank)=>id==='warriorGift'?rank>1&&choice==='block':true;

@@ -26,7 +26,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  });
  const panel=page.locator('[data-campaign-panel]'),nav=panel.locator('.campaign-panel-nav'),body=panel.locator('.campaign-panel-content');
  const tab=sec=>nav.locator('[data-section="'+sec+'"]');
- check('master compact panel exposes ten sections and quick battle',await nav.locator('button').count()===10&&await panel.locator('.campaign-panel-head [data-a="netgmopen"]').count()===1&&await body.locator('#rm-players').count()===1);
+ check('master compact panel exposes eleven sections and quick battle',await nav.locator('button').count()===11&&await tab('camp').count()===1&&await panel.locator('.campaign-panel-head [data-a="netgmopen"]').count()===1&&await body.locator('#rm-players').count()===1);
  check('danger controls absent from default view',await page.locator('[data-a="netroomdel"]').count()===0&&await page.locator('#rm-name').count()===0);
  await tab('rules').click();check('rules section uses actual campaign controls only',await body.locator('[data-a="netdamagemodeok"]').count()===1&&await body.locator('#rm-players').count()===0);
  await page.locator('#md .mb').evaluate(e=>e.scrollTop=100);let y=await page.locator('#md .mb').evaluate(e=>e.scrollTop);

@@ -21,7 +21,7 @@
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
       loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
-    pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
+    pf: { sound: true, soundVolume: 38, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
   };
   D.ui = {
     v: 'list', id: null, tab: 'main', q: '', sel: [], pop: null, cf: null,
@@ -687,12 +687,29 @@
   };
   // Instance overrides live on the record, never in the catalogue. This base
   // deliberately excludes temporary/permanent enchantment bonuses when editing.
-  var instanceStrings=['n','c','era','sz','d','note','useRules','dmg','rg','ammo','tpl','ammoFor','eff','effpw','mountZone','mount','icon','img','full'];
+  D.PHYSICAL_TYPES={unknown:'Не указан',none:'Нет физического типа',slash:'Режущий',pierce:'Колющий',chop:'Рубящий',blunt:'Дробящий'};
+  D.IMPACT_TYPES={unknown:'Не указано',none:'Нет дополнительного воздействия',fire:'Огонь / жар',cold:'Холод / лёд',water:'Вода',electricity:'Электричество',acid:'Кислота',sound:'Звук',light:'Свет',darkness:'Темнота',necromancy:'Некромантия',poison:'Яд',disease:'Болезнь'};
+  D.impactValue=function(key,v){var table=key==='physicalType'?D.PHYSICAL_TYPES:D.IMPACT_TYPES;return typeof v==='string'&&Object.prototype.hasOwnProperty.call(table,v)?v:'unknown';};
+  var cataloguePhysical={club:'blunt',warhammer:'blunt',maul:'blunt',staff:'blunt',baton:'blunt',knuckles:'blunt',rapier:'pierce',spear:'pierce',cavLance:'pierce',infPike:'pierce',battleAxe:'chop',warAxe:'chop',greatAxe:'chop'};
+  D.impactOf=function(it){
+    if(!it)return {physical:'unknown',extra:'unknown'};
+    // Descriptive defaults only for clearly classified catalogue entries,
+    // never parse arbitrary names, spells or enchantments for mechanics.
+    var builtin=(D.GE||[]).some(function(x){return x.id===it.id&&x.c===it.c;});
+    return {physical:D.impactValue('physicalType',it.physicalType!=null?it.physicalType:builtin&&cataloguePhysical[it.id]),extra:D.impactValue('extraImpact',it.extraImpact!=null?it.extraImpact:builtin&&it.id==='flamer'?'fire':undefined)};
+  };
+  D.powerImpact=function(p){
+    var map={'Звук':'sound','Кислота':'acid','Огонь / Жар':'fire','Свет':'light','Темнота':'darkness','Холод / Лёд':'cold','Электричество':'electricity','Некромантия':'necromancy'};
+    return p&&p.cat==='attack'&&p.aspect&&Object.prototype.hasOwnProperty.call(map,p.aspect)?map[p.aspect]:'unknown';
+  };
+  D.impactLabel=function(it){var x=D.impactOf(it);return 'Физический: '+D.PHYSICAL_TYPES[x.physical]+' · воздействие: '+D.IMPACT_TYPES[x.extra];};
+  var instanceStrings=['n','c','era','sz','d','note','useRules','dmg','rg','ammo','tpl','ammoFor','eff','effpw','mountZone','mount','icon','img','full','physicalType','extraImpact'];
   var instanceNumbers=['p','w','rof','sh','ap','ms','par','reach','ar','arBullet','apCancel','covArmor','reload','two','auto','semi','burst3','shotgun','heavy','preload','handable','fantasy','rechargeable','useItem','focus','focusBonus','cons','uses','effv','ammoOnly','weaponOnly','quiverOnly','capacity','armBody','clothing','capM','capL','capO','loadPlus','beltMax','backMax'];
   var instanceArrays=['allowCats','allowItems','armCells'];
   D.instancePatchValid=function(v){
     if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>90)return false;
     return Object.keys(v).every(function(k){var x=v[k];
+      if(k==='physicalType'||k==='extraImpact')return D.impactValue(k,x)===x;
       if(instanceStrings.includes(k)){if(typeof x!=='string'||x.length>20000)return false;if(k==='n')return !!x.trim()&&x.length<=160;if(k==='sz')return ['xs','s','m','l','xl'].includes(x);if(k==='c')return ['melee','ranged','ammo','armor','shield','rig','carrier','misc'].includes(x);if(k==='mount')return ['back','belt','stationary','mobile',''].includes(x);if(k==='img')return !x||/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(x);return true;}
       if(instanceNumbers.includes(k))return typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=1000000&&(!['w','p','capacity','capM','capL','capO','sh','uses','rof','beltMax','backMax'].includes(k)||x>=0)&&(!['capacity','capM','capL','capO','sh','uses','rof','beltMax','backMax'].includes(k)||Number.isSafeInteger(x));
       if(instanceArrays.includes(k))return Array.isArray(x)&&x.length<=200&&x.every(function(y){return typeof y==='string'&&y.length<=80;});
@@ -708,6 +725,7 @@
     if(ov.n)o.n=ov.n;if(ov.dmg!=null&&ov.dmg!=='')o.dmg=ov.dmg;if(ov.rg!=null&&ov.rg!=='')o.rg=ov.rg;
     if(ov.ar!=null){if(base.c==='shield')o.par=ov.ar;else o.ar=ov.ar;}if(ov.note!=null)o.note=ov.note;
     if(ov.def&&D.instancePatchValid&&D.instancePatchValid(ov.def))Object.keys(ov.def).forEach(function(k){o[k]=cp(ov.def[k]);});
+    if(ov.impact&&typeof ov.impact==='object') ['physicalType','extraImpact'].forEach(function(k){if(Object.prototype.hasOwnProperty.call(ov.impact,k))o[k]=D.impactValue(k,ov.impact[k]);});
     o.w=D.effectiveWeight(g,o);Object.defineProperty(o,'__instanceEffective',{value:true,enumerable:false});if(ov.def&&Object.prototype.hasOwnProperty.call(ov.def,'capacity'))Object.defineProperty(o,'__instanceCapacity',{value:true,enumerable:false});return o;
   };
   D.itemOf = function (c, g, resolve) {
@@ -1169,6 +1187,18 @@
     });
     return n;
   };
+  // b212: structured traits from the existing project catalogue. No new
+  // modifiers: absent/unknown is not immunity; numeric ambiguities stay manual.
+  D.raceTraits=function(c){
+    var id=typeof c==='string'?c:c&&c.race,r=D.RC[id],mechanical=id==='automaton'&&!!r;
+    return {id:r?id:'unknown',known:!!r,start:r&&r.start?cp(r.start):{},racialEdges:r&&r.re?cp(r.re):[],racialHindrances:r&&r.rh?cp(r.rh):[],freeEdge:r&&r.free||0,pace:r&&r.pace||6,run:r&&r.run||6,size:r&&r.size||0,
+      nightVision:!!r&&['elf','dwarf','halfelf'].includes(id),repairNotHealing:mechanical,doesNotBreathe:mechanical,doesNotEat:mechanical,doesNotSleep:mechanical,
+      poisonImmune:mechanical,diseaseImmune:mechanical,damageImmunities:[],vulnerabilities:mechanical?['water','electricity']:[]};
+  };
+  D.isHealingPower=function(id){return id==='healing'||id==='greaterHealing';};
+  D.racialHealPolicy=function(c,kind){return kind==='heal'&&D.raceTraits(c).repairNotHealing?'Обычное лечение не действует на автоматона. Требуется ремонт.':'';};
+  D.racialExposure=function(c,kind){var r=D.raceTraits(c);return kind==='poison'&&r.poisonImmune||kind==='disease'&&r.diseaseImmune?'immune':r.vulnerabilities.includes(kind)?'manual':'normal';};
+  D.racialHealGuard=function(c,kind){var why=D.racialHealPolicy(c,kind);if(why&&D.toast)D.toast(why,'i');return !why;};
   D.start = function (race) {
     var s = { agility: 4, smarts: 4, spirit: 4, strength: 4, vigor: 4 }, R = D.RC[race];
     if (R && R.start) for (var k in R.start) s[k] = R.start[k];
@@ -1737,6 +1767,7 @@
   D.useConsumable = function (c, g, delta) {
     var it = D.gd(g.id);
     if (!it) return null;
+    if(delta<0&&it.eff==='heal'&&!D.racialHealGuard(c,'heal'))return null;
     var max = (it.uses || 1) * g.qty;
     var before = g.left || 0;
     g.left = cl(before + delta, 0, max);

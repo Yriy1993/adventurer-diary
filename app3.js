@@ -799,7 +799,7 @@
       (D.pwAttrs && D.pwAttrs(p).length ? '<span><i>Атрибут</i><b>' + esc(D.pwAttrs(p).join(' · ')) + '</b></span>' : '') +
       (D.pwSkills && D.pwSkills(p).length ? '<span><i>Навык</i><b>' + esc(D.pwSkills(p).join(' · ')) + '</b></span>' : '') +
       (D.pwMaxT && D.pwMaxT(p) ? '<span><i>Цели</i><b>' + esc(D.pwMaxTxt(p)) + '</b></span>' : '') +
-      (asp ? '<span><i>Аспект</i><b>' + esc(asp.n) + '</b></span>' : '') + '</div>' +
+      (asp ? '<span><i>Аспект</i><b>' + esc(asp.n) + '</b></span>' : '')+(p.cat==='attack'&&D.powerImpact?'<span><i>Воздействие (за столом)</i><b>'+esc(D.IMPACT_TYPES[D.powerImpact(p)])+'</b></span>':'') + '</div>' +
       '<p style="font-size:13.5px;line-height:1.75;color:var(--tx);margin-top:10px">' + esc(p.full || p.d || '') + '</p>' +
       (asp ? '<h4>Аспект: ' + esc(asp.n) + '</h4><p style="color:var(--fa)">' + esc(asp.d || '') + '</p>' +
         (aspFx ? '<ul style="margin:4px 0 0 18px;font-size:13px;line-height:1.7;color:var(--tx)">' + aspFx + '</ul>' : '') : '') +

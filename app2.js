@@ -7,6 +7,7 @@
   D.$ = $;
 
   /* ---------- звук ---------- */
+  D.soundVolume=function(){var n=Number(D.S&&D.S.pf&&D.S.pf.soundVolume);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):38;};
   D.SND = {
     ctx: null, on: true, master: null,
     get: function () {
@@ -17,7 +18,7 @@
           if (!A) return null;
           this.ctx = new A();
           this.master = this.ctx.createGain();
-          this.master.gain.value = 0.38;
+          this.master.gain.value = D.soundVolume()/100;
           this.master.connect(this.ctx.destination);
         }
         if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -419,7 +420,7 @@
     var items = [['list', 'Персонажи', 'users'], ['ref', 'Справочник', 'compass'], ['rules', 'Лок. правила', 'gear'], ['gm', D.netIsGuest&&D.netIsGuest()?'Порядок хода':'Мастер', 'cards']];
     $('#nav').innerHTML = items.map(function (x) {
       return '<button class="nv' + (x[0] === 'gm' ? ' gm' : '') + (D.ui.v === x[0] ? ' on' : '') +
-        '" data-a="go" data-v="' + x[0] + '">' + ic(x[2]) + '<span>' + x[1] + '</span></button>';
+        '" data-a="go" data-v="' + x[0] + '" aria-label="'+esc(x[1])+'" title="'+esc(x[1])+'">' + ic(x[2]) + '<span>' + x[1] + '</span></button>';
     }).join('');
   };
   D.crumbs = function () {
@@ -755,14 +756,23 @@
     $('#snd').innerHTML = ic(D.SND.on ? 'sound' : 'mute');
     if (D.SND.on) D.SND.play('ok');
   };
+  A.servicemenu=function(){var m=$('#service-menu'),b=$('#service-menu-toggle');if(!m||!b)return;m.hidden=!m.hidden;b.setAttribute('aria-expanded',String(!m.hidden));};
+  function serviceClose(){var m=$('#service-menu'),b=$('#service-menu-toggle');if(m&&b){m.hidden=true;b.setAttribute('aria-expanded','false');}}
+  document.addEventListener('click',function(e){var m=$('#service-menu'),b=$('#service-menu-toggle');if(m&&!m.hidden&&b&&!b.contains(e.target)&&(!m.contains(e.target)||e.target.closest('[data-a]')))serviceClose();},true);
+  document.addEventListener('keydown',function(e){var m=$('#service-menu');if(e.key==='Escape'&&m&&!m.hidden){e.preventDefault();e.stopImmediatePropagation();serviceClose();$('#service-menu-toggle').focus({preventScroll:true});}},true);
+  A.soundpanel=function(){var enabled=D.SND.on!==false,notify=D.netNoticeSoundOn&&D.netNoticeSoundOn();D.modal(D.mh('Звук','<div class="fld"><button class="btn bo" aria-pressed="'+enabled+'" data-a="soundtoggle212">Звуки интерфейса: '+(enabled?'вкл.':'выкл.')+'</button><button class="btn bo" aria-pressed="'+!!notify+'" data-a="soundnotice212">Звуки уведомлений: '+(notify?'вкл.':'выкл.')+'</button><label class="fld">Громкость <span id="sound-volume-value">'+D.soundVolume()+'%</span><input id="sound-volume212" type="range" min="0" max="100" value="'+D.soundVolume()+'"></label><p class="sub">Общее отключение звука приглушает и уведомления.</p></div>','<button class="btn bo" data-a="mclose">Закрыть</button>'));};
+  function updateVolume(e){if(e.target.id!=='sound-volume212')return;var n=Number(e.target.value);if(!Number.isFinite(n)||n<0||n>100)return;D.S.pf.soundVolume=n;if(D.SND.master)D.SND.master.gain.value=n/100;var el=$('#sound-volume-value');if(el)el.textContent=n+'%';if(e.type==='change')D.save();}
+  document.addEventListener('input',updateVolume);document.addEventListener('change',updateVolume);
+  A.soundtoggle212=function(){A.sound();A.soundpanel();};
+  A.soundnotice212=function(){if(A.netnoticesound)A.netnoticesound();A.soundpanel();};
   A.install = function () {
     if (window._installPrompt) {
       window._installPrompt.prompt();
-      window._installPrompt.userChoice.then(function () {
+      window._installPrompt.userChoice.then(function (choice) {
         window._installPrompt = null;
-        $('#inst').hidden = true;
+        $('#inst').hidden = !!(choice&&choice.outcome==='accepted');
       });
-    }
+    }else D.toast('Если приложение не установлено, используйте меню браузера: Установить приложение / На главный экран.','i');
   };
   /* ---------- кнопка «Редактор интерфейса» (#ledw) ----------
      Источник истины — body.ule-on: его ставит enterLayoutEditMode и снимает

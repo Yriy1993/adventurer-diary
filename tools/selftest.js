@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const PAGE_URL = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
 const SHOT = process.env.SELFTEST_SCREENSHOT || path.join(__dirname, 'selftest.png');
-const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '211').trim();
+const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '212').trim();
 
 const VIEWPORT = { width: 390, height: 844 };
 
@@ -106,6 +106,9 @@ async function main() {
       }
       return {
         title: document.title,
+        internalBuild:window.SW_BUILD,
+        displayVersion:document.getElementById('bldg')?.textContent,
+        bootVersion:document.getElementById('boot-version')?.textContent,
         candidates,
         bodyText: document.body ? document.body.innerText || '' : '',
       };
@@ -113,7 +116,8 @@ async function main() {
 
     const usable = info.candidates.filter((c) => c.visible && digits(c.text));
     const pick = usable[0] || info.candidates.filter((c) => digits(c.text))[0] || null;
-    let build = pick ? digits(pick.text) : null;
+    let build = info.internalBuild?String(info.internalBuild):pick ? digits(pick.text) : null;
+    if(info.internalBuild&&info.displayVersion!==undefined){const n=Number(info.internalBuild),v=Math.floor(n/100)+'.'+String(n%100).padStart(2,'0');if(info.displayVersion!==v||info.bootVersion!==v)return fail('display or boot version mismatch');}
     let buildSource = pick ? pick.sel + ' "' + pick.text + '"' : null;
 
     if (!build) {
