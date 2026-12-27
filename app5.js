@@ -46,7 +46,7 @@
   D.initDeckRecycle=function(d,rng){if(!D.initDeckValid(d)||!d.discard.length)return false;d.pool=initShuffle(d.pool.concat(d.discard),rng);d.discard=[];return true;};
   D.initHandText=function(h){return h?h.drawn.map(function(x){return D.cardLabel(D.initCard(x));}).join(' / ')+' → '+D.cardLabel(D.initCard(h.best)):'';};
   function miniCard(cd, id) {
-    var e=D.find(D.S.gm.combat,id),h=e&&(e.combatRoomId||e.netRef?D.netRoundChoice&&D.netRoundChoice(e):D.S.gm.initiative&&D.initHand(D.S.gm.initiative,D.gmGroupKey(e)));
+    var e=D.find(D.S.gm.combat,id),h=e&&(e.combatRoomId||e.netRef||e.npcRef?D.netRoundChoice&&D.netRoundChoice(e):D.S.gm.initiative&&D.initHand(D.S.gm.initiative,D.gmGroupKey(e)));
     if(h&&!h.confirmed)return '<button class="btn bo sm" data-a="gcard" data-id="'+esc(id)+'">'+esc(D.initHandText(h))+' · Подтвердить</button>';
 
     if (!cd) return '<button class="minicard" data-a="gcard" data-id="' + id + '" title="Тянуть карту"><span class="r" style="color:#8a6a30">?</span></button>';

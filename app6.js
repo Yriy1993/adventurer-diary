@@ -1682,11 +1682,11 @@
   var npcReady=false,npcLoad=D.load;
   D.load=function(){
     npcReady=false;var ok=npcLoad.apply(D,arguments);
-    setTimeout(function(){npcReady=true;D.npcSyncCombat();reconcileLocalSummons217();},0);
+    setTimeout(function(){npcReady=true;D.npcSyncCombat();reconcileLocalSummons217();syncSummonCards219();},0);
     return ok;
   };
   var netSave=D.save;
-  D.save=function(){campaignHostFinalize();var backup=D.pocketNeedsReconcile&&D.splitStackRecord&&(D.S.chars||[]).some(D.pocketNeedsReconcile)?D.cp(D.S):null;var changed=backup?D.pocketReconcileAll():0;D.npcSyncCombat();if(npcReady)reconcileLocalSummons217();if(D.netRoundReconcile)D.netRoundReconcile();D.npcSyncCombat();var api=netOnlApi();if(api&&api.battleChanged)api.battleChanged();var saved=netSave.apply(D,arguments);if(saved===false&&backup)D.S=backup;else if(changed)D.toast('Карманы распределены; излишки в разделе восстановления','i');return saved;};
+  D.save=function(){campaignHostFinalize();var backup=D.pocketNeedsReconcile&&D.splitStackRecord&&(D.S.chars||[]).some(D.pocketNeedsReconcile)?D.cp(D.S):null;var changed=backup?D.pocketReconcileAll():0;D.npcSyncCombat();if(npcReady)reconcileLocalSummons217();syncSummonCards219();if(D.netRoundReconcile)D.netRoundReconcile();D.npcSyncCombat();var api=netOnlApi();if(api&&api.battleChanged)api.battleChanged();var saved=netSave.apply(D,arguments);if(saved===false&&backup)D.S=backup;else if(changed)D.toast('Карманы распределены; излишки в разделе восстановления','i');return saved;};
   function npcRoomFrom(el){return el&&el.dataset&&netRoomGet(el.dataset.room);}
   /* b197: the room ID identifies a host's local membership. Guest keys remain
      untouched. NPC drafts become existing canonical room.npcs records on lock. */
@@ -1771,9 +1771,16 @@
   };
   function battleRoomOf(e){return e.netRef&&e.netRef.roomId||e.npcRef&&e.npcRef.roomId||e.combatRoomId||'';}
   D.netBattleRoomId=function(){var api=netOnlApi();return api&&api.state.active&&api.state.role==='host'&&D.net.state.room||'';};
+  function summonOwner219(e){
+    if(!e||!e.summonRef)return null;
+    var room=battleRoomOf(e),r=netRoomGet(room),n=r&&e.npcRef&&npcFind(r,e.npcRef.npcId);
+    return n&&n.summon&&n.ownerDid?D.S.gm.combat.find(function(z){return z.netRef&&z.netRef.roomId===room&&z.netRef.did===n.ownerDid&&z.netRef.heroId===n.ownerHeroId;})||null:
+      D.S.gm.combat.find(function(z){return z!==e&&!z.summonRef&&battleRoomOf(z)===room&&(n&&n.summon&&n.summon.ownerNpc?z.npcRef&&z.npcRef.npcId===n.summon.ownerNpc:e.summonerHero217&&z.fromChar===e.summonerHero217);})||null;
+  }
+  D.summonOwner219=summonOwner219;
   D.netAllyTurnKey=function(e){
     if(!e)return '';
-    if(e.summonerHero217){var room=battleRoomOf(e),rr=netRoomGet(room),nn=rr&&e.npcRef&&npcFind(rr,e.npcRef.npcId),origin=D.S.gm.combat.find(function(z){return z!==e&&battleRoomOf(z)===room&&(nn&&nn.summon&&nn.summon.ownerNpc?z.npcRef&&z.npcRef.npcId===nn.summon.ownerNpc:z.fromChar===e.summonerHero217);});if(origin)return origin.initGroup?'g:'+origin.initGroup:'e:'+origin.id;}
+    var caster=summonOwner219(e);if(caster)return D.gmGroupKey(caster);
     var ref=e.netRef,r=netRoomGet(battleRoomOf(e)),p=ref&&r&&(r.players||[]).find(function(pl){return pl.did===ref.did&&pl.heroId===ref.heroId;});
     if(!ref&&e.npcRef&&r){var n=npcFind(r,e.npcRef.npcId);p=allyOwner(r,n,e);}
     return p?'owner:'+JSON.stringify([r.id,p.did,p.heroId]):'';
@@ -1803,7 +1810,7 @@
       var e=D.gmMake(m.n,'',x.mid,!!m.wild),n={id:D.uid(),fighter:null,ownerDid:p.did,ownerHeroId:p.heroId,ownerToken:D.uid(),summon:{id:x.id,remain:x.remain,corpse:corpse?D.cp(corpse):null}};
       e.side='hero';e.card=D.cp(owner&&owner.card||null);e.summonRef=x.id;e.summonAce=!!x.ace;e.npcRef={roomId:r.id,npcId:n.id};e.wo=Math.min(e.wild?3:1,x.wounds||0);if(x.ace){e.tr=e.tr||[];if(e.tr.indexOf('hardy')<0)e.tr.push('hardy');}
       if(corpse){e.id=corpse.id;rows[rows.indexOf(corpse)]=e;}else if(owner)rows.push(e);
-      n.fighter=npcSnapshot(e);list.push(n);changed=true;
+      n.fighter=npcSnapshot(e);list.push(n);r.npcs=list;changed=true;
       if(newMode&&owner)summonWait217(r,e);
       if(!newMode&&r.battleRound&&r.battleRound.phase==='active'){r.battleRound.memberDone=(r.battleRound.memberDone||[]).filter(function(k){return k!==e.id;});r.battleRound.rev++;}
     });
@@ -1813,6 +1820,17 @@
   };
   function summonWait217(r,e){
     var q=r&&r.battleRound;if(!q||q.phase==='cards')return;
+    var k=D.gmGroupKey(e),owner=summonOwner219(e);
+    // An existing owner with a playable card grants a new summon one turn,
+    // never resets any previously completed member. A late-joining owner
+    // without a turn, or an already ended round, waits for the next deal.
+    if(q.phase==='active'&&owner&&roundAlive(owner)&&roundCardValid(owner.card)&&owner.waitRound!==q.number){
+      if((q.done||[]).includes(k)){
+        q.memberDone=Array.from(new Set((q.memberDone||[]).concat(roundRows(r).filter(function(x){return x!==e&&D.gmGroupKey(x)===k;}).map(function(x){return x.id;}))));
+        q.done=q.done.filter(function(x){return x!==k;});
+      }
+      delete e.waitRound;q.rev++;return;
+    }
     e.waitRound=q.number;q.memberDone=q.memberDone||[];
     if(!q.memberDone.includes(e.id))q.memberDone.push(e.id);q.rev++;
   }
@@ -1836,7 +1854,7 @@
         var c=npcLocalSheet(src),owner=npcLive(r,src.id);
         summonsOf217(c).forEach(function(x){
           var n=list.find(function(z){return z.summon&&z.summon.localHero===c.id&&z.summon.id===x.id;});
-          if(!n){if(list.length>=200)return;var e=summonFighter217(c,x);n={id:D.uid(),fighter:npcSnapshot(e),summon:{id:x.id,localHero:c.id,ownerNpc:src.id,remain:x.remain,lastWounds:x.wounds||0}};list.push(n);}
+          if(!n){if(list.length>=200)return;var e=summonFighter217(c,x);n={id:D.uid(),fighter:npcSnapshot(e),summon:{id:x.id,localHero:c.id,ownerNpc:src.id,remain:x.remain,lastWounds:x.wounds||0}};list.push(n);r.npcs=list;}
           n.summon.remain=x.remain;
           var live=npcLive(r,n.id),target=live||n.fighter;
           if((x.wounds||0)!==n.summon.lastWounds)target.wo=x.wounds||0;else if(target.wo!==n.summon.lastWounds)x.wounds=target.wo||0;
@@ -1852,6 +1870,8 @@
     rows.slice().filter(function(e){return e.fromChar&&!e.netRef&&!e.npcRef;}).forEach(function(owner){var c=D.get(owner.fromChar);if(!c||c.campaign&&c.campaign.key)return;summonsOf217(c).forEach(function(x){if(rows.some(function(e){return e.summonerHero217===c.id&&e.summonRef===x.id&&battleRoomOf(e)===battleRoomOf(owner);})||rows.length>=120)return;var e=summonFighter217(c,x);e.combatRoomId=battleRoomOf(owner);e.card=D.cp(owner.card||null);e.summonLastWounds217=x.wounds||0;rows.push(e);summonWait217(roundRoomFor(owner),e);});});
   }
   D.reconcileLocalSummons217=reconcileLocalSummons217;
+  function syncSummonCards219(){D.S.gm.combat.forEach(function(e){var owner=summonOwner219(e);if(owner)e.card=D.cp(owner.card||null);});}
+
   D.summonsMasterClock217=function(c){return !!(c&&D.S.gm.combat.some(function(e){if(e.netRef||e.summonRef||e.dead)return false;var r=roundRoomFor(e),n=r&&e.npcRef&&npcFind(r,e.npcRef.npcId);return r&&r.battleRound&&r.battleRound.phase==='active'&&(e.fromChar===c.id||n&&n.heroId===c.id);}));};
   D.summonStatus217=function(c,x){if(x.isTransform)return '';var e=D.S.gm.combat.find(function(e){return e.summonerHero217===c.id&&e.summonRef===x.id;});return e?(e.dead?'Выбыл':e.waitRound!=null?'В порядке хода · ждёт следующего раунда':'В порядке хода · карта призывателя'):'Вне боя · призыв '+c.name;};
   function automation(r){var a=r&&r.battleAutomation||{};return {damage:a.damage!==false,hits:a.hits!==false,effects:a.effects!==false};}
@@ -2163,12 +2183,16 @@
     revealCompose=null;D.mc();D.save();D.render(true);D.toast('Видимость характеристик обновлена','ok');
   };
   /* b170: authoritative per-campaign round; local unrelated combat remains unchanged. */
-  function roundRoom(){var id=D.netBattleRoomId();return id?netRoomGet(id):localRoundRoom();}
+  function roundRoom(){var id=D.netBattleRoomId();if(id)return netRoomGet(id);var ctx=netGmRoom(),r=ctx&&ctx.room;if(r&&roundRows(r).length&&!D.S.gm.combat.some(function(e){return !battleRoomOf(e)&&!e.dead;}))return r;return localRoundRoom();}
   function localRoundRoom(){var g=D.S.gm;if(!g.initiative&&!g.battleRound)return null;g.id='';return g;}
   function roundRoomFor(e){var id=battleRoomOf(e);return id?netRoomGet(id):localRoundRoom();}
   function roundRows(r){return D.S.gm.combat.filter(function(e){return battleRoomOf(e)===r.id;});}
   function roundAlive(e){return !e.dead&&!(e.netRef?battlePublicState(e,D.netBattleInfo(e)).incap:(e.states||[]).indexOf('dying')>=0||(e.wo||0)>(e.wild?3:1)||(e.fa||0)>2);}
-  function roundGroups(r){var seen=new Set();return roundRows(r).filter(roundAlive).sort(function(a,b){return D.cardVal(b.card)-D.cardVal(a.card)||Number(!!b.netRef)-Number(!!a.netRef);}).filter(function(e){var k=D.gmGroupKey(e);if(seen.has(k))return false;seen.add(k);return true;});}
+  function summonOrder219(rows){
+    var out=[],members=new Set(rows);
+    rows.forEach(function(e){var owner=summonOwner219(e);if(owner&&members.has(owner))return;out.push(e);rows.forEach(function(x){if(summonOwner219(x)===e)out.push(x);});});return out;
+  }
+  function roundGroups(r){var seen=new Set();return summonOrder219(roundRows(r).filter(roundAlive).sort(function(a,b){return D.cardVal(b.card)-D.cardVal(a.card)||Number(!!b.netRef)-Number(!!a.netRef);})).filter(function(e){var k=D.gmGroupKey(e);if(seen.has(k))return false;seen.add(k);return true;});}
   function memberDone(q,e){return !!(q&&(q.done.indexOf(D.gmGroupKey(e))>=0||(q.memberDone||[]).indexOf(e.id)>=0));}
   function groupRemaining(r,k){var q=r.battleRound;return roundRows(r).filter(function(e){return roundAlive(e)&&D.gmGroupKey(e)===k&&!memberDone(q,e);});}
   function roundPending(r){var q=r.battleRound;return roundGroups(r).filter(function(e){var k=D.gmGroupKey(e);return !q||groupRemaining(r,k).length>0&&(q.held||[]).indexOf(k)<0&&(!r.initiative||!!(D.initHand(r.initiative,k)&&D.initHand(r.initiative,k).confirmed));});}
@@ -2189,6 +2213,7 @@
   D.sceneRoundContext=function(c){if(!c)return null;var e=(D.S.gm.combat||[]).find(function(e){var r=roundRoomFor(e),n=r&&e.npcRef&&npcFind(r,e.npcRef.npcId);return !e.netRef&&!e.dead&&r&&r.battleRound&&(e.fromChar===c.id||n&&n.heroId===c.id);});if(e){var r=roundRoomFor(e);return {epoch:r.battleEpoch,round:r.battleRound.number,active:r.battleRound.phase==='active'&&!!e.card};}if(c.netCombatSync){var p=personalBattle(c);if(p&&p.e&&p.q)return {epoch:p.b.data.battleEpoch,round:p.q.number,active:p.q.phase==='active'&&!!p.e.cardValue};}return null;};
   D.sceneBattleStatus=function(c){return !!D.sceneRoundContext(c);};
   function roundBegin(r){var q=r.battleRound;if(q&&q.phase!=='cards')return false;
+    roundRows(r).forEach(function(e){var owner=summonOwner219(e);if(owner)e.card=D.cp(owner.card||null);});
     var groups=roundGroups(r),held=(q&&q.held||[]).slice(),eligible=groups.filter(function(e){return held.indexOf(D.gmGroupKey(e))<0;});if(!groups.length||eligible.some(function(e){var h=r.initiative&&D.initHand(r.initiative,D.gmGroupKey(e));return !e.card||r.initiative&&(!h||!h.confirmed);}))return false;
     var jokers=eligible.filter(function(e){return e.card&&e.card.j;}).map(D.gmGroupKey),pending=eligible.filter(function(e){return !e.card.j;});
     r.battleRound={number:q?q.number:1,rev:q?q.rev+1:1,phase:pending.length||jokers.length?'active':'finished',current:pending.length?D.gmGroupKey(pending[0]):'',done:[],memberDone:[],held:held.concat(jokers),jokers:jokers,prepared:q&&q.prepared||{},requests:[]};return true;
@@ -2229,6 +2254,7 @@
   };
   function roundEdges(e){var info=e.netRef&&D.netBattleInfo(e),c=e.fromChar&&D.get(e.fromChar);if(!c&&e.npcRef){var r=netRoomGet(e.npcRef.roomId),n=npcFind(r,e.npcRef.npcId);c=n&&D.get(n.heroId);}return info&&info.stats?info.stats.initEdges||[]:c?D.initEdges(c):e.edges||[];}
   function roundVirtual(r,e,auto){
+    e=summonOwner219(e)||e;
     if(!D.netRoundCanCard(e)||!roundAlive(e))return false;
     if(!r.initiative){
       if(roundRows(r).some(function(x){return roundAlive(x)&&x.card;})){D.toast('Включите колоду на подготовке без назначенных карт','i');return false;}
@@ -2271,8 +2297,8 @@
   D.netRoundActive=function(e){var r=roundRoomFor(e),q=r&&r.battleRound;return q?roundAlive(e)&&!memberDone(q,e)&&q.phase==='active'&&D.gmGroupKey(e)===q.current&&(!r.initiative||!!D.initHand(r.initiative,q.current)):D.gmSameTurn(e,D.S.gm.combat[D.S.gm.turn||0]);};
   D.netRoundManaged=function(e){var r=roundRoomFor(e);return !!(r&&r.battleRound);};
   D.netRoundDone=function(e){var r=roundRoomFor(e),q=r&&r.battleRound;return memberDone(q,e);};
-  function roundDisplay(r,rows){var q=r.battleRound;if(!q)return rows.slice();function rank(e){return e.dead?5:!roundAlive(e)?4:D.netRoundDone(e)?3:q.jokers&&q.jokers.indexOf(D.gmGroupKey(e))>=0&&(q.held||[]).indexOf(D.gmGroupKey(e))>=0?0:D.netRoundActive(e)?1:2;}
-    return rows.slice().sort(function(a,b){return rank(a)-rank(b)||D.cardVal(b.card)-D.cardVal(a.card);});}
+  function roundDisplay(r,rows){var q=r.battleRound;if(!q)return summonOrder219(rows.slice());function rank(e){return e.dead?5:!roundAlive(e)?4:D.netRoundDone(e)?3:q.jokers&&q.jokers.indexOf(D.gmGroupKey(e))>=0&&(q.held||[]).indexOf(D.gmGroupKey(e))>=0?0:D.netRoundActive(e)?1:2;}
+    return summonOrder219(rows.slice().sort(function(a,b){return rank(a)-rank(b)||D.cardVal(b.card)-D.cardVal(a.card);}));}
   D.netCombatSections=function(list,guest,render){var groups=[[],[],[],[]],head=['','Ход завершён','Выбыли из текущего боя','Мёртвые'];list.forEach(function(e,i){var gone=e.dead?3:(guest?e.state&&e.state.incap:!roundAlive(e))?2:(guest?e.completed:D.netRoundDone(e))?1:0;groups[gone].push({e:e,i:i});});return groups.map(function(rows,k){return rows.length?(k?'<div class="gt" style="border-top:1px solid var(--ln);margin:14px 0 7px;padding-top:8px;color:var(--dim)">'+head[k]+'</div>':'')+rows.map(function(x){return render(x.e,x.i);}).join(''):'';}).join('');};
   D.netRoundDisplay=function(list){var r=roundRoom();return r&&r.battleRound?roundDisplay(r,roundRows(r)).concat(list.filter(function(e){return battleRoomOf(e)!==r.id;})):list;};
   D.netRoundBar=function(){var r=roundRoom();if(!r)return '';var q=r.battleRound,phase=q?q.phase:'cards';return '<span class="b">Раунд '+(q?q.number:1)+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[phase]+'</span>'+(r.initiative?'<span class="b">Колода '+r.initiative.pool.length+'</span><button class="btn bo sm" data-a="netdeckrecycle">Сброс в колоду</button><button class="btn bo sm" data-a="netdeckmanual">Реальные карты</button>':'<button class="btn bo sm" data-a="netdeckvirtual">Виртуальная колода</button>');};
@@ -2303,7 +2329,7 @@
   A.netbattleleave=function(){var c=D.cur(),p=c&&personalBattle(c),api=netOnlApi();if(!p||!p.e||!p.b||!p.b.fresh)return;D.conf('Выйти из боя?','Герой и его союзники выйдут из порядка хода. Кампания останется подключённой. Мастер сможет снова добавить героя.','Выйти',function(){var now=personalBattle(c);if(!now||!now.e||!now.b||!now.b.fresh||now.b.data.battleEpoch!==p.b.data.battleEpoch)return;api.battleCommand({type:'leaveBattle',target:now.e.id,heroId:c.id,epoch:now.b.data.battleEpoch});});};
   D.netRoundNextLabel=function(){var r=roundRoom(),q=r&&r.battleRound;return !r?'Следующий ход':!q||q.phase==='cards'?'Начать раунд':q.phase==='finished'?'Новый раунд':!q.current&&jokerWaiting(r)?'Ожидаем джокера':roundPending(r).length===1&&!jokerWaiting(r)?'Завершить раунд':'Следующий ход';};
   D.netRoundNext=function(){var r=roundRoom();if(!r)return false;var before=r.initiative?D.cp(D.S):null,q=r.battleRound,ok=!q||q.phase==='cards'?roundBegin(r):q.phase==='finished'?roundPrepare(r):roundComplete(r,groupRemaining(r,q.current)[0],true);
-    if(!ok){D.toast(q&&q.phase==='active'&&!q.current&&jokerWaiting(r)?'Ожидаем ход джокера':'Нет живых бойцов или не выбраны карты','i');return true;}if(D.save()===false&&before)D.S=before;D.render(true);return true;};
+    if(!ok){var missing=roundGroups(r).filter(function(e){var k=D.gmGroupKey(e),h=r.initiative&&D.initHand(r.initiative,k);return !(q&&q.held||[]).includes(k)&&(!e.card||r.initiative&&(!h||!h.confirmed));});D.toast(q&&q.phase==='active'&&!q.current&&jokerWaiting(r)?'Ожидаем ход джокера':missing.length?'Назначьте и подтвердите карты: '+missing.map(function(e){return e.name;}).join(', '):'Нет живых бойцов или раунд недоступен','i');return true;}if(D.save()===false&&before)D.S=before;D.render(true);return true;};
   D.netRoundDeal=function(){var r=roundRoom();if(!r)return false;var before=D.cp(D.S),q=r.battleRound;if(q&&q.phase!=='cards'){D.toast('Карты раздаются только при подготовке раунда','i');return true;}
     roundGroups(r).forEach(function(e){if((!q||(q.held||[]).indexOf(D.gmGroupKey(e))<0)&&(!e.card||r.initiative&&D.initHand(r.initiative,D.gmGroupKey(e))&&!D.initHand(r.initiative,D.gmGroupKey(e)).confirmed))roundVirtual(r,e,true);});if(D.save()===false){D.S=before;D.toast('Раздача не сохранена','err');}D.render(true);return true;};
   D.netRoundFateButton=function(e){return battleRoomOf(e)&&!e.netRef&&e.wild&&!e.dead&&!roundAlive(e)?'<button class="btn bo sm" data-a="netroundfate" data-id="'+esc(e.id)+'">При смерти: решение</button>':'';};

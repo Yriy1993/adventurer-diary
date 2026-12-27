@@ -7,6 +7,7 @@ const fragments=[
 slice(a,'  function npcList','  /* b162:'),
 slice(a,'  function allyEligible','  function allyPlayerOptions'),
 slice(a,'  function battleRoomOf','  D.netBattleRoomId'),
+slice(a,'  function summonOwner219','  D.netAllyTurnKey'),
 slice(a,'  D.netSummonReconcile=function','  function damageCommit'),
 slice(a,'  function battlePublicName','  D.netBattleRevealButton'),
 slice(a,'  function roundRoom','  D.netAllyApply'),
