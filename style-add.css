@@ -2239,3 +2239,43 @@ body:not(.sw-modal-open) #top:has(#service-menu:not([hidden])){z-index:9920}
 #md .mbox:has(.party-storage-screen215) .mb{flex:1;min-height:0}
 @media(max-width:430px){#md .mbox:has(.party-storage-screen215){height:94dvh;max-height:94dvh}.party-store-grid215{grid-template-columns:repeat(2,minmax(0,1fr))}.party-store-grid215 .party-store-card215{padding:6px}.party-storage-screen215 .party-item-actions{gap:4px}.party-storage-screen215 .party-item-actions .btn{min-height:34px;padding:4px 6px}}
 @media(max-width:330px){.party-store-grid215{grid-template-columns:1fr}}
+
+/* b215 / макеты 4–6. Layout only; existing actions retain their handlers. */
+.hands-head215{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+[data-layout-id="combat-hands"] .hands-head215>.ftitle{flex:1 1 auto;min-width:0;margin:0;gap:5px}
+[data-layout-id="combat-hands"] .hands-head215>[data-layout-id="combat-actions"]{flex:0 1 auto;margin:0;justify-content:flex-end;gap:4px}
+.hands-head215 .qty{gap:4px;white-space:nowrap}
+.hands-head215 .qty .sb{min-width:28px;min-height:28px}
+.hands-head215 .b{font-size:10px;white-space:normal}
+.quick-order215{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px;max-width:100%;min-width:0}
+.quick-order215 .net-fold{margin:0;padding:0;min-width:0;flex:1 1 124px}
+.quick-order215 .net-fold>summary{padding:7px;line-height:1.2;font-size:12px}
+.quick-order215 ol{margin:3px 4px 5px 25px;padding:0;max-height:180px;overflow:auto}
+.quick-order215 li{padding:3px 4px;font-size:12px;overflow-wrap:anywhere}
+.quick-order215 li.active{color:var(--g2);font-weight:bold;background:var(--s2);border-radius:5px}
+.gm-add215 .cmp{margin:0;gap:5px}
+.gm-add215 .cmp select,.gm-add215 .cmp input{max-width:100%;min-width:0}
+.net-gm-roster .net-fold-body{padding:5px}
+.gcard.collapsed .gstatus{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
+.gcard.collapsed .gtools{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.gcard.collapsed .gtools>.btn{padding:4px 7px;font-size:11px;min-height:30px}
+.learned-powers215 .sl{display:flex;align-items:center;gap:5px;padding:5px 0}
+.learned-power215 .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.learned-power215 .nm small{display:block;color:var(--fa);font-size:11px}
+.learned-power215 .btn{flex:none}
+.power-main215{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;align-items:center;margin:3px 0 7px}
+.power-main-actions215{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+[data-layout-id="main-powers"] .row{flex-wrap:wrap;gap:5px}
+[data-layout-id="main-powers"] .rm{min-width:0;flex:1 1 130px}
+#return-hero215[aria-current="true"]{background:var(--s2);box-shadow:inset 0 -2px var(--gold)}
+@media(max-width:430px){
+  .hands-head215 .hand-layout215{margin-left:3px}
+  .hands-head215 .ftitle{font-size:12px}
+  [data-layout-id="combat-hands"] .hands-head215>[data-layout-id="combat-actions"]{justify-content:flex-start}
+  .hands-head215 .qty .sub{font-size:10px}
+  .hand-layout-side .hcard .fr{flex-wrap:wrap}
+  .hand-layout-side .hcard .btn,.hand-layout-side .hcard .btns{max-width:100%;white-space:normal}
+  .hand-layout-side .hcard .btn{padding:5px 4px;font-size:11px}
+  .power-main-actions215 .btn{font-size:11px;padding:5px 7px}
+}
+[data-layout-id="combat-hands"] .hands-head215>.ftitle{font:12px var(--sn);letter-spacing:1px;text-transform:uppercase;color:var(--gold)}

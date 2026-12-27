@@ -351,10 +351,10 @@
   function returnButton(){
     var state=D.ui.returnSheet,c=state&&D.get(state.id),el=$('#return-hero215');if(!el)return;
     el.hidden=!c;if(!c)return;
-    var name=String(c.name||'').trim()||'Герой';el.textContent=Array.from(name)[0].toLocaleUpperCase('ru');el.title='К персонажу: '+name;el.setAttribute('aria-label',el.title);
+    var name=String(c.name||'').trim()||'Герой';el.textContent=Array.from(name)[0].toLocaleUpperCase('ru');el.title='К персонажу: '+name;el.setAttribute('aria-label',el.title);el.setAttribute('aria-current',String(D.ui.id===c.id&&['editor','sheet'].includes(D.ui.v)));
   }
   document.addEventListener('click',function(e){
-    if(!e.target.closest||!e.target.closest('#top [data-a="go"],[data-a="netbattlequick"]'))return;
+    if(!e.target.closest||!e.target.closest('#top [data-a="go"],[data-a="netbattlequick"],[data-a="netbattleopen"]'))return;
     rememberSheet();if(D.ui.returnSheet&&['editor','sheet'].includes(D.ui.v))D.ui.returnSheet.scroll=window.scrollY||0;
   },true);
   D.render = function (soft) {

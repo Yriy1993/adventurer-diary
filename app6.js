@@ -1627,7 +1627,7 @@
   };
   D.netGmRoster = function () {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
-    return netFold('gm-network-roster','Сетевой отряд <span class="sub">· управление и инициатива</span>','<div id="gm-network-roster">'+D.netGmRosterHtml()+'</div>',true,'net-gm-roster');
+    return netFold('gm-network-roster','Сетевой отряд <span class="sub">· управление и инициатива</span>','<div id="gm-network-roster">'+D.netGmRosterHtml()+'</div>',!(D.S.gm&&D.S.gm.combat&&D.S.gm.combat.length),'net-gm-roster');
   };
   A.netbattlepick=function(){
     var ctx=netGmRoom(),r=ctx&&ctx.room;
@@ -2309,7 +2309,14 @@
     var b=api.battleView(r.code),e=b&&(b.data.order||[]).find(function(e){return e.owned&&e.kind==='pc';});return {room:r,b:b,e:e,q:b&&b.data.round};}
   D.netCombatManaged=function(c){var p=personalBattle(c);return !!(p&&(p.e||c.netCombatSync&&(!p.b||p.b.data.battleEpoch===c.netCombatSync.epoch)));};
   function orderLink(r){return '<button class="btn bo sm" data-a="netbattlequick" data-id="'+esc(r.code)+'">'+ic('cards')+' Порядок хода</button>';}
-  D.netOrderLink=function(c){var r=activeGuestRoom();return r&&D.campaignHero(r)===c?orderLink(r):'';};
+  // Only render the already filtered battle snapshot delivered to this player.
+  function quickOrder215(r,b){
+    if(!b||!b.fresh||!b.data||!(b.data.order||[]).length)return orderLink(r);
+    var rows=b.data.order.filter(function(x){return !x.dead;});
+    if(!rows.length)return orderLink(r);
+    return '<div class="quick-order215">'+netFold('quick-order215:'+r.code,'Краткий порядок хода', '<ol>'+rows.map(function(x){return '<li'+(x.active?' class="active" aria-current="step"':'')+'>'+esc(x.name||'Участник')+(x.active?' · ходит':x.completed?' · завершил':'')+'</li>';}).join('')+'</ol>',false,'quick-order-fold215')+orderLink(r)+'</div>';
+  }
+  D.netOrderLink=function(c){var r=activeGuestRoom(),api=netOnlApi();return r&&D.campaignHero(r)===c?quickOrder215(r,api&&api.battleView(r.code)):'';};
   D.netMemoCardState=function(c){
     var p=personalBattle(c);if(!p||!p.e&&!D.netCombatManaged(c))return null;
     var e=p.e,q=p.q,fresh=p.b&&p.b.fresh,can=!!(fresh&&e&&!e.dead&&!e.held&&(!q||q.phase==='cards')),needed=can&&!e.cardValue;
@@ -2343,7 +2350,7 @@
   D.netCombatControlHtml=function(c){var p=personalBattle(c);if(!p||!p.e&&!D.netCombatManaged(c))return null;if(!p.b||!p.e)return '<span class="b">Ожидаем свежий порядок хода от мастера</span>'+orderLink(p.room);var b=p.b,e=p.e,q=p.q,fresh=b.fresh,code=esc(p.room.code),id=esc(e.id);
     function btn(action,label,cls){return '<button class="btn '+cls+' sm" data-a="netguestturn" data-action="'+action+'" data-code="'+code+'" data-id="'+id+'">'+label+'</button>';}
     return '<span class="b g">Раунд '+(q?q.number:1)+'</span><span class="b">'+(!fresh?'Ожидаем мастера':e.dead?'Выбыл':!q||q.phase==='cards'?'Выбор карт':e.held?(e.cardValue&&e.cardValue.j?'Джокер · ждёт своего момента':'Ход отложен'):e.active?'Ваш ход':e.waitingNext?'Ожидает следующего раунда':e.completed?'Ход завершён':'Ожидание хода')+'</span>'+
-      orderLink(p.room)+
+      quickOrder215(p.room,b)+
       (fresh&&q&&q.phase==='active'&&e.active?btn('finish',e.last?'Завершить раунд':'Завершить ход','bg')+btn('hold','Отложить','bo')+btn('prepare','Заготовить','bo'):'')+
       (fresh&&q&&q.phase!=='cards'&&e.held?btn('resume',e.cardValue&&e.cardValue.j?'Начать ход (джокер)':'Вернуться в ход','bo'):'')+(fresh&&Number(p.room.masterBuild)>=176?'<button class="btn bh sm" data-a="netbattleleave">Выйти из боя</button>':'');
   };

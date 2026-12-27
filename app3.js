@@ -371,12 +371,12 @@
             '<small>' + esc(f.d || '') + '</small></div>' +
             '<button class="btn bh sm" data-a="hiinfo" data-id="' + f.id + '">' + ic('book') + ' Описание</button></div>';
         }).join('');
-        var powers = c.pw.length ? '<div data-layout-id="main-powers"' + (FM.powers ? ' class="folded"' : '') + '><div class="gt" data-fold="powers">Силы · '+c.pw.length+'</div><p class="main-fold-preview">'+esc(c.pw.map(function(e){return (D.pwr(e.id)||{}).n||e.id;}).join(' · '))+'</p><div class="rows trait-selected">' + c.pw.map(function (p) {
+        var powers = c.pw.length ? '<div data-layout-id="main-powers"' + (FM.powers ? ' class="folded"' : '') + '><div class="gt" data-fold="powers">Силы · '+c.pw.length+'</div><p class="main-fold-preview">'+esc(c.pw.map(function(e){return (D.pwr(e.id)||{}).n||e.id;}).join(' · '))+'</p><div class="power-main215"><span class="b">Пункты силы: '+c.res.pp+'/'+d.ppM+'</span><button class="btn bo sm" data-a="quickpick">Быстрые силы</button></div><div class="rows trait-selected">' + c.pw.map(function (p) {
           var f = D.pwr(p.id);
           if (!f) return '';
           return '<div class="row"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + f.pp + ' ПС</span>' +
             '<small>' + esc(f.d || '') + (p.aspect ? ' · аспект: ' + esc(p.aspect) + (p.aspectEffect?' · '+esc(p.aspectEffect):'') : '') + (p.trap ? ' · личное название: ' + esc(p.trap) : '') + '</small></div>' +
-            '<button class="btn bv sm" data-a="pwinfo" data-id="' + p.id + '">' + ic('book') + ' Описание</button><button class="btn bo sm" data-a="powerAspectOpen" data-id="'+esc(p.id)+'">Аспект</button></div>';
+            '<div class="power-main-actions215"><button class="btn bv sm" data-a="pwinfo" data-id="' + p.id + '">' + ic('book') + ' Описание</button><button class="btn bo sm" data-a="powerAspectOpen" data-id="'+esc(p.id)+'">Аспект</button>'+(!(c.combat&&c.combat.active)?'<button class="btn bv sm" data-a="quickcast" data-id="'+esc(p.id)+'">Применить</button>':'')+'</div></div>';
         }).join('') + '</div></div>' : '';
         var quill = c.quill.length ? '<div class="ban v">' + ic('spark') + ' Перо рассказчика: ' +
           c.quill.map(function (q) { return esc(q); }).join('; ') + '</div>' : '';

@@ -29,10 +29,27 @@
     if(!it)return D.ic('bag');var id=String(it.id||''),n=id+' '+String(it.n||''),c=it.c||'',custom=D.S&&D.S.custom&&D.S.custom.gear&&D.S.custom.gear.some(function(x){return x.id===id;});
     if(it.img)return '<img src="'+D.esc(it.img)+'" alt="">';
     if(it.icon&&(custom||!D.find(D.GE,id)||it.icon!==D.find(D.GE,id).icon))return D.esc(it.icon);
-    var key=c==='melee'?'sword':c==='ranged'?'target':c==='ammo'?'ammo215':c==='armor'?'armor215':c==='shield'?'shield':c==='rig'||c==='carrier'?'bag':'bag';
-    if(/axe|топор|секира/i.test(n))key='axe215';else if(/bow|crossbow|лук|арбалет/i.test(n)&&c==='ranged')key='bow215';
-    else if(/battery|батаре|аккумулятор/i.test(n))key='bolt';else if(/arrow|bolts|стрелы|болты/i.test(n)&&c==='ammo')key='ammo215';
-    else if(c==='misc'){if(/med|heal|аптеч|лечени|бинт/i.test(n))key='med215';else if(/food|ration|провиант|еда|па[её]к/i.test(n))key='food215';else if(/water|фляг|вода/i.test(n))key='drop';else if(/potion|mana|зелье|настой/i.test(n))key='flask';else if(/key|ключ/i.test(n))key='key215';else if(/tool|ремонт|инструмент/i.test(n))key='gear';else if(/tent|палат|лагерь/i.test(n))key='tent215';else if(/book|scroll|книг|свиток/i.test(n))key='book';else if(/rope|вер[её]в|цепь/i.test(n))key='chains';else if(/light|torch|факел|фонар/i.test(n))key='spark';}
+    var groups={
+      dagger215:'dagger bayonet switchblade survKnife monoKnife throwKnife',
+      staff215:'club staff baton flail knuckles', hammer215:'warhammer maul hammer',
+      spear215:'spear cavLance infPike halberd throwSpear', axe215:'battleAxe warAxe greatAxe throwAxe',
+      sword:'shortSword longSword greatSword rapier katana monoSword laserSword',
+      gear:'chainsaw toolkit lockpicks crowbar shovel whetstone bipod',
+      bow215:'bow longbow crossbow sling', pistol215:'pistol60 derringer peacemaker dragoon ruger glock colt1911 sw357 sw44 deagle laserPistol',
+      rifle215:'musket musketoon stutzer springfield sharps spencer winchester m1 kar98 barrett doublebarrel pump sawedoff streetsweeper uzi mp5 mp40 tommy ak47 g3 m16 aug laserRifle',
+      heavy215:'gatling saw m60 mg42 pk m1919 m2 nsv flamer laserMG laser100 catapult cannonShot cannonShrap cannonCanister tank37 tank75 tank88 tank120 tank125 bazooka panzerfaust m72 at4 tow hellfire',
+      arrow215:'arrows arrowsDeadly arrowsTeflon bolts quiver', bolt:'battery fuelCell',
+      ammo215:'stones powder small medium large shells', bomb215:'grenade grenadeGer mineAP mineAT mineSMi mineMON',
+      helm215:'helm steelHelm motoHelm modernHelm', boot215:'greaves boots', armor215:'vambraces barding leather chain cuirass vest kevlar ceramic reflective infantryArmor heavyArmor powerScout powerInf powerAssault',
+      belt215:'rigBelt rigBandolier', armor215b:'rigVest clothes clothesBiz cloak winter polar camo',
+      frame215:'rigFrame rigExo exoFrame', pouch215:'pouch satchel', backpack215:'backpack duffel haversack hikePack assaultPack molle gravPack', chest215:'trunk magCase',
+      med215:'healerKit medkit stimShot antitoxin', flask:'potionHeal potionGreater potionStamina potionCalm manaDraught bottle oil',
+      food215:'rations mre', drop:'waterskin', key215:'springCharge', target:'scope nvg nvgA',
+      chains:'rope grapple manacles', spark:'torch candle lantern flint lighter flashlight', tent215:'tent', bed215:'bedroll blanket',
+      device215:'camera cameraD phone gps laptop comm mic bug bugDetect', book:'spellbook', stars:'holySymbol', horse215:'horse warhorse saddle saddleGood', misc215:'soap whistle umbrella'
+    };
+    var key=Object.keys(groups).find(function(k){return groups[k].split(' ').indexOf(id)>=0;});
+    if(!key)key=c==='melee'?'sword':c==='ranged'?'target':c==='ammo'?'ammo215':c==='armor'?'armor215':c==='shield'?'shield':c==='rig'?'belt215':c==='carrier'?'backpack215':'misc215';
     return '<span class="gear-glyph215 gear-'+D.esc(c||'misc')+'">'+D.ic(key)+'</span>';
   };
 
@@ -3833,7 +3850,7 @@
     var selfable = p.cat !== 'attack' && !D.pwRouteable(p), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
-      '<p>' + esc(p.full || p.d || '') + '</p>'+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ОС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+'<div class="fg">' +
+      '<p>' + esc(p.full || p.d || '') + '</p>'+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+'<div class="fg">' +
       D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
       '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
@@ -5362,7 +5379,7 @@ if (!g && slot === 'hand2') {
     return c.res.effects.filter(function (e) { return (e.hand || '') === hand; }).map(function (e) {
       /* RUN 48: remain === 0 — эффект без таймера: подпись «без таймера», warn только для remain === 1 */
       return '<div class="effbox' + (e.remain === 1 ? ' warn' : '') + '"><b>' + esc(e.name) + '</b>' +
-        '<small>' + esc(e.desc || '') + ' · ' + ((D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e))||e.dtxt || (e.remain === 0 ? 'без таймера' : 'остаток ' + e.remain + ' рнд')) + (e.maintain ? ' · ' + e.maintain + ' ОС/рнд' : '') + '</small>' +
+        '<small>' + esc(e.desc || '') + ' · ' + ((D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e))||e.dtxt || (e.remain === 0 ? 'без таймера' : 'остаток ' + e.remain + ' рнд')) + (e.maintain ? ' · ' + e.maintain + ' ПС/рнд' : '') + '</small>' +
         '<div class="fr" style="margin:0;gap:4px"><button class="btn bv sm" data-a="effextend" data-id="' + e.id + '">Продлить</button>' +
         '<button class="btn bh sm" data-a="effstop" data-id="' + e.id + '">Стоп</button></div></div>';
     }).join('');
@@ -5657,7 +5674,7 @@ if (!g && slot === 'hand2') {
         n: e.name, d: e.desc || (p && (p.full || p.d)) || '',
         rows: [
           ['Остаток', e.remain === 0 ? 'без таймера' : (e.remain != null ? e.remain + ' рнд' : '')],
-          ['Поддержание', e.maintain ? e.maintain + ' ОС/рнд' : ''],
+          ['Поддержание', e.maintain ? e.maintain + ' ПС/рнд' : ''],
           ['Источник', p ? 'сила «' + p.n + '»' : (e.powerId ? e.powerId : 'сила')],
           ['Куда наложен', e.hand === 'hand1' ? 'основная рука' : e.hand === 'hand2' ? 'вторая рука' : 'на себя'],
           ['Бонусы', bt]
@@ -5771,7 +5788,7 @@ if (!g && slot === 'hand2') {
         return '<div class="preset' + (okp ? '' : ' empty') + '" data-layout-id="combat-kit-' + (i + 1) + '"><button class="btn ' + (okp ? 'bo' : 'bh') + ' sm' + (isAct ? ' preset-active' : '') + '" data-a="presetuse" data-n="' + i + '"' + (okp ? '' : ' disabled') + '>' + ic('sword') + ' ' + (p ? esc(p.n) : 'Набор ' + (i + 1)) + (pIco ? ' <span class="preset-ico">' + pIco + '</span>' : '') + '</button>' +
           '<button class="ib" data-a="presetedit" data-n="' + i + '">' + ic('edit') + '</button></div>';
       }).join('') + '</div><div class="fr combat-top-buttons">' +
-      (netControls!==null?'<span class="fr" id="net-personal-combat">'+netControls+'</span>':('<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +
+      (netControls!==null?'<div class="fr" id="net-personal-combat">'+netControls+'</div>':('<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +
       '<button class="btn ' + (cb.active ? 'bh' : 'bp') + ' sm" data-a="combatstart"' + (cb.active ? ' disabled' : '') + '>К бою!</button>' +
       '<button class="btn bo sm" data-a="combatendturn"' + (cb.active ? '' : ' disabled') + '>Конец хода</button>' +
       '<button class="btn bd sm" data-a="combatend"' + (cb.active ? '' : ' disabled') + '>Конец боя</button>'+(D.netOrderLink?D.netOrderLink(c):''))) +
@@ -5782,7 +5799,7 @@ if (!g && slot === 'hand2') {
       '<span class="b">План <b>' + plan.attacks + '</b> · осталось <b>' + plan.left + '</b>' + (plan.frozen ? ' · <span class="frz">заморожено</span>' : '') + (frozenOn ? ' · <span class="frz">заморожено: ' + esc(D.frozenBy(c) || 'оборона') + '</span>' : '') + '</span></div>';
 
     var layout215=D.handLayout215();
-    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" title="Друг под другом">▤</button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" title="Рядом">▥</button></span></div>'+actions215+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
+    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" title="Друг под другом">▤</button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" title="Рядом">▥</button></span></div>'+actions215+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
       handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div></div>';
 
     /* patch7: сегменты per-руки */
@@ -5886,12 +5903,14 @@ if (!g && slot === 'hand2') {
       magic = '<div class="bframe violet cmbspan" data-layout-id="combat-powers"><div class="ftitle">' + ic('flask') + ' Силы · ' + esc(d.arc.n) +
         '<span style="margin-left:auto;font-family:var(--mo);color:var(--v2)">ПС ' + c.res.pp + '/' + d.ppM + '</span></div>' +
         D.powerSkillHtml(c) + '<div class="powers-quick215"><div><div class="sub powers-section215">Быстрое применение</div>' +
-        '<div class="rows">' + c.cmb.quickPowers.map(function (pid) {
+        '<div class="rows">' + c.cmb.quickPowers.filter(function(pid){return c.pw.some(function(x){return x.id===pid;});}).map(function (pid) {
           var p = D.pwr(pid); if (!p) return ''; var personal=D.heroPower&&D.heroPower(c,pid);
           return '<div class="sl" style="font-size:11.5px"><span class="nm">' + esc(p.n) + (personal&&personal.aspect?' <small class="aspect215">'+esc(personal.aspect)+'</small>':'') + (D.isEmptyPower(p) ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика не реализована</span>' : '') + (p.nofx ? ' <span style="font-size:9px;color:var(--dim);margin-left:5px">механика за столом</span>' : '') + '<small style="display:block;color:var(--fa);font-size:10px">' + esc(p.d || '') + '</small></span>' +
             '<button class="btn bv sm" data-a="quickcast" data-id="' + pid + '"' + (noAct ? ' disabled' : '') + '>Применить</button></div>';
         }).join('') + '</div>' + effBox(c, '') +
-        '<div class="rq2"><button data-a="quickpick">Выбрать силы</button><button data-a="ppq" data-n="-1">−1 ПС</button><button data-a="ppq" data-n="1">+1 ПС</button><button data-a="ppfull">Полный</button></div></div>' +
+        '<div class="rq2"><button data-a="quickpick">Настроить быстрые силы</button></div></div>' +
+        D.foldBlock('learned-powers215:'+c.id,'Изученные силы · '+c.pw.length,'<div class="rows">'+c.pw.map(function(x){var p=D.heroPower?D.heroPower(c,x.id):D.pwr(x.id);if(!p)return '';return '<div class="sl learned-power215"><span class="nm">'+esc(p.n)+' <small class="aspect215">'+esc(p.aspect||'')+'</small><small>'+esc(p.d||'')+'</small></span><button class="btn bh xs" data-a="pwinfo" data-id="'+esc(x.id)+'">'+ic('book')+'</button><button class="btn bv sm" data-a="quickcast" data-id="'+esc(x.id)+'"'+(noAct?' disabled':'')+'>Применить</button></div>';}).join('')+'</div>',false,'','learned-powers215')+
+        D.foldBlock('manual-pp215:'+c.id,'Пункты силы · управление','<div class="rq2"><button data-a="ppq" data-n="-1">−1 ПС</button><button data-a="ppq" data-n="1">+1 ПС</button><button data-a="ppfull">Полный</button></div>',!(c.campaign&&c.campaign.key),'','manual-pp215')+
         D.foldBlock('external-powers215:'+c.id,'Внешние эффекты на себя',nsRows(c),!(c.campaign&&c.campaign.key),'Ручной режим · без своих ПС','external-powers215') + '</div></div>';
     }
 
@@ -7806,7 +7825,7 @@ A.mn = function (id) {
     });
     return '<div class="ph"><h2>Черты</h2><span class="lft' + (d.hl < 0 ? ' bad' : '') + '">очки изъянов: ' + d.hl + '</span>' +
       (c.locked ? '' : '<button class="btn bo sm" data-a="newcust" data-kind="edges">' + ic('plus') + ' Своя черта</button>') + '</div>' +
-      (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + d.ppM + ' ОС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
+      (d.arc ? '<div class="ban v">' + ic('flask') + ' Дар: <b>' + esc(d.arc.n) + '</b> · ' + d.ppM + ' ПС · ' + c.pw.length + '/' + d.slots + ' сил</div>' : '') +
       (taken ? D.foldBlock(foldKey+':selected','Выбранные черты · '+c.ed.length,'<div class="rows trait-selected">'+taken+'</div>',true,c.ed.map(function(e){return (D.ed(e.id)||{}).n||e.id;}).join(' · ')) : '') +
       D.filterPanel(fk,D.searchBox('eq','Найти черту…',D.ui.eq),'<div class="chs">'+
       '<button class="ch' + (D.ui.eOnly ? ' on' : '') + '" data-a="eonly">Доступные</button><button class="ch' + (D.ui.eCust ? ' on' : '') + '" data-a="ecust">Своё</button></div>' +
@@ -7850,8 +7869,8 @@ A.mn = function (id) {
     var fk=D.filterScope('hero-powers','powers',{pwRank:'all',pwCat:'all',pOnly:false,pCust:false}),foldKey='hero:'+c.id+':powers:'+(c.locked?'locked':'edit');
     var chosen = c.pw.map(function (p) {
       var f=D.heroPower?D.heroPower(c,p.id):D.pwr(p.id); if (!f) return '';
-      return '<div class="row" style="border-color:rgba(169,127,255,.3)"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + esc(f.pp) + ' ОС</span>' +
-        (f.aspect ? ' <span class="sev" title="Аспект конкретной силы">' + esc(f.aspect)+(f.aspectEffect?' · '+esc(f.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(f).pp?' (ББ2, +1 ОС)':' (вручную)'):'') + '</span>' : '') +
+      return '<div class="row" style="border-color:rgba(169,127,255,.3)"><div class="rm"><b>' + esc(f.n) + '</b> <span class="pp">' + esc(f.pp) + ' ПС</span>' +
+        (f.aspect ? ' <span class="sev" title="Аспект конкретной силы">' + esc(f.aspect)+(f.aspectEffect?' · '+esc(f.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(f).pp?' (ББ2, +1 ПС)':' (вручную)'):'') + '</span>' : '') +
         '<small>' + esc(f.d || '') + '</small><input class="trp" data-i="trap" data-id="' + p.id + '" value="' + esc(p.trap || '') + '" placeholder="личное название / старый текст…"></div>' +
         '<button class="btn bh sm" data-a="pwinfo" data-id="' + p.id + '">Описание</button>' +
         '<button class="btn bo sm" data-a="powerAspectOpen" data-id="' + p.id + '">Аспект</button><button class="btn bh sm" data-a="editpow" data-id="' + p.id + '" title="Определение в каталоге (не выбор аспекта героя)">Каталог</button>' + (D.isCust(p.id) ? (!c.locked ? '<button class="ib" data-a="delpow" data-id="' + p.id + '">' + ic('trash') + '</button>' : '') : '<button class="btn bh sm" data-a="hidepow" data-id="' + p.id + '">Скрыть</button>') + (!c.locked ? '<button class="ib" data-a="pw" data-id="' + p.id + '">' + ic('x') + '</button>' : '') + '</div>';
@@ -9957,7 +9976,7 @@ A.mn = function (id) {
     ['toughness', 'Стойкость', 'Стойкость: 2 + половина Выносливости + размер + черты; броня идёт отдельной строкой.'],
     ['armor', 'Броня', 'Броня гасит урон при попадании, ББ атакующего снимает её. Броня не суммируется — берётся лучшее значение.'],
     ['charisma', 'Харизма', 'Харизма: черты и изъяны + ручная правка ведущего.'],
-    ['pp', 'Очки силы (ОС)', 'Запас пунктов силы: из него платится активация сил.'],
+    ['pp', 'Пункты силы (ПС)', 'Запас пунктов силы: из него платится активация сил.'],
     ['actions', 'Действия', 'Действия в ход: каждое действие сверх первого даёт −2 ко всем проверкам.'],
     ['dmg', 'Урон', 'Урон от силы: кости, кость и бонус (например 2d6−3). Аспект отдельно не задаётся — урон считается уроном аспекта самой силы.']
   ];
@@ -10077,8 +10096,8 @@ A.mn = function (id) {
     var body = '<div class="fg">' +
       D.fld('Название *', D.inp('f-pn', e ? e.n : ''), true) +
       D.fld('Ранг *', D.sel('f-pr', rankOpts, e ? e.r : '')) +
-      D.fld('Стоимость активации, ОС', D.inp('f-pact', e ? (e.ppN != null ? e.ppN : (+e.pp || 0)) : 1, 'number')) +
-      D.fld('Поддержание, ОС за раунд (0 = нет)', D.inp('f-pmaint', e ? (e.pm || 0) : 0, 'number')) +
+      D.fld('Стоимость активации, ПС', D.inp('f-pact', e ? (e.ppN != null ? e.ppN : (+e.pp || 0)) : 1, 'number')) +
+      D.fld('Поддержание, ПС за раунд (0 = нет)', D.inp('f-pmaint', e ? (e.pm || 0) : 0, 'number')) +
       D.fld('Длительность', D.sel('f-pdur', DUR, e ? (e.dur || 'instant') : 'instant')) +
       D.fld('Раундов (для N раундов)', D.inp('f-pdurn', e ? (e.dn || 1) : 1, 'number')) +
       D.fld('Дистанция', D.sel('f-prt', RNG, e ? (e.rt || 'touch') : 'touch')) +

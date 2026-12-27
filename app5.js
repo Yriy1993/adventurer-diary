@@ -507,7 +507,7 @@
       ' aria-expanded="' + (dOpen ? 'true' : 'false') + '">У каждого бойца свой счётчик урона: впишите урон и ББ атакующего, Стойкость подставляется своя. ' +
       '«Применить» ставит шок и раны прямо на карточку, «Впитать» тратит монету и снимает раны. ' +
       'Статист выбывает при первом ранении, дикая карта терпит три. Перетаскивайте за ручку.</p>' +
-      '<details class="gm-add215" open><summary>'+ic('plus')+' Добавить бойца</summary><div class="fr cmp">' +
+      D.foldBlock('gm-add215','Добавить бойца','<div class="fr cmp">' +
       '<select id="gc-char" style="flex:1;min-width:140px"><option value="">— герой группы —</option>' +
       D.S.chars.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name || 'Без имени') + '</option>'; }).join('') + '</select>' +
       '<select id="gc-mon" style="flex:1;min-width:140px"><option value="">— из бестиария —</option>' +
@@ -518,7 +518,7 @@
       '<label class="sub">Количество <input id="gc-count" type="number" min="1" max="30" value="1" style="width:65px"></label>'+
       '<label class="tg"><input type="checkbox" id="gc-group"> Общая карта</label>'+
       '<button class="btn bg sm" data-a="gcadd">' + ic('plus') + ' В бой</button>' +
-      ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button><button class="btn bo sm" data-a="netnpcpick">NPC кампании</button>':'')+'</div></details>' +
+      ((D.S.rooms||[]).length?'<button class="btn bo sm" data-a="netbattlepick">Из сетевого отряда</button><button class="btn bo sm" data-a="netnpcpick">NPC кампании</button>':'')+'</div>',!list.length,'','gm-add215') +
       (list.length ? (D.netCombatSections?D.netCombatSections(list,false,D.gmCard):list.map(function (e, i) { return D.gmCard(e, i); }).join(''))
         : '<div class="emp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><use href="#i-cards"/></svg>' +
           '<h3>В бою пока никого</h3><p>Добавьте героя группы, монстра из бестиария или своего бойца.</p></div>');
