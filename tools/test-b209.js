@@ -56,11 +56,11 @@ check('valid batch reserves both, all held until receipt',guest('P1','h1','campC
 let hold=P2().holds[0],view=D.partyTest.view(R(),'P1',[],0);check('owner view accepts batch, hidden from other',D.partyTest.validView(clone(view),'P1')&&D.partyTest.view(R(),'P2',[],0).holds.length===0);
 check('master cannot close occupied or held camp',!host('campClose',{expected:P2().rev,site:camp}).ok);check('owner cannot move away while collecting',!guest('P1','h1','siteEnter',{expected:P2().rev,site:'field'}).ok);
 check('failed recipient receipt restores whole batch and duplicate cannot repeat',guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&P2().storages.find(s=>s.id===st.id).items.length===2);
-check('master abandonment preserves both occupants and property',host('campAbandon',{expected:P2().rev,site:camp}).ok&&P2().locations.find(l=>l.id===camp).status==='abandoned'&&D.placeModel.present(P2(),'P1','h1')===camp&&D.placeModel.present(P2(),'P2','h2')===camp&&P2().storages.find(s=>s.id===st.id).items.length===2);
+check('master cannot abandon occupied camp, occupants and property preserved',!host('campAbandon',{expected:P2().rev,site:camp}).ok&&P2().locations.find(l=>l.id===camp).status==='active'&&D.placeModel.present(P2(),'P1','h1')===camp&&D.placeModel.present(P2(),'P2','h2')===camp&&P2().storages.find(s=>s.id===st.id).items.length===2);
 check('one hero abandons independently',guest('P1','h1','campAbandon',{expected:P2().rev,site:camp}).ok&&D.placeModel.present(P2(),'P1','h1')==='field'&&D.placeModel.present(P2(),'P2','h2')===camp);
 D.save();D.load();check('campaign F5 retains occupied state and property',D.placeModel.present(P2(),'P2','h2')===camp&&P2().storages.find(s=>s.id===st.id).items.length===2);
 
-check('owner returns to abandoned camp',guest('P1','h1','siteEnter',{expected:P2().rev,site:camp}).ok);
+check('owner returns to still occupied camp',guest('P1','h1','siteEnter',{expected:P2().rev,site:camp}).ok);
 let gstore=P2().storages.find(s=>s.kind==='site');ids=gstore.items.map(e=>e.id);
 check('batch reservation for positive delivery',guest('P1','h1','campCollect',{expected:P2().rev,site:camp,storage:gstore.id,items:ids}).ok);
 let G=profile(new Map(),'P1','guest'),GC=G.D.norm(G.D.mk());GC.id='h1';GC.locked=true;GC.campaign={key:G.D.campaignKey(roomInfo),name:'Кампания',rev:1,data:clone(roomInfo.rulesData)};G.D.S.chars=[GC];G.D.ui.id=GC.id;G.D.save();
