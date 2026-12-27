@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  let context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await context.route('**/*',r=>r.request().url().startsWith(url.split('/index.html')[0])?r.continue():r.abort());
  let page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(url);await page.waitForFunction(()=>window.SW&&SW.partyTest);
- await page.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='instance207';c.name='Контроль';c.locked=true;c.money=1000;D.S.chars=[c];D.ui.id=c.id;D.ui.v='editor';D.ui.tab='bag';D.S.rules.setting.carryRules=true;c.ge=[{uid:'bagA',id:'backpack',qty:1,slot:'worn'},{uid:'bagB',id:'backpack',qty:1,slot:'',car:'bagA'}];D.touch(c);D.act.open(c.id);});
+ await page.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='instance207';c.name='Контроль';c.locked=true;c.money=1000;D.S.chars=[c];D.ui.id=c.id;D.ui.v='editor';D.ui.tab='bag';D.S.rules.setting.carryRules=true;D.S.rules.sp.carryRules={pockets:6};c.ge=[{uid:'bagA',id:'backpack',qty:1,slot:'worn'},{uid:'bagB',id:'backpack',qty:1,slot:'',car:'bagA'}];D.touch(c);D.act.open(c.id);});
  let base=await page.evaluate(()=>({cap:SW.gd('backpack').capM,w:SW.gd('backpack').w,custom:SW.S.custom.gear.length}));
  await page.evaluate(()=>SW.act.edititem('bagA'));
  check('full existing form in explicit instance context',await page.locator('#f-capm').count()===1&&await page.locator('text=Редактировать экземпляр').count()>0);

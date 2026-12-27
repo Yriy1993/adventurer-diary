@@ -18,6 +18,6 @@ check('legacy 12 batteries 288 charges distributed',c.ge.length===2&&new Set(c.g
 const saved=JSON.stringify(c);check('repeated migration idempotent',D.pocketReconcile(c)===0&&JSON.stringify(c)===saved);
 c=hero();c.ge=[row('battery',38,912),row('small',1)];D.pocketReconcile(c);check('overflow recovery no loss',c.ge.filter(g=>g.slot==='pocket').reduce((a,g)=>a+g.qty,0)===36&&c.ge.filter(g=>g.slot==='pocketRecovery').reduce((a,g)=>a+g.qty,0)===3&&c.ge.reduce((a,g)=>a+(g.left||0),0)===912);
 c=hero();c.ge=[{uid:'pants1',id:'pants',slot:'worn',qty:1}];check('extender stable identity',D.pocketIds(c).includes('ext-pants1-0')&&D.pocketIds(c).length===10);
-c.ge.push(row('battery',6,144,'ext-pants1-0'));c.ge[0].slot='';D.pocketReconcile(c);check('removed extender recovers without moving to ground',c.ge[1].slot==='pocketRecovery'&&c.ge[1].qty===6&&c.ge[1].left===144);
+c.ge.push(row('battery',6,144,'ext-pants1-0'));for(let i=0;i<6;i++)c.ge.push(row('battery',6,144,'base-'+i));c.ge[0].slot='';D.pocketReconcile(c);check('removed extender recovers without moving to ground',c.ge[1].slot==='pocketRecovery'&&c.ge[1].qty===6&&c.ge[1].left===144);
 c=hero();c.rules.setting.carryRules=false;c.ge=[row('battery',100,2400)];check('base mode no physical migration',D.pocketReconcile(c)===0&&c.ge[0].qty===100&&!c.ge[0].pocketId);
 console.log(n+' pocket core checks passed');

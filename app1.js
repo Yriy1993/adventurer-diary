@@ -19,7 +19,7 @@
     rules: {
       attrPts: 5, skillPts: 15, funds: 500, maxHind: 4, majorMax: 1, minorMax: 2,
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
-      loadMult: 2.5, pockets: 6, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
+      loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
     pf: { sound: true, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop'] }
   };
@@ -100,7 +100,7 @@
   var RULES_DEF = JSON.parse(JSON.stringify(D.S.rules));
   D.campaignData = function (v) {
     if (!v || typeof v.sig !== 'string' || !obj(v.rules) || !obj(v.states)) return null;
-    var rules = cp(v.rules);
+    var rules = cp(v.rules);D.carryRuleMigrate(rules);
     Object.keys(RULES_DEF).forEach(function (k) {
       var def = RULES_DEF[k];
       if (Array.isArray(def)) rules[k] = stringList(rules[k]);
@@ -163,7 +163,12 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
   }
-  D.ruleParams=function(s){return (s.params||[]).map(function(p){return s.id==='carryRules'&&p.k==='pockets'?Object.assign({},p,{label:'Число базовых карманов'}):p;}).concat(s.id==='carryRules'?[{k:'pocketXs',label:'Мелких в одном кармане',def:6,type:'num'},{k:'pocketS',label:'Маленьких в одном кармане',def:3,type:'num'}]:[]);};
+  D.carryRuleMigrate=function(r){if(!r||r.carrySchema===208)return; // old implicit defaults, retain nondefault explicit settings
+    if(r.pockets===6||r.pockets==null)r.pockets=3;
+    if(r.sp&&r.sp.carryRules&&r.sp.carryRules.pockets===6)r.sp.carryRules.pockets=3;
+    r.carrySchema=208;
+  };
+  D.ruleParams=function(s){return (s.params||[]).map(function(p){return s.id==='carryRules'&&p.k==='pockets'?Object.assign({},p,{label:'Карманы (расширенный режим)',def:3}):p;}).concat(s.id==='carryRules'?[{k:'beltSlots',label:'Ячейки пояса (расширенный режим)',def:2,type:'num'},{k:'pocketXs',label:'Мелких в одном кармане',def:6,type:'num'},{k:'pocketS',label:'Маленьких в одном кармане',def:3,type:'num'}]:[]);};
   D.rulesSig = function () {
     var R = (D.S && D.S.rules) || {}, out = {}, keys = {}, all = Object.keys(RULES_DEF).concat(Object.keys(R));
     var i, k, d, v, sub;
@@ -349,6 +354,7 @@
     var c = raw || {}, base = D.mk(), m = {}, k;
     for (k in base) m[k] = base[k];
     m.id = c.id || base.id;
+    if(obj(c.placeState))m.placeState=cp(c.placeState);
     m.name = c.name || ''; m.concept = c.concept || '';
     m.race = D.RC[c.race] ? c.race : 'human';
     m.emb = c.emb || base.emb; m.hue = c.hue != null ? c.hue : base.hue;
@@ -556,6 +562,7 @@
       if (Array.isArray(d.netAttackOutbox)) D.S.netAttackOutbox=d.netAttackOutbox.filter(function(x){return x&&typeof x.roomId==='string'&&typeof x.masterDid==='string'&&x.payload&&x.payload.roomId===x.roomId&&x.payload.calc==='raw204'&&['attackBatch','powerBatch'].indexOf(x.payload.type)>=0&&typeof x.payload.id==='string'&&Number.isFinite(x.payload.at);});
       if (Array.isArray(d.partyLocal)) D.S.partyLocal = d.partyLocal;
       if (obj(d.rules)) {
+        D.carryRuleMigrate(d.rules);
         for (var q in D.S.rules) {
           if (typeof D.S.rules[q] !== 'object' && d.rules[q] !== undefined) D.S.rules[q] = d.rules[q];
         }
@@ -1555,7 +1562,8 @@
     return ['carrier', 'rig', 'armor'].indexOf(i.c) >= 0;
   };
   /* карманы: один источник — параметр carryRules.pockets (ON); OFF — прежнее правило книги, rules.pockets */
-  D.pocketCount = function (c) { var r=D.rulesFor(c),n=r.setting.carryRules&&r.sp&&r.sp.carryRules&&r.sp.carryRules.pockets!=null?Number(r.sp.carryRules.pockets):Number(r.pockets);return Number.isFinite(n)&&n>=0?n:6; };
+  D.pocketCount = function (c) { var r=D.rulesFor(c),n=r.setting.carryRules&&r.sp&&r.sp.carryRules&&r.sp.carryRules.pockets!=null?Number(r.sp.carryRules.pockets):Number(r.pockets);return Number.isSafeInteger(n)&&n>=0&&n<=100?n:3; };
+  D.beltCount=function(c){var r=D.rulesFor(c),n=r.setting.carryRules?(r.sp&&r.sp.carryRules&&r.sp.carryRules.beltSlots):r.beltBase;return Number.isSafeInteger(n)&&n>=0&&n<=100?n:r.setting.carryRules?2:4;};
   /* единый гейт вместимости переносок: сколько единиц влезает (carryRules OFF — всё влезает).
      excl — запись, уже лежащая в рюкзаке (вычитается из занятого, чтобы не считать дважды) */
   /* FIX 3: мелкое (xs/s) лежит в рюкзаке свободно только при надетой переноске;

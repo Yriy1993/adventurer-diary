@@ -691,7 +691,7 @@
           D.toast('Принят: ' + (c.name || 'без имени'), 'ok');
         }
       } else if (o.t === 'rules') {
-        D.S.rules = Object.assign(D.S.rules, o.d.rules || {});
+        var importedRules=D.cp(o.d.rules||{});D.carryRuleMigrate(importedRules);D.S.rules = Object.assign(D.S.rules, importedRules);
         // b189: legacy value is imported solely for backward-compatible rule fingerprints.
         D.S.rules.jointpw = (Array.isArray(o.d.rules && o.d.rules.jointpw) ? o.d.rules.jointpw : []).filter(function (id) { return typeof id === 'string'; });
         D.S.states = o.d.states || D.S.states;
@@ -968,7 +968,7 @@
       num('majorMax', 'Больших изъянов', 'Deluxe: 1.', 3) +
       num('minorMax', 'Малых изъянов', 'Deluxe: 2.', 6) +
       num('loadMult', 'Множитель нагрузки', 'кг на кость Силы. Deluxe: 2,5.', 20, 0.5) +
-      num('pockets', 'Мелких предметов без сумки', 'Карманы и поясные мелочи.', 20) +
+      num('pockets', 'Карманы (базовый режим)', 'Простые ячейки.', 100) + num('beltBase', 'Пояс (базовый режим)', 'Ячейки пояса.', 100) +
       '<div class="setc"><b>Гравиконтейнер, кг</b><small>Базовые переноски: 150 кг по умолчанию. Расширенные — по размерам.</small><input type="number" min="0" max="100000" step="0.1" value="'+D.gravKg(null)+'" data-c="rule" data-k="gravKg" data-fk="rgravKg"></div>' +
       '<div class="setc' + (R.humanEdge ? ' on' : '') + '"><b>Бесплатная черта человека</b>' +
       '<small>Deluxe: человек берёт одну черту на ранге Новичок бесплатно.</small>' +
@@ -3541,7 +3541,7 @@
     if (!net) return;
     var room = netRoomGet(net.state.room);
     if (!room) return;
-    D.confirmBox('Удалить комнату', 'Удалить комнату «' + (room.name || 'Партия') + '»? Игроки и список NPC будут удалены. Уже добавленные NPC останутся в бою без привязки.', function () {
+    D.confirmBox('Удалить комнату', 'Удалить комнату «' + (room.name || 'Партия') + '»? Игроки, список NPC и хранилища кампании, включая оставленное имущество, будут удалены. Уже добавленные NPC останутся в бою без привязки. Сначала заберите или сохраните нужное имущество.', function () {
       if (net.online) net.online.stop();
       var rs = D.S.rooms || [], i;
       for (i = 0; i < rs.length; i++) if (rs[i] && rs[i].id === room.id) { rs.splice(i, 1); break; }
