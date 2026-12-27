@@ -1,10 +1,10 @@
 # Очередь Codex
 
-STATUS: READY
-TASK_ID: codex-b208-b210-v1
-TASK_FILE: tasks/codex/TASK_codex-b208-b210-v1.md
-BASE_SHA: d37ed70a1f042e1a813ffd87553d1e99afea7f6d
-TARGET_BUILD: 208–210
-APPROVED_BY: Юра (27.12.2026)
+STATUS: DRAFT
+TASK_ID: codex-b213-b214-regression-v1
+TASK_FILE: tasks/codex/TASK_codex-b213-b214-regression-v1.md
+BASE_SHA: 9fccdd0951fc540ab814f23e9cb9cbf4245945c0
+TARGET_BUILD: 213–214
+APPROVED_BY: — (ожидается подтверждение Юры)
 
-Утверждено владельцем. Ручной старт по команде Юры, независимые тесты точных SHA из ТЗ. До работы подтвердить регистрацию IN_PROGRESS и защиту от повторов по tasks/README.md. Код, main и develop не менять.
+Не запускать. Предыдущий запуск завершён BLOCKED, отчёт сохранён. Новое задание — независимая регрессия b213/b214 и незакрытых сетевых сценариев. Только после READY.
