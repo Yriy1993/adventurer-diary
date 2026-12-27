@@ -1,4 +1,5 @@
 'use strict';
+const {selectUI,buyUI}=require('./ui-choice-b211');
 // Run separately from the autonomous VM checks. Uses real Chromium and app boot,
 // a local HTTP server, seeded campaign fixtures, no external broker.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
@@ -53,7 +54,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.evaluate(()=>{SW.mc();SW.ui.tab='bag';SW.act.open('npc-sheet');});
  check('full NPC sheet shows personal and common tabs in actual UI',await page.locator('[data-a="partyMode"][data-v="personal"]').isVisible()&&await page.locator('[data-a="partyMode"][data-v="party"]').isVisible());
  let sel=page.locator('select[data-c="slot"][data-id="npc-dagger"]');check('existing personal move selector includes shared chest',await sel.locator('option[value="party:chest"]').count()===1);
- await sel.selectOption('party:chest');await page.locator('#party-move-qty').fill('1');await page.locator('[data-a="partyMoveCommit"]').click();
+ await selectUI(sel,'party:chest');await page.locator('#party-move-qty').fill('1');await page.locator('[data-a="partyMoveCommit"]').click();
  check('actual select/quantity modal transfers one exact item without parallel list',await page.evaluate(()=>SW.get('npc-sheet').ge.find(x=>x.uid==='npc-dagger').qty===1&&SW.S.rooms[0].party.storages[0].items.some(x=>x.bundle.root.ov?.note==='личный экземпляр')));
  await page.locator('[data-a="partyMode"][data-v="party"]').click();
  check('NPC common board has no old separate deposit list',await page.locator('#view').innerText().then(s=>s.includes('Общая казна')&&!s.includes('Внести из личного инвентаря')));
@@ -75,7 +76,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
    D.ui.partyOpen=false;D.ui.tab='bag';D.act.open(h.id);D.partyGuestMessage(gr,D.cp(D.partyTest.view(r,'GUEST',[],0)));
  });
  await page.setViewportSize({width:320,height:800});
- await page.locator('select[data-c="slot"][data-id="guest-dagger"]').selectOption('party:chest');
+ await selectUI(page.locator('select[data-c="slot"][data-id="guest-dagger"]'),'party:chest');
  await page.locator('#party-move-qty').fill('1');await page.locator('[data-a="partyMoveCommit"]').click();
  check('real guest selection creates one durable escrow, no intermediate toast',await page.evaluate(()=>SW.get('guest-sheet').ge[0].qty===1&&SW.partyTest.local(partyFixture.gr,false).out.length===1&&partyFixture.toasts.length===0));
  await page.evaluate(()=>{let {r,gr}=partyFixture,o=SW.partyTest.local(gr,false).out[0];SW.partyTest.hostCommand(r,'GUEST',o.command);SW.partyGuestMessage(gr,SW.cp(SW.partyTest.view(r,'GUEST',[o.command.id],0)));});

@@ -1,4 +1,5 @@
 'use strict';
+const {selectUI,buyUI}=require('./ui-choice-b211');
 // Run separately from the autonomous VM checks. Uses real Chromium and app boot,
 // a local HTTP server, seeded campaign fixtures, no external broker.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
@@ -29,7 +30,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('expanded bag defaults to main backpack',await page.locator('[data-a="bagview"][data-v="car:a"]').getAttribute('class').then(x=>x.includes('on')));
  await page.locator('[data-a="bagview"][data-v="all"]').click();
  check('summary has exactly one actionable real record',await page.locator('[data-a="iteminfo"][data-id="d"]').count()===1&&await page.locator('[data-a="bagsplit"][data-id="d"]').count()===1);
- await page.locator('[data-a="bagsplit"][data-id="d"]').click();await page.locator('#sl-action').selectOption('move');await page.locator('#sl-dest').selectOption('grav:g');await page.locator('[data-a="gsplitok"]').click();
+ await page.locator('[data-a="bagsplit"][data-id="d"]').click();await selectUI(page.locator('#sl-action'),'move');await selectUI(page.locator('#sl-dest'),'grav:g');await page.locator('[data-a="gsplitok"]').click();
  check('summary split uses real placement and preserves source properties',await page.evaluate(()=>SW.cur().ge.find(x=>x.uid==='d').qty===1&&SW.cur().ge.some(x=>x.car==='g'&&x.ov?.note==='Длинное описание особого предмета')));
  await page.locator('[data-a="bagview"][data-v="car:b"]').click();
  let first=page.locator('[data-bagdrag="car:a"]'),second=page.locator('[data-bagdrag="car:b"]');
@@ -64,7 +65,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  let dest=page.locator('#md [data-a="buydest"]');
  check('unified chooser includes personal carriers, grav, cargo, common vehicle and ground',await dest.count()>5&&await page.locator('#md [data-v="car:a"]').count()===1&&await page.locator('#md [data-v="grav:g"]').count()===1&&await page.locator('#md [data-v="veh:one"]').count()===1&&await page.locator('#md [data-v^="party:"]').count()>=1&&await page.locator('#md [data-v="ground"]').count()===1);
  check('opening chooser does not pay',await page.evaluate(n=>SW.cur().money===n,money));
- await page.locator('#md [data-v="grav:g"]').click();check('chosen destination charges once and places exact item',await page.evaluate(n=>SW.cur().money===n-SW.gd('dagger').p&&SW.cur().ge.some(x=>x.car==='g'&&x.id==='dagger'),money));
+ await buyUI(page.locator('#md [data-v="grav:g"]'));check('chosen destination charges once and places exact item',await page.evaluate(n=>SW.cur().money===n-SW.gd('dagger').p&&SW.cur().ge.some(x=>x.car==='g'&&x.id==='dagger'),money));
  await page.locator('[data-a="shopqty"][data-id="dagger"][data-n="1"]').click();await page.locator('[data-a="shopqty"][data-id="dagger"][data-n="1"]').click();await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();
  check('whole batch capacity failure shown in chooser',await page.locator('#md [data-v="veh:one"]').isDisabled());
  await page.evaluate(()=>SW.mc());

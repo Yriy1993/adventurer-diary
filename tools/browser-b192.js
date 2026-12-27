@@ -1,4 +1,5 @@
 'use strict';
+const {selectUI,buyUI}=require('./ui-choice-b211');
 // Run separately from the autonomous VM checks. Uses real Chromium and app boot,
 // a local HTTP server, seeded campaign fixtures, no external broker.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
@@ -26,9 +27,9 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('quantity buttons and total update without rerender',await row.locator('.shop-qty-value').innerText()==='3'&&await row.locator('.shop-total').innerText()===await page.evaluate(()=>SW.mn(SW.gd('dagger').p*3)));
  let geom=await row.evaluate(e=>{let r=e.getBoundingClientRect(),q=e.querySelector('.shop-quantity').getBoundingClientRect();return [r.right,q.right,e.scrollWidth,e.clientWidth]});
  check('mobile buy controls fit 320px card',geom[1]<=geom[0]+1&&geom[2]<=geom[3]+1);
- await row.locator('[data-a="shopbuy"]').click();await page.locator('[data-a="buydest"][data-v="pack"]').click();
+ await row.locator('[data-a="shopbuy"]').click();await buyUI(page.locator('[data-a="buydest"][data-v="pack"]'));
  check('batch personal purchase: one stack, exact cost, quantity resets',await page.evaluate(()=>SW.cur().ge.length===1&&SW.cur().ge[0].qty===3&&SW.cur().money===10000-3*SW.gd('dagger').p)&&await row.locator('.shop-qty-value').innerText()==='1');
- await row.locator('[data-a="shopqty"][data-n="1"]').click();await row.locator('[data-a="shopbuy"]').click();await page.locator('[data-a="buydest"][data-v="party:chest"]').click();
+ await row.locator('[data-a="shopqty"][data-n="1"]').click();await row.locator('[data-a="shopbuy"]').click();await buyUI(page.locator('[data-a="buydest"][data-v="party:chest"]'));
  check('NPC purchase directly into common storage from actual shop UI',await page.evaluate(()=>SW.cur().money===10000-5*SW.gd('dagger').p&&SW.cur().ge[0].qty===3&&SW.S.rooms[0].party.storages[0].items.reduce((n,x)=>n+x.bundle.root.qty,0)===2));
  await page.evaluate(()=>{SW.ui.tab='bag';SW.render(true);});
  let split=page.locator('[data-a="bagsplit"]').first();await split.click();
@@ -36,14 +37,14 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.locator('#sl-q').fill('1');await page.locator('[data-a="gsplitok"]').click();
  check('ordinary split creates two stacks in same personal storage',await page.evaluate(()=>SW.cur().ge.length===2&&SW.cur().ge.map(x=>x.qty).sort().join(',')==='1,2'&&SW.cur().ge.every(x=>x.splitKeep)));
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.partyShopBuy&&SW.get('shopper'));await page.evaluate(()=>{SW.ui.tab='shop';SW.act.open('shopper');SW.ui.shopQ='кинжал';SW.render(true);});
- await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();await page.locator('[data-a="buydest"][data-v="pack"]').click();
+ await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();await buyUI(page.locator('[data-a="buydest"][data-v="pack"]'));
  check('F5 and subsequent purchase do not merge separated stacks back',await page.evaluate(()=>SW.cur().ge.length===3&&SW.cur().ge.filter(x=>x.splitKeep).length===2&&SW.cur().ge.reduce((n,x)=>n+x.qty,0)===4));
  await page.evaluate(()=>{SW.ui.tab='bag';SW.render(true);});
- let uid=await page.evaluate(()=>SW.cur().ge.find(x=>x.qty===2).uid);await page.locator('[data-a="bagsplit"][data-id="'+uid+'"]').click();await page.locator('#sl-action').selectOption('party:chest');await page.locator('[data-a="gsplitok"]').click();
+ let uid=await page.evaluate(()=>SW.cur().ge.find(x=>x.qty===2).uid);await page.locator('[data-a="bagsplit"][data-id="'+uid+'"]').click();await selectUI(page.locator('#sl-action'),'party:chest');await page.locator('[data-a="gsplitok"]').click();
  check('split partial stack directly into common chest by actual modal',await page.evaluate(()=>SW.cur().ge.find(x=>x.qty===2)===undefined&&SW.cur().ge.reduce((n,x)=>n+x.qty,0)===3&&SW.S.rooms[0].party.storages[0].items.reduce((n,x)=>n+x.bundle.root.qty,0)===3));
  // Explicit discard confirmation, no deletion until confirm.
  await page.evaluate(()=>{let g=SW.cur().ge.find(x=>x.splitKeep);g.qty=3;g.ov={note:'личная вещь'};SW.save();SW.render(true);});
- uid=await page.evaluate(()=>SW.cur().ge.find(x=>x.qty===3).uid);await page.locator('[data-a="bagsplit"][data-id="'+uid+'"]').click();await page.locator('#sl-action').selectOption('discard');await page.locator('[data-a="gsplitok"]').click();
+ uid=await page.evaluate(()=>SW.cur().ge.find(x=>x.qty===3).uid);await page.locator('[data-a="bagsplit"][data-id="'+uid+'"]').click();await selectUI(page.locator('#sl-action'),'discard');await page.locator('[data-a="gsplitok"]').click();
  check('discard requires confirmation before mutation',await page.evaluate(id=>SW.cur().ge.find(x=>x.uid===id).qty===3,uid)&&await page.locator('#md').innerText().then(s=>s.includes('Выбросить предметы?')));
  await page.locator('#md [data-a="mok"]').click();check('confirmed discard removes only selected part preserving modifications',await page.evaluate(id=>SW.cur().ge.find(x=>x.uid===id).qty===2&&SW.cur().ge.find(x=>x.uid===id).ov.note==='личная вещь',uid));
  // Exercise local destinations and all-or-nothing capacity from real runtime.
@@ -70,7 +71,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
   D.net.online=Object.assign({},D.net.online,{state:{active:true,role:'guest',code:gr.code,masterDid:'GM',sid:1},campaigns:()=>[gr],selfDid:()=> 'GUEST',partyConnected:()=>true,partySend:()=>Promise.resolve(true),heroChanged(){},battleChanged(){}});
   D.ui.tab='shop';D.ui.shopQ='кинжал';D.act.open(h.id);D.partyGuestMessage(gr,D.cp(D.partyTest.view(r,'GUEST',[],0)));
  });
- await page.locator('[data-a="shopqty"][data-id="dagger"][data-n="1"]').click();await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();await page.locator('[data-a="buydest"][data-v="party:chest"]').click();
+ await page.locator('[data-a="shopqty"][data-id="dagger"][data-n="1"]').click();await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();await buyUI(page.locator('[data-a="buydest"][data-v="party:chest"]'));
  check('real guest purchase UI reserves one exact batch and no intermediate toast',await page.evaluate(()=>SW.cur().money===950&&SW.cur().ge.length===0&&SW.partyTest.local(partyFixture.gr,false).out.length===1&&partyFixture.toasts.length===0));
  const navBefore=await page.locator('nav.tabs[data-hero]').evaluate(e=>e.scrollLeft);
  await page.evaluate(()=>{let {r,gr}=partyFixture,o=SW.partyTest.local(gr,false).out[0];SW.partyTest.hostCommand(r,'GUEST',o.command);SW.partyGuestMessage(gr,SW.cp(SW.partyTest.view(r,'GUEST',[o.command.id],0)));SW.partyGuestMessage(gr,SW.cp(SW.partyTest.view(r,'GUEST',[o.command.id],0)));});

@@ -40,7 +40,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.S.rooms.some(r=>r.id==='deckroom'));
  check('host F5 preserves independent deck and chosen cards',await page.evaluate(()=>SW.S.rooms.find(r=>r.id==='deckroom').initiative.pool.length===51&&SW.S.gm.combat.find(e=>e.id==='P').card.r==='9'));
  await page.evaluate(()=>{let D=SW,a=D.gmMake('Local A','','',true,''),b=D.gmMake('Local B','','',true,'');a.id='LA';b.id='LB';D.S.gm.combat.push(a,b);D.ui.v='gm';D.ui.gmTab='combat';D.render(true);});
- await page.locator('[data-a="gdeckvirtual"]').click();
+ await page.locator('.gm-more summary').click();await page.locator('[data-a="gdeckvirtual"]').click();
  await page.evaluate(()=>{let d=SW.S.gm.initiative;d.pool=d.pool.filter(x=>![44,20].includes(x)).concat(20,44);});
  await page.locator('[data-a="gmdeal"]').click();
  check('local GM actual auto-deal uses own two distinct cards',await page.evaluate(()=>SW.S.gm.initiative.pool.length===52&&SW.S.gm.combat.find(x=>x.id==='LA').card.r==='К'&&SW.S.rooms[0].initiative.pool.length===51));
@@ -52,7 +52,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.S.gm.initiative);
  check('local GM F5 retains held card and deck',await page.evaluate(()=>SW.S.gm.battleRound.held.includes('e:LA')&&SW.S.gm.initiative.pool.length===52));
  await page.evaluate(()=>{SW.ui.v='gm';SW.ui.gmTab='combat';SW.render(true);});
- await page.locator('[data-a="netdeckmanual"]').click();await page.getByRole('button',{name:'Перейти',exact:true}).click();
+ await page.locator('.gm-more summary').click();await page.locator('[data-a="netdeckmanual"]').click();await page.getByRole('button',{name:'Перейти',exact:true}).click();
  check('explicit switch to physical preserves Hold and new preparation',await page.evaluate(()=>!SW.S.gm.initiative&&SW.S.gm.battleRound.held.includes('e:LA')&&SW.S.gm.combat.find(x=>x.id==='LA').card.r==='К'));
 
  for(const w of [320,360,390,430,1280]){await page.setViewportSize({width:w,height:800});await page.evaluate(()=>{SW.ui.v='gm';SW.ui.gmTab='combat';SW.render(true);});check('layout '+w,await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}

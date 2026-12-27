@@ -33,6 +33,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  });
  for(const [msg,v] of result)check(msg,!!v);
  await page.locator('[data-a="zonefold"][data-id="pocket:base-2"]').click();
+ assert.equal(await page.locator('#md [data-item-uid="p2"]').count(),1);await page.locator('#md [data-a="mclose"]').last().click();
  let card=page.locator('[data-item-uid="p2"]').first();await card.locator('[data-a="itemmenu"]').click();
  check('visible context menu offers move/sell/delete/select',await page.locator('#md').textContent().then(x=>['Переместить','Продать','Убрать/выбросить','Выбрать'].every(k=>x.includes(k))));
  await page.locator('[data-a="itemmultitoggle"]').click();check('multiselect bar visible',await page.locator('[data-item-multi]').count()===1);

@@ -1,4 +1,5 @@
 'use strict';
+const {selectUI,buyUI}=require('./ui-choice-b211');
 // Run separately from the autonomous VM checks. Uses real Chromium and app boot,
 // a local HTTP server, seeded campaign fixtures, no external broker.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
@@ -35,11 +36,11 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  let id=await page.evaluate(()=>SW.S.rooms[0].party.storages[1].id);
  await page.locator('.party-store-toggle[data-id="'+id+'"]').click();await page.locator('#party-add-'+id).selectOption('dagger');await page.locator('#party-addqty-'+id).fill('3');await page.locator('[data-a="partyMasterAdd"][data-id="'+id+'"]').click();
  check('only chosen store gets items and mobile row visible',await page.evaluate(id=>SW.S.rooms[0].party.storages.find(s=>s.id===id).items[0].bundle.root.qty===3&&SW.S.rooms[0].party.storages[0].items.length===0,id)&&await page.locator('.party-item').count()===1);
- await page.locator('.party-item [data-a="partyStockMove"]').click();await page.locator('#party-move-to').selectOption('chest');await page.locator('[data-a="partyStockMoveDo"]').click();
+ await page.locator('.party-item [data-a="partyStockMove"]').click();await selectUI(page.locator('#party-move-to'),'chest');await page.locator('[data-a="partyStockMoveDo"]').click();
  check('move modal transfers one unit only',await page.evaluate(id=>SW.S.rooms[0].party.storages.find(s=>s.id===id).items[0].bundle.root.qty===2&&SW.S.rooms[0].party.storages[0].items[0].bundle.root.qty===1,id));
  await page.locator('[data-a="partyDestroyAsk"][data-id="'+id+'"]').click();await page.locator('[data-a="partyDestroyDo"]').click();
  check('destruction untouched until explicit fate selected',await page.evaluate(()=>SW.S.rooms[0].party.storages.length===2));
- await page.locator('select[id^="party-destroy-"]').selectOption('chest');await page.locator('[data-a="partyDestroyDo"]').click();
+ await selectUI(page.locator('select[id^="party-destroy-"]'),'chest');await page.locator('[data-a="partyDestroyDo"]').click();
  check('destruction preserves selected stock and removes only selected store',await page.evaluate(()=>SW.S.rooms[0].party.storages.length===1&&SW.S.rooms[0].party.storages[0].items.reduce((n,e)=>n+e.bundle.root.qty,0)===3));
  await page.evaluate(()=>{SW.mc();SW.S.rules.setting.carryRules=false;let h=SW.get('merge');h.ge.push({uid:'grav-limit',id:'gravPack',qty:1,slot:'',car:''},{uid:'weight-limit',id:'dagger',qty:300,slot:'',car:'grav-limit'});SW.save();SW.ui.tab='bag';SW.act.open(h.id);});
  await page.locator('[data-a="bagview"][data-v="grav:grav-limit"]').click();

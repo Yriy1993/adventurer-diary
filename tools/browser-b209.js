@@ -1,4 +1,5 @@
 'use strict';
+const {selectUI,buyUI}=require('./ui-choice-b211');
 // Controlled delivery and genuine browser handlers; no external MQTT broker.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
@@ -20,10 +21,10 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await page.locator('[data-a="campPark"][data-id="cart"]').click();check('actual park transport',await page.evaluate(()=>{let c=SW.get('camp209');return c.vehicles[0].placeSite===c.placeState.site;}));
  await page.locator('[data-a="campExit"]').click();check('exit preserves property and blocks distant transport',await page.evaluate(()=>{let c=SW.get('camp209');return c.placeState.site==='field'&&c.placeState.assets.length===2&&!SW.vehicleCargoAvailable(c,c.vehicles[0]);}));
  await page.reload();await page.waitForFunction(()=>window.SW&&SW.partyTest&&SW.get('camp209'));await page.evaluate(()=>{SW.ui.tab='camp';SW.act.open('camp209');});
- let site=await page.evaluate(()=>SW.get('camp209').placeState.locations[0].id);await page.locator('#camp-select').selectOption(site);await page.locator('[data-a="campEnter"]').click();check('actual F5 and return restores access to transport',await page.evaluate(()=>{let c=SW.get('camp209');return c.placeState.assets.length===2&&SW.vehicleCargoAvailable(c,c.vehicles[0]);}));
- await page.evaluate(()=>{let c=SW.get('camp209');c.vehicles[0].ov.load=0;SW.touch(c);SW.render(true);});await page.locator('#camp-collect-dest').selectOption('cart');await page.locator('[data-a="campCollect"]').click();
+ let site=await page.evaluate(()=>SW.get('camp209').placeState.locations[0].id);await selectUI(page.locator('#camp-select'),site);await page.locator('[data-a="campEnter"]').click();check('actual F5 and return restores access to transport',await page.evaluate(()=>{let c=SW.get('camp209');return c.placeState.assets.length===2&&SW.vehicleCargoAvailable(c,c.vehicles[0]);}));
+ await page.evaluate(()=>{let c=SW.get('camp209');c.vehicles[0].ov.load=0;SW.touch(c);SW.render(true);});await selectUI(page.locator('#camp-collect-dest'),'cart');await page.locator('[data-a="campCollect"]').click();
  check('batch refuses insufficient capacity, no partial movement',await page.evaluate(()=>{let c=SW.get('camp209');return c.placeState.assets.length===2&&c.vehicles[0].items.length===0&&c.money===100;}));
- await page.evaluate(()=>{let c=SW.get('camp209');c.vehicles[0].ov.load=100;SW.touch(c);SW.render(true);});await page.locator('#camp-collect-dest').selectOption('cart');await page.locator('[data-a="campCollect"]').click();
+ await page.evaluate(()=>{let c=SW.get('camp209');c.vehicles[0].ov.load=100;SW.touch(c);SW.render(true);});await selectUI(page.locator('#camp-collect-dest'),'cart');await page.locator('[data-a="campCollect"]').click();
  check('actual collect retains exact bundle identities and partial charges',await page.evaluate(()=>{let c=SW.get('camp209');return !c.placeState.assets.length&&c.vehicles[0].items.length===2&&c.vehicles[0].items.some(e=>e.bundle.root.uid==='ammo'&&e.bundle.root.left===36)&&c.vehicles[0].items.some(e=>e.bundle.root.uid==='knife'&&e.bundle.root.ov.def.w===0);}));
  await page.locator('[data-a="campPark"][data-id="cart"]').click();await page.locator('[data-a="campAbandon"]').click();await page.locator('#md [data-a="mok"]').click();check('abandon permanent inn leaves reusable place and no debit',await page.evaluate(()=>{let c=SW.get('camp209');return c.placeState.site==='field'&&c.placeState.locations[0].permanent&&c.money===100;}));
  // direct real local collection must roll back earlier items when a subsequent item cannot fit.

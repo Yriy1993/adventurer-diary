@@ -1,4 +1,5 @@
 'use strict';
+const {selectUI,buyUI}=require('./ui-choice-b211');
 // Run separately from the autonomous VM checks. Uses real Chromium and app boot,
 // a local HTTP server, seeded campaign fixtures, no external broker.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
@@ -27,13 +28,13 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('master purchase from treasury in actual modal with exact quantity',await page.evaluate(()=>SW.S.rooms[0].party.money===925&&SW.S.rooms[0].party.storages[0].items[0].bundle.root.qty===3));
  await page.locator('[data-a="shopfree"][data-id="dagger"]').click();check('free issue does not debit treasury',await page.evaluate(()=>SW.S.rooms[0].party.money===925&&SW.S.rooms[0].party.storages[0].items.reduce((n,e)=>n+e.bundle.root.qty,0)===4));
  await page.evaluate(()=>{const D=SW,r=D.S.rooms[0],npc=D.norm(D.mk());npc.id='npc195';npc.name='Купец';npc.locked=true;npc.money=1000;D.S.chars.push(npc);r.npcs=[{id:'full',heroId:npc.id,fighter:{name:npc.name,side:'hero',wild:true}}];D.save();D.act.partyGarageOpen(r.id);});
- await page.locator('[data-a="partyGarageAdd"][data-id="npc195"]').click();await page.locator('#va-vid').selectOption('canoe');await page.locator('#va-pay').selectOption('free');await page.locator('[data-a="vehaddok"]').click();
+ await page.locator('[data-a="partyGarageAdd"][data-id="npc195"]').click();await page.locator('#va-vid').selectOption('canoe');await selectUI(page.locator('#va-pay'),'free');await page.locator('[data-a="vehaddok"]').click();
  check('master adds personal transport for NPC via reused transport form',await page.evaluate(()=>SW.get('npc195').vehicles.length===1&&SW.get('npc195').vehicles[0].vid==='canoe'&&SW.get('npc195').vehicles[0].tag==='own'));
  let vid=await page.evaluate(()=>SW.get('npc195').vehicles[0].id);
  await page.locator('[data-a="partyGarageEdit"][data-id="'+vid+'"]').click();await page.locator('#ve-n').fill('Баркас NPC');await page.locator('#ve-load').fill('30');await page.locator('[data-a="partyGarageEditDo"]').click();
  check('master edits NPC vehicle from same panel',await page.evaluate(()=>SW.get('npc195').vehicles[0].name==='Баркас NPC'&&SW.get('npc195').vehicles[0].ov.load===30));
  await page.evaluate(()=>SW.act.partyMasterShopOpen('r195'));
- await page.locator('#party-shop-target').selectOption(JSON.stringify({kind:'npc',id:'npc195',vehicle:vid}));await page.locator('#party-shop-pay').selectOption('personal');await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopqty"][data-id="dagger"][data-n="1"]').click();await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();
+ await selectUI(page.locator('#party-shop-target'),JSON.stringify({kind:'npc',id:'npc195',vehicle:vid}));await selectUI(page.locator('#party-shop-pay'),'personal');await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopqty"][data-id="dagger"][data-n="1"]').click();await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();
  check('actual master selects NPC cargo and payer, full bundle persisted',await page.evaluate(()=>SW.get('npc195').money===950&&SW.get('npc195').vehicles[0].items[0].bundle.root.qty===2&&SW.get('npc195').ge.length===0));
  let bounds=await page.locator('.gr2').filter({has:page.locator('[data-a="shopbuy"][data-id="dagger"]')}).first().evaluate(e=>[e.scrollWidth,e.clientWidth]);check('master shop row fits 320px',bounds[0]<=bounds[1]+1);
  // proper host notifications and duplicate command verification
@@ -56,7 +57,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('personal cargo plus restores compatible stack without losing quantity',await page.evaluate(()=>SW.get('npc195').vehicles[0].items.reduce((n,e)=>n+e.qty,0)===2&&SW.get('npc195').ge.length===0));
  // Same real browser, explicit simulated online guest and existing durable party protocol.
  await page.evaluate(()=>{let D=SW,r=D.S.rooms[0];D.ui.v='gm';D.act.partyMasterShopOpen(r.id);});
- await page.locator('#party-shop-target').selectOption(JSON.stringify({kind:'player',id:'P1'}));await page.locator('#party-shop-pay').selectOption('treasury');await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();
+ await selectUI(page.locator('#party-shop-target'),JSON.stringify({kind:'player',id:'P1'}));await selectUI(page.locator('#party-shop-pay'),'treasury');await page.locator('#shopq').fill('кинжал');await page.locator('[data-a="shopbuy"][data-id="dagger"]').click();
  check('master UI queues remote hero delivery without creating local hero copy',await page.evaluate(()=>SW.S.rooms[0].party.holds.some(h=>h.kind==='shop'&&h.did==='P1')&&SW.S.chars.every(c=>c.id!=='guest-hero')));
  await page.evaluate(()=>{
  let D=SW,r=D.S.rooms[0],h=D.norm(D.mk());h.id='guest-hero';h.name='Игрок';h.locked=true;h.money=100;
