@@ -5792,7 +5792,7 @@ if (!g && slot === 'hand2') {
         var isAct = !!p && c.cmb.activePreset === i;
         /* R32b: каждый набор — отдельная единица редактора раскладки (combat-kit-1/2/3).
            id стабилен (индекс набора), поэтому правка переживает перерисовку вкладки. */
-        return '<div class="preset' + (okp ? '' : ' empty') + '" data-layout-id="combat-kit-' + (i + 1) + '"><button class="btn ' + (okp ? 'bo' : 'bh') + ' sm' + (isAct ? ' preset-active' : '') + '" data-a="presetuse" data-n="' + i + '"' + (okp ? '' : ' disabled') + '>' + ic('sword') + ' ' + (p ? esc(p.n) : 'Набор ' + (i + 1)) + (pIco ? ' <span class="preset-ico">' + pIco + '</span>' : '') + '</button>' +
+        return '<div class="preset' + (okp ? '' : ' empty') + '" data-layout-id="combat-kit-' + (i + 1) + '"><button class="btn ' + (okp ? 'bo' : 'bh') + ' sm' + (isAct ? ' preset-active' : '') + '" data-a="presetuse" data-n="' + i + '"' + (okp ? '' : ' disabled') + ' title="'+esc(p&&p.n?p.n:'Набор '+(i+1))+'">' + ic('sword') + '<span class="preset-name215">' + (p&&p.n ? esc(p.n) : String(i+1)) + '</span>' + (pIco ? ' <span class="preset-ico">' + pIco + '</span>' : '') + '</button>' +
           '<button class="ib" data-a="presetedit" data-n="' + i + '">' + ic('edit') + '</button></div>';
       }).join('') + '</div><div class="fr combat-top-buttons">' +
       (netControls!==null?'<div class="fr" id="net-personal-combat">'+netControls+'</div>':('<span class="b g" style="margin-right:8px">Раунд ' + cb.round + '</span>' +

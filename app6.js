@@ -2837,7 +2837,7 @@
   var campaignPanelState={},netSelectedGuest='';
   try{campaignPanelState=JSON.parse(localStorage.getItem('sw.campaign.panel.v1')||'{}')||{};}catch(e){}
   if(!campaignPanelState||typeof campaignPanelState!=='object'||Array.isArray(campaignPanelState))campaignPanelState={};
-  var hostSections=[['members','Участники','users'],['battle','Порядок хода','cards'],['npc','NPC','skull'],['property','Имущество','bag'],['shop','Лавка','bag'],['transport','Транспорт','gear'],['camp','Лагерь','bag'],['notes','Заметки','note'],['chronicle','Хроника','book'],['rules','Правила','gear'],['service','Связь','share']];
+  var hostSections=[['members','Участники','users'],['battle','Порядок хода','cards'],['npc','NPC','skull'],['property','Имущество','bag'],['shop','Лавка','bag'],['transport','Транспорт','gear'],['camp','Лагерь','flame215'],['notes','Заметки','note'],['chronicle','Хроника','book'],['rules','Правила','gear'],['service','Связь','share']];
   var guestSections=hostSections.filter(function(x){return x[0]!=='shop'&&x[0]!=='camp';}).map(function(x){return x[0]==='npc'?['npc','Союзники','users']:x;});
   function panelKey(role,r){return role+':'+(role==='host'?r.id:D.campaignKey(r)||r.code);}
   function panelState(key){var x=campaignPanelState[key];if(!x||typeof x!=='object'||Array.isArray(x))x=campaignPanelState[key]={section:'members',scroll:{},nav:0};if(!x.scroll||typeof x.scroll!=='object')x.scroll={};return x;}
