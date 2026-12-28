@@ -21,6 +21,7 @@ const server = http.createServer((request, response) => {
 const timeout = 45_000;
 const burst = process.argv.includes('--burst');
 const guestGrenade = process.argv.includes('--guest-grenade');
+const interruptAttack = process.argv.includes('--interrupt-attack');
 const npcSummon = process.argv.includes('--npc-summon');
 const guestSummon = process.argv.includes('--guest-summon');
 
@@ -225,12 +226,50 @@ async function run() {
         await row.locator('[id^="area-dmg225-"]').fill('7');
         await row.locator('[id^="area-dodge225-"]').check();
       }
-      await first.page.waitForFunction(()=>{
+      const waitAttackReady=()=>first.page.waitForFunction(()=>{
         const api=SW.net.online,room=api.campaigns()[0];
         return room&&api.battleAttackReady(room.code);
       },null,{timeout});
-      await first.page.locator('#md [data-a="grenadeapply"]').click();
+      await waitAttackReady();
+      await first.page.evaluate(()=>{
+        window.testGrenadeNotices=[];
+        new MutationObserver(()=>{
+          const text=document.querySelector('#ts')?.innerText;
+          if(text&&!window.testGrenadeNotices.includes(text))window.testGrenadeNotices.push(text);
+        }).observe(document.querySelector('#ts'),{subtree:true,childList:true});
+      });
+      const send=first.page.locator('#md [data-a="grenadeapply"]');
+      const closed=()=>send.waitFor({state:'hidden',timeout:6000}).then(()=>true).catch(()=>false);
+      pauseFirstOutbound=interruptAttack;
+      await send.click();
       try {
+        if(!await closed()){
+          const spend=await first.page.evaluate(()=>({
+            qty:SW.cur().ge.find(x=>x.uid==='guest-grenade')?.qty,actions:SW.cur().combat.actions,
+            notice:window.testGrenadeNotices.join(' '),pending:SW.S.netAttackOutbox.length
+          }));
+          assert.deepEqual([spend.qty,spend.actions,spend.pending],[2,0,0]);
+          assert.match(spend.notice,/Ожидаем|Бой изменился|Дождитесь/);
+          pauseFirstOutbound=false;
+          await waitAttackReady();
+          pauseFirstOutbound=interruptAttack;
+          await send.click();
+          assert.equal(await closed(),true);
+        }
+        if(interruptAttack){
+          const pending=await first.page.evaluate(()=>({
+            id:SW.S.netAttackOutbox.find(x=>x.payload.area==='handGrenade')?.payload.id,
+            qty:SW.cur().ge.find(x=>x.uid==='guest-grenade')?.qty,actions:SW.cur().combat.actions
+          }));
+          assert.ok(pending.id);
+          assert.deepEqual([pending.qty,pending.actions],[1,1]);
+          assert.equal(await host.page.evaluate(id=>!!SW.S.rooms[0].battleReceipts?.some(x=>x.id===id),pending.id),false);
+          pauseFirstOutbound=false;
+          await first.page.reload();
+          await first.page.waitForFunction(()=>window.SW?.get?.('Первый боец')&&SW.netBattleSnapshot);
+          await first.page.evaluate(()=>SW.act.open('Первый боец'));
+          console.log('PASS MQTT-GRENADE-F5 one recorded throw and spend before interrupted send, then retransmitted after F5');
+        }
         await second.page.locator('#area-roll225').waitFor({timeout});
       } catch(error) {
         const authority=await host.page.evaluate(did=>{
@@ -242,6 +281,8 @@ async function run() {
         },ids[0]);
         const sheet=await first.page.evaluate(()=>({
           dialog:document.querySelector('#md h3')?.textContent,toast:document.querySelector('#ts')?.innerText,
+          notices:window.testGrenadeNotices,input:document.querySelector('#gr-throw')?.value,
+          targets:Array.from(document.querySelectorAll('#md [data-area-target225]:checked')).length,
           outbox:SW.S.netAttackOutbox?.map(x=>[x.payload.type,x.payload.area]),
           items:SW.cur().ge.find(x=>x.uid==='guest-grenade')?.qty,actions:SW.cur().combat.actions
         }));
