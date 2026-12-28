@@ -466,7 +466,7 @@
       var v=selected.v;
       if(c.vehActive!==selected.i)return head+tabs;
       var cargoReady=D.vehicleCargoAvailable(c,v),cargoOff=cargoReady?'':' disabled';
-      head='<div class="party-panel store-focus215 fr"><button class="btn bo sm" data-a="personalVehicleBack216">← К транспорту</button><b>'+esc(v.name||'Транспорт')+'</b></div>';
+      head='<div class="store-focus215 fr"><button class="btn bo sm" data-a="personalVehicleBack216">← К транспорту</button></div>';
       var def = D.veh(v.vid) || {}, ov = v.ov || {};
       function nv(k, dflt) { return ov[k] != null ? ov[k] : (def[k] != null ? def[k] : dflt); }
       var load = D.vehicleCargoUsed?D.vehicleCargoUsed(c,v):(v.items || []).reduce(function (s, g) {
@@ -494,11 +494,11 @@
          и вертикальные отступы задаются здесь, иначе строка действий распухает до ~38px */
       var bsm = ' style="height:30px;padding:0 10px;font-size:12px;line-height:1;flex:0 0 auto"';
       return head +
-        '<div class="rc" data-layout-id="veh-card" style="padding:9px 10px;border-radius:11px;margin-bottom:12px">' +
+        '<div class="party-panel party-store-card215 personal-vehicle-focus230" data-layout-id="veh-card">' +
         '<h4 style="margin-bottom:5px;font-size:13px;line-height:1.25">' + esc(v.name || def.n || 'Транспорт') +
         '<small>' + esc(def.type === 'air' ? 'воздушный' : def.type === 'water' ? 'водный' : 'наземный') +
         ' · ' + (v.tag === 'party' ? 'транспорт группы' : 'личный') + '</small></h4>' +
-        D.vehicleStats221(v) + (def.vm!=null?'<span class="sub">ВМ '+D.sgn(def.vm)+'</span>':'') +
+        D.vehicleStats221(v,true) + (def.vm!=null?'<span class="sub">ВМ '+D.sgn(def.vm)+'</span>':'') +
         '<div style="margin-bottom:-3px">' + D.barW('Груз отсека', Math.round(load * 10) / 10, cap, 'g', ' кг') + '</div>' +
         '<div class="fr" style="margin:4px 0 0;gap:7px"><span class="sub">Скорость</span>' +
         '<div class="qty"><button class="sb" data-a="vehspeed" data-n="-1">' + ic('minus') + '</button><b>' + (v.speed || 0) + '</b>' +
@@ -518,12 +518,12 @@
         '<button class="btn bo sm"' + bsm + ' data-a="vehtag">' + ic('users') + ' ' + (v.tag === 'party' ? 'Сделать личным' : 'Сделать групповым') + '</button>' +
         '<button class="btn bo sm"' + bsm + ' data-a="vehshare">' + ic('share') + ' Поделиться</button>' +
         '<button class="btn bd sm"' + bsm + ' data-a="vehdel">' + ic('trash') + ' Удалить</button></div></div>' +
-        '<details class="party-panel camp-inline215" open><summary>Грузовой отсек · '+(v.items||[]).length+' записей</summary>' +
+        D.foldBlock(JSON.stringify(['personal-cargo',c.id,v.uid||v.id]),'Грузовой отсек · '+(v.items||[]).length+' записей',
         '<label class="fld party-storage-search215">Поиск в отсеке<input type="search" data-personal-cargo-search216 placeholder="Название предмета"></label>'+
         (!cargoReady?'<p class="sub">Транспорт вне доступа. Груз доступен только на месте.</p>':'')+
         '<div class="fr"><button class="btn bo sm" data-a="vehfrombag"'+cargoOff+'>' + ic('bag') + ' Забрать из рюкзака</button>' +
         '<button class="btn bo sm" data-a="vehbuy"'+cargoOff+'>' + ic('bag') + ' Купить прямо в отсек</button></div>' +
-        (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>')+'</details>';
+        (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>'),true,'','party-panel camp-inline215 personal-cargo230');
     }
   };
 

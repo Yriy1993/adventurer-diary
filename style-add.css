@@ -2492,6 +2492,11 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .personal-cargo-row216 .party-item-name{flex:1 1 130px;min-width:0}
 .personal-cargo-row216 .eqmain{min-width:0;overflow-wrap:anywhere}
 .personal-cargo-row216 .party-item-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0}
+.personal-vehicle-focus230{margin:6px 0}
+.personal-vehicle-focus230 .fr{flex-wrap:wrap}
+.personal-cargo230{margin:6px 0}
+.combat-lower230>.cmbcol:first-child{grid-column:1 / span 2}
+@media (max-width:760px){.combat-lower230>.cmbcol:first-child{grid-column:1}}
 .camp-choice-list221{max-height:42vh;overflow:auto;min-width:0}
 .camp-choice221{gap:6px;align-items:center;overflow-wrap:anywhere}
 .camp-choice221[hidden]{display:none}

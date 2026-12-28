@@ -5544,7 +5544,7 @@ if (!g && slot === 'hand2') {
       var sk = arc.sk, fb = (base && base.focusBonus) || 0;
       h += '<div class="hrow"><span>Бросок</span><b>' + esc(D.powerParamName(c, sk)) + ' ' + D.powerParamTxt(c, sk) + ' ' + D.sgn((d.fxAtk || 0) - d.pen + fb) + '</b></div>' +
         '<div class="hrow"><span>Урон/эффект</span><b>' + esc(D.rollFormula(c,p.d || '')) + '</b></div>' +
-        '<div class="hrow"><span>Параметры</span><b>ОС ' + c.res.pp + '/' + d.ppM + ' · ' + esc(p.rg || '') + '</b></div>' +
+        '<div class="hrow hand-params216"><span>Параметры</span><b>ОС ' + c.res.pp + '/' + d.ppM + ' · ' + esc(p.rg || '') + '</b></div>' +
         '<div class="fr" style="margin:6px 0 0;gap:4px"><button class="btn bv sm" data-a="casthand" data-id="' + p.id + '" data-n="' + slot + '"' + pd + '>Применить</button>' +
         (g ? '<button class="btn bh sm" data-a="handback" data-id="' + g.uid + '">Убрать</button>' : '') + '</div>';
     } else if (it && base.c === 'shield' && !it.dmg) {
@@ -6139,8 +6139,8 @@ if (!g && slot === 'hand2') {
     }).join('');
     var maneuvers = '<div class="rc" style="margin-top:8px" data-layout-id="combat-maneuvers"><h4><button class="btn bh sm" data-a="mnfold">' + (cb.mnOpen ? '▾' : '▸') + ' Манёвры</button><small>' + mnAvail + ' из ' + mans.length + '</small></h4><div class="mnlist">' + mnRows + '</div></div>';
 
-    return top + '<div class="cmbgrid">' +
-      '<div class="cmbcol" data-layout-id="combat-col-main" style="grid-column:1 / span 2">' + handsFrame + D.blPanel(c) + countersFrame + magic + allies + summons + '</div>' +
+    return top + handsFrame + '<div class="cmbgrid combat-lower230">' +
+      '<div class="cmbcol" data-layout-id="combat-col-main">' + D.blPanel(c) + countersFrame + magic + allies + summons + '</div>' +
       '<div class="cmbcol right" data-layout-id="combat-col-side">' + memo + maneuvers + quickBlock(c, d) + ammoBlock(c) + '</div>' +
       '</div>';
   };
