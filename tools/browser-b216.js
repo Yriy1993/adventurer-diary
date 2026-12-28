@@ -26,6 +26,8 @@ await p.evaluate(()=>{
   SW.touch(c);
 });
 await p.locator('[data-a="personalVehicleOpen216"][data-id="cargo1"]').click();
+const title=p.locator('.personal-vehicle-focus230 h4');
+check('vehicle type has its own line below the title',await title.locator('small').evaluate(el=>getComputedStyle(el).display==='block'));
 const cargo=p.locator('.personal-cargo230'),summary=cargo.locator('summary');
 check('loaded cargo lists 13 rows',await cargo.locator('.personal-cargo-row216').count()===13);
 const captureDir=process.env.SW_VISUAL_SCREENSHOTS;

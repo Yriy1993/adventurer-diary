@@ -2494,6 +2494,7 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .personal-cargo-row216 .party-item-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0}
 .personal-vehicle-focus230{margin:6px 0}
 .personal-vehicle-focus230 .fr{flex-wrap:wrap}
+.personal-vehicle-focus230 h4>small{display:block;margin-top:3px;color:var(--fa);font-weight:normal}
 .personal-cargo230{margin:6px 0}
 .combat-lower230>.cmbcol:first-child{grid-column:1 / span 2}
 @media (max-width:760px){.combat-lower230>.cmbcol:first-child{grid-column:1}}
