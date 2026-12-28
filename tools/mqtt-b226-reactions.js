@@ -21,6 +21,8 @@ const server = http.createServer((request, response) => {
 const timeout = 45_000;
 const burst = process.argv.includes('--burst');
 const guestGrenade = process.argv.includes('--guest-grenade');
+const npcSummon = process.argv.includes('--npc-summon');
+const guestSummon = process.argv.includes('--guest-summon');
 
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -60,30 +62,35 @@ async function run() {
     async function join(page, id) {
       await page.evaluate(code => SW.net.online.guestJoin(code), code);
       await page.waitForFunction(() => SW.net.online.campaigns().some(r => r.rulesData && r.rulesHave === r.rulesRev), null, { timeout });
-      return page.evaluate(({id,guestGrenade}) => {
+      return page.evaluate(({id,guestGrenade,guestSummon}) => {
         const D = SW, api = D.net.online, room = api.campaigns()[0];
         const c = D.norm(D.mk());
         c.id = c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
+        if(guestSummon&&id==='Первый боец'){
+          c.pw=[{id:'summonAlly'}];
+          c.summoned=[{id:'live-guest-summon',name:'Телохранитель',mid:'bodyguard',powerId:'summonAlly',remain:1,wounds:0,wmax:1}];
+        }
         if(guestGrenade&&id==='Первый боец')c.ge=[{uid:'guest-grenade',id:'grenade',qty:2,left:2,slot:''}];
         D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
         api.heroChanged();
         return api.selfDid();
-      }, {id,guestGrenade});
+      }, {id,guestGrenade,guestSummon});
     }
     const ids = await Promise.all([join(first.page, 'Первый боец'), join(second.page, 'Второй боец')]);
     await host.page.waitForFunction(ids => ids.every(did => SW.S.rooms[0].players.some(p => p.did === did && p.heroId && p.heroStats)), ids, { timeout });
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(({ids,burst,guestGrenade}) => {
+    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
       if(burst){
         npc.ed=[{id:'ab_magic',count:1}];npc.pw=[{id:'burst'}];npc.sk.spellcasting=8;npc.res.pp=10;
       }
+      if(npcSummon)npc.summoned=[{id:'live-npc-summon',name:'Союзник ведущего',mid:'bodyguard',remain:1,wounds:0,wmax:1}];
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
-      npc.res.card = { r: guestGrenade?'2':'Т', s: 3 };
+      npc.res.card = { r: guestGrenade||guestSummon?'2':'Т', s: 3 };
       D.S.chars.push(npc); D.touch(npc);
       const fighter = D.gmMake(npc.name, '', '', true, npc.id);
       fighter.side = 'foe';
@@ -92,12 +99,12 @@ async function run() {
       ids.forEach((did, i) => {
         if (!D.netBattleAddParticipant(room, did)) throw Error('Could not prepare participant');
         const row = D.S.gm.combat.find(x => x.netRef?.did === did);
-        row.card = { r: guestGrenade&&i===0?'Т':String(2 + i), s: 0 };
+        row.card = { r: (guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
       });
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, {ids,burst,guestGrenade});
+    }, {ids,burst,guestGrenade,npcSummon,guestSummon});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
     if(!guestGrenade)await host.page.evaluate(npc => { SW.ui.tab = 'cmb'; SW.act.open(npc); }, npc);
@@ -106,6 +113,100 @@ async function run() {
       return b?.fresh && b.data.round?.phase === 'active';
     }, null, { timeout })));
 
+    if(guestSummon){
+      phase='the guest summon waits for its owner and retains the last round after F5';
+      const openAllies=async()=>{
+        await first.page.locator('[data-a="tab"][data-t="cmb"]').first().click();
+        const open=first.page.locator('[data-a="netallyopen"]:visible');
+        if(!await open.count()){
+          const dock=first.page.locator('[data-dock-btn="combat-allies"]:visible');
+          if(await dock.count())await dock.first().click();
+        }
+        await open.first().click();
+      };
+      const summon=first.page.locator('#md [data-gcard]').filter({hasText:'Телохранитель'});
+      await openAllies();
+      await summon.getByText('Ждёт призывателя').waitFor({timeout});
+      assert.equal(await summon.locator('[data-a="netallyattack"]').count(),0);
+      await first.page.locator('#md .mf [data-a="netnoticereturn"]').click();
+      await first.page.locator('[data-a="netguestturn"][data-action="finish"]:visible').first().click();
+      await first.page.waitForFunction(()=>{
+        const api=SW.net.online,r=api.campaigns()[0],c=SW.cur(),view=api.battleView(r.code);
+        const ally=view?.data.allies.find(a=>a.summonId==='live-guest-summon');
+        return view?.fresh&&view.data.order.some(e=>e.id===ally?.fighterId&&e.active&&e.summonerPending===false)&&
+          c?.netCombatSync?.serial===1&&c.netCombatSync.summonSerial===0&&c.summoned[0]?.remain===1;
+      },null,{timeout});
+      await first.page.reload();
+      await first.page.waitForFunction(()=>window.SW?.get?.('Первый боец')&&SW.netBattleSnapshot);
+      await first.page.evaluate(()=>SW.act.open('Первый боец'));
+      await first.page.waitForFunction(()=>{
+        const D=window.SW,api=D?.net?.online,r=api?.campaigns()[0],c=D?.cur?.();
+        return r&&c?.netCombatSync?.summonSerial===0&&c.summoned[0]?.remain===1&&api.battleAttackReady(r.code);
+      },null,{timeout});
+      phase='guest summon hits a different real guest and ends separately';
+      await openAllies();
+      const action=summon.locator('[data-a="netallyattack"]:visible');
+      if(!await action.count())await summon.locator('.ghead').click();
+      await action.first().click();
+      await first.page.locator('#ally-target').selectOption({label:'Второй боец'});
+      await first.page.locator('#ally-hit').fill('12');
+      await first.page.locator('#ally-damage').fill('5');
+      await first.page.locator('[data-a="netallyattackok"]').click();
+      await second.page.waitForFunction(()=>SW.cur()?.res.sh===true,null,{timeout});
+      await host.page.waitForFunction(()=>{
+        const room=SW.S.rooms[0],rows=room.battleDamageRequests;
+        return rows?.length===1&&rows[0].status==='applied';
+      },null,{timeout});
+      await openAllies();
+      assert.equal(await summon.locator('[data-a="netallyattack"]').count(),0);
+      await summon.locator('[data-a="netguestturn"]:not([data-action])').click();
+      await first.page.waitForFunction(()=>{
+        const c=window.SW?.get?.('Первый боец');
+        return c?.netCombatSync?.summonSerial===1&&c.summoned.length===0;
+      },null,{timeout});
+      await host.page.waitForFunction(()=>!SW.S.rooms[0].npcs.some(n=>n.summon?.id==='live-guest-summon'),null,{timeout});
+      console.log('PASS MQTT-SUMMON-02 guest companion acts after owner, survives F5 at its last turn, then expires once');
+      return;
+    }
+    if(npcSummon){
+      phase='full NPC hands off the shared card to the summoned fighter';
+      const open=host.page.locator('[data-a="localSummons217"]:visible');
+      const openAllies=async()=>{
+        if(!await open.count()){
+          const dock=host.page.locator('[data-dock-btn="combat-allies"]:visible');
+          if(await dock.count())await dock.first().click();
+        }
+        await open.first().click();
+      };
+      await openAllies();
+      assert.equal(await host.page.locator('#md [data-a="netmasterattack224"]').count(),0);
+      await host.page.locator('#md .mf [data-a="mclose"]').click();
+      await host.page.locator('[data-a="combatendturn"]:visible').first().click();
+      await openAllies();
+      const summon=host.page.locator('[data-local-summon="live-npc-summon"]');
+      await summon.locator('[data-a="netmasterattack224"]').first().click();
+      await host.page.locator('#master-attack-target224').selectOption({label:'Первый боец'});
+      await host.page.locator('#master-attack-roll224').fill('12');
+      await host.page.locator('#master-attack-dmg224').fill('5');
+      await host.page.locator('[data-a="netmasterattackapply224"]').click();
+      phase='the real guest receives the damage and the summon ends separately';
+      await first.page.waitForFunction(()=>SW.cur()?.res.sh===true,null,{timeout});
+      await host.page.waitForFunction(()=>{
+        const room=SW.S.rooms[0],rows=room.battleDamageRequests;
+        return rows?.length===1&&rows[0].status==='applied';
+      },null,{timeout});
+      await openAllies();
+      assert.equal(await summon.locator('[data-a="netmasterattack224"]').count(),0);
+      await summon.locator('[data-a="localSummonDone232"]').click();
+      assert.equal(await summon.count(),0);
+      const result=await host.page.evaluate(npc=>{
+        const room=SW.S.rooms[0],q=room.battleRound,c=SW.get(npc);
+        return [q.memberDone.length,q.allyAttacks.length,c.summoned.length,c.ge.find(x=>x.uid==='test-grenade').qty,room.battleDamageRequests.length];
+      },npc);
+      assert.deepEqual(result,[2,1,0,2,1]);
+      console.log('PASS MQTT-SUMMON-01 full NPC summon attacks a real guest once, finishes separately and expires');
+      return;
+    }
     if(guestGrenade){
       phase = 'send a PC grenade to a guest and the master NPC';
       await host.page.waitForFunction(did => {

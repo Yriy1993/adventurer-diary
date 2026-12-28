@@ -3212,7 +3212,7 @@
       if (smGone&&!quiet) D.save();
     }
   };
-  D.combatTick = function (c,quiet) {
+  D.combatTick = function (c,quiet,delaySummons) {
     if (!c||!c.combat.active) return;
     if(c.combat.initiative&&D.initDeckAdvance)D.initDeckAdvance(c.combat.initiative,[]);
     var keep = [];
@@ -3234,7 +3234,7 @@
       if (si >= 0) { c.states.splice(si, 1); log(c, 'Состояние «' + D.stateDef(sid).n + '» прошло'); D.toast('«' + D.stateDef(sid).n + '» прошло', 'i'); }
     });
     c.stTimers = stT;
-    D.summonTick217(c,quiet,function(s){return s.isTransform||!D.summonsMasterClock217||!D.summonsMasterClock217(c);});
+    D.summonTick217(c,quiet,function(s){return s.isTransform||!delaySummons&&(!D.summonsMasterClock217||!D.summonsMasterClock217(c));});
     var mnWas = c.cmb.mn;
     c.res.card=null; // Local next round; network snapshot restores its authoritative card.
     if(D.ui&&D.ui.handRes){delete D.ui.handRes[c.id+':hand1'];delete D.ui.handRes[c.id+':hand2'];}

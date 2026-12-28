@@ -375,7 +375,10 @@
         name:typeof camp.name === 'string' ? camp.name.slice(0,120) : 'Кампания', rev:Number(camp.rev) || 0, data:snap };
       m.rulesSig = snap.sig;
     }
-    var ns=obj(c.netCombatSync);if(ns&&typeof ns.epoch==='string'&&typeof ns.fighter==='string'&&Number.isSafeInteger(ns.serial)&&ns.serial>=0)m.netCombatSync={epoch:ns.epoch.slice(0,100),fighter:ns.fighter.slice(0,80),serial:ns.serial};
+    var ns=obj(c.netCombatSync);if(ns&&typeof ns.epoch==='string'&&typeof ns.fighter==='string'&&Number.isSafeInteger(ns.serial)&&ns.serial>=0){
+      m.netCombatSync={epoch:ns.epoch.slice(0,100),fighter:ns.fighter.slice(0,80),serial:ns.serial};
+      if(Number.isSafeInteger(ns.summonSerial)&&ns.summonSerial>=0&&ns.summonSerial<=ns.serial)m.netCombatSync.summonSerial=ns.summonSerial;
+    }
     m.ammoSel = obj(c.ammoSel) ? cp(c.ammoSel) : {}; /* build 125: основной вид боезапаса по семействам { <family>: <ammoId> } */
     m.at = {};
     D.AT.forEach(function (a) { m.at[a.id] = (obj(c.at) && c.at[a.id]) || 4; });
