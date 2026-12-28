@@ -853,9 +853,18 @@
     var it = g ? D.itemOf(c,g) : null;
     if (!g || !it || it.c!=='ammo' || !it.tpl || D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g))) return;
     var hand=D.handGrenade225(it);
-    var battle=hand&&D.netHostSheetBattle&&D.netHostSheetBattle(c),targets=battle&&D.netAreaGrenadeHtml225?D.netAreaGrenadeHtml225(c):'';
-    grenadeDraft225={hero:c.id,uid:g.uid,stamp:JSON.stringify(g),area:!!targets,epoch:battle&&battle.room.battleEpoch,rev:battle&&battle.q.rev};
+    var managed=D.netCombatManaged&&D.netCombatManaged(c);
+    var ctx=hand&&D.netGrenadeContext&&D.netGrenadeContext(c),battle=ctx?.battle;
+    if(managed&&!ctx?.eligible){
+      D.toast(hand?'Нужны ваш ход, свежий снимок и ведущий с поддержкой гранат.':'Этот шаблон ведётся вручную с ведущим.','i');return;
+    }
+    var targets=battle?D.netAreaGrenadeHtml225(c):'';
+    if(managed&&!targets){D.toast('В бою пока нет доступных целей','i');return;}
+    grenadeDraft225={hero:c.id,uid:g.uid,stamp:JSON.stringify(g),area:!!targets,code:battle?.room.code,
+      epoch:battle?.b.data.battleEpoch,round:battle?.q.number,rev:battle?.q.rev};
     D.modal(D.mh((hand?'Метнуть: ':'Применить: ') + it.n,
+      targets ? '<p class="sub">Определите эпицентр за столом. Отметьте цели и укажите индивидуальные результаты. Подтверждение расходует один предмет.</p>' +
+      D.fld('Бросок '+D.rollParamLabel(c,'throwing'), D.inp('gr-throw', '', 'number')) + targets :
       '<p>Определите эпицентр и цели за столом после проверки. Укрытие учитывается как защита. Все в области, включая союзников, проверяются по своим условиям. Видящая опасность цель может отдельно отпрыгнуть проверкой Ловкости −2. Особые решения по гранате принимает мастер.</p><p class="sub">Расчёт ниже относится к одной цели. Итоги и реакции вносит мастер. Подтверждение расходует один предмет.</p>' +
       '<div class="fg">' +
       D.fld('Бросок '+D.rollParamLabel(c,'throwing'), D.inp('gr-throw', '', 'number')) +
@@ -865,9 +874,9 @@
       D.fld('Броня цели', D.inp('gr-arm', 0, 'number')) +
       D.fld('Укрытие / броня области', D.inp('gr-cover', 0, 'number')) +
       D.fld('Целей в шаблоне', D.inp('gr-targets', 2, 'number')) +
-      '</div><div class="out" id="gr-out">Введите бросок и нажмите «Рассчитать».</div>'+targets,
+      '</div><div class="out" id="gr-out">Введите бросок и нажмите «Рассчитать».</div>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
-      '<button class="btn bo" data-a="grenadecalc" data-id="' + uid + '">' + ic('cards') + ' Рассчитать</button>' +
+      (targets?'':'<button class="btn bo" data-a="grenadecalc" data-id="' + uid + '">' + ic('cards') + ' Рассчитать</button>') +
       '<button class="btn bd" data-a="grenadeapply" data-id="' + uid + '">' + ic('spark') + ' Бросить и израсходовать</button>'));
   };
 
@@ -1150,22 +1159,25 @@
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
     var it = g ? D.itemOf(c,g) : null;
     var t=grenadeDraft225;
-    if(!g||!it||!t||t.hero!==c.id||t.uid!==uid||t.stamp!==JSON.stringify(g)||!document.getElementById('gr-out'))return;
+    if(!g||!it||!t||t.hero!==c.id||t.uid!==uid||t.stamp!==JSON.stringify(g)||!document.getElementById('gr-throw'))return;
     if(D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g)))return;
-    var battle=D.netHostSheetBattle&&D.netHostSheetBattle(c);
-    if(battle&&!D.netRoundActive(battle.e)){D.toast('Сейчас не ход этого NPC','i');return;}
+    if(!t.area&&D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Откройте гранату в текущем бою','i');return;}
     var roll=D.val('gr-throw'),damage=D.val('gr-dmg');
-    if(roll===''||damage===''||!Number.isInteger(Number(roll))||!Number.isInteger(Number(damage))||Number(damage)<0||!D.actGate(c))return;
-    var r=grenadeRead();
-    if(!D.inventoryCommit(function(){
-      if(t.area&&!D.netAreaGrenadeCommit225(c,it,t.epoch,t.rev))return false;
+    if(roll===''||!Number.isInteger(Number(roll))||Math.abs(Number(roll))>10000||!D.actGate(c))return;
+    if(!t.area&&(damage===''||!Number.isInteger(Number(damage))||Number(damage)<0))return;
+    var r=t.area?null:grenadeRead();
+    function spend(){
       spendCharge(c,g);
       if(D.addAction)D.addAction(c,it.n);
       if(c.combat.active)c.cmb.attackCommitted=true;
       c.ut=Date.now();
       return true;
-    })){D.toast('Расход не сохранён','err');return;}
+    }
+    if(t.area){
+      if(!D.netAreaGrenadeCommit225(c,it,uid,t,Number(roll),spend))return;
+    }else if(!D.inventoryCommit(spend)){D.toast('Расход не сохранён','err');return;}
     grenadeDraft225=null;D.mc();D.SND.play('thud');D.render(true);
+    if(t.area){D.toast('Бросок сохранён · итоги по каждой цели в журнале боя','i');return;}
     D.toast(it.n + ': ' + (r.hit ? 'попадание, ' + r.res.wounds + ' ран по цели' : 'промах, отклонение') + ' · предмет израсходован', 'ok');
   };
 

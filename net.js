@@ -1330,7 +1330,7 @@
     var editBudget=12000,room=onlCampaignList().find(function(r){return r.code===onl.code&&r.masterDid===onl.masterDid;}),edit=full&&room&&Number(room.masterBuild)>=207&&SW.instanceEditable,all=SW.netGearRows?SW.netGearRows(c):((c.ge||[]).concat(c.ground||[]).map(function(g){return {g:g,place:''};})),rows=[];
     all.slice(0,full?2000:35).forEach(function(row){var g=row.g,it=SW.itemOf(c,g);if(!it||!g.uid||!Number.isInteger(g.qty)||g.qty<1)return;
       var x={uid:onlCampaignText(g.uid,80),name:onlCampaignText(it.n,full?160:44),qty:g.qty,place:onlCampaignText(row.place,full?160:32),take:!!(SW.netGearCanTake&&SW.netGearCanTake(c,g)),why:full&&SW.netGearTakeWhy?SW.netGearTakeWhy(c,g):undefined};
-      if(edit){x.baseId=g.id;var def=SW.instanceEditable(c,g),bytes=def?onlU8(JSON.stringify(def)).length:0,wanted=gearDetailWanted&&gearDetailWanted.sid===onl.sid&&gearDetailWanted.roomId===room.roomId&&gearDetailWanted.uid===g.uid;
+      if(edit){x.baseId=g.id;if(Number(room.masterBuild)>=229&&SW.handGrenade225?.(it)&&['equipped','quick','extract'].includes(SW.gearAccess(c,g)))x.areaReady=true;var def=SW.instanceEditable(c,g),bytes=def?onlU8(JSON.stringify(def)).length:0,wanted=gearDetailWanted&&gearDetailWanted.sid===onl.sid&&gearDetailWanted.roomId===room.roomId&&gearDetailWanted.uid===g.uid;
         if(def&&(wanted&&bytes<=24000||bytes<=editBudget)){x.editDef=def;if(!wanted)editBudget-=bytes;}}
       rows.push(x);
     });
@@ -1339,7 +1339,7 @@
   function onlInventory(raw){
     if(!raw||raw.v!==1||typeof raw.sig!=='string'||!/^g[0-9a-f]{16}$/.test(raw.sig)||!Array.isArray(raw.rows))return null;
     return {v:1,sig:raw.sig,partial:raw.partial===true||raw.rows.length>2000,rows:raw.rows.slice(0,2000).filter(function(x){return x&&typeof x.uid==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.uid)&&Number.isInteger(x.qty)&&x.qty>0&&x.qty<=100000;}).map(function(x){var rec={uid:x.uid,name:onlCampaignText(x.name,160),qty:x.qty,place:onlCampaignText(x.place,160),take:x.take===true,why:onlCampaignText(x.why,100)};
-      if(typeof x.baseId==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.baseId)){rec.baseId=x.baseId;if(SW.instancePatchValid&&SW.instancePatchValid(x.editDef)&&onlU8(JSON.stringify(x.editDef)).length<=24000)rec.editDef=x.editDef;}return rec;})};
+      if(typeof x.baseId==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.baseId)){rec.baseId=x.baseId;if(x.areaReady===true)rec.areaReady=true;if(SW.instancePatchValid&&SW.instancePatchValid(x.editDef)&&onlU8(JSON.stringify(x.editDef)).length<=24000)rec.editDef=x.editDef;}return rec;})};
   }
   SW.netInventory=onlInventory;
   function onlGuestHeroText(full) {
@@ -1932,6 +1932,8 @@
       if(data.areaChecks225?.some(function(x){return x.rule!==undefined&&(x.rule!=='opposedAgility'||
         !Number.isInteger(x.difficulty)||x.difficulty<4||x.difficulty>10000);}))return;
       if(data.reactionRules!==undefined&&data.reactionRules!==true)return;
+      if(data.areaWeapons!==undefined&&data.areaWeapons!==true||
+        data.gearForAreaWeapons!==undefined&&typeof data.gearForAreaWeapons!=='boolean')return;
       if(data.areaOutcomes!==undefined&&(!Array.isArray(data.areaOutcomes)||data.areaOutcomes.length>100||
         data.areaOutcomes.some(function(x){
           return !x||typeof x.id!=='string'||x.id.length>80||typeof x.epoch!=='string'||
@@ -1980,13 +1982,23 @@
     toast(result==='applied'?'Мастер сохранил атаку':result==='queued'?'Атака передана мастеру':result==='unknown'?'Нет квитанции атаки. Проверьте журнал с мастером; не повторяйте выстрел автоматически.':'Атака отклонена. Проверьте журнал и состояние с мастером; расход не возвращён автоматически.',['applied','queued'].indexOf(result)>=0?'ok':'i');
     onlHeroChanged();battleRequest(true);onlNotify();return true;
   }
+  function battleAttackReady(code){
+    var r=battleRoom(),b=r&&battleView(r.code);
+    return !!(r&&r.code===code&&b?.fresh&&!b.data.attackBlocked&&!attackOutbox(r)&&acknowledgedAttackSnapshot(r));
+  }
+  function acknowledgedAttackSnapshot(r){
+    var tx=heroTx;
+    if(!tx||tx.sid!==onl.sid||tx.roomId!==r.roomId||!tx.acked||!tx.attackReady)return null;
+    return tx.full===attackFullText(r,onl.sid)?tx:null;
+  }
   function battleSubmitAttack(payload,perform){
     var r=battleRoom(),b=r&&battleView(r.code),q=b&&b.data.round;
     if(!r||Number(r.masterBuild)<204||payload.calc!=='raw204'||['attackBatch','powerBatch'].indexOf(payload.type)<0||!b||!b.fresh||!q||!b.data.published||b.data.attackProtocol!=='raw204'||q.phase!=='active'||b.data.battleEpoch!==payload.epoch||q.number!==payload.round||q.rev!==payload.rev){
       toast('Ожидаем актуальный снимок боя; действие и боезапас не потрачены','i');battleRequest(true);return false;
     }
-    var data=attackFullText(r,onl.sid),tx=heroTx;
-    if(b.data.attackBlocked||!tx||tx.sid!==onl.sid||tx.roomId!==r.roomId||tx.full!==data||!tx.acked||!tx.attackReady||JSON.parse(data).heroId!==payload.heroId){
+    if(attackOutbox(r)){toast('Дождитесь квитанции предыдущей атаки. Расхода нет.','i');return false;}
+    var tx=acknowledgedAttackSnapshot(r);
+    if(b.data.attackBlocked||!tx||JSON.parse(tx.full).heroId!==payload.heroId){
       toast('Ожидаем подтверждение актуального состояния героя мастером. Расхода нет; повторите после синхронизации.','i');onlHeroChanged();return false;
     }
     var v=Object.assign({},payload,{heroRev:tx.rev,id:uid(),roomId:r.roomId,at:Date.now()}),
@@ -2633,7 +2645,7 @@
     campaigns: function () { return onlCampaignList().map(function (r) { return JSON.parse(JSON.stringify(r)); }); },
     publicEdit:publicEdit,publicReady:publicReady,
     campaignChanged: onlCampaignChanged,
-    heroChanged: onlHeroChanged,refreshMetadata:onlRefreshMetadata,requestHero:requestHero,battleView:battleView,battleRequest:battleRequest,battleCommand:battleCommand,battleCanCommand:battleCanCommand,battleSubmitAttack:battleSubmitAttack,battleAttackStatus:battleAttackStatus,battleChanged:battleChanged,
+    heroChanged: onlHeroChanged,refreshMetadata:onlRefreshMetadata,requestHero:requestHero,battleView:battleView,battleRequest:battleRequest,battleCommand:battleCommand,battleCanCommand:battleCanCommand,battleSubmitAttack:battleSubmitAttack,battleAttackReady:battleAttackReady,battleAttackStatus:battleAttackStatus,battleChanged:battleChanged,
     battleReactionView:battleReactionView,battleSubmitReaction:battleSubmitReaction,battleReactionAnswer:battleReactionAnswer,
     noticeQueue:noticeQueue,guestChatQueue:guestChatQueue,selfDid:deviceId,partySend:partyWireSend,partyConnected:onlConnected,
     notices:noticeList,

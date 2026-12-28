@@ -20,6 +20,7 @@ const server = http.createServer((request, response) => {
 });
 const timeout = 45_000;
 const burst = process.argv.includes('--burst');
+const guestGrenade = process.argv.includes('--guest-grenade');
 
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -59,21 +60,22 @@ async function run() {
     async function join(page, id) {
       await page.evaluate(code => SW.net.online.guestJoin(code), code);
       await page.waitForFunction(() => SW.net.online.campaigns().some(r => r.rulesData && r.rulesHave === r.rulesRev), null, { timeout });
-      return page.evaluate(id => {
+      return page.evaluate(({id,guestGrenade}) => {
         const D = SW, api = D.net.online, room = api.campaigns()[0];
         const c = D.norm(D.mk());
         c.id = c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
+        if(guestGrenade&&id==='Первый боец')c.ge=[{uid:'guest-grenade',id:'grenade',qty:2,left:2,slot:''}];
         D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
         api.heroChanged();
         return api.selfDid();
-      }, id);
+      }, {id,guestGrenade});
     }
     const ids = await Promise.all([join(first.page, 'Первый боец'), join(second.page, 'Второй боец')]);
     await host.page.waitForFunction(ids => ids.every(did => SW.S.rooms[0].players.some(p => p.did === did && p.heroId && p.heroStats)), ids, { timeout });
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(({ids,burst}) => {
+    const npc = await host.page.evaluate(({ids,burst,guestGrenade}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
@@ -81,7 +83,7 @@ async function run() {
         npc.ed=[{id:'ab_magic',count:1}];npc.pw=[{id:'burst'}];npc.sk.spellcasting=8;npc.res.pp=10;
       }
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
-      npc.res.card = { r: 'Т', s: 3 };
+      npc.res.card = { r: guestGrenade?'2':'Т', s: 3 };
       D.S.chars.push(npc); D.touch(npc);
       const fighter = D.gmMake(npc.name, '', '', true, npc.id);
       fighter.side = 'foe';
@@ -90,19 +92,81 @@ async function run() {
       ids.forEach((did, i) => {
         if (!D.netBattleAddParticipant(room, did)) throw Error('Could not prepare participant');
         const row = D.S.gm.combat.find(x => x.netRef?.did === did);
-        row.card = { r: String(2 + i), s: 0 };
+        row.card = { r: guestGrenade&&i===0?'Т':String(2 + i), s: 0 };
       });
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, {ids,burst});
+    }, {ids,burst,guestGrenade});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
-    await host.page.evaluate(npc => { SW.ui.tab = 'cmb'; SW.act.open(npc); }, npc);
+    if(!guestGrenade)await host.page.evaluate(npc => { SW.ui.tab = 'cmb'; SW.act.open(npc); }, npc);
     await Promise.all([first, second].map(({ page }) => page.waitForFunction(() => {
       const api = SW.net.online, r = api.campaigns()[0], b = r && api.battleView(r.code);
       return b?.fresh && b.data.round?.phase === 'active';
     }, null, { timeout })));
+
+    if(guestGrenade){
+      phase = 'send a PC grenade to a guest and the master NPC';
+      await host.page.waitForFunction(did => {
+        const room=SW.S.rooms[0],player=room.players.find(p=>p.did===did);
+        return player?.heroInventory?.rows.some(row=>row.uid==='guest-grenade'&&row.areaReady)&&
+          SW.netAttackRevisionReady(room,player,player.heroFullHave);
+      },ids[0],{timeout});
+      await first.page.locator('[data-a="tab"][data-t="bag"]').first().click();
+      const grenade=first.page.locator('[data-a="useammo"][data-id="guest-grenade"]:visible');
+      await grenade.first().click();
+      await first.page.locator('#gr-throw').fill('6');
+      await first.page.locator('#md summary').filter({hasText:'Цели в окончательной области'}).click();
+      for(const name of ['Ведущий боец','Второй боец']){
+        const row=first.page.locator('#md .net-campaign-card').filter({hasText:name});
+        await row.locator('[data-area-target225]').check();
+        await row.locator('[id^="area-dmg225-"]').fill('7');
+        await row.locator('[id^="area-dodge225-"]').check();
+      }
+      await first.page.waitForFunction(()=>{
+        const api=SW.net.online,room=api.campaigns()[0];
+        return room&&api.battleAttackReady(room.code);
+      },null,{timeout});
+      await first.page.locator('#md [data-a="grenadeapply"]').click();
+      try {
+        await second.page.locator('#area-roll225').waitFor({timeout});
+      } catch(error) {
+        const authority=await host.page.evaluate(did=>{
+          const room=SW.S.rooms[0],player=room.players.find(p=>p.did===did);
+          return {ready:SW.netAttackRevisionReady(room,player,player.heroFullHave),
+            checks:room.battleAreaChecks225?.map(row=>[row.targetName,row.status]),
+            receipts:room.battleReceipts?.map(row=>row.result),rights:player.heroRights?.gear,
+            round:[room.battleRound?.phase,room.battleRound?.rev],candidates:SW.S.gm.combat.map(e=>[e.name,SW.netRoundActive(e)])};
+        },ids[0]);
+        const sheet=await first.page.evaluate(()=>({
+          dialog:document.querySelector('#md h3')?.textContent,toast:document.querySelector('#ts')?.innerText,
+          outbox:SW.S.netAttackOutbox?.map(x=>[x.payload.type,x.payload.area]),
+          items:SW.cur().ge.find(x=>x.uid==='guest-grenade')?.qty,actions:SW.cur().combat.actions
+        }));
+        console.error('Synthetic authority and sender',authority,sheet);
+        throw error;
+      }
+      assert.match(await second.page.locator('#area-reaction-dialog').innerText(),/Второй боец/);
+      assert.equal(await first.page.locator('#area-roll225').count(),0);
+      phase = 'resolve NPC and guest separately and verify one consumption';
+      const npcButton=host.page.locator('[data-a="netareamaster225"]').filter({hasText:'Ведущий боец'});
+      await npcButton.first().evaluate(el=>{const more=el.closest('details'); if(more&&!more.open)more.querySelector('summary').click();});
+      await npcButton.first().click();
+      await host.page.locator('#area-master-roll225').fill('6');
+      await host.page.getByRole('button',{name:'Подтвердить за цель'}).click();
+      await second.page.locator('#area-roll225').fill('5');
+      await second.page.locator('[data-a="netareaanswer225"]').click();
+      await host.page.waitForFunction(() => {
+        const room=SW.S.rooms[0],checks=room.battleAreaChecks225;
+        return checks?.length===2&&checks.every(row=>row.status==='resolved')&&room.battleDamageRequests?.length===1;
+      },null,{timeout});
+      await first.page.waitForFunction(() => window.SW?.S?.netAttackOutbox?.length===0,null,{timeout});
+      const result=await first.page.evaluate(()=>({qty:SW.cur().ge.find(x=>x.uid==='guest-grenade').qty,actions:SW.cur().combat.actions}));
+      assert.deepEqual(result,{qty:1,actions:1});
+      console.log('PASS MQTT-GRENADE-01 PC commits one grenade and one action, guest and NPC defend separately');
+      return;
+    }
 
     phase = 'publish two defenses through the sheet';
     await first.page.evaluate(() => SW.conf('Другой ввод', 'Заполните поле', 'Готово', () => {}));
@@ -131,7 +195,8 @@ async function run() {
       if(!await grenade.count())await host.page.locator('[data-a="tab"][data-t="bag"]').first().click();
       await grenade.first().click({timeout:8000});
       await host.page.locator('#gr-throw').fill('6');
-      await host.page.locator('#gr-dmg').fill('7');
+      const previewDamage=host.page.locator('#gr-dmg');
+      if(await previewDamage.count())await previewDamage.fill('7');
       await host.page.locator('#md summary').filter({hasText:'Цели в окончательной области'}).click();
       for(const name of ['Первый боец','Второй боец']){
         const row=host.page.locator('#md .net-campaign-card').filter({hasText:name});
