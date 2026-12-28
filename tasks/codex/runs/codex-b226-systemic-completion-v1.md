@@ -1,7 +1,7 @@
 TASK_ID: codex-b226-systemic-completion-v1
 TASK_SHA: ac07242acbf35ae30759048cac025574d33981e1
 BASE_SHA: b3c8bb39be44043577269d59d80bdb5a123b0936
-STATUS: IN_PROGRESS
+STATUS: BLOCKED
 RUN_ID: d6cf59f4-871a-45b5-8bbc-abff51069123
 UTC_STARTED: 2026-12-28T11:09:05.689Z
 ROLE: AUDIT_AND_DEVELOP
@@ -47,3 +47,21 @@ BUILD_232_TREE: 5ddb2f2c77edd7e646da893d21b6b2116346e1d8
 BUILD_232_RESULT: 2290 PASS, 89 файлов Node/Chromium, 120 syntax, smoke 232/2.32. Живой MQTT 21 отметка основного набора, ещё 6 сочетаний b211/b221/b225 в двух ролях по гранате. Три PWA-миграции. Отдельные сквозные проверки двух направлений лагеря, колоды, джокера и монет проведены на эквивалентном для этих функций дереве 2948097.
 OPEN_B232: обычные союзники полного NPC, остальные массовые механики и сквозные варианты всех сил, частичный личный груз и дополнительные обрывы прикладных операций.
 UTC_BUILD_232_VERIFIED: 2026-12-28T23:07:44.0167959Z
+
+UTC_FINISHED: 2026-12-28T23:29:47.262Z
+FINAL_BUILD: 232
+FINAL_DEVELOP: e67c094abb3851dfd1a112d108fc952d7e5dd938
+FINAL_TREE: 5ddb2f2c77edd7e646da893d21b6b2116346e1d8
+REPORT_COMMIT: 5499affff3822ba4d5af3b3cc5baf3fd4883054b
+REPORT: reports/CODEX_b232_e67c094_codex-b226-systemic-completion-v1.md
+DELUXE_REPORT: reports/CODEX_b232_e67c094_codex-b226-systemic-completion-v1_deluxe.md
+FINAL_RESULT: b232 опубликована. 2290 PASS, 89 файлов Node/Chromium, 120 проверок синтаксиса, smoke 232/2.32. Живой основной набор — 21 отметка, сочетания b211/b221/b225 в двух ролях по гранате — 6 отметок, PWA — 3 миграции.
+STOP_REASON: Юра попросил остановиться на текущем состоянии и прислать промежуточный отчёт.
+SAVED_CANDIDATE_BUILD: 233
+SAVED_CANDIDATE_SHA: 7f534d58400d15d4dae1ea5aed672489adde1978
+SAVED_CANDIDATE_TREE: 0c5612972ac8f7d00c74a827637668aa7dfd2e48
+SAVED_CANDIDATE_REF: codex-b226-b233-candidate
+SAVED_CANDIDATE_BUNDLE: b233-7f534d5-candidate.bundle, проверен Git, база e67c094.
+CANDIDATE_RESULT: В develop не отправлена. Точные итоги кандидата: 1285 PASS Node и 122 проверки синтаксиса, 47 из 48 браузерных запусков зелёные, включая smoke 233/2.33. В browser-b215-uifix2.js не прошла проверка 30 минут отдыха. В живом наборе 19 PASS до остановки, форма броска гранаты при проверке обрыва не открылась за отведённое время. Отдельно прошли 6 сочетаний старых версий по гранате, 7 отметок двух направлений лагеря и 3 PWA-миграции.
+OPEN_FINAL: Диагностика двух сбоев кандидата b233 и полный допуск. Массовые атаки и силы по всем применимым акторам, сквозной разбор всех 50 сил и прочих норм Deluxe, частичный личный груз и глубокие вложения, полная матрица живых обрывов, прав и совместимости.
+MAIN_VERIFIED: 67793356150a7e6042b683400d5452c859faa1bc
