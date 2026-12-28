@@ -844,26 +844,28 @@
     D.toast(it.n + ' → ' + D.slotName(slot), 'ok');
   };
 
+  var grenadeDraft225=null;
+  D.handGrenade225=function(it){return !!(it&&it.c==='ammo'&&it.tpl&&['grenade','grenadeGer'].includes(it.id));};
   D.grenadeModal = function (uid) {
     var c = D.cur(), g = D.findU(c.ge, uid);
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
     var it = g ? D.itemOf(c,g) : null;
-    if (!g || !it) return;
-    var maxD = D.dmgMax(it.dmg || '3d6', D.atBase(c, 'strength'));
-    D.modal(D.mh('Использовать: ' + it.n,
-      '<p><b>Правила области.</b> Бросок Метания против сложности 4 с модификатором дистанции. ' +
-      'При провале эпицентр отклоняется: метательное 1d6 клеток, реактивное 1d10; средняя дистанция ×2, дальняя ×3. ' +
-      'Укрытие в зоне прибавляется к броне цели. Союзники в шаблоне тоже получают урон, если атака не с подъёмом.</p>' +
+    if (!g || !it || it.c!=='ammo' || !it.tpl || D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g))) return;
+    var hand=D.handGrenade225(it);
+    var battle=hand&&D.netHostSheetBattle&&D.netHostSheetBattle(c),targets=battle&&D.netAreaGrenadeHtml225?D.netAreaGrenadeHtml225(c):'';
+    grenadeDraft225={hero:c.id,uid:g.uid,stamp:JSON.stringify(g),area:!!targets,epoch:battle&&battle.room.battleEpoch,rev:battle&&battle.q.rev};
+    D.modal(D.mh((hand?'Метнуть: ':'Применить: ') + it.n,
+      '<p>Определите эпицентр и цели за столом после проверки. Укрытие учитывается как защита. Все в области, включая союзников, проверяются по своим условиям. Видящая опасность цель может отдельно отпрыгнуть проверкой Ловкости −2. Особые решения по гранате принимает мастер.</p><p class="sub">Расчёт ниже относится к одной цели. Итоги и реакции вносит мастер. Подтверждение расходует один предмет.</p>' +
       '<div class="fg">' +
-      D.fld('Бросок '+D.rollParamLabel(c,'throwing'), D.inp('gr-throw', 4, 'number')) +
+      D.fld('Бросок '+D.rollParamLabel(c,'throwing'), D.inp('gr-throw', '', 'number')) +
       D.fld('Дистанция', D.sel('gr-range', [[0, 'ближняя 0'], [-2, 'средняя −2'], [-4, 'дальняя −4']], 0)) +
-      D.fld('Урон · '+D.rollFormula(c,it.dmg||'3d6'), D.inp('gr-dmg', maxD, 'number')) +
+      D.fld('Урон · '+D.rollFormula(c,it.dmg||'3d6'), D.inp('gr-dmg', '', 'number')) +
       D.fld('Стойкость цели', D.inp('gr-tgh', 6, 'number')) +
       D.fld('Броня цели', D.inp('gr-arm', 0, 'number')) +
       D.fld('Укрытие / броня области', D.inp('gr-cover', 0, 'number')) +
       D.fld('Целей в шаблоне', D.inp('gr-targets', 2, 'number')) +
-      '</div><div class="out" id="gr-out">Введите бросок и нажмите «Рассчитать».</div>',
+      '</div><div class="out" id="gr-out">Введите бросок и нажмите «Рассчитать».</div>'+targets,
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bo" data-a="grenadecalc" data-id="' + uid + '">' + ic('cards') + ' Рассчитать</button>' +
       '<button class="btn bd" data-a="grenadeapply" data-id="' + uid + '">' + ic('spark') + ' Бросить и израсходовать</button>'));
@@ -1136,6 +1138,7 @@
 
   A.grenadecalc = function () {
     var r = grenadeRead(), out = document.getElementById('gr-out');
+    if(!grenadeDraft225||D.val('gr-throw')===''||D.val('gr-dmg')===''){if(out)out.textContent='Укажите физические результаты.';return;}
     if (out) out.innerHTML = '<b style="color:' + (r.hit ? 'var(--g2)' : 'var(--r2)') + '">' +
       (r.hit ? 'Попадание' : 'Промах') + '</b> · сложность ' + r.tn + ' · ' + esc(r.dev) +
       '<br>На цель: ' + esc(r.res.text) + ' · целей в шаблоне: ' + r.targets;
@@ -1146,12 +1149,23 @@
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
     var it = g ? D.itemOf(c,g) : null;
-    if (!g || !it) return;
-    if (!D.actGate(c)) return;
-    var r = grenadeRead();
-    spendCharge(c, g);
-    if (D.addAction) D.addAction(c, it.n);
-    D.touch(c); D.mc(); D.SND.play('thud'); D.render(true);
+    var t=grenadeDraft225;
+    if(!g||!it||!t||t.hero!==c.id||t.uid!==uid||t.stamp!==JSON.stringify(g)||!document.getElementById('gr-out'))return;
+    if(D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g)))return;
+    var battle=D.netHostSheetBattle&&D.netHostSheetBattle(c);
+    if(battle&&!D.netRoundActive(battle.e)){D.toast('Сейчас не ход этого NPC','i');return;}
+    var roll=D.val('gr-throw'),damage=D.val('gr-dmg');
+    if(roll===''||damage===''||!Number.isInteger(Number(roll))||!Number.isInteger(Number(damage))||Number(damage)<0||!D.actGate(c))return;
+    var r=grenadeRead();
+    if(!D.inventoryCommit(function(){
+      if(t.area&&!D.netAreaGrenadeCommit225(c,it,t.epoch,t.rev))return false;
+      spendCharge(c,g);
+      if(D.addAction)D.addAction(c,it.n);
+      if(c.combat.active)c.cmb.attackCommitted=true;
+      c.ut=Date.now();
+      return true;
+    })){D.toast('Расход не сохранён','err');return;}
+    grenadeDraft225=null;D.mc();D.SND.play('thud');D.render(true);
     D.toast(it.n + ': ' + (r.hit ? 'попадание, ' + r.res.wounds + ' ран по цели' : 'промах, отклонение') + ' · предмет израсходован', 'ok');
   };
 
@@ -3596,10 +3610,18 @@
     });
     if (ends) D.smiteEndHand(c, slot);
   };
+  D.isThrownWeapon=function(w){return !!(w&&w.c==='ranged'&&w.sk==='throwing'&&!w.sh&&!w.ammo);};
   A.shoot = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w) return;
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(count){return A.shoot(uid,{dataset:{n:slot,netResolved:true,netShots:count}});},slot||g.slot,uid))return;}
+    if(D.isThrownWeapon(w)&&!(el&&el.dataset&&el.dataset.netResolved)){
+      var hero=c.id,slotName=el&&el.dataset&&el.dataset.n;
+      D.conf('Метнуть '+w.n+'?','Подтвердите результат за столом. Будет израсходован один экземпляр.','Метнуть',function(){
+        if(D.cur()?.id===hero)A.shoot(uid,{dataset:{n:slotName,netResolved:true,saveThrown:true}});
+      });
+      return;
+    }
     /* TASK A: искалеченная рука не стреляет — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
     if (!D.actGate(c)) return;
@@ -3607,7 +3629,11 @@
     var hand = (g.slot === 'hand2' && c.cmb.arm2) ? c.cmb.arm2 : c.cmb.arm1;
     var calc=D.attackModel(c,hand,undefined,undefined,D.itemOf(c,g)||w),dmgBonus=D.attackDamageBonus(c,hand,D.itemOf(c,g)||w);
     var mode=(hand&&hand.man)||c.cmb.mn,count=el&&el.dataset&&Number(el.dataset.netShots),cost=(count&&D.netAttackShotCost?D.netAttackShotCost(w,mode,count):D.shotCost(w,mode))||1;
-    if (w.sh) {
+    var thrown=D.isThrownWeapon(w);
+    if(thrown){
+      if(g.qty<1||!['hand1','hand2','hands'].includes(g.slot))return;
+      cost=1;
+    }else if (w.sh) {
       if ((g.mag || 0) < cost) { D.SND.play('err'); D.toast('Мало патронов в магазине · перезарядка', 'err'); return; }
       g.mag -= cost;
     } else {
@@ -3630,8 +3656,17 @@
     if (w.sh && (g.mag || 0) <= 0) D.smiteEndHand(c, g.uid); /* RUN 54: магазин пуст → Сокрушение дальнего снято */
     var txtH = 'Расход ' + cost + (w.sh ? ' · магазин ' + g.mag + '/' + g.magMax : '');
     /* строка урона — описательная, как у «Удара» (без бросков); строка расхода — вторая строка зоны */
-    var txtSh = 'Выстрел · '+D.rollParamLabel(c,D.weaponSkill(w))+' · поправки '+D.sgn(calc.total)+' · урон '+D.rollFormula(c,w.dmg||w.d||D.gst(w,c))+' '+D.sgn(dmgBonus)+' · расход 1 действие';
-    act(c, 'Выстрел ' + w.n); D.hmLogAttack(c, slot, 'Выстрел ' + w.n, w); D.touch(c);
+    var txtSh = (thrown?'Метание':'Выстрел')+' · '+D.rollParamLabel(c,D.weaponSkill(w))+' · поправки '+D.sgn(calc.total)+' · урон '+D.rollFormula(c,w.dmg||w.d||D.gst(w,c))+' '+D.sgn(dmgBonus)+' · расход 1 действие';
+    var label=(thrown?'Метание ':'Выстрел ')+w.n;
+    function spend(){
+      act(c,label);D.hmLogAttack(c,slot,label,w);
+      if(thrown){g.qty--;if(g.qty===0)D.oGeDel(c,g.uid);}
+      c.ut=Date.now();return true;
+    }
+    if(thrown&&el&&el.dataset&&el.dataset.saveThrown){
+      if(!D.inventoryCommit(spend)){D.toast('Бросок не сохранён','err');return false;}
+      D.mc();
+    }else{spend();D.touch(c);}
     if (fromHand(el)) D.setHandRes(c, slot, txtSh + '\n' + txtH);
     D.SND.play('tick'); D.render(true);
     if (!fromHand(el)) D.toast(txtSh + ' · ' + txtH, 'ok');
@@ -3921,8 +3956,8 @@
     var netRoll=castRoll(c),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&netSelf&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
     if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы; рассмотрите время и исключения с мастером','i');return;}}
     if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
-      if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(c))return false;
-      if(!D.setOn('noPP'))c.res.pp-=cost;D.addAction(c,'Сила: '+p.n);log(c,p.n+': заявка на сетевые цели');D.touch(c);if(hand)D.setHandRes(c,hand,'Сетевая заявка');D.render(true);return true;
+      var live=D.get(c.id);if(!live||D.cur()!==live)return false;if(!D.setOn('noPP')&&live.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(live))return false;
+      if(!D.setOn('noPP'))live.res.pp-=cost;D.addAction(live,'Сила: '+p.n);if(live.combat.active&&p.cat==='attack')live.cmb.attackCommitted=true;log(live,p.n+': заявка на сетевые цели');D.touch(live);if(hand)D.setHandRes(live,hand,'Сетевая заявка');D.render(true);return true;
     },choice))return;
     var aspectExtra=D.aspectCastExtra?D.aspectCastExtra(p):{pp:0,ap:0};if(!D.setOn('noPP')&&c.res.pp<(p.ppN||1)+aspectExtra.pp){D.toast('Не хватает ОС','err');return;}
     if (!D.actGate(c)) return;
@@ -3931,6 +3966,7 @@
       // Чтобы не списывалось 2 действия для второй руки
       D.addAction(c, 'Сила: ' + p.n);
     }
+    if(c.combat.active&&p.cat==='attack')c.cmb.attackCommitted=true;
     var roll = castRoll(c), r = roll >= 8 ? 1 : 0, ok = roll >= 4;
     var self = document.getElementById('cp-self') && document.getElementById('cp-self').checked;
     if (pid === 'smite') self = true; /* RUN 57: Сокрушение всегда на себя (на оружие персонажа) */
@@ -4113,6 +4149,7 @@
     if(g&&g.slot==='pocketRecovery')return;
     if (!g && D.contWorn) D.contWorn(c).forEach(function (w) { if (!g && w.g.uid === uid) g = w.g; });
     var b = g ? D.gd(g.id) : null;
+    if(g&&D.handGrenade225(b)){D.grenadeModal(uid);return;}
     if (!g || !b || !b.useItem) return;
     D.modal(D.mh('Применить: ' + b.n,
       '<p>' + esc(b.d || b.note || '') + '</p><div class="fg">' +
@@ -5520,7 +5557,7 @@ if (!g && slot === 'hand2') {
         (smBound ? '<div class="hrow"><span>Сокрушение</span><b>осталось ' + (20 - smBound.shots) + ' снарядов</b></div>' : '') +
         (mirror ? '<p class="sub" style="margin:6px 0 0;font-size:11px">' + (itWpn ? 'Занята двуручным оружием основной руки.' : 'Занята вещью основной руки.') + '</p>' :
         '<div class="fr" style="margin:6px 0 0;gap:4px">' +
-        (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Выстрел −' + cost + (variableCost?' / бросок':'') + '</button>' : '') +
+        (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>'+(D.isThrownWeapon(base)?'Метнуть −1':'Выстрел −'+cost+(variableCost?' / бросок':'')) + '</button>' : '') +
         ((base.c === 'melee' || (base.c === 'shield' && it.dmg)) ? '<button class="btn bp sm" data-a="strike" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Удар −1</button>' : '') +
         ((base.c==='ranged'||base.c==='melee'||base.c==='shield'&&it.dmg)&&D.netTargetButton?D.netTargetButton(c,slot):'') +
         (canLoad(base) ? '<button class="btn bo sm" data-a="reload" data-id="' + g.uid + '"' + hb + '>Перезарядка</button>' : '') +
@@ -7943,7 +7980,8 @@ A.mn = function (id) {
   function itemBtns(c, g, b, compact) {
     var x = compact ? ' xs' : ' sm', a = '';
     if (b.c === 'ammo') {
-      if (!b.quiverOnly) a += '<button class="btn bo' + x + '" data-a="chargefrom" data-id="' + g.uid + '">Зарядить</button>';
+      if(D.handGrenade225(b))a+='<button class="btn bo'+x+'" data-a="useammo" data-id="'+g.uid+'">Метнуть</button>';
+      else if (!b.quiverOnly) a += '<button class="btn bo' + x + '" data-a="chargefrom" data-id="' + g.uid + '">Зарядить</button>';
       a += '<button class="btn bh' + x + '" data-a="ammoback" data-id="' + g.uid + '">В рюкзак</button>';
     } else if (b.c === 'melee' || b.c === 'ranged' || b.c === 'shield') {
       a += '<button class="btn bo' + x + '" data-a="takehand" data-id="' + g.uid + '" data-n="' + (b.two ? 'hands' : 'hand1') + '">В руку</button>';
@@ -8226,8 +8264,8 @@ A.mn = function (id) {
       if (!D.setOn('carryRules')) opts = opts.filter(function (o) { return ['chest', 'thighL', 'thighR'].indexOf(o[0]) < 0; });
       /* R45: боезапас, лежащий в колчане, помечается прямо в карточке — он не в рюкзаке */
       if (b.quiverOnly && D.inQuiver(c, g)) a += '<span class="b" style="font-size:9px" title="Лежит в колчане, а не в рюкзаке">в колчане</span>';
-      if (b.c === 'ammo' && b.useItem) {
-        a += '<button class="btn bv xs" data-a="useammo" data-id="' + g.uid + '">Применить</button>';
+      if (b.c === 'ammo' && (b.useItem||D.handGrenade225(b))) {
+        a += '<button class="btn bv xs" data-a="useammo" data-id="' + g.uid + '">'+(D.handGrenade225(b)?'Метнуть':'Применить')+'</button>';
       } else if (b.c === 'ammo') {
         if (!b.quiverOnly) a += '<button class="btn bo xs" data-a="chargeall" data-id="' + g.id + '">Зарядить</button>';
         a += '<button class="btn bo xs" data-a="ammotop" data-id="' + g.uid + '">Пополнить</button>';
