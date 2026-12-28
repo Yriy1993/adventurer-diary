@@ -3948,6 +3948,7 @@
     if(!D.arcane(c)&&(!D.powerSource(c)||!D.powerSource(c).sk||!c.pw.some(function(x){return x.id===pid;})))return;
     /* R60: в облике силы недоступны (окно каста тоже не откроется — дубль-страховка) */
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    if(D.netCastTurnAllowed&&!D.netCastTurnAllowed(c,p))return;
     /* R59: призыв/форма — исход броска из окна каста решает, что дальше.
        Провал (< 4): окно закрывается, ОС и действия не тратятся, выбор существа не открывается.
        Успех (4+) и подъём (8+, ace): уходим в свой механизм, исход едет в запись существа. */

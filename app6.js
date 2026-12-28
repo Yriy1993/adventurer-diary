@@ -3178,6 +3178,18 @@
     return !!(p&&(p.local||Number(p.room.masterBuild)>=228));
   }
   D.netDetailedPowerTargets=function(c){return detailedPowerTargets(sheetBattle(c));};
+  // An unsuccessful or self-targeted cast can bypass the target composer.
+  // Recheck the authoritative turn before any resource mutation, including a stale guest snapshot.
+  D.netCastTurnAllowed=function(c,pw){
+    if(!D.netCombatManaged(c))return true;
+    var p=sheetBattle(c),fresh=p&&p.b&&p.b.fresh&&p.e&&p.q;
+    if(fresh&&!p.e.dead&&!p.local?.e.dead){
+      if(p.q.phase==='active'&&p.e.active)return true;
+      // Preserve approved preparation of summons/forms between rounds.
+      if(D.pwRouteable(pw)&&(p.q.phase==='cards'||p.q.phase==='finished'))return true;
+    }
+    D.toast('Ожидаем ваш ход и свежий снимок боя; ОС и действие не списаны','i');return false;
+  };
   D.netPowerAvailable=function(c,pw){var p=sheetBattle(c);return !!(p&&Number(p.room.masterBuild)>=174&&pw&&!D.pwRouteable(pw)&&pw.id!=='smite'&&pw.rg!=='на себя');};
   D.netPowerTarget=function(c,pw,roll,perform,choice){
     if(!D.netPowerAvailable(c,pw))return false;
