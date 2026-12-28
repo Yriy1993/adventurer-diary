@@ -2484,3 +2484,16 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .duration-presets216{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:4px;margin:6px 0;min-width:0}
 .duration-presets216>.btn{justify-content:center;min-height:30px;padding:4px 5px;font-size:11px;white-space:nowrap}
 .duration-presets216>.btn[aria-pressed=true]{border-color:var(--gold);color:var(--g2);background:var(--s2)}
+
+/* b221: one compact vehicle/cargo vocabulary, matching the common ledger. */
+.vehicle-stats221{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;line-height:1.35;min-width:0;margin:4px 0}
+.vehicle-stats221 span{min-width:0;overflow-wrap:anywhere}
+.personal-cargo-row216.party-item{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:3px 0;padding:5px 6px;min-width:0}
+.personal-cargo-row216 .party-item-name{flex:1 1 130px;min-width:0}
+.personal-cargo-row216 .eqmain{min-width:0;overflow-wrap:anywhere}
+.personal-cargo-row216 .party-item-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0}
+.camp-choice-list221{max-height:42vh;overflow:auto;min-width:0}
+.camp-choice221{gap:6px;align-items:center;overflow-wrap:anywhere}
+.camp-choice221[hidden]{display:none}
+.camp-choice-list221 .row{padding-block:5px}
+#md button[aria-pressed="true"][data-a="campLeaveCategory221"]{background:var(--g);color:#fff}
