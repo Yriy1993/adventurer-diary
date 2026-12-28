@@ -1,7 +1,7 @@
 /* Wire-level network regressions using the actual net.js functions, isolated storage/transport. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const src=fs.readFileSync(process.argv[2]||path.join(__dirname,'../net.js'),'utf8');
-const names=['onlKey','onlSeal','onlOpenEx','onlRefreshMetadata','onlCampaignRemember','guestChatRoom','guestChatRead','guestChatSave','guestChatQueue','guestChatFlush','guestChatAck','hostGuestChat','noticeRead','noticeKind','noticeReceive','noticeFlush','noticeAck','battleRoom','battleRequest','battleView','battleAuthorized','battleSend','battleReceive','onlGuestMsg','onlHostMsg','onlTick'];
+const names=['onlKey','onlSeal','onlOpenEx','onlRefreshMetadata','onlCampaignRemember','guestChatRoom','guestChatRead','guestChatSave','guestChatQueue','guestChatFlush','guestChatAck','hostGuestChat','noticeRead','noticeKind','noticeReceive','noticeFlush','noticeAck','battleRoom','battleRequest','battleSnapshotView','battleReactionView','battleView','attackOutbox','battleAuthorized','battleSend','battleReceive','onlGuestMsg','onlHostMsg','onlTick'];
 function extract(name){const start=src.indexOf('  function '+name+'(');if(start<0)return '';const end=src.indexOf('\n  }',start);return src.slice(start,end+4);}
 let count=0;function check(name,condition){assert.ok(condition,name);console.log('PASS '+name);count++;}
 const code='TEST1800', room='room-1', master='master', guest='phone', other='pc';

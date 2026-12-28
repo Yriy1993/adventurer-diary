@@ -24,6 +24,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  if(Number(await page.evaluate(()=>SW_BUILD))>=223){
   const storage=await page.evaluate(()=>SW.S.rooms[0].party.storages.find(s=>s.vehicle).id);
   await page.locator('.party-store-toggle[data-id="'+storage+'"]').click();
+  if(await page.locator('#store-ownership-'+storage).count())await page.locator('#store-ownership-'+storage).selectOption('shared');
   await page.locator('#store-escort-'+storage).selectOption(JSON.stringify(['npc:veh-sheet','veh-sheet']));
   await page.locator('[data-a="storeEscortMaster223"][data-id="'+storage+'"]').click();
  }

@@ -157,6 +157,7 @@ const server = http.createServer((req, res) => {
     const defense=await page.evaluate(()=>{
       const D=SW,r=D.S.rooms.find(x=>x.id==='camp225');
       r.battleVisible=true;r.battleEpoch='area225';r.battleDamageMode='auto';
+      r.battleRound={number:1,phase:'active',rev:1};
       r.players[0].heroRights={wo:true,sh:true};
       r.players.push({did:'other225',heroId:'otherHero225',build:225,heroRights:{wo:true,sh:true}});
       const target=D.gmMake('Цель','','',true,'');

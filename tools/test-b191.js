@@ -72,10 +72,15 @@ check('B190-04 full NPC uses existing link and has two inventory tabs',host.part
 const plain=host.norm(host.mk());plain.locked=true;check('unlinked sheet/simple creature never gets party tabs',!host.partyTest.npcRoom(plain)&&!host.tabs.bag.f(plain,{}).includes('Общий инвентарь'));
 check('NPC personal inventory selector contains chest',host.partyMoveOption(N(),N().ge[0]).includes('party:chest'));
 const bal=P().money;check('NPC may deposit its own money under master rights even with steward mode',t({type:'deposit',kind:'money',qty:7}).ok&&N().money===13&&P().money===bal+7);
-check('NPC takes money locally and atomically',t({type:'withdraw',kind:'money',qty:3}).ok&&N().money===16&&P().money===bal+4);
+const npcMoney=t({type:'withdraw',kind:'money',qty:3});
+check('NPC requests money and receives it atomically after approval',npcMoney.status==='pending'&&N().money===13&&P().money===bal+7&&
+  hostcmd(master,'approve',{request:P().requests.at(-1).id}).ok&&N().money===16&&P().money===bal+4);
 check('NPC deposits precise modified quantity and personal row decreases',t({type:'deposit',kind:'item',item:'npcgear',qty:1}).ok&&N().ge[0].qty===1&&st().items.some(e=>e.bundle.root.ov?.note==='NPC'));
 let npcItem=st().items.find(e=>e.bundle.root.ov?.note==='NPC').id;
-check('NPC receives real item with individual properties and quantity',t({type:'withdraw',kind:'item',item:npcItem,qty:1}).ok&&N().ge.filter(x=>x.ov?.note==='NPC').reduce((n,x)=>n+x.qty,0)===2);
+const npcGear=t({type:'withdraw',kind:'item',item:npcItem,qty:1});
+check('NPC receives approved item with individual properties and quantity',npcGear.status==='pending'&&st().items.some(e=>e.id===npcItem)&&
+  hostcmd(master,'approve',{request:P().requests.at(-1).id}).ok&&N().ge.filter(x=>x.ov?.note==='NPC').reduce((n,x)=>n+x.qty,0)===2);
+hostcmd(master,'settings',{mode:'free',steward:'',kg:20,caps});
 host.S.rules.setting.carryRules=true;let stock=st().items[0].id;check('NPC with no space refuses without removing stock or spawning ground object',!t({type:'withdraw',kind:'item',item:stock,qty:1}).ok&&st().items.some(e=>e.id===stock)&&N().ground.length===0);
 host.S.rules.setting.carryRules=false;let before=P().money;H.fail(true);let bad=t({type:'deposit',kind:'money',qty:1});H.fail(false);check('NPC transfer rolls back both balances on storage failure',!bad.ok&&P().money===before&&N().money===16);
 check('NPC operations attribute the actual NPC, not remote guest',P().log.filter(x=>x.actor==='Купец (NPC)').length===4);

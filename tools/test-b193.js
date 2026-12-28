@@ -42,7 +42,7 @@ assert.ok(hostcmd(master,'add',{kind:'item',qty:1,bundle:host.partyTest.makeBund
 assert.ok(hostcmd(master,'grant',{kind:'item',qty:1,item:st().items[0].id,to:'HOLD',storage:'chest'}).ok);
 check('master creates two independent common storages with catalogue dimensions',hostcmd(master,'addStore',{bundle:b,kg:25,pay:'free'}).ok&&hostcmd(master,'addStore',{bundle:host.partyTest.makeBundle('gravPack',1),kg:null,pay:'free'}).ok&&stores().length===3&&stores()[1].caps.m===8&&stores()[2].caps.xl===2);
 const trunk=stores()[1].id,grav=stores()[2].id;
-for(const storage of [trunk,grav])assert.ok(hostcmd(master,'storeEscort223',{storage,target:p1,targetHero:'hero1',expected:P().rev}).ok);
+for(const storage of [trunk,grav])assert.ok(hostcmd(master,'storeEscort223',{storage,ownership:'shared',target:p1,targetHero:'hero1',expected:P().rev}).ok);
 viewTo(G,p1);check('specific shared destinations appear without overwriting chest',G.D.partyShopOption(G.D.cur()).includes('party:'+trunk)&&G.D.partyShopOption(G.D.cur()).includes('party:'+grav));
 G.D.cur().money=10000;viewTo(G,p1);
 check('purchase exact selected storage',G.D.partyShopBuy(G.D.cur(),'dagger',3,false,trunk));let q=sendFirst(G,p1);check('master accepts selected storage only',q.res.ok&&stock(get(trunk))===3&&stock(st())===0);viewTo(G,p1,[q.cmd.id]);

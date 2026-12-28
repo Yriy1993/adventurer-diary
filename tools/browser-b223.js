@@ -54,6 +54,7 @@ const server = http.createServer((req, res) => {
     console.log('PASS master gift waits for an explicit valid escort and has no guest access');
 
     await page.locator('.party-store-toggle[data-id="' + initial.id + '"]').click();
+    await page.locator('#store-ownership-' + initial.id).selectOption('shared');
     await page.locator('#store-escort-' + initial.id).selectOption(JSON.stringify(['npc:escort223', 'escort223']));
     await page.locator('[data-a="storeEscortMaster223"][data-id="' + initial.id + '"]').click();
     await page.evaluate(() => { SW.mc(); SW.ui.tab = 'camp'; SW.act.open('escort223'); });

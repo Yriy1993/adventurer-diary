@@ -5625,7 +5625,7 @@ if (!g && slot === 'hand2') {
         var inC = conts.indexOf(g) >= 0, cx = inC ? (D.contOf ? D.contOf(c, g) : null) : null,
           cxN = cx ? ((D.gd(cx.id) || {}).n || 'контейнер') : '';
         var btn = '';
-        if (b.c === 'ammo' && b.useItem) btn = '<button class="btn bv sm" data-a="useammo" data-id="' + g.uid + '"' + fzAttr + '>Применить</button><button class="btn bh sm" data-a="ammoback" data-id="' + g.uid + '">В рюкзак</button>';
+        if (b.c === 'ammo' && (b.useItem||D.handGrenade225(i))) btn = '<button class="btn bv sm" data-a="useammo" data-id="' + g.uid + '"' + fzAttr + '>'+(D.handGrenade225(i)?'Метнуть':'Применить')+'</button><button class="btn bh sm" data-a="ammoback" data-id="' + g.uid + '">В рюкзак</button>';
         else if (b.c === 'ammo') btn = '<button class="btn bo sm" data-a="chargefrom" data-id="' + g.uid + '"' + fzAttr + '>Зарядить</button><button class="btn bh sm" data-a="ammoback" data-id="' + g.uid + '">В рюкзак</button>';
         else if (b.c === 'melee' || b.c === 'ranged' || b.c === 'shield') btn = '<button class="btn bo sm" data-a="takehand" data-id="' + g.uid + '" data-n="' + (i.two ? 'hands' : 'hand1') + '"' + fzAttr + '>→рука</button>';
         else if (b.cons) btn = '<button class="btn bv sm" data-a="quickuse" data-id="' + g.uid + '"' + fzAttr + '>Использовать</button>';
@@ -6532,7 +6532,7 @@ A.mn = function (id) {
           var xi = D.itemOf(c, x), xb = D.gd(x.id);
           if (!xi) return '';
           var a = '';
-          if (xb.c === 'ammo' && xb.useItem) a = '<button class="btn bv xs" data-a="useammo" data-id="' + x.uid + '">Применить</button><button class="btn bh xs" data-a="ammoback" data-id="' + x.uid + '">В рюкзак</button>';
+          if (xb.c === 'ammo' && (xb.useItem||D.handGrenade225(xb))) a = '<button class="btn bv xs" data-a="useammo" data-id="' + x.uid + '">'+(D.handGrenade225(xb)?'Метнуть':'Применить')+'</button><button class="btn bh xs" data-a="ammoback" data-id="' + x.uid + '">В рюкзак</button>';
           else if (xb.c === 'ammo') a = '<button class="btn bo xs" data-a="chargefrom" data-id="' + x.uid + '">Зарядить</button><button class="btn bh xs" data-a="ammoback" data-id="' + x.uid + '">В рюкзак</button>';
           else if (xb.c === 'melee' || xb.c === 'ranged') a = '<button class="btn bo xs" data-a="takehand" data-id="' + x.uid + '" data-n="' + (xi.two ? 'hands' : 'hand1') + '">В руку</button>';
           else if (xb.cons) a = '<button class="btn bv xs" data-a="quickuse" data-id="' + x.uid + '">Использовать</button>';

@@ -43,7 +43,7 @@ function addAndAssign(bundle,kg){
  const added=hostcmd(master,'addStore',{bundle,kg,pay:'free'});
  if(!added?.ok)return added;
  const storage=stores().at(-1).id;
- return hostcmd(master,'storeEscort223',{storage,target:p1,targetHero:'hero1',expected:P().rev});
+ return hostcmd(master,'storeEscort223',{storage,ownership:'shared',target:p1,targetHero:'hero1',expected:P().rev});
 }
 const newStore=(kg=40)=>addAndAssign(trunk(),kg);
 let b=dagger(3);b.root.ov={note:'уникальная вещь'};b.root.ench={perm:{name:'магия'}};

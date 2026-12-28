@@ -1,0 +1,194 @@
+'use strict';
+
+// Real MQTT with three isolated browser contexts and a synthetic campaign.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const root = path.resolve(__dirname, '..');
+const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const server = http.createServer((request, response) => {
+  const file = path.resolve(root, '.' + new URL(request.url, 'http://localhost').pathname);
+  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    response.writeHead(404).end();
+    return;
+  }
+  response.setHeader('content-type', mime[path.extname(file)] || 'application/octet-stream');
+  fs.createReadStream(file).pipe(response);
+});
+const timeout = 45_000;
+
+async function run() {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch();
+  const url = 'http://127.0.0.1:' + server.address().port + '/index.html';
+  let phase = 'start';
+  try {
+    let pauseFirstOutbound = false;
+    async function client(interruptible = false) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      if (interruptible) {
+        await context.routeWebSocket(/^wss?:\/\//, browserSocket => {
+          const broker = browserSocket.connectToServer();
+          browserSocket.onMessage(data => {
+            if (!pauseFirstOutbound) broker.send(data);
+          });
+        });
+      }
+      const page = await context.newPage();
+      await page.goto(url);
+      await page.waitForFunction(() => window.SW?.net?.online && SW.netBattleSnapshot);
+      return { context, page };
+    }
+    const [host, first, second] = await Promise.all([client(), client(true), client()]);
+    phase = 'connect real guests and receive rules';
+    const code = await host.page.evaluate(() => {
+      const D = SW, api = D.net.online, code = api.newCode();
+      const room = { id: 'reactions-test', name: 'Проверка синхронизации', code, online: true,
+        battleDamageMode: 'auto', players: [], npcs: [], rulesRev: 1,
+        rulesData: { rules: D.cp(D.S.rules), states: {}, sig: D.rulesSig() } };
+      D.S.rooms = [room];
+      D.net.state.room = room.id;
+      D.save();
+      api.hostOpen(code);
+      return code;
+    });
+    async function join(page, id) {
+      await page.evaluate(code => SW.net.online.guestJoin(code), code);
+      await page.waitForFunction(() => SW.net.online.campaigns().some(r => r.rulesData && r.rulesHave === r.rulesRev), null, { timeout });
+      return page.evaluate(id => {
+        const D = SW, api = D.net.online, room = api.campaigns()[0];
+        const c = D.norm(D.mk());
+        c.id = c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
+        D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
+        api.heroChanged();
+        return api.selfDid();
+      }, id);
+    }
+    const ids = await Promise.all([join(first.page, 'Первый боец'), join(second.page, 'Второй боец')]);
+    await host.page.waitForFunction(ids => ids.every(did => SW.S.rooms[0].players.some(p => p.did === did && p.heroId && p.heroStats)), ids, { timeout });
+    console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
+
+    phase = 'prepare synthetic roster and begin the round in the UI';
+    const npc = await host.page.evaluate(ids => {
+      const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
+      npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
+      npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
+      npc.hostCampaign = { roomId: room.id, role: 'npc' };
+      npc.res.card = { r: 'Т', s: 3 };
+      D.S.chars.push(npc); D.touch(npc);
+      const fighter = D.gmMake(npc.name, '', '', true, npc.id);
+      fighter.side = 'foe';
+      room.npcs = [{ id: 'npc-record', heroId: npc.id, heroMode: 'link', fighter }];
+      D.act.netnpcadd('npc-record', { dataset: { room: room.id } });
+      ids.forEach((did, i) => {
+        if (!D.netBattleAddParticipant(room, did)) throw Error('Could not prepare participant');
+        const row = D.S.gm.combat.find(x => x.netRef?.did === did);
+        row.card = { r: String(2 + i), s: 0 };
+      });
+      room.battleVisible = true;
+      D.save(); D.act.netgmopen();
+      return npc.id;
+    }, ids);
+    await host.page.locator('[data-a="gnext"]').first().click();
+    await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
+    await host.page.evaluate(npc => { SW.ui.tab = 'cmb'; SW.act.open(npc); }, npc);
+    await Promise.all([first, second].map(({ page }) => page.waitForFunction(() => {
+      const api = SW.net.online, r = api.campaigns()[0], b = r && api.battleView(r.code);
+      return b?.fresh && b.data.round?.phase === 'active';
+    }, null, { timeout })));
+
+    phase = 'publish two defenses from a grenade committed through the sheet';
+    await first.page.evaluate(() => SW.conf('Другой ввод', 'Заполните поле', 'Готово', () => {}));
+    await first.page.locator('#md .mb').evaluate(el => {
+      const field = document.createElement('input'); field.id = 'test-in-progress'; el.append(field);
+    });
+    await first.page.locator('#test-in-progress').fill('черновик');
+    const grenade = host.page.locator('[data-a="useammo"][data-id="test-grenade"]');
+    if (!await grenade.count()) {
+      await host.page.locator('[data-a="tab"][data-t="bag"]').first().click();
+    }
+    try {
+      await grenade.first().click({ timeout: 8000 });
+    } catch (error) {
+      const equipment = await host.page.evaluate(() => ({
+        tab: SW.ui.tab, active: SW.cur()?.combat?.active, ge: SW.cur()?.ge.map(g => [g.id,g.slot,g.qty]),
+        actions: Array.from(document.querySelectorAll('#view [data-id="test-grenade"]'), el => el.dataset.a)
+      }));
+      console.error('Synthetic equipment context', equipment);
+      throw error;
+    }
+    await host.page.locator('#gr-throw').fill('6');
+    await host.page.locator('#gr-dmg').fill('7');
+    await host.page.locator('#md summary').filter({ hasText: 'Цели в окончательной области' }).click();
+    for (const name of ['Первый боец', 'Второй боец']) {
+      const row = host.page.locator('#md .net-campaign-card').filter({ hasText: name });
+      await row.locator('[data-area-target225]').check();
+      await row.locator('[id^="area-dmg225-"]').fill('7');
+      await row.locator('[id^="area-dodge225-"]').check();
+    }
+    await host.page.locator('#md [data-a="grenadeapply"]').click();
+    try {
+      await second.page.locator('#area-roll225').waitFor({ timeout });
+    } catch (error) {
+      const authority = await host.page.evaluate(() => ({
+        phase: SW.S.rooms[0].battleRound?.phase, pending: SW.S.rooms[0].battleAreaChecks225?.map(x => [x.targetName,x.status]),
+        toast: document.querySelector('#ts')?.innerText, modal: document.querySelector('#md h3')?.textContent,
+        actors: SW.S.rooms[0].players.map(p => [p.heroName,p.build,p.heroRights?.wo,p.heroRights?.sh])
+      }));
+      const recipients = await Promise.all([first,second].map(({ page }) => page.evaluate(() => {
+        const api=SW.net.online, room=api.campaigns()[0], view=room&&api.battleView(room.code);
+        return { fresh:view?.fresh, count:view?.data.areaChecks225?.length, phase:view?.data.round?.phase,
+          toast:document.querySelector('#ts')?.innerText, modal:document.querySelector('#md h3')?.textContent };
+      })));
+      console.error('Synthetic authority and recipient state', authority, recipients);
+      throw error;
+    }
+    assert.match(await second.page.locator('#area-reaction-dialog').innerText(), /Второй боец/);
+    assert.equal(await first.page.locator('#test-in-progress').inputValue(), 'черновик');
+    await first.page.locator('#md .mf [data-a="mclose"]').click();
+    await first.page.locator('#area-roll225').waitFor({ timeout });
+    assert.match(await first.page.locator('#area-reaction-dialog').innerText(), /Первый боец/);
+    console.log('PASS MQTT-REACT-02 addressed dialogs open automatically without overwriting existing input');
+
+    phase = 'F5 before response, then after acknowledged responses';
+    await first.page.reload();
+    await first.page.locator('#area-roll225').waitFor({ timeout });
+    pauseFirstOutbound = true;
+    await first.page.locator('#area-roll225').fill('6');
+    await first.page.locator('[data-a="netareaanswer225"]').click();
+    await first.page.waitForFunction(() => SW.S.netReactionOutbox.some(row => row.payload.roll === 6));
+    await second.page.locator('#area-roll225').fill('5');
+    await second.page.locator('[data-a="netareaanswer225"]').click();
+    await host.page.waitForFunction(() => SW.S.rooms[0].battleAreaChecks225?.some(row => row.roll === 5), null, { timeout });
+    assert.equal(await host.page.evaluate(() => SW.S.rooms[0].battleAreaChecks225.find(row =>
+      row.targetName === 'Первый боец').status), 'pending');
+    pauseFirstOutbound = false;
+    await first.page.reload();
+    await host.page.waitForFunction(() => SW.S.rooms[0].battleAreaChecks225?.length === 2 &&
+      SW.S.rooms[0].battleAreaChecks225.every(row => row.status === 'resolved'), null, { timeout });
+    const result = await host.page.evaluate(npc => ({
+      rolls: SW.S.rooms[0].battleAreaChecks225.map(row => row.roll).sort(),
+      damage: SW.S.rooms[0].battleDamageRequests.length,
+      left: SW.get(npc).ge.find(item => item.uid === 'test-grenade').qty
+    }), npc);
+    assert.deepEqual(result, { rolls: [5, 6], damage: 1, left: 1 });
+    await first.page.reload();
+    await first.page.waitForFunction(() => {
+      const api = window.SW?.net?.online, room = api?.campaigns()[0], view = room && api.battleView(room.code);
+      return view?.fresh && view.data.areaOutcomes?.some(row => row.status === 'resolved');
+    }, null, { timeout });
+    assert.equal(await first.page.locator('#area-roll225').count(), 0);
+    console.log('PASS MQTT-REACT-03 F5 restores pending defense and retransmits a saved physical result after an interrupted send');
+  } catch (error) {
+    console.error('Live stage:', phase);
+    throw error;
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; server.close(); });
