@@ -490,8 +490,9 @@
     m.presets = arr(c.presets).slice(0, 3);
     while (m.presets.length < 3) m.presets.push(null);
     m.vehicles = arr(c.vehicles).map(function (v) {
+      var legacyUid=typeof v.uid==='string'&&v.uid?v.uid:undefined;
       return {
-        id: v.id || D.uid(), vid: v.vid || '', name: v.name || '', tag: v.tag || 'own',
+        id: v.id || legacyUid || D.uid(), uid: legacyUid, vid: v.vid || '', name: v.name || '', tag: v.tag || 'own',
         items: arr(v.items).filter(obj).map(function(g){var x={id:g.id,qty:g.qty||1};if(typeof g.uid==='string')x.uid=g.uid;if(obj(g.bundle)&&obj(g.bundle.root)){x.bundle=cp(g.bundle);x.id=g.bundle.root.id;x.qty=g.bundle.root.qty||g.qty||1;if(!x.uid)x.uid=D.uid();}return x;}),
         speed: v.speed || 0, wounds: v.wounds || 0, crits: arr(v.crits).slice(),
         ov: obj(v.ov) ? cp(v.ov) : {},
