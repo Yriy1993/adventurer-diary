@@ -3955,7 +3955,7 @@
     var choice=D.chosenTimed(c,pid,false);if(castRoll(c)>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     var netRoll=castRoll(c),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&netSelf&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
     if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы; рассмотрите время и исключения с мастером','i');return;}}
-    if(netAvailable&&!netSelf&&netRoll>=4&&D.netPowerTarget(c,p,netRoll,function(cost){
+    if(netAvailable&&!netSelf&&(netRoll>=4||pid==='bolt'&&D.netDetailedPowerTargets&&D.netDetailedPowerTargets(c))&&D.netPowerTarget(c,p,netRoll,function(cost){
       var live=D.get(c.id);if(!live||D.cur()!==live)return false;if(!D.setOn('noPP')&&live.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(live))return false;
       if(!D.setOn('noPP'))live.res.pp-=cost;D.addAction(live,'Сила: '+p.n);if(live.combat.active&&p.cat==='attack')live.cmb.attackCommitted=true;log(live,p.n+': заявка на сетевые цели');D.touch(live);if(hand)D.setHandRes(live,hand,'Сетевая заявка');D.render(true);return true;
     },choice))return;

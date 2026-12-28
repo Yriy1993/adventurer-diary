@@ -19,6 +19,7 @@ const server = http.createServer((request, response) => {
   fs.createReadStream(file).pipe(response);
 });
 const timeout = 45_000;
+const burst = process.argv.includes('--burst');
 
 async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -72,10 +73,13 @@ async function run() {
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(ids => {
+    const npc = await host.page.evaluate(({ids,burst}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
+      if(burst){
+        npc.ed=[{id:'ab_magic',count:1}];npc.pw=[{id:'burst'}];npc.sk.spellcasting=8;npc.res.pp=10;
+      }
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
       npc.res.card = { r: 'Т', s: 3 };
       D.S.chars.push(npc); D.touch(npc);
@@ -91,7 +95,7 @@ async function run() {
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, ids);
+    }, {ids,burst});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
     await host.page.evaluate(npc => { SW.ui.tab = 'cmb'; SW.act.open(npc); }, npc);
@@ -100,36 +104,43 @@ async function run() {
       return b?.fresh && b.data.round?.phase === 'active';
     }, null, { timeout })));
 
-    phase = 'publish two defenses from a grenade committed through the sheet';
+    phase = 'publish two defenses through the sheet';
     await first.page.evaluate(() => SW.conf('Другой ввод', 'Заполните поле', 'Готово', () => {}));
     await first.page.locator('#md .mb').evaluate(el => {
       const field = document.createElement('input'); field.id = 'test-in-progress'; el.append(field);
     });
     await first.page.locator('#test-in-progress').fill('черновик');
-    const grenade = host.page.locator('[data-a="useammo"][data-id="test-grenade"]');
-    if (!await grenade.count()) {
-      await host.page.locator('[data-a="tab"][data-t="bag"]').first().click();
+    if(burst){
+      const dock=host.page.locator('[data-dock-btn="combat-powers"]:visible');
+      if(await dock.count())await dock.first().click();
+      const cast=host.page.locator('[data-a="quickcast"][data-id="burst"]:visible');
+      if(!await cast.count())await host.page.locator('summary:visible').filter({hasText:'Изученные силы'}).first().click();
+      await cast.first().click();
+      await host.page.locator('#cp-roll').fill('8');
+      await host.page.locator('#cp-final').check();
+      await host.page.locator('[data-a="castapply"][data-id="burst"]').click();
+      for(const name of ['Первый боец','Второй боец']){
+        const row=host.page.locator('#md .net-campaign-card').filter({hasText:name});
+        await row.locator('[data-net-target]').check();
+        await row.locator('[id^="net-hit-"]').fill('7');
+      }
+      await host.page.locator('#net-power-final').check();
+      await host.page.locator('[data-a="netpowerapply"]').click();
+    }else{
+      const grenade=host.page.locator('[data-a="useammo"][data-id="test-grenade"]');
+      if(!await grenade.count())await host.page.locator('[data-a="tab"][data-t="bag"]').first().click();
+      await grenade.first().click({timeout:8000});
+      await host.page.locator('#gr-throw').fill('6');
+      await host.page.locator('#gr-dmg').fill('7');
+      await host.page.locator('#md summary').filter({hasText:'Цели в окончательной области'}).click();
+      for(const name of ['Первый боец','Второй боец']){
+        const row=host.page.locator('#md .net-campaign-card').filter({hasText:name});
+        await row.locator('[data-area-target225]').check();
+        await row.locator('[id^="area-dmg225-"]').fill('7');
+        await row.locator('[id^="area-dodge225-"]').check();
+      }
+      await host.page.locator('#md [data-a="grenadeapply"]').click();
     }
-    try {
-      await grenade.first().click({ timeout: 8000 });
-    } catch (error) {
-      const equipment = await host.page.evaluate(() => ({
-        tab: SW.ui.tab, active: SW.cur()?.combat?.active, ge: SW.cur()?.ge.map(g => [g.id,g.slot,g.qty]),
-        actions: Array.from(document.querySelectorAll('#view [data-id="test-grenade"]'), el => el.dataset.a)
-      }));
-      console.error('Synthetic equipment context', equipment);
-      throw error;
-    }
-    await host.page.locator('#gr-throw').fill('6');
-    await host.page.locator('#gr-dmg').fill('7');
-    await host.page.locator('#md summary').filter({ hasText: 'Цели в окончательной области' }).click();
-    for (const name of ['Первый боец', 'Второй боец']) {
-      const row = host.page.locator('#md .net-campaign-card').filter({ hasText: name });
-      await row.locator('[data-area-target225]').check();
-      await row.locator('[id^="area-dmg225-"]').fill('7');
-      await row.locator('[id^="area-dodge225-"]').check();
-    }
-    await host.page.locator('#md [data-a="grenadeapply"]').click();
     try {
       await second.page.locator('#area-roll225').waitFor({ timeout });
     } catch (error) {
@@ -156,25 +167,29 @@ async function run() {
     phase = 'F5 before response, then after acknowledged responses';
     await first.page.reload();
     await first.page.locator('#area-roll225').waitFor({ timeout });
+    const firstRoll=burst?8:6,secondRoll=burst?7:5;
     pauseFirstOutbound = true;
-    await first.page.locator('#area-roll225').fill('6');
+    await first.page.locator('#area-roll225').fill(String(firstRoll));
     await first.page.locator('[data-a="netareaanswer225"]').click();
-    await first.page.waitForFunction(() => SW.S.netReactionOutbox.some(row => row.payload.roll === 6));
-    await second.page.locator('#area-roll225').fill('5');
+    await first.page.waitForFunction(roll => SW.S.netReactionOutbox.some(row => row.payload.roll === roll),firstRoll);
+    await second.page.locator('#area-roll225').fill(String(secondRoll));
     await second.page.locator('[data-a="netareaanswer225"]').click();
-    await host.page.waitForFunction(() => SW.S.rooms[0].battleAreaChecks225?.some(row => row.roll === 5), null, { timeout });
+    await host.page.waitForFunction(roll => SW.S.rooms[0].battleAreaChecks225?.some(row => row.roll === roll), secondRoll, { timeout });
     assert.equal(await host.page.evaluate(() => SW.S.rooms[0].battleAreaChecks225.find(row =>
       row.targetName === 'Первый боец').status), 'pending');
     pauseFirstOutbound = false;
     await first.page.reload();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleAreaChecks225?.length === 2 &&
       SW.S.rooms[0].battleAreaChecks225.every(row => row.status === 'resolved'), null, { timeout });
-    const result = await host.page.evaluate(npc => ({
-      rolls: SW.S.rooms[0].battleAreaChecks225.map(row => row.roll).sort(),
+    const result = await host.page.evaluate(({npc,burst}) => ({
+      rolls: SW.S.rooms[0].battleAreaChecks225.map(row => row.roll).sort((a,b)=>a-b),
       damage: SW.S.rooms[0].battleDamageRequests.length,
-      left: SW.get(npc).ge.find(item => item.uid === 'test-grenade').qty
-    }), npc);
-    assert.deepEqual(result, { rolls: [5, 6], damage: 1, left: 1 });
+      left: burst?SW.get(npc).res.pp:SW.get(npc).ge.find(item => item.uid === 'test-grenade').qty,
+      actions: SW.get(npc).combat.actions,
+      rule: SW.S.rooms[0].battleAreaChecks225[0].rule
+    }), {npc,burst});
+    assert.deepEqual(result, { rolls: [secondRoll,firstRoll], damage: 1, left: burst?8:1, actions:1,
+      rule:burst?'opposedAgility':undefined });
     await first.page.reload();
     await first.page.waitForFunction(() => {
       const api = window.SW?.net?.online, room = api?.campaigns()[0], view = room && api.battleView(room.code);

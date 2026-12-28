@@ -1929,6 +1929,9 @@
       if(data.battleEpoch!=null&&(typeof data.battleEpoch!=='string'||data.battleEpoch.length>100)||data.order&&data.order.some(function(x){return x.turnSerial!==undefined&&(!Number.isSafeInteger(x.turnSerial)||x.turnSerial<0||x.turnSerial>1000000);}))return;
       if(data.endedEpoch!=null&&(typeof data.endedEpoch!=='string'||data.endedEpoch.length>100)||data.exit!=null&&(!data.exit||['epoch','fighter','heroId'].some(function(k){return typeof data.exit[k]!=='string'||data.exit[k].length>100;}))||data.order&&data.order.some(function(x){return x.targetSize!=null&&[-4,-2,0,2,4,6,8].indexOf(x.targetSize)<0;}))return;
       if(data.areaChecks225!==undefined&&(!Array.isArray(data.areaChecks225)||data.areaChecks225.length>(Number(window.SW_BUILD)>=226?60:20)||data.areaChecks225.some(function(x){return !x||typeof x.id!=='string'||x.id.length>80||typeof x.target!=='string'||x.target.length>80||typeof x.source!=='string'||x.source.length>120||!Number.isSafeInteger(x.round)||x.round<1;})))return;
+      if(data.areaChecks225?.some(function(x){return x.rule!==undefined&&(x.rule!=='opposedAgility'||
+        !Number.isInteger(x.difficulty)||x.difficulty<4||x.difficulty>10000);}))return;
+      if(data.reactionRules!==undefined&&data.reactionRules!==true)return;
       if(data.areaOutcomes!==undefined&&(!Array.isArray(data.areaOutcomes)||data.areaOutcomes.length>100||
         data.areaOutcomes.some(function(x){
           return !x||typeof x.id!=='string'||x.id.length>80||typeof x.epoch!=='string'||

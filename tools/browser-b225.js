@@ -69,6 +69,10 @@ const server = http.createServer((req, res) => {
     await page.locator('#net-bolt-count').fill('2');
     await page.locator('#net-hit-0').fill('8');
     await page.locator('#net-hit2-0').fill('6');
+    if(await page.locator('#net-bolt-roll-0-1').count()){
+      await page.locator('#net-bolt-roll-0-1').fill('8');
+      await page.locator('#net-bolt-roll-0-2').fill('6');
+    }
     await page.locator('#net-power-final').check();
     const counts=()=>page.evaluate(()=>[SW.cur().res.pp,SW.cur().combat.actions,SW.S.rooms[0].battleDamageRequests?.length||0]);
     await page.locator('[data-a="netpowerapply"]').click();
