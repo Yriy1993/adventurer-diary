@@ -3160,6 +3160,7 @@
     if (c.cmb.arm1) { c.cmb.arm1.frozenVal = null; }
     if (c.cmb.arm2) { c.cmb.arm2.frozenVal = null; }
     /* манёвр общий (c.cmb.mn), сохраняется до «К бою!»; счётчик длительности начинается заново */
+    c.cmb.attackCommitted=false;
     c.cmb.manRound = 0; c.cmb.manPhase = c.cmb.mn ? 'active' : '';
     if (typeof D.syncFreeze === 'function') D.syncFreeze(c);
     log(c, 'Бой начат');if(D.sceneLocalRound)D.sceneLocalRound(c,true); if(!quiet){D.touch(c); D.SND.play('ok'); D.render(true);}
@@ -3217,7 +3218,7 @@
     /* право атаки руки (handUsed) сбрасывается на каждый ход; режим рук (handMode) сохраняется до конца боя или смены */
     c.cmb.handUsed = null;
     /* T2: «Конец хода» своего персонажа — маркер turnDone; флаг «встал» за этот ход гаснет */
-    c.cmb.turnDone = true; c.cmb.standUpFlag = false;
+    c.cmb.turnDone = true; c.cmb.standUpFlag = false;c.cmb.attackCommitted=false;
     /* Кровотечение: «Конец хода» — новое окно начала хода на следующем действии */
     c.cmb.bleedShown = false;
     /* При смерти: «Конец хода» и начало своего хода — окно открывается сразу, персонаж не может действовать */
@@ -3251,6 +3252,7 @@
     c.cmb.plan = { attacks: 0, left: 0, frozen: false, frozenVal: null, blocked: false };
     c.cmb.arm1 = { type: '', mods: {}, gang: 0, frozenVal: null };
     c.cmb.arm2 = { type: '', mods: {}, gang: 0, frozenVal: null };
+    c.cmb.attackCommitted=false;
     c.cmb.manRound = 0; c.cmb.manPhase = ''; c.cmb.lingeringMn = ''; c.cmb.lastDefense = null;
     if (typeof D.syncFreeze === 'function') D.syncFreeze(c);
     c.cmb.actHand = 0;
@@ -3681,6 +3683,7 @@
   };
   /* запись атаки в журнал; в режиме «одна рука» запоминает руку, после которой вторая неактивна */
   D.hmLogAttack = function (c, slot, label, w) {
+    if(c.combat.active)c.cmb.attackCommitted=true;
     if (c.cmb.handMode === 'one') c.cmb.handUsed = slot;
     var sk=D.weaponSkill(w),model=D.attackModel(c,slot==='hand2'?c.cmb.arm2:c.cmb.arm1,undefined,undefined,w),mods=model.parts,tot=0,parts=[];
     mods.forEach(function (m) { tot += m.v; parts.push(D.sgn(m.v) + ' ' + m.n); });
@@ -5780,7 +5783,7 @@ if (!g && slot === 'hand2') {
 
     var top = '<div class="ph" data-layout-id="combat-head"><h2>Бой</h2><span class="lft">Защита ' + d.parry + ' · Стойкость ' + d.tough + (d.arm > 0 ? ' <span class="armchip" style="color:var(--gold)">' + D.ic('shield') + d.arm + '</span>' : '') + ' · Шаг ' + d.pace + D.flawBadge(c, 'pace', 'font-size:9px;padding:1px 4px') + '</span><div class="combat-status215">'+D.statusIcons(c)+'</div></div>' +
       '<div class="fr combat-top-controls"><div class="presetbar presetbar215" style="margin:0">' + [0, 1, 2].map(function (i) {
-        var p = c.presets[i], okp = p && p.items.every(function (x) { return !!eqItem(c, x.uid); });
+        var p = c.presets[i], okp = p && p.items.every(function (x) { return D.presetAvailable?D.presetAvailable(c,D.findU(c.ge,x.uid)):!!eqItem(c,x.uid); });
         /* иконки содержимого набора: предметы из рук (иконка по id предмета, иначе 📦) + ✨ при силе в руке */
         var pIco = '';
         if (p) {
@@ -6097,7 +6100,7 @@ A.mn = function (id) {
     var c = D.cur(); if (!c) return;
     var mm = D.find(D.MAN, id);
     if (!mm) return;
-    if (c.combat && c.combat.active && c.cmb.plan && c.cmb.plan.frozen) { D.SND.play('err'); D.toast('Ход заморожен · план менять нельзя до конца хода', 'err'); return; }
+    if(c.combat&&c.combat.active&&c.cmb.attackCommitted){D.toast('Манёвр закреплён первой атакой до конца хода','err');return;}
     var why = manRule(c, D.armW(c), D.armType(c), mm);
     if (why) { D.SND.play('err'); D.toast(why, 'err'); return; }
     /* единый манёвр на обе руки: повторный выбор снимает */

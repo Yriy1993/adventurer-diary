@@ -272,6 +272,7 @@
       m.combat = { active: !!bc.active, round: count(bc.round), actions: count(bc.actions),
         log: combatLog(bc.log, 'txt', 6), memoOpen: !!bc.memoOpen, mnOpen: !!bc.mnOpen };
     }
+    if(bc&&typeof bc.hostFighter==='string'&&bc.hostFighter.length<=120)m.combat.hostFighter=bc.hostFighter;
     if(bc&&Number.isSafeInteger(bc.jokerGiftRound))m.combat.jokerGiftRound=bc.jokerGiftRound;
     if(bc&&bc.initiative&&D.initDeckValid&&D.initDeckValid(bc.initiative))m.combat.initiative=cp(bc.initiative);
     var timers = numberMap(c.stTimers);
@@ -285,7 +286,7 @@
     ['extraActions','manRound','actHand','dmgU','dmgAP','dmgT','dmgArm','lastDefense','activePreset'].forEach(function (k) {
       if (Number.isFinite(cb[k]) || cb[k] === null) b[k] = cb[k];
     });
-    ['showExtraSegs','turnDone','standUpFlag','frozen','dmgFinal'].forEach(function (k) {
+    ['showExtraSegs','turnDone','standUpFlag','frozen','dmgFinal','attackCommitted'].forEach(function (k) {
       if (typeof cb[k] === 'boolean') b[k] = cb[k];
     });
     b.dmgMode=cb.dmgMode==='out'?'out':'in';

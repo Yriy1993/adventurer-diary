@@ -345,14 +345,14 @@
     var attrs = D.AT.map(function (a) {
       return '<span class="gat">' + D.die(D.mAtv(e, a.id), '', 26) + '<i>' + a.n.slice(0, 3) + '</i></span>';
     }).join('');
-    var attacks = (e.atk && e.atk.length ? e.atk : [{ n: 'Атака', sk: 'fighting', dmg: 'Сила+d4' }]).map(function (a) {
+    var attacks = (e.atk && e.atk.length ? e.atk : [{ n: 'Атака', sk: 'fighting', dmg: 'Сила+d4' }]).map(function (a,index) {
       var v = 4;
       (e.sk || []).forEach(function (s) { if (s.n === (D.SK[a.sk] ? D.SK[a.sk].n : a.sk)) v = s.v; });
       /* R29: штрафы броска атаки от состояний — подписью в строке атаки */
       var atx = D.stateAtkTxt(D.stateAtkMods({ states: e.states || [] }, true)).replace(/^\s*·\s*/, '');
       return '<div class="gatk"><span class="nm">' + esc(a.n) + '<i>' + esc(D.SK[a.sk] ? D.SK[a.sk].n : a.sk) + '</i>' +
         (atx ? '<small style="display:block;font-size:9.5px;color:var(--gold)">' + atx + '</small>' : '') + '</span>' +
-        D.die(v, 't', 22) + (e.wild ? '<em>+d6</em>' : '') + '<b>' + esc(a.dmg) + '</b></div>';
+        D.die(v, 't', 22) + (e.wild ? '<em>+d6</em>' : '') + '<b>' + esc(a.dmg) + '</b>'+(D.netMasterAttackButton224?D.netMasterAttackButton224(e,index):'')+'</div>';
     }).join('');
     var powers = (e.pw && e.pw.length) ? '<div class="gpw">✦ ' + e.pw.map(function (p) {
       var f = D.pwr(p);
@@ -451,7 +451,8 @@
       '<div class="gmid">' + attacks + powers + (e.sp ? '<p class="gsp">' + esc(e.sp) + '</p>' : '') + '</div>' +
       '<div class="gright">' + gmWounds(e) +
       '<div class="gbtns"><button class="ib" data-a="gsh" data-id="' + e.id + '" title="Шок">' + ic('warn') + '</button>' +
-      (e.wild ? '<span class="gben">' + D.coinIco(true) + '<b>' + (e.ben != null ? e.ben : 3) + '</b>' +
+      (!e.netRef&&!e.summonRef&&(D.S.gm.ben||0)>0?'<button class="btn bo xs" data-a="gmasterben" data-id="'+esc(e.id)+'">Потратить монету ведущего · '+D.S.gm.ben+'</button>':'')+
+      (e.wild ? '<span class="gben" title="Личные монеты бойца">' + D.coinIco(true) + '<b>' + (e.ben != null ? e.ben : 0) + '</b>' +
         '<button class="sb mini" data-a="gben" data-id="' + e.id + '" data-n="-1">−</button>' +
         '<button class="sb mini" data-a="gben" data-id="' + e.id + '" data-n="1">+</button></span>' : '') + '</div>' +
       '</div></div></div>';
@@ -492,7 +493,7 @@
     var managed=D.netBattleRoomId&&D.netBattleRoomId(),round=D.S.gm.battleRound,netbar=D.netRoundBar?D.netRoundBar():'';
     var phase=netbar?netbar.match(/<span class="b">([^<]+)<\/span>/):null;
     var state=phase?phase[1]:round?'Раунд '+round.number+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[round.phase]:'Порядок хода';
-    return '<div class="gmbar cmp gmbar211"><span class="gm-phase">'+esc(state)+'</span><button class="btn bg" data-a="gnext">'+ic('chev')+' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+
+    return '<div class="gmbar cmp gmbar211"><span class="gm-phase">'+esc(state)+'</span><button class="btn bg" data-a="gnext">'+ic('chev')+' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundDeckCount?D.netRoundDeckCount():'')+
       '<button class="btn bo sm" data-a="gmdeal" aria-label="'+(managed?'Раздать недостающие':'Раздать всем')+'" title="'+(managed?'Раздать недостающие':'Раздать всем')+'">'+ic('cards')+' <span>Карты</span></button>'+
       '<details class="gm-more"><summary aria-label="Полное управление боем" title="Полное управление боем">⋯</summary><div class="gm-more-panel">'+netbar+(!managed?D.localInitiativeBar():'')+
       '<button class="btn bo sm" data-a="gmsort">'+ic('cards')+' По картам</button>'+
@@ -1115,6 +1116,13 @@
     if (!e) return;
     e.side = e.side === 'hero' ? 'foe' : 'hero';
     D.save(); D.render(true);
+  };
+  A.gmasterben=function(id){
+    var e=D.find(D.S.gm.combat,id),pool=D.S.gm.ben;
+    if(!e||e.netRef||e.summonRef||D.netIsGuest&&D.netIsGuest()||!Number.isSafeInteger(pool)||pool<1)return;
+    D.S.gm.ben=pool-1;
+    if(D.save()===false){D.S.gm.ben=pool;D.toast('Расход монеты не сохранён','err');return;}
+    D.SND.play('coin');D.render(true);
   };
   A.gben = function (id, el) {
     var e = D.find(D.S.gm.combat, id);

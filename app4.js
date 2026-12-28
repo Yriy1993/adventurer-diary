@@ -898,15 +898,15 @@
     }
     D.presetRefresh();
   };
+  D.presetAvailable = function(c,g){
+    var it=g&&D.itemOf(c,g);
+    if(!it||!['melee','ranged','shield'].includes(it.c)||D.inGrav(c,g))return false;
+    return ['hand1','hand2','hands'].includes(g.slot)||
+      (D.gearAccess?D.gearAccess(c,g)==='quick':D.ZONES.some(function(z){return z.id===g.slot;}));
+  };
   D.presetModal = function (n) {
     var c = D.cur(), p = c.presets[n] || { n: 'Набор ' + (n + 1), items: [] };
-    var handable = { melee: 1, ranged: 1, shield: 1 };
-    var avail = c.ge.filter(function (g) {
-      if (['hand1', 'hand2', 'hands', 'belt', 'back'].indexOf(g.slot) < 0) return false;
-      var it = D.itemOf(c, g);
-      /* R75-W2: содержимое гравиконтейнера в боевые наборы не попадает */
-      return !!(it && handable[it.c]) && !D.inGrav(c, g);
-    });
+    var avail = c.ge.filter(function(g){return D.presetAvailable(c,g);});
     var rows = avail.map(function (g) {
       var i = D.itemOf(c, g);
       if (!i) return '';
@@ -925,9 +925,9 @@
         '</select>';
     };
     D.modal(D.mh('Набор оружия ' + (n + 1),
-      '<p style="font-size:12px;line-height:1.5;margin:0 0 6px">В набор входит только то, что на поясе, спине или в руках. Смена набора в бою — дополнительное действие (−2).</p>' +
+      '<p style="font-size:12px;line-height:1.5;margin:0 0 6px">В набор входит оружие в руках и в зонах быстрого доступа. Смена набора в бою — дополнительное действие (−2).</p>' +
       D.fld('Название набора', '<input id="ps-n" type="text" value="' + esc(p.n) + '" style="font-size:12px;padding:3px 6px">', true) +
-      '<div class="rows" style="gap:5px">' + (rows || '<p class="sub" style="font-size:11px">Нет предметов в руках, на поясе и спине.</p>') + '</div>' +
+      '<div class="rows" style="gap:5px">' + (rows || '<p class="sub" style="font-size:11px">Нет оружия в руках и в зонах быстрого доступа.</p>') + '</div>' +
       D.fld('Сила (Осн рука)', pwSel('ps-power1', p.power1), true) +
       D.fld('Сила (Вторая рука)', pwSel('ps-power2', p.power2), true) +
       '<div id="ps-two-note" class="sub" style="display:none;color:var(--gold);margin:4px 0 0;font-size:11px">Заблокировано: двуручное оружие</div>',
@@ -1628,32 +1628,26 @@
     var c = D.cur(), n = +el.dataset.n, p = c.presets[n];
     if (!p) return;
     /* Смена набора с предметами в руках тратит 1 действие. Проверяем до изменения состояния. */
-    /* R71-W3: базовый режим (carryRules OFF) — участник набора обязан лежать в быстром доступе belt/back/pocket */
-    var offBase = !D.setOn('carryRules');
-    var qzOk = function (g) { return ['belt', 'back', 'pocket'].indexOf(g.slot) >= 0; };
-    var willSwap = (p.items || []).some(function (x) {
-      var g = D.findU(c.ge, x.uid);
-      if (!g) return false;
-      if (offBase && !qzOk(g)) return false;
-      return ['hand1', 'hand2', 'hands'].indexOf(x.slot) >= 0;
-    });
+    var offBase = !D.setOn('carryRules'),items=p.items||[];
+    if(items.some(function(x){
+      var g=D.findU(c.ge,x.uid),i=g&&D.itemOf(c,g);
+      return !D.presetAvailable(c,g)||!['hand1','hand2','hands'].includes(x.slot)||
+        (i.two||i.twoHanded)&&x.slot!=='hands'||D.handSlotBan(c,x.slot,x.slot==='hands'||i.two||i.twoHanded);
+    })){
+      D.toast('Часть набора недоступна или не подходит для выбранной руки','err');
+      return;
+    }
+    var willSwap=items.some(function(x){return D.findU(c.ge,x.uid).slot!==x.slot;});
     if (willSwap && c.combat && c.combat.active && !D.canAct(c)) {
       D.SND.play('err'); D.toast('Недостаточно действий для смены набора', 'err'); return;
     }
     c.ge.forEach(function (g) {
       if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { g.slot = 'belt'; g.instance = true; }
     });
-    var items = p.items || [], banned = '', firstUid = null;
+    var firstUid = null;
     items.forEach(function (x) {
       var g = D.findU(c.ge, x.uid);
       if (!g) return;
-      if (offBase && !qzOk(g)) { if (!banned) banned = 'часть набора не в быстром доступе'; return; }
-      /* TASK B: предмет набора не встаёт в искалеченную руку; двуручный — только при двух здоровых руках */
-      if (['hand1', 'hand2', 'hands'].indexOf(x.slot) >= 0) {
-        var bi = D.gd(g.id);
-        var ban = D.handSlotBan(c, x.slot, !!(x.slot === 'hands' || (bi && (bi.two || bi.twoHanded))));
-        if (ban) { banned = ban; g.slot = 'belt'; g.instance = true; return; }
-      }
       g.slot = x.slot; g.instance = true;
       if (!firstUid) firstUid = x.uid;
     });
@@ -1671,16 +1665,16 @@
     c.cmb.wpn = offBase ? (firstUid || 'none') : (items.length ? items[0].uid : 'none');
     c.cmb.activePreset = n;
     /* Списываем 1 действие плана (act → plan.left--) только при реальной смене предметов в руках */
-    if (hasItems && c.combat && c.combat.active) D.addAction(c, 'смена набора «' + p.n + '»');
+    if (hasItems && willSwap && c.combat && c.combat.active) D.addAction(c, 'смена набора «' + p.n + '»');
     D.touch(c); D.SND.play('tick'); D.render(true);
-    D.toast((c.cmb.sw ? 'Набор «' + p.n + '» в руках: смена — одно действие плана' : 'Набор «' + p.n + '» в руках: смена свободна') + (banned ? ' · ' + banned : ''), banned ? 'err' : 'ok');
+    D.toast((c.cmb.sw && willSwap ? 'Набор «' + p.n + '» в руках: смена — одно действие плана' : 'Набор «' + p.n + '» в руках'), 'ok');
   };
   A.presetedit = function (id, el) { D.presetModal(+el.dataset.n); };
   A.presetsave = function (id, el) {
     var c = D.cur(), n = +el.dataset.n, items = [];
     c.ge.forEach(function (g) {
       var e = document.getElementById('ps-' + g.uid);
-      if (e && e.value) items.push({ uid: g.uid, slot: e.value });
+      if (e && e.value && D.presetAvailable(c,g)) items.push({ uid: g.uid, slot: e.value });
     });
     c.presets[n] = { n: D.val('ps-n') || 'Набор ' + (n + 1), items: items, power1: D.val('ps-power1') || null, power2: D.val('ps-power2') || null };
     D.touch(c); D.mc(); D.render(true); D.SND.play('ok');
