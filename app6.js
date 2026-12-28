@@ -2108,7 +2108,7 @@
   }
   A.netbattlepublish=function(id){
     var r=netRoomGet(id);if(!r)return;var root=netRootBody(),pos=root?root.scrollTop:null;
-    if(r.battleVisible){r.battleVisible=false;D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.render(true);return;}
+    if(r.battleVisible){if(warnPendingReactions(r))return;r.battleVisible=false;D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.render(true);return;}
     D.conf('Показать порядок хода?','Игроки увидят имена, карты и стороны участников боя этой кампании. Свободные бойцы текущего порядка хода будут привязаны к кампании; характеристики остаются закрыты.', 'Показать',function(){
       r.battleVisible=true;D.S.gm.combat.forEach(function(e){if(!battleRoomOf(e))e.combatRoomId=r.id;});D.save();if(pos!==null)D.netModal(pos);D.netRefresh();D.render(true);
     });
@@ -2337,7 +2337,9 @@
     return true;
   };
   D.netRoundLeave=function(r,did,v){var p=(r.players||[]).find(function(x){return x.did===did&&x.heroId===v.heroId;}),e=p&&netBattleEntry(r,p);if(!e||e.id!==v.target||!r.battleEpoch||v.epoch!==r.battleEpoch)return 'denied';
-    p.battleExit={epoch:r.battleEpoch,fighter:e.id,heroId:p.heroId};var rows=roundRows(r).filter(function(x){return x===e||battleOwner(r,x)===p;});
+    var rows=roundRows(r).filter(function(x){return x===e||battleOwner(r,x)===p;});
+    if(pendingReactions(r).some(function(row){return rows.some(function(fighter){return fighter.id===row.target;});}))return 'denied';
+    p.battleExit={epoch:r.battleEpoch,fighter:e.id,heroId:p.heroId};
     var summoned=npcList(r).filter(function(n){return n.summon&&n.ownerDid===p.did&&n.ownerHeroId===p.heroId;});
     battleRemove(r,rows);summoned.forEach(function(n){if(n.summon.corpse&&!n.summon.corpseSceneEnded&&!D.S.gm.combat.some(function(e){return e.id===n.summon.corpse.id;}))D.S.gm.combat.push(D.cp(n.summon.corpse));});if(Number(p.build)>=217){summoned.forEach(function(n){if(n.summon.corpse)n.summon.corpseSceneEnded=true;});}else r.npcs=npcList(r).filter(function(n){return summoned.indexOf(n)<0;});return 'applied';
   };
@@ -2407,13 +2409,23 @@
         closeReaction(row,'cancelled','system','Срок запроса истёк в предыдущей сборке');
     });
   }
-  function warnPendingReactions(r){
-    var rows=pendingReactions(r);
+  function warnPendingReactions(r,target){
+    var rows=pendingReactions(r).filter(function(row){return !target||row.target===target;});
     if(!rows.length)return false;
     var names=[...new Set(rows.map(function(row){return row.targetName;}))].join(', ');
     D.toast('Ожидают защиты: '+names+'. Подтвердите результат или отмените запрос в порядке хода.','i');
     return true;
   }
+  D.netBattleGuardRemoval=function(target){
+    return (D.S.rooms||[]).some(function(room){return warnPendingReactions(room,target);});
+  };
+  D.netBattleRecordClear=function(){
+    var linked=(D.S.rooms||[]).filter(function(room){
+      return room.battleEpoch&&(room.battleRound||roundRows(room).length);
+    });
+    linked.forEach(D.netRoundFinish);
+    return linked.length>0;
+  };
   function reactionSnapshot(r,player){
     if(!player||Number(player.build)<225)return undefined;
     var rows=r.battleVisible?pendingReactions(r).filter(function(row){

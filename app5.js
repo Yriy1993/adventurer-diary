@@ -1268,6 +1268,7 @@
     D.mc(); D.save(); D.SND.play('ok'); D.render(true);
   };
   A.gdel = function (id) {
+    if(D.netBattleGuardRemoval&&D.netBattleGuardRemoval(id))return;
     if(D.npcSyncCombat)D.npcSyncCombat();
     var active=D.S.gm.combat[D.S.gm.turn||0];
     D.S.gm.combat = D.S.gm.combat.filter(function (x) { return x.id !== id; });
@@ -1282,12 +1283,17 @@
     D.toast('Отсортировано по картам: пики старшие', 'ok');
   };
   A.gmclear = function () {
+    if(D.netBattleGuardRemoval&&D.netBattleGuardRemoval())return;
     D.conf('Очистить бой?', 'Список порядка хода опустеет. Персонажи и бестиарий не пострадают.', 'Очистить', function () {
-      D.push('очистка боя');
+      if(D.netBattleGuardRemoval&&D.netBattleGuardRemoval())return;
+      var before=cp(D.S),network=D.netBattleRecordClear&&D.netBattleRecordClear();
+      if(!network)D.push('очистка боя');
       if(D.npcSyncCombat)D.npcSyncCombat();
       D.S.gm.combat = []; D.S.gm.turn = 0;delete D.S.gm.initiative;delete D.S.gm.battleRound;delete D.S.gm.battleEpoch;delete D.S.gm.initiativeBoundary;
-      D.save(); D.render(true);
-      D.toast('Бой очищен', 'i', 'Отменить');
+      if(D.save()===false){D.S=before;D.render(true);D.toast('Очистка не сохранена','err');return;}
+      if(network&&D.netCommandBarrier)D.netCommandBarrier();
+      D.render(true);
+      D.toast('Бой очищен', 'i',network?'':'Отменить');
     });
   };
   A.gbadd = function (id) {
