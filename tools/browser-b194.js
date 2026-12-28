@@ -21,9 +21,15 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  check('real campaign settings save both default capacities and starter policy',await page.evaluate(()=>SW.S.rooms[0].party.defaults.containerKg===40&&SW.S.rooms[0].party.defaults.gravKg===155&&SW.S.rooms[0].party.starter.enabled===true));
  await page.evaluate(()=>{SW.mc();SW.act.partyHostOpen('r194');});
  await page.locator('[data-a="partyVehicleAdd"]').click();await page.locator('#va-vid').selectOption('canoe');await selectUI(page.locator('#va-pay'),'free');await page.locator('[data-a="vehaddok"]').click();
+ if(Number(await page.evaluate(()=>SW_BUILD))>=223){
+  const storage=await page.evaluate(()=>SW.S.rooms[0].party.storages.find(s=>s.vehicle).id);
+  await page.locator('.party-store-toggle[data-id="'+storage+'"]').click();
+  await page.locator('#store-escort-'+storage).selectOption(JSON.stringify(['npc:veh-sheet','veh-sheet']));
+  await page.locator('[data-a="storeEscortMaster223"][data-id="'+storage+'"]').click();
+ }
  check('master uses existing add form, free transport replaces chest with intact stock',await page.evaluate(()=>SW.S.rooms[0].party.storages.length===1&&SW.S.rooms[0].party.storages[0].vehicle.vid==='canoe'&&SW.S.rooms[0].party.storages[0].items[0].bundle.root.qty===3));
  const id=await page.evaluate(()=>SW.S.rooms[0].party.storages[0].id);
- await page.locator('.party-store-toggle[data-id="'+id+'"]').click();await page.locator('[data-a="partyVehicleEdit"]').click();await page.locator('#ve-n').fill('Баркас');await page.locator('#ve-load').fill('250');await page.locator('#ve-speed').fill('4');await page.locator('#ve-wounds').fill('1');await page.locator('[data-a="partyVehicleSave"]').click();
+ if(!await page.locator('[data-a="partyVehicleEdit"]').isVisible())await page.locator('.party-store-toggle[data-id="'+id+'"]').click();await page.locator('[data-a="partyVehicleEdit"]').click();await page.locator('#ve-n').fill('Баркас');await page.locator('#ve-load').fill('250');await page.locator('#ve-speed').fill('4');await page.locator('#ve-wounds').fill('1');await page.locator('[data-a="partyVehicleSave"]').click();
  check('master changes shared stats using reused editor',await page.evaluate(()=>SW.S.rooms[0].party.storages[0].vehicle.name==='Баркас'&&SW.S.rooms[0].party.storages[0].vehicle.wounds===1&&SW.S.rooms[0].party.storages[0].kg===250));
  await page.evaluate(()=>{SW.mc();SW.ui.tab='veh';SW.act.open('veh-sheet');});
  check('shared transport shown on actual personal vehicle tab without independent local copy',await page.locator('[data-layout-id="shared-vehicle-'+id+'"]').isVisible()&&await page.evaluate(()=>SW.cur().vehicles.length===0));

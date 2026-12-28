@@ -518,12 +518,12 @@
         '<button class="btn bo sm"' + bsm + ' data-a="vehtag">' + ic('users') + ' ' + (v.tag === 'party' ? 'Сделать личным' : 'Сделать групповым') + '</button>' +
         '<button class="btn bo sm"' + bsm + ' data-a="vehshare">' + ic('share') + ' Поделиться</button>' +
         '<button class="btn bd sm"' + bsm + ' data-a="vehdel">' + ic('trash') + ' Удалить</button></div></div>' +
-        '<div class="gt">Грузовой отсек</div>' +
+        '<details class="party-panel camp-inline215" open><summary>Грузовой отсек · '+(v.items||[]).length+' записей</summary>' +
         '<label class="fld party-storage-search215">Поиск в отсеке<input type="search" data-personal-cargo-search216 placeholder="Название предмета"></label>'+
         (!cargoReady?'<p class="sub">Транспорт вне доступа. Груз доступен только на месте.</p>':'')+
         '<div class="fr"><button class="btn bo sm" data-a="vehfrombag"'+cargoOff+'>' + ic('bag') + ' Забрать из рюкзака</button>' +
         '<button class="btn bo sm" data-a="vehbuy"'+cargoOff+'>' + ic('bag') + ' Купить прямо в отсек</button></div>' +
-        (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>');
+        (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>')+'</details>';
     }
   };
 

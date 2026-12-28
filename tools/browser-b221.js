@@ -48,7 +48,7 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
 
  const g=await page(),h=await page();
  const room=await g.evaluate(()=>{let D=SW,c=D.norm(D.mk());c.id='campguest';c.name='Игрок';c.locked=true;c.ge=[{uid:'knife218',id:'dagger',qty:4,slot:'',ov:{def:{w:0,n:'Личный клинок'}}}];D.S.chars=[c];D.ui.id=c.id;D.ui.v='editor';D.ui.tab='camp';
- let r={code:'CAMP218A',roomId:'roomcamp',masterDid:'master',master:'Мастер',masterBuild:'221',name:'Тест лагеря',rulesRev:1,rulesHave:1,rulesData:{rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},roster:[],allowMaster:true};
+ let r={code:'CAMP218A',roomId:'roomcamp',masterDid:'master',master:'Мастер',masterBuild:'223',name:'Тест лагеря',rulesRev:1,rulesHave:1,rulesData:{rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},roster:[],allowMaster:true};
  c.rulesSig=r.rulesData.sig;D.bindCampaignHero(c,r);D.touch(c);D.act.open(c.id);D.fixWire.setup('guest',r);return r;});
  await h.evaluate(r=>{let D=SW,c=D.norm(D.mk());c.id='campnpc';c.name='NPC';c.locked=true;c.ge=[{uid:'npcitem',id:'dagger',qty:2,slot:''}];c.hostCampaign={roomId:r.roomId,role:'npc'};D.S.chars=[c];let f=D.gmMake(c.name,'','',true,c.id),room={id:r.roomId,code:r.code,name:r.name,rulesData:r.rulesData,players:[{did:'player',heroId:'campguest',heroName:'Игрок',name:'Игрок',build:'221',heroRights:{gear:true}}],npcs:[{id:'npc218',heroId:c.id,heroMode:'link',fighter:f}]};D.S.rooms=[room];D.partyInit(room);D.fixWire.setup('host',room);D.ui.tab='camp';D.touch(c);D.act.open(c.id);},room);
  const drain=p=>p.evaluate(()=>SW.fixWire.drain()),deliver=(p,packets)=>p.evaluate(x=>x.forEach(m=>SW.fixWire.receive(m)),packets),
@@ -56,12 +56,11 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  state=()=>h.evaluate(()=>SW.S.rooms[0].party);
 
 
- let wagon=await h.evaluate(()=>{let D=SW,r=D.S.rooms[0],p=r.party;D.partyTest.hostCommand(r,'@master',{id:D.uid(),type:'addVehicle',vid:'cart',name:'Конный экипаж с длинным названием',pay:'free'});let st=p.storages.find(s=>s.vehicle);D.partyTest.hostCommand(r,'@master',{id:D.uid(),type:'add',kind:'item',qty:1,storage:st.id,bundle:D.partyTest.makeBundle('rations',1)});let c=D.get('campnpc');c.vehicles=[{uid:'moto221',vid:'moto',name:'Очень длинное название личного мотоцикла для проверки ширины',tag:'own',speed:2,wounds:1,ov:{load:60},items:[{id:'rations',qty:1,uid:'cargorations',bundle:D.partyTest.makeBundle('rations',1)}]}];D.touch(c);return st.id;});
+ let wagon=await h.evaluate(()=>{let D=SW,r=D.S.rooms[0],p=r.party;D.partyTest.hostCommand(r,'@master',{id:D.uid(),type:'addVehicle',vid:'cart',name:'Конный экипаж с длинным названием',pay:'free'});let st=p.storages.find(s=>s.vehicle);if(!D.partyTest.hostCommand(r,'@master',{id:D.uid(),type:'storeEscort223',storage:st.id,target:'player',targetHero:'campguest',expected:p.rev}).ok)throw Error('Escort assignment failed');D.partyTest.hostCommand(r,'@master',{id:D.uid(),type:'add',kind:'item',qty:1,storage:st.id,bundle:D.partyTest.makeBundle('rations',1)});let c=D.get('campnpc');c.vehicles=[{uid:'moto221',vid:'moto',name:'Очень длинное название личного мотоцикла для проверки ширины',tag:'own',speed:2,wounds:1,ov:{load:60},items:[{id:'rations',qty:1,uid:'cargorations',bundle:D.partyTest.makeBundle('rations',1)}]}];D.touch(c);return st.id;});
  await poll();
  await g.evaluate(()=>{SW.ui.tab='veh';SW.render(true);});
  let shared=g.locator('[data-layout-id="shared-vehicle-'+wagon+'"]');
- check('shared transport has compact stats and available travel action',await shared.locator('.vehicle-stats221').count()===1&&await shared.locator('[data-a="campWholeAsk221"]').isEnabled());
- await shared.locator('[data-a="campWholeAsk221"]').click();await g.locator('#md [data-a="mok"]').click();await poll();
+ check('shared transport has compact stats and already follows its assigned escort',await shared.locator('.vehicle-stats221').count()===1&&await shared.locator('[data-a="campWholeAsk221"]').isDisabled());
  check('whole common vehicle travels with guest; exact stock remains', (await state()).storages.find(s=>s.id===wagon).campTravel221?.hero==='campguest'&&(await state()).storages.find(s=>s.id===wagon).items[0].bundle.root.left===7);
  await g.evaluate(()=>{SW.ui.tab='camp';SW.render(true);});await g.locator('.camp-create215>summary').click();await g.locator('#camp-name').fill('Лагерь имущества');await g.locator('[data-a="campMake"]').click();await poll();
  let site=(await state()).locations.find(z=>z.name==='Лагерь имущества').id;await h.locator('[data-a="campEnter218"][data-id="'+site+'"]').click();await send(h,g);

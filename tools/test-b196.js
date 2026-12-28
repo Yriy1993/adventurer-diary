@@ -39,7 +39,13 @@ const stores=()=>P().storages,chest=()=>stores().find(s=>s.id==='chest'),stock=s
 const dagger=(n)=>host.partyTest.makeBundle('dagger',n);
 const trunk=()=>host.partyTest.makeBundle('trunk',1);
 const add=(n,storage='chest')=>hostcmd(master,'add',{kind:'item',qty:n,bundle:dagger(n),storage});
-const newStore=(kg=40)=>hostcmd(master,'addStore',{bundle:trunk(),kg,pay:'free'});
+function addAndAssign(bundle,kg){
+ const added=hostcmd(master,'addStore',{bundle,kg,pay:'free'});
+ if(!added?.ok)return added;
+ const storage=stores().at(-1).id;
+ return hostcmd(master,'storeEscort223',{storage,target:p1,targetHero:'hero1',expected:P().rev});
+}
+const newStore=(kg=40)=>addAndAssign(trunk(),kg);
 let b=dagger(3);b.root.ov={note:'уникальная вещь'};b.root.ench={perm:{name:'магия'}};
 assert.ok(hostcmd(master,'add',{kind:'item',qty:3,bundle:b}).ok);
 assert.ok(hostcmd(master,'add',{kind:'money',qty:40}).ok);
@@ -65,7 +71,7 @@ let q=sendFirst(G,p1);check('loan accepted once, original content and group stoc
 viewTo(G,p1,[q.cmd.id]);check('return request preserves asset until decision',G.D.partyTest.queue(roomInfo,G.D.cur(),{type:'returnStore',storage:stores()[0].id,hidden:false}));q=sendFirst(G,p1);viewTo(G,p1,[q.cmd.id]);assert.ok(q.res.ok);
 let req=P().requests.at(-1);assert.ok(hostcmd(master,'approve',{request:req.id}).ok);viewTo(G,p1);viewTo(G,p1);
 check('ACK of returned last personal container restores empty starter, balances unchanged',ack(G,p1).ret.ok&&stores().length===1&&chest()&&stock(chest())===0&&P().money===40&&G.D.cur().ge.filter(x=>x.uid==='grav196'||x.id==='gravPack').length===1);
-check('first found common grav replaces empty starter',hostcmd(master,'addStore',{bundle:host.partyTest.makeBundle('gravPack',1),kg:150,pay:'free'}).ok&&!chest()&&stores()[0].kind==='grav');
+check('first found common grav replaces empty starter',addAndAssign(host.partyTest.makeBundle('gravPack',1),150).ok&&!chest()&&stores()[0].kind==='grav');
 let grav=stores()[0];assert.ok(hostcmd(master,'settings',{mode:'free',steward:'',kg:100,caps,starterEnabled:false}).ok);
 check('disabled starter is not restored when last full store vanishes',hostcmd(master,'destroyStore',{storage:grav.id,confirm:true,plan:[]}).ok&&stores().length===0);
 check('enabling starter again restores it with its saved capacity',hostcmd(master,'settings',{mode:'free',steward:'',kg:100,caps,starterEnabled:true}).ok&&chest().kg===100);

@@ -41,22 +41,25 @@ check('owner reserves recovery using original hold',guest('P1','h1','siteRecover
 let hold=P().holds[0];check('cannot move with pending receipt',!guest('P1','h1','siteEnter',{site:'field'}).ok);check('rejected receipt restores exact entry',guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&P().storages.find(s=>s.id===stId).items[0].bundle.root.uid===b.root.uid);
 check('repeated receipt cannot duplicate',guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&P().storages.find(s=>s.id===stId).items.length===1);
 check('fresh communal camp',guest('P1','h1','campMake',{spec:spec('Казна')}).ok);camp=site();
-check('host physically places shared chest at camp',host('storeLocate',{storage:'chest',site:camp}).ok);
-let stack=D.partyTest.makeBundle('dagger',4);stack.root.ov={def:{w:0,n:'Общий изменённый'}};check('master adds existing bundle',host('add',{kind:'item',qty:4,storage:'chest',bundle:stack}).ok);let e=P().storages.find(z=>z.id==='chest').items[0];
-let cmd={id:'move-one',type:'campStockMove218',hero:'h1',site:camp,storage:'chest',item:e.id,qty:2,to:'camp218',expected:P().rev};check('atomic split from shared chest to same physical site',D.partyTest.hostCommand(R(),'P1',cmd).ok&&P().storages.find(z=>z.id==='chest').items[0].bundle.root.qty===2&&P().storages.find(z=>z.sharedSite218).items[0].bundle.root.qty===2);
+// The starter is abstract in b223. These checks exercise a physical stock record.
+P().storages[0].id='physical-stock';
+P().starter={enabled:false,kg:20,caps:{xs:null,s:null,m:6,l:2,xl:0}};
+check('host physically places shared chest at camp',host('storeLocate',{storage:'physical-stock',site:camp}).ok);
+let stack=D.partyTest.makeBundle('dagger',4);stack.root.ov={def:{w:0,n:'Общий изменённый'}};check('master adds existing bundle',host('add',{kind:'item',qty:4,storage:'physical-stock',bundle:stack}).ok);let e=P().storages.find(z=>z.id==='physical-stock').items[0];
+let cmd={id:'move-one',type:'campStockMove218',hero:'h1',site:camp,storage:'physical-stock',item:e.id,qty:2,to:'camp218',expected:P().rev};check('atomic split from shared chest to same physical site',D.partyTest.hostCommand(R(),'P1',cmd).ok&&P().storages.find(z=>z.id==='physical-stock').items[0].bundle.root.qty===2&&P().storages.find(z=>z.sharedSite218).items[0].bundle.root.qty===2);
 let shared=P().storages.find(z=>z.sharedSite218),sharedId=shared.id,sharedItem=shared.items[0].id,sharedUid=shared.items[0].bundle.root.uid;
-check('duplicate committed move id no additional transfer',D.partyTest.hostCommand(R(),'P1',cmd).ok&&P().storages.find(z=>z.sharedSite218).items.length===1&&P().storages.find(z=>z.id==='chest').items[0].bundle.root.qty===2);
+check('duplicate committed move id no additional transfer',D.partyTest.hostCommand(R(),'P1',cmd).ok&&P().storages.find(z=>z.sharedSite218).items.length===1&&P().storages.find(z=>z.id==='physical-stock').items[0].bundle.root.qty===2);
 check('old client cannot see or withdraw shared site',!D.partyTest.view(R(),'OLD',[],0).storages.some(z=>z.id===sharedId)&&!guest('OLD','old','withdraw',{kind:'item',qty:1,item:sharedItem,storage:sharedId}).ok);
-check('outside participant cannot move shared stock',!guest('P2','h2','campStockMove218',{site:camp,storage:sharedId,item:sharedItem,qty:2,to:'chest'}).ok);
-check('steward access gate',host('settings',{mode:'steward',steward:'P2',kg:20,caps:{xs:null,s:null,m:6,l:2,xl:0}}).ok&&!guest('P1','h1','campStockMove218',{site:camp,storage:sharedId,item:sharedItem,qty:2,to:'chest'}).ok);
+check('outside participant cannot move shared stock',!guest('P2','h2','campStockMove218',{site:camp,storage:sharedId,item:sharedItem,qty:2,to:'physical-stock'}).ok);
+check('steward access gate',host('settings',{mode:'steward',steward:'P2',kg:20,caps:{xs:null,s:null,m:6,l:2,xl:0}}).ok&&!guest('P1','h1','campStockMove218',{site:camp,storage:sharedId,item:sharedItem,qty:2,to:'physical-stock'}).ok);
 check('nonsteward may request withdrawal via old durable request path',guest('P1','h1','withdraw',{kind:'item',qty:2,item:sharedItem,storage:sharedId}).status==='pending');
 let req=P().requests.at(-1);check('master approves same preserved modified UID',host('approve',{request:req.id}).ok&&P().holds.at(-1).bundle.root.uid===sharedUid);hold=P().holds.at(-1);
 check('denied receipt restores shared property exactly',guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&P().storages.find(z=>z.id===sharedId).items[0].bundle.root.uid===sharedUid);
-check('steward enters and returns bundle to same physical store',guest('P2','h2','siteEnter',{site:camp}).ok);shared=P().storages.find(z=>z.id===sharedId);check('steward moves exact bundle from camp storage',guest('P2','h2','campStockMove218',{site:camp,storage:sharedId,item:shared.items[0].id,qty:2,to:'chest'}).ok&&P().storages.find(z=>z.id==='chest').items.some(z=>z.bundle.root.uid===sharedUid));
-check('F5 retains camp ownership and stock',D.save()!==false);D.load();check('restored permanent and shared balances',P().locations.some(z=>z.id===permanent&&z.permanent)&&P().storages.find(z=>z.id==='chest').items.reduce((n,z)=>n+z.bundle.root.qty,0)===4);
+check('steward enters and returns bundle to same physical store',guest('P2','h2','siteEnter',{site:camp}).ok);shared=P().storages.find(z=>z.id===sharedId);check('steward moves exact bundle from camp storage',guest('P2','h2','campStockMove218',{site:camp,storage:sharedId,item:shared.items[0].id,qty:2,to:'physical-stock'}).ok&&P().storages.find(z=>z.id==='physical-stock').items.some(z=>z.bundle.root.uid===sharedUid));
+check('F5 retains camp ownership and stock',D.save()!==false);D.load();check('restored permanent and shared balances',P().locations.some(z=>z.id===permanent&&z.permanent)&&P().storages.find(z=>z.id==='physical-stock').items.reduce((n,z)=>n+z.bundle.root.qty,0)===4);
 
 // Two competing distinct commands from the same authoritative revision.
-let common=P().storages.find(z=>z.id==='chest'),entry=common.items[0],rev=P().rev;
+let common=P().storages.find(z=>z.id==='physical-stock'),entry=common.items[0],rev=P().rev;
 let raceA={id:'race-A',hero:'h2',type:'campStockMove218',storage:common.id,site:camp,item:entry.id,qty:1,to:'camp218',expected:rev},raceB={...raceA,id:'race-B'};
 check('first competing operation commits once',D.partyTest.hostCommand(R(),'P2',raceA).ok);
 check('second operation with old revision denied without duplicate',!D.partyTest.hostCommand(R(),'P2',raceB).ok&&P().storages.find(z=>z.sharedSite218&&z.site===camp).items.reduce((a,e)=>a+e.bundle.root.qty,0)===1);

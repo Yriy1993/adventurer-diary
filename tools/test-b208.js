@@ -38,10 +38,13 @@ check('guest cannot create master location',!guest('P1','h1','siteCreate',{expec
 check('master creates stable physical location',host('siteCreate',{expected:P().rev,name:'Лес'}).ok&&P().locations.length===1);let site=P().locations[0].id;
 check('stale revision refuses position change',!guest('P1','h1','siteEnter',{expected:P().rev-1,site}).ok);
 check('hero enters individually',guest('P1','h1','siteEnter',{expected:P().rev,site}).ok&&D.placeModel.present(P(),'P1','h1')===site&&D.placeModel.present(P(),'P2','h2')==='field');
-check('master sets storage site; guest outside sees no contents',host('storeLocate',{expected:P().rev,storage:'chest',site,carrier:''}).ok&&D.partyTest.view(R(),'P2',[],0).storages[0].accessible===false);
+// The starter is abstract in b223. These checks exercise a physical stock record.
+P().storages[0].id='physical-stock';
+P().starter={enabled:false,kg:20,caps:{xs:null,s:null,m:6,l:2,xl:0}};
+check('master sets storage site; guest outside sees no contents',host('storeLocate',{expected:P().rev,storage:'physical-stock',site,carrier:''}).ok&&D.partyTest.view(R(),'P2',[],0).storages[0].accessible===false);
 let b=D.partyTest.makeBundle('dagger',2);
-check('outside deposit blocked on authoritative path',!guest('P2','h2','deposit',{kind:'item',qty:2,bundle:b,storage:'chest'}).ok&&P().storages[0].items.length===0);
-check('present hero can deposit common equipment',guest('P1','h1','deposit',{kind:'item',qty:2,bundle:b,storage:'chest'}).ok);
+check('outside deposit blocked on authoritative path',!guest('P2','h2','deposit',{kind:'item',qty:2,bundle:b,storage:'physical-stock'}).ok&&P().storages[0].items.length===0);
+check('present hero can deposit common equipment',guest('P1','h1','deposit',{kind:'item',qty:2,bundle:b,storage:'physical-stock'}).ok);
 let x=D.partyTest.makeBundle('dagger',3);x.root.ov={def:{w:0,n:'Личный нож'}};
 let cmd={id:'leave1',hero:'h1',type:'siteLeave',expected:P().rev,qty:3,bundle:x,site};
 let once=D.partyTest.hostCommand(R(),'P1',cmd),again=D.partyTest.hostCommand(R(),'P1',cmd);let st=P().storages.find(s=>s.kind==='site');check('authoritative leave idempotent and owner private',once.ok&&again.ok&&st.items.length===1&&D.partyTest.view(R(),'P2',[],0).storages.every(s=>s.id!==st.id));
@@ -49,9 +52,9 @@ check('forged owner withdrawal forbidden',!guest('P2','h2','withdraw',{kind:'ite
 check('old client cannot submit new position command',!guest('OLD','old','siteEnter',{expected:P().rev,site}).ok);
 check('leave site retains personal property, denies retrieve away',guest('P1','h1','siteEnter',{expected:P().rev,site:'field'}).ok&&!guest('P1','h1','siteRecover',{expected:P().rev,site:'field',qty:3,storage:st.id,item:st.items[0].id}).ok);
 check('return site restores access',guest('P1','h1','siteEnter',{expected:P().rev,site}).ok&&D.partyTest.view(R(),'P1',[],0).storages.find(s=>s.kind==='site').accessible);
-st=P().storages.find(s=>s.kind==='site');check('master cannot silently transfer private stock via ordinary move',!host('move',{kind:'item',storage:st.id,to:'chest',item:st.items[0].id,qty:3}).ok);
+st=P().storages.find(s=>s.kind==='site');check('master cannot silently transfer private stock via ordinary move',!host('move',{kind:'item',storage:st.id,to:'physical-stock',item:st.items[0].id,qty:3}).ok);
 check('recover reserves exact asset, no simultaneous departure',guest('P1','h1','siteRecover',{expected:P().rev,site,qty:3,storage:st.id,item:st.items[0].id}).ok&&P().holds.at(-1).bundle.root.uid===x.root.uid&&!guest('P1','h1','siteEnter',{expected:P().rev,site:'field'}).ok);
 let hold=P().holds.at(-1);check('negative receipt returns same asset, duplicate no extra',guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&guest('P1','h1','deliveryAck',{hold:hold.id,received:false}).ok&&P().storages.find(s=>s.kind==='site').items.length===1);
-check('master carrier assignment does not copy store',host('storeLocate',{expected:P().rev,storage:'chest',carrier:'P2'}).ok&&P().storages[0].carrier.did==='P2'&&P().storages[0].items.length===1&&D.partyTest.view(R(),'P1',[],0).storages[0].accessible===false);
+check('master carrier assignment does not copy store',host('storeLocate',{expected:P().rev,storage:'physical-stock',carrier:'P2'}).ok&&P().storages[0].carrier.did==='P2'&&P().storages[0].items.length===1&&D.partyTest.view(R(),'P1',[],0).storages[0].accessible===false);
 D.save();D.load();check('campaign state survives F5',P().storages.find(s=>s.kind==='site').items[0].bundle.root.uid===x.root.uid&&P().storages[0].carrier.did==='P2');
 console.log(checks+' b208 places checks passed');
