@@ -92,6 +92,54 @@ async function run() {
     await page.waitForFunction(() => window.SW?.partyTest?.hostCommand);
     assert.deepEqual(await snapshot(), expected);
     console.log('PASS CAMP-02 UI saves part of one stack and moves the correct personal vehicle, with UID and F5');
+
+    const branch=await page.evaluate(()=>{
+      const D=SW,room=D.S.rooms[0],p=room.party;
+      const root=D.partyTest.makeBundle('backpack',1),part=D.partyTest.makeBundle('backpack',1),
+        ration=D.partyTest.makeBundle('rations',3),dagger=D.partyTest.makeBundle('dagger',2);
+      part.root.contents=[ration.root];
+      root.root.contents=[part.root];
+      dagger.root.car=root.root.uid;dagger.root.slot='carry';root.flat=[dagger.root];
+      root.defs=root.defs.concat(ration.defs,dagger.defs);
+      if(!D.partyTest.validBundle(root))throw Error('Invalid synthetic nested bundle');
+      const caps={xs:null,s:null,m:null,l:null,xl:null};
+      p.locations.push({id:'nested-camp',name:'Лагерь с вложением',type:'camp',permanent:false,status:'abandoned'});
+      p.storages.push({id:'nested-source',name:'Склад лагеря',kind:'site',site:'nested-camp',sharedSite218:true,
+        items:[{id:'nested-root',bundle:root}],kg:null,caps});
+      p.storages.push({id:'nested-dest',name:'Свободный склад',kind:'site',site:'safe',sharedSite218:true,items:[],kg:null,caps});
+      D.save(); D.act.campMasterOpen(room.id);
+      return [part.root.uid,ration.root.uid,dagger.root.uid,root.root.uid];
+    });
+    const nestedState=()=>page.evaluate(()=>{
+      const p=SW.S.rooms[0].party,st=p.storages.find(s=>s.id==='nested-source'),dest=p.storages.find(s=>s.id==='nested-dest');
+      return {site:p.locations.find(x=>x.id==='nested-camp').status,source:st?.items[0]?.bundle||null,items:dest.items};
+    });
+    const untouched=await nestedState();
+    async function nestedPlan(dest){
+      await page.locator('#md summary').filter({hasText:'Собранные / оставленные места'}).click();
+      await page.locator('[data-a="campRetireAsk225"][data-id="nested-camp"]').click();
+      await page.locator('#camp-retire-nested-source').selectOption('destroy');
+      await page.locator('#md summary').filter({hasText:'Выбрать предметы и количество'}).click();
+      await page.locator('#camp-retire-select-nested-source').check();
+      await page.locator('#camp-retire-dest-nested-source-nested-root').selectOption('destroy');
+      await page.locator('#camp-retire-part-nested-source-nested-root-0').selectOption(dest);
+      await page.locator('[data-a="campRetireApply225"]').click();
+      assert.match(await page.locator('#md .mb').innerText(),/единиц груза: 3/);
+      await page.locator('#md [data-a="mok"]').click();
+    }
+    await nestedPlan('full-dest');
+    assert.deepEqual(await nestedState(),untouched);
+    await nestedPlan('nested-dest');
+    const packed=await nestedState(),kept=packed.items[0].bundle;
+    assert.equal(packed.site,'packed');
+    assert.equal(packed.source,null);
+    assert.deepEqual([kept.root.uid,kept.root.contents[0].uid,kept.root.contents[0].qty,kept.root.car,kept.flat.length],
+      [branch[0],branch[1],3,'',0]);
+    assert.ok(!JSON.stringify(packed.items).includes(branch[2])&&!JSON.stringify(packed.items).includes(branch[3]));
+    await page.reload();
+    await page.waitForFunction(()=>window.SW?.partyTest?.hostCommand);
+    assert.deepEqual(await nestedState(),packed);
+    console.log('PASS CAMP-03 selected attachment and its own children survive parent destruction, rejected destination and F5');
   } finally {
     await browser.close();
     server.close();

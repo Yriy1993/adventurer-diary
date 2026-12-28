@@ -7,7 +7,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(process.env.SW_TEST_ROOT || path.join(__dirname, '..'));
 const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
 const server = http.createServer((request, response) => {
   const file = path.resolve(root, '.' + new URL(request.url, 'http://localhost').pathname);
@@ -26,14 +26,20 @@ async function run() {
   const url = 'http://127.0.0.1:' + server.address().port + '/index.html';
   let phase = 'start';
   try {
-    async function client() {
+    let pauseFirstOutbound=false;
+    const nested=process.argv.includes('--nested'),services=process.argv.includes('--services');
+    async function client(interruptible=false) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      if(interruptible&&services)await context.routeWebSocket(/^wss?:\/\//, browserSocket=>{
+        const broker=browserSocket.connectToServer();
+        browserSocket.onMessage(data=>{if(!pauseFirstOutbound)broker.send(data);});
+      });
       const page = await context.newPage();
       await page.goto(url);
       await page.waitForFunction(() => window.SW?.net?.online && SW.netBattleSnapshot);
       return { context, page };
     }
-    const [host, first, second] = await Promise.all([client(), client(), client()]);
+    const [host, first, second] = await Promise.all([client(), client(true), client()]);
     phase = 'connect real guests and receive rules';
     const code = await host.page.evaluate(() => {
       const D = SW, api = D.net.online, code = api.newCode();
@@ -52,7 +58,7 @@ async function run() {
       return page.evaluate(id => {
         const D = SW, api = D.net.online, room = api.campaigns()[0];
         const c = D.norm(D.mk());
-        c.id = id === 'Первый боец' ? 'first-owner' : 'second-owner'; c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
+        c.id = id === 'Первый боец' ? 'first-owner' : 'second-owner'; c.name = id; c.locked = true; c.money=100; c.rulesSig = room.rulesData.sig;
         c.vehicles=[{uid:'same-test-uid',vid:'cart',name:'Test cargo',tag:'own',items:[{uid:'personal-cargo-original',id:'rations',qty:1}]}]; D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
         api.heroChanged();
         return api.selfDid();
@@ -123,6 +129,112 @@ async function run() {
     },null,{timeout});
     assert.deepEqual(await vehicleState(),before);
     console.log('PASS MQTT-CAMP-01 selective stock, one parked vehicle, separate owner and unchanged cargo after F5');
+    if(!nested)return;
+    phase='camp controls repaint on the same-revision snapshot after F5';
+    await first.page.locator('[data-a="campEnter218"][data-id="safe"]:enabled').waitFor({timeout});
+    console.log('PASS MQTT-CAMP-F5 controls re-enable after receiving the same saved revision');
+
+    phase='prepare a nested item in a second abandoned site';
+    const branch=await host.page.evaluate(()=>{
+      const D=SW,room=D.S.rooms[0],p=room.party;
+      const root=D.partyTest.makeBundle('backpack',1),part=D.partyTest.makeBundle('rations',3);
+      root.defs=root.defs.concat(part.defs);root.root.contents=[part.root];
+      if(!D.partyTest.validBundle(root))throw Error('Invalid synthetic nested bundle');
+      const caps={xs:null,s:null,m:null,l:null,xl:null};
+      p.locations.push({id:'nested-source',name:'Оставленное место с вещами',type:'camp',permanent:false,status:'abandoned'});
+      p.storages.push({id:'nested-source-stock',name:'Склад с рюкзаком',kind:'site',site:'nested-source',sharedSite218:true,
+        items:[{id:'nested-root',bundle:root}],kg:null,caps});
+      p.storages.push({id:'nested-safe-stock',name:'Склад приюта',kind:'site',site:'safe',sharedSite218:true,items:[],kg:null,caps});
+      p.rev++;D.save();D.campPublish220(room);D.act.campMasterOpen(room.id);
+      return {uid:part.root.uid,rev:p.rev};
+    });
+    await first.page.waitForFunction(rev=>{
+      const c=SW.get('first-owner'),x=SW.campTest.context(c);
+      return x?.ready&&x.p.rev>=rev;
+    },branch.rev,{timeout});
+    await first.page.locator('[data-a="campEnter218"][data-id="safe"]').click({timeout});
+    await host.page.waitForFunction(did=>SW.placeModel.present(SW.S.rooms[0].party,did,'first-owner')==='safe',ids[0],{timeout});
+    phase='select only the contents and receive the unchanged UID on the guest';
+    await host.page.locator('#md summary').filter({hasText:'Собранные / оставленные места'}).click();
+    await host.page.locator('[data-a="campRetireAsk225"][data-id="nested-source"]').click();
+    await host.page.locator('#camp-retire-nested-source-stock').selectOption('destroy');
+    await host.page.locator('#md summary').filter({hasText:'Выбрать предметы и количество'}).click();
+    await host.page.locator('#camp-retire-select-nested-source-stock').check();
+    await host.page.locator('#camp-retire-dest-nested-source-stock-nested-root').selectOption('destroy');
+    await host.page.locator('#camp-retire-part-nested-source-stock-nested-root-0').selectOption('nested-safe-stock');
+    await host.page.locator('[data-a="campRetireApply225"]').click();
+    assert.match(await host.page.locator('#md .mb').innerText(),/единиц груза: 1/);
+    await host.page.locator('#md [data-a="mok"]').click();
+    await first.page.waitForFunction(uid=>{
+      const c=SW.get('first-owner'),x=SW.campTest.context(c),st=x?.p?.storages.find(s=>s.id==='nested-safe-stock');
+      return x?.site==='safe'&&st?.items?.some(item=>item.bundle.root.uid===uid&&item.bundle.root.qty===3);
+    },branch.uid,{timeout});
+    assert.equal(await host.page.evaluate(()=>SW.S.rooms[0].party.storages.some(s=>s.id==='nested-source-stock')),false);
+    console.log('PASS MQTT-CAMP-02 guest receives the original child UID and all units after the parent and source are destroyed');
+    if(!services)return;
+
+    phase='set clock and preserve exact purchase before an interrupted send';
+    await host.page.evaluate(()=>{
+      const D=SW,room=D.S.rooms[0],p=room.party,site=p.locations.find(x=>x.id==='safe');
+      site.food=4;site.night=6;
+      p.restRules={mode:'standard',hours:24,minutes:5};p.rev++;
+      D.save();D.campPublish220(room);D.act.campMasterOpen(room.id);
+    });
+    await host.page.locator('[data-a="clockMasterOpen"]').click();
+    await host.page.locator('#gm-clock-day').fill('2');
+    await host.page.locator('#gm-clock-time').fill('09:00');
+    await host.page.locator('[data-a="clockInit"]').click();
+    await first.page.waitForFunction(()=>{
+      const c=SW.get('first-owner'),x=SW.campTest.context(c);
+      return x?.ready&&x.p.clock?.elapsed===0&&x.p.locations.find(z=>z.id==='safe')?.food===4;
+    },null,{timeout});
+    await first.page.locator('[data-a="restBuy"][data-id="food"]').click();
+    assert.equal(await first.page.evaluate(()=>SW.get('first-owner').money),100);
+    pauseFirstOutbound=true;
+    await first.page.locator('#md [data-a="mok"]').click();
+    const operation=await first.page.evaluate(()=>{
+      const D=SW,c=D.get('first-owner'),r=D.campTest.context(c).r;
+      return D.partyTest.local(r,false)?.out.find(row=>row.command.type==='restPurchase')?.command.id;
+    });
+    assert.ok(operation);
+    assert.equal(await first.page.evaluate(()=>SW.get('first-owner').money),96);
+    assert.equal(await host.page.evaluate(op=>SW.S.rooms[0].party.receipts.some(x=>x.id===op),operation),false);
+    pauseFirstOutbound=false;
+    await first.page.reload();
+    await first.page.waitForFunction(op=>{
+      const c=window.SW?.get?.('first-owner');
+      return c?.money===96&&c.restState?.log.filter(x=>x.id===op).length===1;
+    },operation,{timeout});
+    assert.equal(await host.page.evaluate(op=>SW.S.rooms[0].party.receipts.filter(x=>x.id===op).length,operation),1);
+    console.log('PASS MQTT-REST-01 service purchase reserved before F5 and settled once through MQTT');
+
+    phase='advance shared clock and consume one physical ration';
+    await host.page.locator('[data-a="clockPreset216"][data-id="20"]').click();
+    await host.page.locator('[data-a="clockAdvanceAsk"][data-id=""]').click();
+    assert.equal(await host.page.evaluate(()=>SW.S.rooms[0].party.clock.elapsed),0);
+    await host.page.locator('#md [data-a="mok"]').click();
+    await first.page.evaluate(()=>SW.act.open('first-owner'));
+    await first.page.locator('[data-a="tab"][data-t="camp"]').first().click();
+    await first.page.waitForFunction(()=>{
+      const c=SW.get('first-owner'),x=SW.campTest.context(c);
+      return x?.ready&&x.p.clock?.elapsed===20;
+    },null,{timeout});
+    await first.page.locator('#camp-supply-more215 > summary').click();
+    await first.page.locator('[data-a="restConsume"][data-id="food"]').click();
+    await first.page.locator('#md [data-a="mok"]').click();
+    const readRest=()=>first.page.evaluate(()=>{
+      const c=SW.get('first-owner'),x=SW.campTest.context(c),car=c.vehicles[0],item=car.items[0];
+      return [c.money,x.p.clock.elapsed,car.uid||car.id,item.uid,item.bundle?.root.left,c.restState.log.filter(row=>row.text.includes('из личных запасов')).length];
+    });
+    const rest=[96,20,'same-test-uid','personal-cargo-original',6,1];
+    assert.deepEqual(await readRest(),rest);
+    await first.page.reload();
+    await first.page.waitForFunction(()=>window.SW?.get?.('first-owner')&&SW.campTest);
+    await first.page.evaluate(()=>SW.act.open('first-owner'));
+    await first.page.locator('[data-a="tab"][data-t="camp"]').first().click();
+    await first.page.waitForFunction(()=>SW.campTest.context(SW.get('first-owner'))?.ready,null,{timeout});
+    assert.deepEqual(await readRest(),rest);
+    console.log('PASS MQTT-REST-02 one shared clock advance and one ration from accessible parked cargo remain after F5');
   } catch (error) {
     console.error('Live stage:', phase);
     throw error;
