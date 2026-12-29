@@ -40,3 +40,11 @@ BUILD_237_REPORT: reports/DOT_b237_3739f23_dot-b232-completion-v1_stage3b.md
 OWNER_DECISION_20261229: separate master-directed operation for guest personal parked cargo with automatic technical receipt, no player approval; camp remains until receipt; changed cargo rejected unchanged. Local NPC changes atomic in master save.
 OPEN: deep stock/cargo, final rules matrix and residual special powers, migration and final evidence. Live MQTT excluded.
 UTC_BUILD_237_VERIFIED: 2026-12-29T00:29:13.739Z
+
+BUILD_238_DEVELOP: d788830ce006592a46a3c933b3df37835e9b0c07
+BUILD_238_TREE: 82d2c38bdfed61f80f1c2bf84901c59cb1a68e9c
+BUILD_238_RESULT: 2361 PASS (1236 Node + 49 campaign + 1076 Chromium), 43+58 files, 133 syntax, smoke 238/2.38 zero console errors/warnings. Deep selective partial bundles, atomic local NPC car and cargo; approved automatic separate remote cargo receipt, stale/rights/offline/F5/replay, safe camp lock and exact vehicle. Remote saved cargo remains in car, not cross-device salvage into warehouse on remote vehicle destruction.
+BUILD_238_REPORT_COMMIT: d1e64151ac2346673ce308f93164141fad1233ca
+BUILD_238_REPORT: reports/DOT_b238_d788830_dot-b232-completion-v1_stage4.md
+OPEN: final special power cost review, explicit residual/cross-role matrix and independent verification instructions. Live MQTT excluded.
+UTC_BUILD_238_VERIFIED: 2026-12-29T00:38:23.832Z
