@@ -1147,7 +1147,8 @@
     var e = D.find(D.S.gm.combat, id);
     if (!e) return;
     var n = +el.dataset.n, cap = e.wild ? 3 : 1;
-    e.wo = e.wo === n ? n - 1 : n;
+    var previousWo=e.wo||0;e.wo=e.wo===n?n-1:n;
+    if(e.wo>previousWo&&D.markGmWound)D.markGmWound(e);
     if (e.wo > cap && e.states.indexOf('dying') < 0) e.states.push('dying');
     if (e.wo <= cap) e.states = e.states.filter(function (s) { return s !== 'dying'; });
     D.save(); D.SND.play('thud'); D.patchCard(id);

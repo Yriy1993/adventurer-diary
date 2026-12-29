@@ -2114,11 +2114,12 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   function woundAge(row,w){return row&&clockValid(w)&&row.clockId===w.id&&nonnegative(row.at)&&row.at<=w.elapsed?w.elapsed-row.at:null;}
   function reconcileWounds(){arr(D.S.chars).forEach(function(c){if(c.locked&&c.res&&(c.res.wo||c.woundAgeRef))wounds(c,null);var sp=c.restState&&c.restState.spring;if(sp&&nonnegative(sp.lastFa)&&c.res){if(c.res.fa<sp.lastFa)sp.fatigue=Math.max(0,(sp.fatigue||0)-(sp.lastFa-c.res.fa));sp.lastFa=c.res.fa;}});}
   var restSave=D.save;D.save=function(){reconcileWounds();return restSave.apply(this,arguments);};
-  // Damage is the only automatically dated source. Manual counters and migrated wounds remain unknown.
+  // Newly added wounds from damage or the explicit wound counter are dated at current game time. Migrated wounds remain unknown.
   D.woundBefore=function(c){wounds(c,null);};D.woundAfterDamage=function(c){var w=clockForHero(c);wounds(c,clockValid(w)&&clockReady(c)?w:null);};
   // Ordinary magic respects a known clock. Legacy no-clock tables keep their
   // manually entered result; unknown wounds in an initialized calendar are not guessed.
-  D.magicHealEligible=function(c,pid){if(!D.isHealingPower(pid)||D.racialHealPolicy(c,'heal'))return !D.isHealingPower(pid);var w=clockForHero(c);if(!clockValid(w))return true;if(pid==='greaterHealing')return c.res.wo>0;return wounds(c,null).rows.some(function(z){var age=woundAge(z,w);return age!==null&&age<=60;});};
+  D.magicHealReason251=function(c,pid){if(!D.isHealingPower(pid))return '';if(D.racialHealPolicy(c,'heal'))return 'physiology';var w=clockForHero(c);if(!clockValid(w))return '';if(!c.res.wo)return 'noWounds';if(pid==='greaterHealing')return '';var ages=wounds(c,null).rows.map(z=>woundAge(z,w));return ages.some(a=>a!==null&&a<=60)?'':ages.includes(null)?'unknownAge':'oldWounds';};
+  D.magicHealEligible=function(c,pid){return !D.magicHealReason251(c,pid);};
   D.magicHealApply=function(c,pid,count){if(!D.magicHealEligible(c,pid))return false;var w=clockForHero(c);if(!clockValid(w)||pid==='greaterHealing'){var old=c.res.wo;c.res.wo=Math.max(0,old-count);wounds(c,null);return old-c.res.wo;}var a=wounds(c,null),ids=a.rows.filter(function(z){var age=woundAge(z,w);return age!==null&&age<=60;}).slice(0,count).map(function(z){return z.id;});a.rows=a.rows.filter(function(z){return !ids.includes(z.id);});c.res.wo=a.rows.length;return ids.length;};
   var knownGmWounds=new WeakMap();D.markGmWound=function(e){knownGmWounds.set(e,true);};D.takeGmWound=function(e){var known=knownGmWounds.has(e);knownGmWounds.delete(e);return known;};
   function repairable(c){return D.raceTraits(c).repairNotHealing;}

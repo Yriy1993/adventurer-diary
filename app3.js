@@ -1236,7 +1236,10 @@
   };
   A.wo = function (id, el) {
     var c = D.cur(), n = +el.dataset.n, injN = c.injuries.length;
-    c.res.wo = c.res.wo === n ? n - 1 : n;
+    var nextWo=c.res.wo===n?n-1:n, fresh=nextWo>c.res.wo;
+    if(fresh&&D.woundBefore)D.woundBefore(c);
+    c.res.wo=nextWo;
+    if(fresh&&D.woundAfterDamage)D.woundAfterDamage(c);
     D.dyingCheck(c);
     D.injHealCheck(c);
     D.touch(c); D.SND.play('thud'); D.patchSum();
