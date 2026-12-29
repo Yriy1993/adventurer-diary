@@ -3913,7 +3913,7 @@
       '<p>' + esc(p.full || p.d || '') + '</p>'+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+'<div class="fg">' +
       D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
-      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
+      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
       '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + ' Применить</button>'));
   };
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
@@ -3949,6 +3949,8 @@
     /* R60: в облике силы недоступны (окно каста тоже не откроется — дубль-страховка) */
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     if(D.netCastTurnAllowed&&!D.netCastTurnAllowed(c,p))return;
+    var special=D.powerSpecialRead239?D.powerSpecialRead239(p):null;if(special===false){D.toast('Проверьте вариант и условия силы; расхода нет','i');return;}
+    function actualRoll(){return castRoll(c)+(special&&!D.chk('cp-final')?(special.penalty||0):0);}
     /* R59: призыв/форма — исход броска из окна каста решает, что дальше.
        Провал (< 4): окно закрывается, ОС и действия не тратятся, выбор существа не открывается.
        Успех (4+) и подъём (8+, ace): уходим в свой механизм, исход едет в запись существа. */
@@ -3961,31 +3963,35 @@
     }
     /* RUN 57: Сокрушение без выбранного оружия не накладывается */
     var bind = null;
-    if (pid === 'smite') { var wu = (document.getElementById('cp-wpn') || {}).value || ''; bind = wu ? D.smiteBind(c, wu) : null; if (!bind) { D.SND.play('err'); D.toast('Выберите оружие для Сокрушения', 'err'); return; } hand = bind.hand; }
+    if (pid === 'smite'&&!(D.netPowerAvailable&&D.netPowerAvailable(c,p)&&!D.chk('cp-self'))) { var wu = (document.getElementById('cp-wpn') || {}).value || ''; bind = wu ? D.smiteBind(c, wu) : null; if (!bind) { D.SND.play('err'); D.toast('Выберите оружие для Сокрушения', 'err'); return; } hand = bind.hand; }
     /* TASK P: сила одноручная — каст рукой, на которой есть запись увечья (D.handInj), запрещён; до actGate */
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
     if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
-    var choice=D.chosenTimed(c,pid,false);if(castRoll(c)>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
-    var netRoll=castRoll(c),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&netSelf&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
-    if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы; рассмотрите время и исключения с мастером','i');return;}}
+    var choice=D.chosenTimed(c,pid,false);if(actualRoll()>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
+    var netRoll=actualRoll(),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&netSelf&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
+    if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(!special?.manual&&D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы; рассмотрите время и исключения с мастером','i');return;}}
     if(netAvailable&&!netSelf&&(netRoll>=4||pid==='bolt'&&D.netDetailedPowerTargets&&D.netDetailedPowerTargets(c)||pid==='blast'&&D.netBlastScatter237&&D.netBlastScatter237(c))&&D.netPowerTarget(c,p,netRoll,function(cost){
       var live=D.get(c.id);if(!live||D.cur()!==live)return false;if(!D.setOn('noPP')&&live.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(!D.actGate(live))return false;
-      if(!D.setOn('noPP'))live.res.pp-=cost;D.addAction(live,'Сила: '+p.n);if(live.combat.active&&p.cat==='attack')live.cmb.attackCommitted=true;log(live,p.n+': заявка на сетевые цели');D.touch(live);if(hand)D.setHandRes(live,hand,'Сетевая заявка');D.render(true);return true;
-    },choice))return;
-    var aspectExtra=D.aspectCastExtra?D.aspectCastExtra(p):{pp:0,ap:0};if(!D.setOn('noPP')&&c.res.pp<(p.ppN||1)+aspectExtra.pp){D.toast('Не хватает ОС','err');return;}
-    if (!D.actGate(c)) return;
-    // Для применения силы всегда 1 действие
-    if (D.addAction) {
+      if(!D.setOn('noPP'))live.res.pp-=cost;D.addAction(live,'Сила: '+p.n);if(live.combat.active&&p.cat==='attack')live.cmb.attackCommitted=true;log(live,p.n+': заявка на сетевые цели'+(special?' · '+special.label:''));D.touch(live);if(hand)D.setHandRes(live,hand,'Сетевая заявка');D.render(true);return true;
+    },choice,special))return;
+    var aspectExtra=D.aspectCastExtra?D.aspectCastExtra(p):{pp:0,ap:0};if(!D.setOn('noPP')&&c.res.pp<(special?.cost??(p.ppN||1))+aspectExtra.pp){D.toast('Не хватает ОС','err');return;}
+    if(special?.movement){
+      var moveHand=c.combat&&c.combat.initiative&&D.initHand&&D.initHand(c.combat.initiative,c.id);
+      if(moveHand&&!moveHand.confirmed||D.stateNoActs(c)||D.freezeGate&&!D.freezeGate(c)){D.toast('Перемещение сейчас недоступно; расхода нет','i');return;}
+    }else if(!D.actGate(c))return;
+    // Как правило, 1 действие; Телепортация в Deluxe считается перемещением.
+    if (D.addAction&&!special?.movement) {
       // Чтобы не списывалось 2 действия для второй руки
       D.addAction(c, 'Сила: ' + p.n);
     }
     if(c.combat.active&&p.cat==='attack')c.cmb.attackCommitted=true;
-    var roll = castRoll(c), r = roll >= 8 ? 1 : 0, ok = roll >= 4;
+    var roll = actualRoll(), r = roll >= 8 ? 1 : 0, ok = roll >= 4;
     var self = document.getElementById('cp-self') && document.getElementById('cp-self').checked;
     if (pid === 'smite') self = true; /* RUN 57: Сокрушение всегда на себя (на оружие персонажа) */
-    var cost=(p.ppN||1)+aspectExtra.pp,out='';
+    var cost=(special?.cost??(p.ppN||1))+aspectExtra.pp,out='';
     if (!D.setOn('noPP')) { if (c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает ОС', 'err'); return; } c.res.pp -= cost; }
     if (!ok) out = 'Провал · эффекта нет';
+    else if(special?.manual)out='Успех · '+special.label+' · результат определяет ведущий';
     else if (p.cat === 'attack') {
       var res=D.calcDamage(castDamage(c),D.numv('cp-tgh'),aspectExtra.ap,0,false);
       out = res.text; if (self) D.applyDamage(c, res);
@@ -3998,7 +4004,7 @@
       else out = 'Эффект применён';
       D.injHealCheck(c);
     } else out = 'Успех' + (r ? ' с подъёмом' : '') + ' · передайте результат ведущему';
-    log(c, p.n + ': ' + out);
+    log(c, p.n + ': ' + out+(special&&!special.manual?' · '+special.label:''));
     D.touch(c); D.mc(); D.SND.play('ok');
     if (hand) D.setHandRes(c, hand, out);
     D.render(true);
@@ -4218,7 +4224,7 @@
     if (D.formOf && D.formOf(qc)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R59: призыв и «Превращение» — до проверки пустой силы открывается то же окно каста, что и у руки */
     if (D.pwRouteable(p)) { D.castModal(pid, ''); return; }
-    if (D.isEmptyPower(p) && !(D.netPowerAvailable&&D.netPowerAvailable(qc,p))) { D.SND.play('err'); D.powerEmptyModal(pid); return; }
+    if (D.isEmptyPower(p) && !(D.netPowerAvailable&&D.netPowerAvailable(qc,p))&&!(D.powerSpecialFields239&&D.powerSpecialFields239(p))) { D.SND.play('err'); D.powerEmptyModal(pid); return; }
     D.castModal(pid, '');
   };
   A.effextend = function (id) {
