@@ -393,12 +393,42 @@
   D.vehicleCargoSource=function(c,v,id,q){var before=cp(c),gear=cp(D.S.custom.gear),x=extract(c,id,q,true);if(x.bundle&&cargoAdd(c,v,[x.bundle]))return true;restoreLocal(c,before,gear);return false;};
   D.vehicleCargoTake=cargoTake;
   function vehicleStamp(v){var s=JSON.stringify(v),h1=2166136261,h2=2246822507;for(var i=0;i<s.length;i++){h1=Math.imul(h1^s.charCodeAt(i),16777619);h2=Math.imul(h2^s.charCodeAt(i),3266489917);}return (h1>>>0).toString(36)+':'+(h2>>>0).toString(36);}
+  // The new operation fences the actual cargo, independent of JSON key order
+  // and normalization of unrelated vehicle fields on F5. Legacy garage edit stamps stay unchanged.
+  function cargoStamp238(v){
+    function stable(x){if(Array.isArray(x))return x.map(stable);if(x&&typeof x==='object'){var o=Object.create(null);Object.keys(x).sort().forEach(function(k){if(x[k]!==undefined)o[k]=stable(x[k]);});return o;}return x;}
+    return vehicleStamp(stable({id:v.uid||v.id,items:arr(v.items).map(function(e){return {id:e.id,uid:cargoKey(e),qty:e.qty,bundle:e.bundle||null};})}));
+  }
+  function garageCargoSummary238(v){
+    var rows=arr(v.items);if(rows.length>100||new Set(rows.map(cargoKey)).size!==rows.length)return null;
+    var out=rows.map(function(e){if(!validId(cargoKey(e))||!positive(e.qty))return null;
+      if(!e.bundle)return D.gd(e.id)?{root:cargoKey(e),parts:[]}:null;
+      if(!validBundle(e.bundle)||e.bundle.root.qty!==e.qty)return null;
+      return {root:e.bundle.root.uid,parts:retirementTree238(e.bundle).map(function(node){return {id:node.g.uid,parent:node.parent,depth:node.depth,qty:node.g.qty,name:itemName({root:node.g,defs:e.bundle.defs}).slice(0,200)};})};
+    });return out.every(Boolean)?out:null;
+  }
   function garageSnapshot(c){
     if(!c||!c.locked)return null;
     var rows=arr(c.vehicles).slice(0,30).map(function(v){var d=D.veh(v.vid)||{},items=arr(v.items);return {id:v.uid||v.id,vid:v.vid||'',name:v.name||d.n||'Транспорт',tag:v.tag||'own',price:v.price??null,free:!!v.free,ov:cp(v.ov||{}),speed:v.speed||0,wounds:v.wounds||0,crits:arr(v.crits).slice(0,100),kg:vehicleCapacity(v),used:cargoUsed(c,v),stamp:vehicleStamp(v),items:items.slice(0,100).map(function(e){return {id:cargoKey(e),name:cargoName(e),qty:e.qty,kg:cargoWeight(c,e)};}),partial:items.length>100};});
-    var out={hero:c.id,at:now(),rows:rows,partial:c.vehicles.length>30};return byteSize(out)<=40000?out:{hero:c.id,at:now(),rows:[],partial:true};
+    var out={hero:c.id,at:now(),rows:rows,partial:c.vehicles.length>30};
+    rows.forEach(function(row,i){var detail=garageCargoSummary238(c.vehicles[i]);if(detail){row.cargo238=true;row.cargoStamp238=cargoStamp238(c.vehicles[i]);row.items.forEach(function(e,j){e.root238=detail[j].root;e.parts238=detail[j].parts;});}});
+    // Never lose the existing basic garage view merely because deep details are too large.
+    if(byteSize(out)>40000)rows.forEach(function(row){delete row.cargo238;delete row.cargoStamp238;row.items.forEach(function(e){delete e.root238;delete e.parts238;});});
+    return byteSize(out)<=40000?out:{hero:c.id,at:now(),rows:[],partial:true};
   }
-  function garageValid(g){return obj(g)&&validId(g.hero)&&Number.isFinite(g.at)&&Array.isArray(g.rows)&&g.rows.length<=30&&byteSize(g)<=40000&&cleanJSON(g,0)&&new Set(g.rows.map(function(v){return v.id;})).size===g.rows.length&&g.rows.every(function(v){return obj(v)&&validId(v.id)&&typeof v.name==='string'&&v.name.length<=1000&&typeof v.stamp==='string'&&v.stamp.length<=40&&obj(v.ov)&&Number.isFinite(v.kg)&&Number.isFinite(v.used)&&Array.isArray(v.crits)&&Array.isArray(v.items)&&v.items.length<=100&&v.items.every(function(e){return obj(e)&&validId(e.id)&&typeof e.name==='string'&&positive(e.qty)&&Number.isFinite(e.kg);});});}
+  function garageValid(g){return obj(g)&&validId(g.hero)&&Number.isFinite(g.at)&&Array.isArray(g.rows)&&g.rows.length<=30&&byteSize(g)<=40000&&cleanJSON(g,0)&&new Set(g.rows.map(function(v){return v.id;})).size===g.rows.length&&g.rows.every(function(v){return obj(v)&&validId(v.id)&&typeof v.name==='string'&&v.name.length<=1000&&typeof v.stamp==='string'&&v.stamp.length<=40&&obj(v.ov)&&Number.isFinite(v.kg)&&Number.isFinite(v.used)&&Array.isArray(v.crits)&&Array.isArray(v.items)&&v.items.length<=100&&v.items.every(function(e){return obj(e)&&validId(e.id)&&typeof e.name==='string'&&positive(e.qty)&&Number.isFinite(e.kg);})&&(!v.cargo238||validCargoSummary238(v));});}
+  function validCargoSummary238(v){
+    return v.cargo238===true&&typeof v.cargoStamp238==='string'&&v.cargoStamp238.length<=40&&v.partial!==true&&Array.isArray(v.items)&&v.items.length<=100&&new Set(v.items.map(function(e){return e.id;})).size===v.items.length&&v.items.every(function(e){
+      if(!validId(e.root238)||!Array.isArray(e.parts238)||e.parts238.length>149)return false;
+      var depths=new Map([[e.root238,0]]);
+      return e.parts238.every(function(x){if(!obj(x)||!validId(x.id)||depths.has(x.id)||!depths.has(x.parent)||x.depth!==depths.get(x.parent)+1||!positive(x.qty)||typeof x.name!=='string'||x.name.length>200)return false;depths.set(x.id,x.depth);return true;});
+    });
+  }
+  function remoteCargoPlanValid238(plan){return Array.isArray(plan)&&plan.length<=100&&cleanJSON(plan,0)&&new Set(plan.map(function(x){return x?.item;})).size===plan.length&&plan.every(function(x){return obj(x)&&validId(x.item)&&['retain','destroy'].includes(x.to)&&nonnegative(x.qty)&&(x.to==='retain'?x.qty>0:x.qty===0)&&Array.isArray(x.parts)&&x.parts.length<=149&&new Set(x.parts.map(function(k){return k?.item;})).size===x.parts.length&&x.parts.every(function(k){return obj(k)&&validId(k.item)&&['vehicle','destroy'].includes(k.to)&&nonnegative(k.qty)&&(k.to==='vehicle'?k.qty>0:k.qty===0);});});}
+  function validateRemotePlan238(v,plan,destroy){
+    if(!validCargoSummary238(v)||!remoteCargoPlanValid238(plan)||plan.length!==v.items.length||typeof destroy!=='boolean')return false;
+    return plan.every(function(line){var e=v.items.find(function(x){return x.id===line.item;});return !!e&&line.qty<=e.qty&&(!destroy||line.qty===0)&&line.parts.every(function(part){var g=e.parts238.find(function(x){return x.id===part.item;});return !!g&&part.qty<=g.qty&&(!destroy||part.qty===0);});});
+  }
   function getGarage(r,did){var m=member(r,did),g=arr(r.partyGarage).find(function(x){return x.did===did;});return m&&m.heroRights&&m.heroRights.gear&&g&&g.hero===m.heroId?g:null;}
   function saveGarage(r,did,g){
     var m=member(r,did);if(!m||Number(m.build)<195||!m.heroRights||!m.heroRights.gear||!garageValid(g)||g.hero!==m.heroId)return;
@@ -413,7 +443,7 @@
     var q={id:uid(),did:t.did,hero:t.hero,kind:h.kind,qty:h.qty,name:label,at:now(),status:'delivery',delivery:h.id,hidden:true,masterPrivate:true};
     h.request=q.id;p.requests.push(q);p.holds.push(h);
     if(h.pay==='treasury'){p.money-=h.cost;log(p,r,MASTER,'Средства зарезервированы','money',h.cost,null,t.did);}
-    log(p,r,MASTER,'Ожидает подтверждения игрока',h.kind,h.qty,null,t.did,label,null,t.did);return result(true,'','delivery');
+    log(p,r,MASTER,h.action==='campCargo238'?'Ожидает автоматической квитанции':'Ожидает подтверждения игрока',h.kind,h.qty,null,t.did,label,null,t.did);return result(true,'','delivery');
   }
   function restoreLocal(c,before,gear){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);D.S.custom.gear=gear;}
   function applyShopLocal(c,h){
@@ -425,20 +455,41 @@
       c.ut=now();return true;
     }catch(e){restoreLocal(c,before,gear);return false;}
   }
-  function applyGarageLocal(c,h){
+  function applyGarageLocal(c,h,view){
     if(!c||!c.locked||c.quillMode||!['free','personal','treasury'].includes(h.pay)||!Number.isFinite(h.cost)||h.cost<0)return false;
     var before=cp(c),gear=cp(D.S.custom.gear);try{
       if(h.action==='add'){
         var spec=vehicleSpec(h.spec);if(!spec||h.pay==='personal'&&!moneyAdd(c,-h.cost))return false;
         c.vehicles.push({id:uid(),vid:spec.vid,name:spec.name,tag:'own',price:spec.price,free:spec.pay==='free',items:[],ov:{},speed:0,wounds:0,crits:[]});
       }else{
-        var v=personalVehicle(c,h.vehicle);if(!v||vehicleStamp(v)!==h.expected)return false;
+        var v=personalVehicle(c,h.vehicle);if(!v||(h.action==='campCargo238'?cargoStamp238(v):vehicleStamp(v))!==h.expected)return false;
         if(h.action==='edit'){var e=h.edit;if(!validVehicleEdit(e))return false;Object.assign(v,{name:e.name,price:e.price,ov:cp(e.ov),speed:e.speed,wounds:e.wounds,crits:cp(e.crits)});}
+        else if(h.action==='campCargo238'){if(!applyRemoteCargo238(c,v,h,view))return false;}
         else if(h.action==='delete'){if(!D.vehicleCargoAvailable(c,v)||vehicleLocation(c,v).site)return false;while(v.items.length){var row=v.items[0];if(!cargoTake(c,v,cargoKey(row),row.qty)){restoreLocal(c,before,gear);return false;}}c.vehicles.splice(c.vehicles.indexOf(v),1);c.vehActive=Math.max(0,Math.min(c.vehActive,c.vehicles.length-1));}
         else return false;
       }
       c.ut=now();return true;
     }catch(e){restoreLocal(c,before,gear);return false;}
+  }
+  function applyRemoteCargo238(c,v,h,view){
+    if(!view||!Array.isArray(view.vehicleSites)||!view.vehicleSites.some(function(row){return row.did===h.did&&row.hero===h.hero&&row.vehicle===h.vehicle&&row.site===h.site;})||
+      !arr(view.locations).some(function(loc){return loc.id===h.site&&loc.status==='abandoned'&&loc.permanent===false;})||arr(view.presence).some(function(row){return row.site===h.site;}))return false;
+    var meta=garageCargoSummary238(v);if(!meta)return false;
+    var summary={cargo238:true,cargoStamp238:cargoStamp238(v),items:v.items.map(function(e,i){return {id:cargoKey(e),qty:e.qty,root238:meta[i].root,parts238:meta[i].parts};})};
+    if(!validateRemotePlan238(summary,h.plan,h.destroyVehicle))return false;
+    var maximum=Math.max(vehicleCapacity(v),cargoUsed(c,v));if(!Number.isFinite(maximum)||maximum<0)return false;var dest={id:'vehicle',kind:'vehicle',name:'Личный груз',kg:maximum,caps:{xs:null,s:null,m:null,l:null,xl:null},items:[]};
+    var draft=blank();draft.storages=[dest];var kept=[];
+    for(var e of v.items){
+      var line=h.plan.find(function(x){return x.item===cargoKey(e);}),b=e.bundle?cp(e.bundle):makeBundle(e.id,e.qty);if(b&&!e.bundle)b.root.free=false;
+      if(!validBundle(b)||!retirementBranchPlan(cargoRule(c),draft,b,line.parts,[dest],MASTER,null))return false;
+      if(line.qty){if(!splitOK(b.root,rootDef(b),line.qty,b.flat.length,true))return false;if(line.qty<b.root.qty){var original=b.root.uid,root=splitRec(b.root,rootDef(b),line.qty,true);root.uid=original;b.root=root;}if(!validBundle(b))return false;
+        kept.push(Object.assign({},cp(e),{id:b.root.id,qty:b.root.qty,bundle:b}));}
+    }
+    kept=kept.concat(dest.items.map(function(e){return {id:e.bundle.root.id,qty:e.bundle.root.qty,uid:uid(),bundle:e.bundle};}));
+    var ids=kept.flatMap(function(e){return allRows(e.bundle).map(function(g){return g.uid;});});
+    if(kept.length>1000||new Set(ids).size!==ids.length||kept.reduce(function(n,e){return n+cargoWeight(c,e);},0)>maximum+1e-8||h.destroyVehicle&&kept.length)return false;
+    if(h.destroyVehicle){c.vehicles.splice(c.vehicles.indexOf(v),1);c.vehActive=Math.max(0,Math.min(c.vehActive,c.vehicles.length-1));}else v.items=kept;
+    return true;
   }
   function validVehicleEdit(e){return obj(e)&&typeof e.name==='string'&&e.name.trim()&&e.name.length<=100&&obj(e.ov)&&Number.isFinite(e.ov.load)&&e.ov.load>=0&&nonnegative(e.speed)&&nonnegative(e.wounds)&&e.wounds<=100&&Array.isArray(e.crits)&&e.crits.length<=100&&e.crits.every(function(x){return typeof x==='string'&&x.length<=160;})&&(e.price==null||Number.isFinite(e.price)&&e.price>=0);}
   function masterBuy(r,p,cmd){
@@ -471,12 +522,12 @@
   }
   function mayApplyMaster(r,h){var rights=r.rights;return (!rights||rights.gear!==false)&&(!(h.pay==='personal')||!rights||rights.money!==false);}
   function deliveryName(h){if(h.kind==='campCollect')return 'Сбор имущества ×'+h.qty;return h.kind==='money'?D.mn(h.qty):h.kind==='shop'||h.kind==='garage'?h.label+(h.kind==='shop'?' ×'+h.qty:''):itemName(h.bundle)+' ×'+h.qty;}
-  function receiveDelivery(c,r,h){if(!c)return false;
+  function receiveDelivery(c,r,h,view){if(!c)return false;
     if(h.kind==='campCollect'){var before=cp(c),gear=cp(D.S.custom.gear),v=h.vehicle&&personalVehicle(c,h.vehicle);
       try{if(h.vehicle){if(!v||!cargoAdd(c,v,h.bundles)){restoreLocal(c,before,gear);return false;}}
         else for(var i=0;i<h.bundles.length;i++){if(!place(c,h.bundles[i],true)){restoreLocal(c,before,gear);return false;}}
         c.ut=now();return true;}catch(e){restoreLocal(c,before,gear);return false;}
-    }if(h.kind==='shop'||h.kind==='garage')return mayApplyMaster(r,h)&&(h.kind==='shop'?applyShopLocal(c,h):applyGarageLocal(c,h));return h.kind==='money'?moneyAdd(c,h.qty):place(c,h.bundle,h.stableUid===true);}
+    }if(h.kind==='shop'||h.kind==='garage')return mayApplyMaster(r,h)&&(h.kind==='shop'?applyShopLocal(c,h):applyGarageLocal(c,h,view));return h.kind==='money'?moneyAdd(c,h.qty):place(c,h.bundle,h.stableUid===true);}
   function canReserve(p,r,q){
     if(!positive(q.qty))return false;
     if(q.kind==='money')return p.money>=q.qty;
@@ -609,31 +660,62 @@
   function retirementBranches(bundle){
     return arr(bundle.root.contents).concat(bundle.flat.filter(function(g){return g.car===bundle.root.uid;}));
   }
+  // Enumerate the complete tree, retaining parent links and stable UIDs.
+  // Inline contents and flat carrier links are both existing bundle formats.
+  function retirementTree238(bundle){
+    var rows=[],seen=new Set([bundle.root.uid]);
+    function walk(parent,depth){
+      arr(parent.contents).concat(bundle.flat.filter(function(g){return g.car===parent.uid;})).forEach(function(g){
+        if(seen.has(g.uid))return;seen.add(g.uid);rows.push({g:g,parent:parent.uid,depth:depth});walk(g,depth+1);
+      });
+    }
+    walk(bundle.root,1);return rows;
+  }
   function retirementBranchFlat(bundle,branch){
     return descendants({ge:bundle.flat},branch);
   }
   function extractRetirementBranch(bundle,branch){
     var flat=retirementBranchFlat(bundle,branch),ids=new Set(flat.concat(branch).map(function(g){return g.uid;}));
-    if(Array.isArray(bundle.root.contents))bundle.root.contents=bundle.root.contents.filter(function(g){return g!==branch;});
+    var parent=allRows(bundle).find(function(g){return Array.isArray(g.contents)&&g.contents.includes(branch);});
+    if(parent)parent.contents=parent.contents.filter(function(g){return g!==branch;});
     bundle.flat=bundle.flat.filter(function(g){return !ids.has(g.uid);});
     branch.slot='';branch.car='';branch.homeSlot='';delete branch.landedAt;
     return {root:branch,flat:flat,defs:bundle.defs};
   }
   function retirementBranchPlan(r,p,bundle,choices,destinations,did,owner){
     if(choices===undefined)return true;
-    var children=retirementBranches(bundle);
-    if(!Array.isArray(choices)||choices.length>children.length||
-      new Set(choices.map(function(line){return line?.item;})).size!==choices.length)return false;
-    for(var line of choices){
-      var branch=line&&children.find(function(g){return g.uid===line.item;});
+    if(!validBundle(bundle))return false;
+    var tree=retirementTree238(bundle),depth=new Map(tree.map(function(x){return [x.g.uid,x.depth];}));
+    if(!Array.isArray(choices)||choices.length>tree.length||
+      new Set(choices.map(function(line){return line?.item;})).size!==choices.length||choices.some(function(line){return !line||!depth.has(line.item);}))return false;
+    // Apply deepest explicitly selected branches first, so an ancestor can
+    // be destroyed while a nested descendant survives independently.
+    for(var line of choices.slice().sort(function(a,b){return depth.get(b.item)-depth.get(a.item);})){
+      var branch=retirementTree238(bundle).find(function(x){return x.g.uid===line.item;})?.g;
       var destination=branch&&destinations.find(function(st){return st.id===line.to;});
       if(!branch||!destination&&line.to!=='destroy')return false;
-      var part=extractRetirementBranch(bundle,branch);
-      if(!validBundle(part)||destination&&!addStock(r,p,destination,part))return false;
-      log(p,r,did,destination?'Вложение сохранено: '+destination.name:'Вложение уничтожено при разборе лагеря',
-        'item',part.root.qty,part,null,null,null,owner?.did);
+      var part=extractRetirementBranch(bundle,branch),before=part.root.qty,kept=line.to==='destroy'?0:line.qty===undefined?before:line.qty;
+      if(!validBundle(part)||!Number.isSafeInteger(kept)||kept<0||kept>before||destination&&!kept||line.to==='destroy'&&line.qty!==undefined&&line.qty!==0)return false;
+      if(kept){
+        if(!splitOK(part.root,rootDef(part),kept,part.flat.length,true))return false;
+        if(kept<before){var original=part.root.uid,root=splitRec(part.root,rootDef(part),kept,true);root.uid=original;part.root=root;}
+        if(!retirementAdd238(r,p,destination,part))return false;
+        log(p,r,did,'Вложение сохранено: '+destination.name,'item',kept,part,null,null,null,owner?.did);
+      }
+      if(kept<before)log(p,r,did,'Вложение уничтожено при разборе лагеря','item',before-kept,part,null,null,null,owner?.did);
     }
     return validBundle(bundle);
+  }
+  function retirementAdd238(r,p,st,b){
+    var ids=new Set(arr(st.items).flatMap(function(entry){return allRows(entry.bundle).map(function(g){return g.uid;});}));
+    if(allRows(b).some(function(g){return ids.has(g.uid);}))return false;
+    // This is a validated same-owner retirement destination, not a public deposit.
+    // Reuse the normal capacity test without making an owned site public.
+    if(st.kind==='site'&&!st.sharedSite218&&st.owner){
+      var preview=Object.assign({},st,{sharedSite218:true});if(!validBundle(b)||!fits(r,p,preview,b)||stockSize(p)+byteSize(b)>140000)return false;
+      st.items.push({id:uid(),bundle:cp(b)});return true;
+    }
+    return addStock(r,p,st,b);
   }
   function retirementBundleCount(bundle){
     return allRows(bundle).reduce(function(n,g){return n+g.qty;},0);
@@ -651,15 +733,15 @@
       if(!kept&&choice.to!=='destroy')return false;
       if(kept){
         var destination=choice.to==='retain'&&keepShell?st:destinations.find(function(item){return item.id===choice.to;});
-        if(!destination||!splitOK(bundle.root,rootDef(bundle),kept,bundle.flat.length))return false;
+        if(!destination||!splitOK(bundle.root,rootDef(bundle),kept,bundle.flat.length,true))return false;
         if(kept<before){
-          var root=splitRec(bundle.root,rootDef(bundle),kept);
+          var root=splitRec(bundle.root,rootDef(bundle),kept,true);
           // The rest of the original stack is destroyed, so there is no second surviving UID.
           root.uid=entry.bundle.root.uid;
           bundle.root=root;
         }
         if(destination===st)retained.push({id:entry.id,bundle:bundle});
-        else if(!addStock(r,p,destination,bundle))return false;
+        else if(!retirementAdd238(r,p,destination,bundle))return false;
         log(p,r,did,'Сохранена часть груза: '+destination.name,'item',kept,bundle,null,null,null,st.owner?.did);
       }
       if(kept<before)log(p,r,did,'Уничтожено при разборе лагеря','item',before-kept,entry.bundle,null,null,null,st.owner?.did);
@@ -675,6 +757,28 @@
     var vehicle=c&&placeRoom(c)===r?personalVehicle(c,row.vehicle):getGarage(r,row.did)?.rows.find(function(g){return g.id===row.vehicle;});
     return vehicle?.name||'Личный транспорт';
   }
+  function retirementLocalCar238(r,row){
+    var c=row.did==='npc:'+row.hero&&D.get(row.hero),v=c&&c.locked&&placeRoom(c)===r&&personalVehicle(c,row.vehicle);
+    if(!v)return null;
+    var items=arr(v.items).map(function(e){
+      var b=e.bundle?cp(e.bundle):makeBundle(e.id,e.qty);if(b&&!e.bundle)b.root.free=false;
+      return {id:cargoKey(e),bundle:b};
+    });
+    if(items.some(function(e){return !validId(e.id)||!validBundle(e.bundle);})||new Set(items.map(function(e){return e.id;})).size!==items.length||
+      new Set(items.flatMap(function(e){return allRows(e.bundle).map(function(g){return g.uid;});})).size!==items.flatMap(function(e){return allRows(e.bundle);}).length)return null;
+    return {c:c,v:v,stamp:vehicleStamp(v),store:{id:'vehicle:'+row.vehicle,name:parkedVehicleName(r,row),kind:'vehicle',access:'private',owner:{did:row.did,hero:row.hero},items:items}};
+  }
+  function parkedVehicleRemote238(r,row){
+    var t=masterTarget(r,{kind:'player',id:row.did}),garage=t&&Number(t.m.build)>=238&&t.hero===row.hero&&getGarage(r,row.did),v=garage&&garage.rows.find(function(x){return x.id===row.vehicle;});
+    return v&&validCargoSummary238(v)?{target:t,vehicle:v}:null;
+  }
+  function masterCampCargo238(p,r,cmd){
+    var source=campRetirementPlan(p,r,cmd.site),row=source&&source.cars.find(function(x){return parkedVehicleKey(x)===cmd.key;}),remote=row&&parkedVehicleRemote238(r,row);
+    if(!remote||p.rev!==cmd.expected||cmd.confirm!==true||cmd.stamp!==remote.vehicle.cargoStamp238||!validateRemotePlan238(remote.vehicle,cmd.plan,cmd.destroyVehicle))return result(false,'Снимок транспорта изменился, план неполный или нет прав');
+    var h={id:uid(),did:row.did,hero:row.hero,kind:'garage',qty:1,pay:'free',cost:0,action:'campCargo238',hidden:true,masterPrivate:true,at:now(),vehicle:row.vehicle,expected:cmd.stamp,
+      site:cmd.site,plan:cp(cmd.plan),destroyVehicle:cmd.destroyVehicle,label:'Личный груз · '+remote.vehicle.name};
+    return masterDelivery(p,r,remote.target,h,h.label);
+  }
   function retireAbandonedCamp(p,r,did,cmd){
     var draft=cp(p),source=campRetirementPlan(draft,r,cmd.site),plan=cmd.plan,cars=cmd.vehicles||[];
     if(!source||cmd.confirm!==true||cmd.expected!==p.rev||!Array.isArray(plan)||plan.length!==source.stores.length||
@@ -682,15 +786,23 @@
       !Array.isArray(cars)||cars.length!==source.cars.length||
       new Set(cars.map(function(row){return row&&row.key;})).size!==cars.length)
       return result(false,'Место занято, изменилось или план неполный');
+    var excluded=new Set(source.stores.map(function(st){return st.id;})),localUpdates=[];
     for(var row of source.cars){
       var choice=cars.find(function(item){return item&&item.key===parkedVehicleKey(row);});
       var owner={did:row.did,hero:row.hero};
       var destination=choice&&campRetirementDestinations(draft,cmd.site,{owner:owner}).find(function(loc){return loc.id===choice.to;});
-      if(!destination)return result(false,'Личному транспорту нужно доступное постоянное место');
-      row.site=destination.id;
-      log(draft,r,did,'Личный транспорт сохранён в '+destination.name,'vehicle',1,null,null,parkedVehicleName(r,row),null,row.did);
+      if(!choice||!destination&&choice.to!=='destroy')return result(false,'Личному транспорту нужно доступное постоянное место');
+      // Only local full NPC cargo can join this single-save transaction. Guest
+      // cargo is owned by a different save; never silently destroy it from a summary.
+      if(choice.items!==undefined||choice.to==='destroy'){
+        var local=retirementLocalCar238(r,row);
+        if(!local||choice.stamp!==local.stamp||!Array.isArray(choice.items)||!retireStock(r,draft,cmd.site,local.store,choice,!!destination,did,excluded))return result(false,'Личный груз изменился или план/права не позволяют безопасно его изменить');
+        var rest=local.store.items.map(function(e){var old=local.v.items.find(function(x){return cargoKey(x)===e.id;});return Object.assign({},cp(old),{id:e.bundle.root.id,qty:e.bundle.root.qty,bundle:e.bundle});});
+        localUpdates.push({c:local.c,v:local.v,stamp:local.stamp,items:rest,destroy:choice.to==='destroy'});
+      }
+      if(destination){row.site=destination.id;log(draft,r,did,'Личный транспорт сохранён в '+destination.name,'vehicle',1,null,null,parkedVehicleName(r,row),null,row.did);}
+      else{draft.vehicleSites.splice(draft.vehicleSites.indexOf(row),1);log(draft,r,did,'Личный транспорт уничтожен','vehicle',1,null,null,parkedVehicleName(r,row),null,row.did);}
     }
-    var excluded=new Set(source.stores.map(function(st){return st.id;}));
     for(var st of source.stores){
       var line=plan.find(function(x){return x&&x.storage===st.id;});
       var destination=line&&campRetirementDestinations(draft,cmd.site,st).find(function(loc){return loc.id===line.to;});
@@ -707,12 +819,15 @@
     }
     source.loc.status='packed';
     log(draft,r,did,'Оставленный лагерь удалён','site',1,null,null,source.loc.name);
+    if(localUpdates.some(function(x){return !x.c.vehicles.includes(x.v)||vehicleStamp(x.v)!==x.stamp;}))return result(false,'Личный транспорт изменился');
+    localUpdates.forEach(function(x){if(x.destroy){x.c.vehicles.splice(x.c.vehicles.indexOf(x.v),1);x.c.vehActive=Math.max(0,Math.min(x.c.vehActive,x.c.vehicles.length-1));}else x.v.items=x.items;x.c.ut=now();});
     p.storages=draft.storages;p.vehicleSites=draft.vehicleSites||[];p.locations=draft.locations;p.log=draft.log;
     return result(true);
   }
   function applyHost(p,r,did,cmd){
     var m=member(r,did),master=did===MASTER,kind=cmd.kind;
     if(!master&&!m)return result(false,'Участник не входит в кампанию');
+    if(cmd.type!=='deliveryAck'&&cmd.site&&p.holds.some(function(h){return h.action==='campCargo238'&&h.site===cmd.site;}))return result(false,'Ожидает автоматическая квитанция личного груза; лагерь временно заблокирован');
     if(cmd.type==='deliveryAck'){
       var h=p.holds.find(function(x){return x.id===cmd.hold&&x.did===did&&x.hero===cmd.hero;});
       if(!h)return result(true,'','settled');
@@ -726,6 +841,14 @@
         p.holds.splice(p.holds.indexOf(h),1);return result(true,'','settled');
       }
       if(h.kind==='shop'||h.kind==='garage'){
+        if(h.action==='campCargo238'){
+          if(cmd.received){if(h.destroyVehicle)p.vehicleSites=arr(p.vehicleSites).filter(function(row){return !(row.did===h.did&&row.hero===h.hero&&row.vehicle===h.vehicle&&row.site===h.site);});
+            // Old cargo contents must not be offered as a fresh plan while the next snapshot arrives.
+            r.partyGarage=arr(r.partyGarage).map(function(g){return g.did===h.did?Object.assign({},g,{rows:g.rows.filter(function(v){return v.id!==h.vehicle||v.cargoStamp238!==h.expected;})}):g;});}
+          if(req){req.status=cmd.received?'applied':'rejected';if(!cmd.received)req.why='Личный груз не изменён: состав, место или права изменились';}
+          log(p,r,MASTER,cmd.received?'Личный груз обработан автоматически':'Личный груз не изменён; требуется актуальный план','vehicle',1,null,did,h.label,null,did);
+          p.holds.splice(p.holds.indexOf(h),1);return result(true,'','settled');
+        }
         if(!cmd.received&&h.pay==='treasury'){if(!safeMoney(p.money,h.cost))return result(false,'Переполнение казны');p.money+=h.cost;log(p,r,MASTER,'Возвращены зарезервированные средства','money',h.cost,null,did);}
         if(req){req.status=cmd.received?'applied':'rejected';if(!cmd.received)req.why='Недостаточно места/средств, права или транспорт изменились';}
         log(p,r,MASTER,cmd.received?'Доставлено':'Не доставлено',h.kind,h.qty,null,did,h.label,null,did);p.holds.splice(p.holds.indexOf(h),1);return result(true,'','settled');
@@ -809,6 +932,7 @@
       if(!moved)return result(false,'Количество, резерв или вместимость не позволяют перенос');
       p.storages=draft.storages;log(p,r,did,cmd.to==='camp218'?'Общее имущество оставлено в месте':'Общее имущество возвращено в хранилище','item',cmd.qty,moved,null,site.name,actor!==did?(D.get(hero)||{}).name:null);return result(true);
     }
+    if(cmd.type==='campRemoteCargo238')return master?masterCampCargo238(p,r,cmd):result(false,'Только мастер');
     if(cmd.type==='campRetire225')return master?retireAbandonedCamp(p,r,did,cmd):result(false,'Только мастер');
     if(cmd.type==='campKnowledge220'){
       var loc=siteRecord(p,cmd.site);if(!master||!loc||!loc.permanent||cmd.expected!==p.rev||typeof cmd.hidden!=='boolean'||!Array.isArray(cmd.heroes)||cmd.heroes.length>300)return result(false,'Настройки известности недоступны');
@@ -994,7 +1118,7 @@
     // Never evict receipts: a old retry must remain idempotent. Local quota
     // failure stops the mutation rather than accepting an unrecorded command.
     var ret=write(function(){var live=hostRoom(id);if(!live)return false;var s=ensure(live),res=applyHost(s,live,did,cmd);if(res.ok)reconcileStarter(live,s);s.receipts.push({did:did,id:cmd.id,result:res,at:now()});s.rev++;return res;});
-    if(ret===false)return null;if(ret.ok&&['campMake','campEdit','campClose','campAbandon','campNpcEnter','siteEnter','campKnowledge220','campRetire225','campVehicle','campStockMove218','campStoreMove221','siteLeave','campCollect','storeLocate','storeEscort223','addVehicle','purchaseVehicle','addStore','purchaseStore','loanStore','withdraw','deposit','purchase','move','deliveryAck'].includes(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&['sceneSet','sceneRules','sceneException','sceneJoinOrder'].includes(cmd.type)&&api()&&api().battleChanged)api().battleChanged();if(ret.ok&&ret.status==='pending'&&did!==MASTER){var live=hostRoom(id),q=party(live).requests.find(function(x){return x.op===cmd.id&&x.did===did&&x.status==='pending';});if(q&&D.requestToastOnce)notifyPartyRequest(live,q,true);else if(!party(live).steward||cmd.type==='returnStore'||cmd.type==='purchaseVehicle')say('Новый запрос имущества: '+actorName(r,did));}
+    if(ret===false)return null;if(ret.ok&&['campMake','campEdit','campClose','campAbandon','campNpcEnter','siteEnter','campKnowledge220','campRetire225','campRemoteCargo238','campVehicle','campStockMove218','campStoreMove221','siteLeave','campCollect','storeLocate','storeEscort223','addVehicle','purchaseVehicle','addStore','purchaseStore','loanStore','withdraw','deposit','purchase','move','deliveryAck'].includes(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&['sceneSet','sceneRules','sceneException','sceneJoinOrder'].includes(cmd.type)&&api()&&api().battleChanged)api().battleChanged();if(ret.ok&&ret.status==='pending'&&did!==MASTER){var live=hostRoom(id),q=party(live).requests.find(function(x){return x.op===cmd.id&&x.did===did&&x.status==='pending';});if(q&&D.requestToastOnce)notifyPartyRequest(live,q,true);else if(!party(live).steward||cmd.type==='returnStore'||cmd.type==='purchaseVehicle')say('Новый запрос имущества: '+actorName(r,did));}
     return ret;
   }
   function receiveNpcStock(r,p,c,req){
@@ -1138,7 +1262,7 @@
     if(!done){say(why,'err');return false;}
     if(api()&&api().heroChanged)api().heroChanged();D.partyTick(true);repaint();return true;
   }
-  function validView(v,did){return obj(v)&&(!v.scene||sceneValid(v.scene))&&(!v.sceneException||sceneExceptionValid(v.sceneException)&&v.sceneException.did===did)&&restViewValid(v,did)&&v.type==='view'&&v.me===did&&(!v.clock||clockValid(v.clock))&&nonnegative(v.rev)&&nonnegative(v.money)&&Array.isArray(v.members)&&v.members.length<=300&&Array.isArray(v.storages)&&v.storages.length<=30&&v.storages.every(function(s){return obj(s)&&validId(s.id)&&obj(s.caps)&&obj(s.used)&&(!s.vehicle||obj(s.vehicle)&&s.vehicle.id===s.id&&typeof s.vehicle.name==='string'&&nonnegative(s.vehicle.rev)&&nonnegative(s.vehicle.speed)&&nonnegative(s.vehicle.wounds)&&Array.isArray(s.vehicle.crits)&&s.vehicle.crits.every(function(c){return typeof c==='string';}))&&Array.isArray(s.items)&&s.items.every(function(e){return obj(e)&&validId(e.id)&&validBundle(e.bundle);});})&&Array.isArray(v.holds)&&v.holds.every(function(h){return obj(h)&&validId(h.id)&&h.did===did&&validId(h.hero)&&positive(h.qty)&&(h.kind==='money'||['item','container'].includes(h.kind)&&validBundle(h.bundle)||['shop','campCollect'].includes(h.kind)&&Array.isArray(h.bundles)&&h.bundles.length<=100&&h.bundles.every(validBundle)||h.kind==='garage'&&['add','edit','delete'].includes(h.action));})&&['receipts','requests','reserved','log'].every(function(k){return Array.isArray(v[k]);})&&['free','steward'].includes(v.mode);}
+  function validView(v,did){return obj(v)&&(!v.scene||sceneValid(v.scene))&&(!v.sceneException||sceneExceptionValid(v.sceneException)&&v.sceneException.did===did)&&restViewValid(v,did)&&v.type==='view'&&v.me===did&&(!v.clock||clockValid(v.clock))&&nonnegative(v.rev)&&nonnegative(v.money)&&Array.isArray(v.members)&&v.members.length<=300&&Array.isArray(v.storages)&&v.storages.length<=30&&v.storages.every(function(s){return obj(s)&&validId(s.id)&&obj(s.caps)&&obj(s.used)&&(!s.vehicle||obj(s.vehicle)&&s.vehicle.id===s.id&&typeof s.vehicle.name==='string'&&nonnegative(s.vehicle.rev)&&nonnegative(s.vehicle.speed)&&nonnegative(s.vehicle.wounds)&&Array.isArray(s.vehicle.crits)&&s.vehicle.crits.every(function(c){return typeof c==='string';}))&&Array.isArray(s.items)&&s.items.every(function(e){return obj(e)&&validId(e.id)&&validBundle(e.bundle);});})&&Array.isArray(v.holds)&&v.holds.every(function(h){return obj(h)&&validId(h.id)&&h.did===did&&validId(h.hero)&&positive(h.qty)&&(h.kind==='money'||['item','container'].includes(h.kind)&&validBundle(h.bundle)||['shop','campCollect'].includes(h.kind)&&Array.isArray(h.bundles)&&h.bundles.length<=100&&h.bundles.every(validBundle)||h.kind==='garage'&&(['add','edit','delete'].includes(h.action)||h.action==='campCargo238'&&validId(h.site)&&validId(h.vehicle)&&typeof h.expected==='string'&&h.expected.length<=40&&typeof h.destroyVehicle==='boolean'&&remoteCargoPlanValid238(h.plan)));})&&['receipts','requests','reserved','log'].every(function(k){return Array.isArray(v[k]);})&&['free','steward'].includes(v.mode);}
   var viewSaveError=Object.create(null);
   D.partyGuestMessage=function(r,v){
     var a=api();if(!a||!connected(r)||!validView(v,a.selfDid()))return;
@@ -1166,7 +1290,7 @@
           // Immediate withdrawal is announced only on durable local receipt.
         }
       });
-      v.holds.forEach(function(h){var d=l.delivery.find(function(x){return x.id===h.id;});if(!d){var c=localHero(h.hero,r),received=receiveDelivery(c,r,h);d={id:h.id,hero:h.hero,received:received,at:now()};l.delivery.push(d);personal=personal||received;notices.push(received?'Получено: '+deliveryName(h):['shop','garage'].includes(h.kind)?'Не удалось получить: недостаточно места, средств, прав или персонаж недоступен.':'Нет места или персонаж недоступен. Имущество остаётся в сундуке.');}
+      v.holds.forEach(function(h){var d=l.delivery.find(function(x){return x.id===h.id;});if(!d){var c=localHero(h.hero,r),received=receiveDelivery(c,r,h,v);d={id:h.id,hero:h.hero,received:received,at:now()};l.delivery.push(d);personal=personal||received;notices.push(h.action==='campCargo238'?(received?'Мастер обработал оставленный личный груз':'Личный груз не изменён: состав, место или права изменились'):received?'Получено: '+deliveryName(h):['shop','garage'].includes(h.kind)?'Не удалось получить: недостаточно места, средств, прав или персонаж недоступен.':'Нет места или персонаж недоступен. Имущество остаётся в сундуке.');}
         var ackId='ack-'+h.id;if(!l.out.some(function(o){return o.command.id===ackId;}))l.out.push({command:{type:'deliveryAck',id:ackId,hero:d.hero,hold:h.id,received:d.received},at:now(),status:'pending'});
       });
       // Notify steward of new pending requests and requesters of decisions.
@@ -1511,83 +1635,96 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   A.campMasterOpen=function(id,el){var r=hostRoom(id);if(!r||!canHost())return;D.ui.campMasterRoom=id;D.partyHostModal(D.mh('Лагеря и места · '+r.name,'<div id="party-master-camp">'+campMasterHtml(r)+'</div>',btn('netnoticereturn','Назад','')),!!(el&&el.dataset.back));};
   function refreshCampMaster(r,force){var el=document.getElementById('party-master-camp');if(!el||D.ui.campMasterRoom!==r.id)return;if(!force&&document.activeElement&&el.contains(document.activeElement)&&['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;el.innerHTML=campMasterHtml(r);}
   var restParentReturn=A.netnoticereturn;A.netnoticereturn=function(){var wasClock=!!document.querySelector('.clock-panel')&&!document.getElementById('party-master-camp');var out=restParentReturn&&restParentReturn.apply(this,arguments);if(wasClock){var r=hostRoom(D.ui.campMasterRoom);if(r)refreshCampMaster(r,true);}return out;};
+  function retirementUiItems238(st){
+    return st.items.map(function(entry){return {id:entry.id,uid:entry.bundle.root.uid,qty:entry.bundle.root.qty,total:retirementBundleCount(entry.bundle),
+      parts:retirementTree238(entry.bundle).map(function(node){return {id:node.g.uid,parent:node.parent,qty:node.g.qty,depth:node.depth};})};});
+  }
+  function retirementItemsHtml238(st,stock,keyPrefix){
+    if(!st.items.length)return '';
+    return '<details><summary>Выбрать предметы и количество</summary><label class="tg"><input type="checkbox" id="camp-retire-select-'+esc(keyPrefix)+'"> Задать отдельную судьбу предметов</label>'+st.items.map(function(entry){
+      var key=keyPrefix+'-'+entry.id;
+      return '<div class="fld"><label>'+esc(itemName(entry.bundle))+' ×'+entry.bundle.root.qty+'</label>'+
+        options([['retain','В сохраняемом хранилище'],['destroy','Уничтожить']].concat(stock),'camp-retire-dest-'+key,'retain')+
+        '<label>Сохранить количество'+inp('camp-retire-qty-'+key,entry.bundle.root.qty,1,entry.bundle.root.qty)+'</label>'+
+        retirementTree238(entry.bundle).map(function(node,index){var g=node.g,part={root:g,defs:entry.bundle.defs};
+          return '<div class="fld" style="margin-left:'+Math.min(3,node.depth)*6+'px"><label>Вложение '+node.depth+' · '+esc(itemName(part))+' ×'+g.qty+
+            options([['parent','Вместе с предметом'],['destroy','Уничтожить отдельно']].concat(stock),'camp-retire-part-'+key+'-'+index,'parent')+'</label>'+
+            '<label>Количество при отдельном сохранении'+inp('camp-retire-partqty-'+key+'-'+index,g.qty,1,g.qty)+'</label></div>';
+        }).join('')+'</div>';
+    }).join('')+'<p class="sub">Остаток выбранного стака уничтожается. Вложение можно сохранить отдельно на любой глубине; без отдельного выбора следует за своим предметом.</p></details>';
+  }
+  function retirementReadItems238(st,keyPrefix){
+    return st.items.map(function(entry){var key=keyPrefix+'-'+entry.id,dest=val('camp-retire-dest-'+key);
+      var parts=entry.parts.map(function(part,index){var to=val('camp-retire-part-'+key+'-'+index);return {item:part.id,to:to,qty:to==='destroy'?0:qty('camp-retire-partqty-'+key+'-'+index)};}).filter(function(part){return part.to!=='parent';});
+      return {item:entry.id,to:dest,qty:dest==='destroy'?0:qty('camp-retire-qty-'+key),parts:parts};});
+  }
+  function retirementDiscarded238(items,choices,destroy){
+    return items.reduce(function(sum,item,j){var choice=choices?.[j];if(!choice)return sum+(destroy?item.total:0);
+      var kept=choice.qty,parents=new Map([[item.uid,choice.qty>0]]);item.parts.forEach(function(part){var decision=choice.parts.find(function(x){return x.item===part.id;});var amount=decision?decision.qty:parents.get(part.parent)?part.qty:0;parents.set(part.id,amount>0);kept+=amount;});return sum+item.total-kept;
+    },0);
+  }
   A.campRetireAsk225=function(site){
     var r=hostRoom(D.ui.campMasterRoom),p=r&&party(r),source=p&&canHost()&&campRetirementPlan(p,r,site);
     if(!source){say('Лагерь занят или ожидает завершения операций с имуществом','err');return;}
-    D.ui.campRetire225={room:r.id,site:site,rev:p.rev,stores:source.stores.map(function(st){
-      return {id:st.id,items:st.items.map(function(entry){
-        return {id:entry.id,qty:entry.bundle.root.qty,total:retirementBundleCount(entry.bundle),
-          parts:retirementBranches(entry.bundle).map(function(g){
-            return {id:g.uid,total:retirementBundleCount({root:g,flat:retirementBranchFlat(entry.bundle,g)})};
-          })};
-      })};
-    }),cars:source.cars.map(parkedVehicleKey)};
+    D.ui.campRetire225={room:r.id,site:site,rev:p.rev,stores:source.stores.map(function(st){return {id:st.id,items:retirementUiItems238(st)};}),cars:source.cars.map(function(row){var local=retirementLocalCar238(r,row);return {key:parkedVehicleKey(row),stamp:local?.stamp,items:local?retirementUiItems238(local.store):null};})};
     var rows=source.stores.map(function(st){
       var destinations=campRetirementDestinations(p,site,st).map(function(loc){return [loc.id,'Сохранить в '+loc.name];});
       var stock=retirementStockDestinations(r,p,site,st).map(function(store){return [store.id,store.name+' · '+siteLabel(p,storeSite(p,r,store))];});
       return '<div class="net-campaign-card"><label class="fld">'+esc(st.name)+' · '+st.items.length+' записей'+
         options([['','Выберите'],['destroy','Уничтожить хранилище']].concat(destinations),'camp-retire-'+st.id,'')+'</label>'+
-        (st.items.length?'<details><summary>Выбрать предметы и количество</summary><label class="tg"><input type="checkbox" id="camp-retire-select-'+
-        esc(st.id)+'"> Задать отдельную судьбу предметов</label>'+st.items.map(function(entry){
-          var key=st.id+'-'+entry.id;
-          return '<div class="fld"><label>'+esc(itemName(entry.bundle))+' ×'+entry.bundle.root.qty+'</label>'+
-            options([['retain','В сохраняемом хранилище'],['destroy','Уничтожить']].concat(stock),'camp-retire-dest-'+key,'retain')+
-            '<label>Сохранить количество'+inp('camp-retire-qty-'+key,entry.bundle.root.qty,1,entry.bundle.root.qty)+'</label>'+
-            retirementBranches(entry.bundle).map(function(g,index){
-              var part={root:g,defs:entry.bundle.defs};
-              return '<label class="fld">Вложение · '+esc(itemName(part))+' ×'+g.qty+
-                options([['parent','Вместе с предметом'],['destroy','Уничтожить отдельно']].concat(stock),
-                  'camp-retire-part-'+key+'-'+index,'parent')+'</label>';
-            }).join('')+'</div>';
-        }).join('')+'<p class="sub">Остаток стака уничтожается. Для каждого вложения можно выбрать судьбу отдельно. Вложение переносится целиком с его содержимым.</p></details>':'')+'</div>';
+        retirementItemsHtml238(st,stock,st.id)+'</div>';
     }).join('');
     rows+=source.cars.map(function(row,index){
       var title=parkedVehicleName(r,row)+' · '+actorName(r,row.did);
       var places=campRetirementDestinations(p,site,{owner:row}).map(function(loc){return [loc.id,'Перевезти в '+loc.name];});
-      return '<label class="fld">'+esc(title)+options([['','Сохранить транспорт и весь груз']].concat(places),'camp-retire-vehicle-'+index,'')+'</label>';
+      var local=retirementLocalCar238(r,row),remote=!local&&parkedVehicleRemote238(r,row),key='vehicle238-'+index,stock=local?retirementStockDestinations(r,p,site,local.store,new Set(source.stores.map(function(x){return x.id;}))).map(function(st){return [st.id,st.name+' · '+siteLabel(p,storeSite(p,r,st))];}):[];
+      return '<div class="net-campaign-card"><label class="fld">'+esc(title)+options([['','Сохранить транспорт и весь груз']].concat(local?[['destroy','Уничтожить транспорт']]:[],places),'camp-retire-vehicle-'+index,'')+'</label>'+(local?retirementItemsHtml238(local.store,stock,key):(remote?'<p class="sub">Выборочная обработка личного груза — отдельная операция, без подтверждения игроком. Сначала дождитесь автоматической квитанции, затем завершите разбор.</p>'+btn('campRemoteCargoAsk238','Обработать личный груз',parkedVehicleKey(row)):'<p class="sub">Нет полного актуального снимка личного груза; доступен безопасный перенос транспорта целиком.</p>'))+'</div>';
     }).join('');
     D.modal(D.mh('Разобрать · '+source.loc.name,rows||'<p class="sub">В лагере нет имущества.</p>',
       btn('campRetireApply225','Проверить план','')+btn('mclose','Отмена','')));
+  };
+  A.campRemoteCargoAsk238=function(key){
+    var t=D.ui.campRetire225,r=t&&hostRoom(t.room),p=r&&party(r),source=p&&canHost()&&campRetirementPlan(p,r,t.site),row=source&&source.cars.find(function(x){return parkedVehicleKey(x)===key;}),remote=row&&parkedVehicleRemote238(r,row);
+    if(!remote){say('Не получен полный снимок личного груза','err');return;}
+    var v=remote.vehicle,items=v.items.map(function(e){return {id:e.id,uid:e.root238,qty:e.qty,total:e.qty+e.parts238.reduce(function(n,x){return n+x.qty;},0),parts:e.parts238};});
+    D.ui.campRemote238={room:r.id,site:t.site,key:key,stamp:v.cargoStamp238,rev:p.rev,items:items};
+    var body='<p class="sub">Это отдельное мастерское действие над оставленным автомобилем. Клиент применит его автоматически и отправит квитанцию. Лагерь останется до завершения операции. Несохранённые выборы предыдущего окна не применяются.</p>'+v.items.map(function(e,i){
+      return '<div class="net-campaign-card"><label>'+esc(e.name)+' ×'+e.qty+options([['retain','Сохранить в машине'],['destroy','Уничтожить']],'remote-cargo-to238-'+i,'retain')+'</label><label>Сохранить количество'+inp('remote-cargo-qty238-'+i,e.qty,1,e.qty)+'</label>'+e.parts238.map(function(part,j){return '<div class="fld" style="margin-left:'+Math.min(3,part.depth)*6+'px"><label>Вложение · '+esc(part.name)+' ×'+part.qty+options([['parent','Вместе с предметом'],['vehicle','Сохранить отдельно в машине'],['destroy','Уничтожить']],'remote-cargo-part238-'+i+'-'+j,'parent')+'</label><label>Количество при отдельном сохранении'+inp('remote-cargo-partqty238-'+i+'-'+j,part.qty,1,part.qty)+'</label></div>';}).join('')+'</div>';}).join('')+
+      '<label class="tg"><input type="checkbox" id="remote-cargo-destroy238"> Уничтожить сам транспорт (только если весь груз уничтожается)</label>';
+    D.modal(D.mh('Личный груз · '+v.name,body,btn('campRemoteCargoApply238','Проверить операцию','')+btn('mclose','Отмена','')));
+  };
+  A.campRemoteCargoApply238=function(){
+    var t=D.ui.campRemote238,r=t&&hostRoom(t.room);if(!r||!canHost()||D.ui.campMasterRoom!==r.id)return;
+    var plan=t.items.map(function(e,i){var to=val('remote-cargo-to238-'+i),parts=e.parts.map(function(part,j){var at=val('remote-cargo-part238-'+i+'-'+j);return {item:part.id,to:at,qty:at==='destroy'?0:qty('remote-cargo-partqty238-'+i+'-'+j)};}).filter(function(x){return x.to!=='parent';});return {item:e.id,to:to,qty:to==='destroy'?0:qty('remote-cargo-qty238-'+i),parts:parts};});
+    var destroy=D.chk('remote-cargo-destroy238');if(!remoteCargoPlanValid238(plan)||destroy&&plan.some(function(x){return x.qty||x.parts.some(function(k){return k.qty;});})){say('Выберите однозначную судьбу всего груза','err');return;}
+    var count=retirementDiscarded238(t.items,plan,false);
+    D.conf('Обработать оставленный личный груз?','Уничтожаемых единиц: '+count+(destroy?'. Транспорт также будет уничтожен.':'. Сохраняемая часть останется в машине.')+' Автоматическая квитанция клиента; лагерь пока не разбирается.','Подтвердить',function(){
+      if(D.ui.campRemote238!==t||!canHost()||D.ui.campMasterRoom!==r.id)return;D.ui.campRemote238=null;
+      campMasterCmd({type:'campRemoteCargo238',site:t.site,key:t.key,expected:t.rev,stamp:t.stamp,plan:plan,destroyVehicle:destroy,confirm:true});
+    });
   };
   A.campRetireApply225=function(){
     var t=D.ui.campRetire225,r=t&&hostRoom(t.room);
     if(!r||!canHost()||D.ui.campMasterRoom!==r.id)return;
     var plan=t.stores.map(function(st){
       var line={storage:st.id,to:val('camp-retire-'+st.id)};
-      if(D.chk('camp-retire-select-'+st.id))line.items=st.items.map(function(entry){
-        var key=st.id+'-'+entry.id,dest=val('camp-retire-dest-'+key);
-        var parts=entry.parts.map(function(part,index){return {item:part.id,to:val('camp-retire-part-'+key+'-'+index)};})
-          .filter(function(part){return part.to!=='parent';});
-        return {item:entry.id,to:dest,qty:dest==='destroy'?0:qty('camp-retire-qty-'+key),parts:parts};
-      });
+      if(D.chk('camp-retire-select-'+st.id))line.items=retirementReadItems238(st,st.id);
       return line;
     });
-    var vehicles=t.cars.map(function(key,index){return {key:key,to:val('camp-retire-vehicle-'+index)};});
-    if(plan.some(function(line){return !line.to||line.items?.some(function(entry){
-      return !entry.to||entry.to!=='destroy'&&!entry.qty||line.to==='destroy'&&entry.to==='retain'||
-        entry.parts.some(function(part){return !part.to;});
-    });})||vehicles.some(function(row){return !row.to;})){say('Выберите судьбу каждой записи','err');return;}
-    var lost=plan.filter(function(line){return line.to==='destroy';}).length;
-    var discarded=plan.reduce(function(total,line,index){
-      return total+t.stores[index].items.reduce(function(sum,item,j){
-        var choice=line.items?.[j];
-        if(!choice)return sum+(line.to==='destroy'?item.total:0);
-        if(!choice.qty)return sum+item.total-choice.parts.filter(function(part){return part.to!=='destroy';}).reduce(function(n,part){
-          return n+item.parts.find(function(branch){return branch.id===part.item;}).total;
-        },0);
-        return sum+item.qty-choice.qty+choice.parts.filter(function(part){return part.to==='destroy';}).reduce(function(n,part){
-          return n+item.parts.find(function(branch){return branch.id===part.item;}).total;
-        },0);
-      },0);
-    },0);
+    var vehicles=t.cars.map(function(car,index){var line={key:car.key,to:val('camp-retire-vehicle-'+index)},key='vehicle238-'+index;
+      if(car.items&&(D.chk('camp-retire-select-'+key)||line.to==='destroy'&&!car.items.length)){line.stamp=car.stamp;line.items=retirementReadItems238(car,key);}return line;});
+    function invalid(line){return !line.to||line.items?.some(function(entry){return !entry.to||entry.to!=='destroy'&&!entry.qty||line.to==='destroy'&&entry.to==='retain'||entry.parts.some(function(part){return !part.to||part.to!=='destroy'&&!part.qty;});});}
+    if(plan.some(invalid)||vehicles.some(function(line){return invalid(line)||line.to==='destroy'&&!line.items;})){say('Выберите судьбу каждой записи','err');return;}
+    var lost=plan.concat(vehicles).filter(function(line){return line.to==='destroy';}).length;
+    var discarded=plan.reduce(function(total,line,index){return total+retirementDiscarded238(t.stores[index].items,line.items,line.to==='destroy');},0)+vehicles.reduce(function(total,line,index){return total+retirementDiscarded238(t.cars[index].items||[],line.items,line.to==='destroy');},0);
     D.conf('Удалить оставленный лагерь?','Будет уничтожено хранилищ или транспорта: '+lost+
-      '. Уничтожаемых единиц груза: '+discarded+'. Личных машин переедет с грузом: '+vehicles.length+'.','Удалить',function(){
+      '. Уничтожаемых единиц груза: '+discarded+'. Личных машин переедет: '+vehicles.filter(function(x){return x.to!=='destroy';}).length+'.','Удалить',function(){
       if(D.ui.campRetire225!==t||!canHost()||D.ui.campMasterRoom!==r.id)return;
       D.ui.campRetire225=null;
       campMasterCmd({type:'campRetire225',site:t.site,expected:t.rev,plan:plan,vehicles:vehicles,confirm:true});
     });
   };
-  function campMasterCmd(cmd){var r=hostRoom(D.ui.campMasterRoom);if(!r||!canHost())return false;var ret=hostCommand(r,MASTER,Object.assign({id:uid(),expected:party(r).rev},cmd));say(ret&&ret.ok?'Место обновлено':ret&&ret.why||'Операция недоступна',ret&&ret.ok?'ok':'err');A.campMasterOpen(r.id,{dataset:{back:'1'}});return !!(ret&&ret.ok);}
+  function campMasterCmd(cmd){var r=hostRoom(D.ui.campMasterRoom);if(!r||!canHost())return false;var ret=hostCommand(r,MASTER,Object.assign({id:uid(),expected:party(r).rev},cmd));say(ret&&ret.ok?(cmd.type==='campRemoteCargo238'?'Операция поставлена в очередь, ожидается автоматическая квитанция':'Место обновлено'):ret&&ret.why||'Операция недоступна',ret&&ret.ok?'ok':'err');A.campMasterOpen(r.id,{dataset:{back:'1'}});return !!(ret&&ret.ok);}
   A.campMasterMake=function(){campMasterCmd({type:'campMake',spec:readCamp('camp-master-'),hidden:D.chk('camp-master-hidden220')});};
   A.campMasterClose=function(id){D.conf('Собрать лагерь?','Закрытие возможно лишь когда не осталось людей, транспорта или имущества.','Собрать',function(){campMasterCmd({type:'campClose',site:id});});};
   A.campMasterAbandon=function(id){D.conf('Бросить лагерь?','Занятый лагерь бросить нельзя. Оставленное имущество сохранится в месте возврата.','Бросить',function(){campMasterCmd({type:'campAbandon',site:id});});};
