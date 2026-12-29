@@ -928,9 +928,9 @@
     p.storages=draft.storages;p.vehicleSites=draft.vehicleSites||[];p.locations=draft.locations;p.log=draft.log;
     return result(true);
   }
-  function pcBattle243(r,did,hero){return !!(r&&r.battleVisible&&arr(D.S.gm?.combat).some(e=>!e.dead&&e.netRef?.roomId===r.id&&e.netRef.did===did&&e.netRef.heroId===hero));}
+  function pcBattle243(r,did,hero){return !!(r&&r.battleVisible&&r.battleRound&&arr(D.S.gm?.combat).some(e=>!e.dead&&e.netRef?.roomId===r.id&&e.netRef.did===did&&e.netRef.heroId===hero));}
   var blockedPlace243=new Set(['campMake','campEdit','campRename243','campClose','campAbandon','campCollect','campVehicle','campStoreMove221','campStockMove218','siteCreate','siteEnter','siteLeave','siteRecover','wreckEnter240','wreckExit240','wreckTake240','restPurchase','restShare','restPlan','purchase','purchaseStore','purchaseVehicle','campLeaveBatch243']);
-  D.pcPlaceBlocked243=function(c){return !!(c&&!placeRoom(c)&&(c.combat?.active||D.netCombatManaged&&D.netCombatManaged(c)));};
+  D.pcPlaceBlocked243=function(c){if(!c||placeRoom(c))return false;var p=D.netTargetRows&&D.netTargetRows(c);if(p?.b?.fresh)return !!(p.b.data.round&&p.e&&!p.e.dead);return !!(c.combat?.active||p?.b?.data?.round&&p.e&&!p.e.dead||!p?.b&&D.netCombatManaged&&D.netCombatManaged(c));};
   function blockPC243(c){if(!D.pcPlaceBlocked243(c))return false;say('Лавка и действия с местами недоступны, пока герой участвует в бою','err');return true;}
   function applyHost(p,r,did,cmd){
     var m=member(r,did),master=did===MASTER,kind=cmd.kind;

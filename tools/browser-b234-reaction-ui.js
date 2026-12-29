@@ -19,10 +19,16 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  async function guest(p,did,reload){await p.evaluate(({did,reload})=>{const D=SW,r={code:'REACT234',roomId:'reaction-234',masterDid:'master',master:'Master',masterBuild:String(SW_BUILD),name:'Test',rulesRev:1,rulesHave:1,rulesData:{rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},roster:[],allowMaster:true};let c=D.get('hero-'+did);if(!reload){c=D.norm(D.mk());c.id='hero-'+did;c.name=did;c.locked=true;c.rulesSig=r.rulesData.sig;D.S.chars=[c];if(!D.bindCampaignHero(c,r))throw Error('binding');D.touch(c);}D.reactWire234.setup('guest',did,r);D.ui.tab='cmb';D.act.open(c.id);}, {did,reload});}
  const snap=did=>h.evaluate(did=>SW.netBattleSnapshot(SW.S.rooms[0],did),did),view=async(p,did)=>p.evaluate(x=>SW.reactWire234.view(x),await snap(did));
  await guest(g1,'one',false);await guest(g2,'two',false);
- // Existing edit should survive new reaction until it closes.
+ // The mandatory reaction interrupts the editor and restores its draft after resolution.
  await g2.evaluate(()=>SW.modal(SW.mh('Редактор','<input id="guard-input" value="несохранённый ввод">','<button data-a="mclose">Закрыть</button>')));
  await view(g1,'one');await view(g2,'two');
- const d1=g1.locator('#area-reaction-dialog'),d2=g2.locator('#area-reaction-dialog');await d1.waitFor({state:'visible',timeout:5000});assert.match(await d1.textContent(),/one/);assert.equal(await g2.locator('#guard-input').inputValue(),'несохранённый ввод');assert.equal(await d2.count(),0);await g2.locator('#md [data-a="mclose"]').last().click();await d2.waitFor({state:'visible',timeout:5000});assert.match(await d2.textContent(),/two/);console.log('PASS REACT-UI-01 automatically offered distinct reactions without overwriting existing input');
+ const d1=g1.locator('#area-reaction-dialog'),d2=g2.locator('#area-reaction-dialog');await d1.waitFor({state:'visible',timeout:5000});assert.match(await d1.textContent(),/one/);await d2.waitFor({state:'visible',timeout:5000});assert.match(await d2.textContent(),/two/);
+ assert.equal(await g2.locator('#guard-input').count(),0);
+ await g2.keyboard.press('Escape');
+ assert.equal(await d2.isVisible(),true);
+ assert.equal(await g2.locator('#md [data-a="mclose"]').count(),0);
+ assert.equal(await g2.evaluate(()=>document.querySelector('#view').inert),true);
+ console.log('PASS REACT-UI-01 distinct mandatory reactions interrupt active editors and block dismissal');
  // F5 with an unanswered request must offer it again without manual action.
  await g1.reload();await g1.waitForFunction(()=>window.SW?.reactWire234&&SW.partyInit);await guest(g1,'one',true);await view(g1,'one');await d1.waitFor({state:'visible',timeout:5000});console.log('PASS REACT-UI-02 unanswered automatic reaction opens again after F5');
  // Drop the command at the mocked transport; the actual UI still persists the physical result.
@@ -35,6 +41,6 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  const ack=(await h.evaluate(()=>SW.reactWire234.drain())).find(x=>x.t==='battleAck'&&JSON.parse(x.text).id===saved.id);assert.ok(ack);await g1.evaluate(x=>SW.reactWire234.receive(x),ack);assert.equal(await g1.evaluate(()=>SW.S.netReactionOutbox.length),0);console.log('PASS REACT-UI-03 physical answer survives dropped delivery and F5, repeat yields one damage and receipt');
  // Master cancellation should close pending guest dialog and not apply damage.
  await h.evaluate(()=>{const D=SW,r=D.S.rooms[0];D.net.state.room=r.id;D.act.netgmopen();});
- const cancel=h.locator('[data-a="netareamaster225"][data-id="request-two"]');if(!await cancel.first().isVisible())await h.locator(".gm-more > summary").click();await cancel.first().click();await h.locator('[data-a="netareamasterapply225"][data-cancel="1"]').click();await view(g2,'two');await d2.waitFor({state:'hidden',timeout:5000});assert.equal(await h.evaluate(()=>SW.S.rooms[0].battleAreaChecks225.find(x=>x.id==='request-two').status),'cancelled');assert.equal(await h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.filter(x=>x.requestId==='request-two').length),0);console.log('PASS REACT-UI-04 master cancellation closes the second guest dialog with no damage');
+ const cancel=h.locator('[data-a="netareamaster225"][data-id="request-two"]');if(!await cancel.first().isVisible())await h.locator(".gm-more > summary").click();await cancel.first().click();await h.locator('[data-a="netareamasterapply225"][data-cancel="1"]').click();await view(g2,'two');await d2.waitFor({state:'hidden',timeout:5000});assert.equal(await g2.locator('#guard-input').inputValue(),'несохранённый ввод');assert.equal(await h.evaluate(()=>SW.S.rooms[0].battleAreaChecks225.find(x=>x.id==='request-two').status),'cancelled');assert.equal(await h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.filter(x=>x.requestId==='request-two').length),0);console.log('PASS REACT-UI-04 master cancellation closes the second guest dialog with no damage');
  }finally{await b.close();server.close();}}
 run().catch(e=>{console.error(e);process.exitCode=1;server.close();});

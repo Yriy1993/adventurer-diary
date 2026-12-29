@@ -1941,10 +1941,17 @@
       if(data.areaOutcomes!==undefined&&(!Array.isArray(data.areaOutcomes)||data.areaOutcomes.length>100||
         data.areaOutcomes.some(function(x){
           return !x||typeof x.id!=='string'||x.id.length>80||typeof x.epoch!=='string'||
-            x.epoch.length>100||['resolved','cancelled'].indexOf(x.status)<0;
+            x.epoch.length>100||['resolved','cancelled'].indexOf(x.status)<0||
+            x.source!==undefined&&(typeof x.source!=='string'||x.source.length>120)||
+            x.targetName!==undefined&&(typeof x.targetName!=='string'||x.targetName.length>80);
+        })))return;
+      if(data.attackNotices244!==undefined&&(!Array.isArray(data.attackNotices244)||data.attackNotices244.length>32||
+        data.attackNotices244.some(function(x){
+          return !x||typeof x.id!=='string'||x.id.length>80||typeof x.source!=='string'||x.source.length>80||
+            typeof x.target!=='string'||x.target.length>80||typeof x.result!=='string'||x.result.length>60;
         })))return;
       if(data.incoming!==undefined&&(!Array.isArray(data.incoming)||data.incoming.length>20||data.incoming.some(function(x){return !x||typeof x.id!=='string'||x.id.length>80||typeof x.heroId!=='string'||x.heroId.length>80||!Number.isInteger(x.damage)||x.damage<0||x.damage>10000||!Number.isInteger(x.ap)||x.ap<0||x.ap>1000||x.powerKind!==undefined&&(x.powerKind!=='attack'&&x.powerKind!=='heal'&&x.powerKind!=='effect'||x.powerKind==='effect'&&(typeof x.note!=='string'||x.note.length>160)||typeof x.powerId!=='string'||x.powerId.length>80||!Number.isInteger(x.roll)||x.roll<(x.scatter237===true&&x.powerKind==='attack'&&x.powerId==='blast'&&Number(window.SW_BUILD)>=237?-10000:4)||x.roll>10000||x.scatter237!==undefined&&(x.scatter237!==true||x.powerKind!=='attack'||x.powerId!=='blast'||x.roll>=4||Number(window.SW_BUILD)<237));})))return;
-      var dirty=battleReq.dirty;clearTimeout(battleTimer);battleViews[r.code]={sid:onl.sid,at:Date.now(),data:data,stale:!!dirty};battleRx=null;battleReq=null;if(SW.netCombatSnapshot){try{SW.netCombatSnapshot(r,data);}catch(err){console.warn('Battle sheet sync:',err);}}if(SW.netCardRetry)SW.netCardRetry(r);if(SW.netBattleIncomingApply)(data.incoming||[]).forEach(function(x){var result=SW.netBattleIncomingApply(r,x);if(result)onlSendOne('battleResult',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:x.id,heroId:x.heroId,result:result,penetrated:!!(SW.netBattleIncomingPenetrated&&SW.netBattleIncomingPenetrated(r,x))})},1,onl.sid,true);});onlNotify();
+      var dirty=battleReq.dirty;clearTimeout(battleTimer);battleViews[r.code]={sid:onl.sid,at:Date.now(),data:data,stale:!!dirty};battleRx=null;battleReq=null;if(SW.netCombatSnapshot){try{SW.netCombatSnapshot(r,data);}catch(err){console.warn('Battle sheet sync:',err);}}if(SW.netCardRetry)SW.netCardRetry(r);if(!dirty&&SW.netBattleIncomingApply)(data.incoming||[]).forEach(function(x){var result=SW.netBattleIncomingApply(r,x);if(result)onlSendOne('battleResult',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:x.id,heroId:x.heroId,result:result,penetrated:!!(SW.netBattleIncomingPenetrated&&SW.netBattleIncomingPenetrated(r,x))})},1,onl.sid,true);});onlNotify();
     }catch(e){console.warn('Battle snapshot:',e);}finally{if(battleReq===receivedReq){console.warn('Battle snapshot rejected by wire validation');battleRx=null;}else if(!battleReq&&dirty)battleRequest(false);}
   }
   function attackOutbox(r){
