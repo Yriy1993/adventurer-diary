@@ -1,0 +1,7 @@
+TASK_ID: dot-b248-battle-state-recovery-v1
+TASK_SHA: 3f89578f507441bfbf25b4ce3922036ac9d1e7c1
+BASE_SHA: bacac1c0b2f6a79f3f000c124479b156f8e2d495
+STATUS: IN_PROGRESS
+RUN_ID: dot-b248-battle-state-recovery-v1-2026-12-29T15:19:21.538Z
+UTC_STARTED: 2026-12-29T15:19:21.538Z
+WORK_BRANCH: develop (isolated worktree)
