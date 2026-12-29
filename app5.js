@@ -495,7 +495,7 @@
     var state=phase?phase[1]:round?'Раунд '+round.number+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[round.phase]:'Порядок хода';
     return '<div class="gmbar cmp gmbar211"><span class="gm-phase">'+esc(state)+(D.roundFocus243&&D.roundFocus243()?' · '+esc(D.roundFocus243()):'')+'</span><button class="btn bg" data-a="gnext">'+ic('chev')+' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundDeckCount?D.netRoundDeckCount():'')+
       '<button class="btn bo sm" data-a="gmdeal" aria-label="'+(managed?'Раздать недостающие':'Раздать всем')+'" title="'+(managed?'Раздать недостающие':'Раздать всем')+'">'+ic('cards')+' <span>Карты</span></button>'+
-      '<details class="gm-more"><summary aria-label="Полное управление боем" title="Полное управление боем">⋯</summary><div class="gm-more-panel">'+netbar+(!managed?D.localInitiativeBar():'')+
+      '<details class="gm-more"><summary aria-label="Полное управление боем" title="Полное управление боем">⋯</summary><div class="gm-more-panel">'+netbar+(!managed&&!netbar?D.localInitiativeBar():'')+
       '<button class="btn bo sm" data-a="gmsort">'+ic('cards')+' По картам</button>'+
       '<button class="btn bo sm" data-a="gmclear">'+ic('trash')+' Очистить бой</button>'+(D.netRoundFinishButton?D.netRoundFinishButton():'')+
       '<span class="gbr">Герои <b>'+sd.hero+'</b> · Враги <b>'+sd.foe+'</b> · '+(list.some(function(e){return e.netRef;})?'<i>БР только локальных бойцов</i>':'<i>'+sd.label+'</i> (×'+sd.ratio+')')+'</span>'+

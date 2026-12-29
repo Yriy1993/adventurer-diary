@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs'),os=require('node:os'),{spawnSync}=require('node:child_process');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..'),types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
-const revisions={211:'67793356150a7e6042b683400d5452c859faa1bc',242:'cb1be8de43f7f91e6d5ca814afd2721124feabae'},current=process.env.BROWSER_BUILD||'243',pwa=process.env.UPGRADE_NO_PWA!=='1';
+const revisions={211:'67793356150a7e6042b683400d5452c859faa1bc',242:'cb1be8de43f7f91e6d5ca814afd2721124feabae',246:'1a64ccd650e77ccbdadd071701cab57340af825f'},current=process.env.BROWSER_BUILD||'243',pwa=process.env.UPGRADE_NO_PWA!=='1';
 let serving=root;const temp=fs.mkdtempSync(path.join(os.tmpdir(),'diary-upgrade-'));
 const server=http.createServer((req,res)=>{const dir=serving,f=path.resolve(dir,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(dir+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404).end();return;}res.setHeader('content-type',types[path.extname(f)]||'application/octet-stream');res.setHeader('cache-control','no-store');fs.createReadStream(f).pipe(res);});
 function extract(build,sha){let dest=path.join(temp,String(build));fs.mkdirSync(dest);let a=spawnSync('git',['-C',root,'archive',sha],{maxBuffer:128*1024*1024});if(a.status!==0)throw Error('Missing local Git object '+sha+': '+a.stderr);let b=spawnSync('tar',['-xf','-','-C',dest],{input:a.stdout,maxBuffer:128*1024*1024});if(b.status!==0)throw Error(String(b.stderr));return dest;}
