@@ -1012,8 +1012,14 @@
     return typeof v === 'string' ? v.trim().slice(0, max) : '';
   }
   var rightKeys=['wo','fa','ben','sh','quill','profile','xp','money','gear'];
-  function campaignRights(){var o={};rightKeys.forEach(function(k){o[k]=true;});return o;}
+  function campaignRights(room){var o={};rightKeys.forEach(function(k){o[k]=true;});o.gear=room?.rights?.gear!==false;return o;}
   function netRights(raw,legacy){var o={};rightKeys.forEach(function(k){o[k]=raw&&typeof raw==='object'?raw[k]===true:!!legacy&&['wo','fa','ben','sh'].indexOf(k)>=0;});return o;}
+  function savedCampaignRights(row){
+    var rights=netRights(row.rights,row.allowMaster===true);
+    // Missing gear preference used the campaign default before the first reload.
+    if(row.rights==null||typeof row.rights==='object'&&!Array.isArray(row.rights)&&!Object.hasOwn(row.rights,'gear'))rights.gear=true;
+    return rights;
+  }
   SW.netRights=netRights;
   function rosterNorm(raw){return (Array.isArray(raw)?raw:[]).slice(0,20).filter(function(p){return p&&typeof p.did==='string'&&p.did.length<=80;}).map(function(p){return {did:p.did,name:onlCampaignText(p.name,48)||'Игрок',hero:onlCampaignText(p.hero,48),online:p.online===true};});}
   function publicNorm(raw){
@@ -1086,7 +1092,7 @@
         if (onlCampaigns.some(function (x) { return x.code === r.code; })) return;
         onlCampaigns.push({ code: r.code, roomId: onlCampaignText(r.roomId, 80),
           name: onlCampaignText(r.name, 120) || 'Кампания', master: onlCampaignText(r.master, 80) || 'Мастер',
-          masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterCount:Number.isSafeInteger(r.rosterCount)&&r.rosterCount>=rosterNorm(r.roster).length?r.rosterCount:null,rosterPartial:!!r.rosterPartial,chat:r.chat===true,masterBuild:onlCampaignText(r.masterBuild,12), allowMaster:r.allowMaster===true, rights:netRights(r.rights,r.allowMaster===true), joined: Number(r.joined) || 0,
+          masterDid: onlCampaignText(r.masterDid, 80), roster:rosterNorm(r.roster),rosterCount:Number.isSafeInteger(r.rosterCount)&&r.rosterCount>=rosterNorm(r.roster).length?r.rosterCount:null,rosterPartial:!!r.rosterPartial,chat:r.chat===true,masterBuild:onlCampaignText(r.masterBuild,12), allowMaster:r.allowMaster===true, rights:savedCampaignRights(r), joined: Number(r.joined) || 0,
           nameRev: Number(r.nameRev) || 0, rulesRev: Number(r.rulesRev) || 0,
           publicRev:Number(r.publicRev)||0,publicHave:publicNorm(r.publicData)?Number(r.publicHave)||0:0,publicData:publicNorm(r.publicData),
           rulesHave: onlRulesValid(r.rulesData) ? Number(r.rulesHave) || 0 : 0,
@@ -1187,6 +1193,7 @@
     try { var parsed = JSON.parse(m.text || ''); if (parsed && parsed.campaign === 1 && typeof parsed.id==='string' && parsed.id && parsed.id.length<=80) info = parsed; } catch (e) { }
     if (!r) {
       r = { code: onl.code, roomId: '', name: 'Кампания', master: 'Мастер', masterDid: '', joined: Date.now(), nameRev: 0, rulesRev: 0, rulesHave: 0, rulesData: null };
+      r.rights=savedCampaignRights(r);
       rows.push(r); changed = true;
     }
     function update(k, v) { if (v && r[k] !== v) { r[k] = v; changed = true; } }
@@ -1347,7 +1354,7 @@
     var c = r && typeof SW.campaignHero === 'function' ? SW.campaignHero(r) : null;
     var data = {hero:1, build:onlCampaignText(String(window.SW_BUILD||''),12), name:c ? onlCampaignText(c.name,60) || 'Без имени' : ''};
     if (!c) return JSON.stringify(data);
-    data.heroId = onlCampaignText(c.id,80);data.rights=campaignRights();
+    data.heroId = onlCampaignText(c.id,80);data.rights=campaignRights(r);
     try {
       SW.withHeroRules(c, function () {
         var d = SW.dv(c), form = SW.formOf ? SW.formOf(c) : null, attrs = {};
@@ -1756,7 +1763,7 @@
     function ack(result){onlSendOne('resourceAck',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:v.id,result:result})},1,onl.sid,true);}
     if(old){ack(old.result);return;}
     var c=SW.campaignHero(r),result='applied',before=null,record={id:v.id,roomId:r.roomId,masterDid:r.masterDid,at:Date.now()};
-    if(!campaignRights()[v.field==='powerSkill'?'quill':v.field==='gearEdit'?'gear':v.field])result='denied';
+    if(!campaignRights(r)[v.field==='powerSkill'?'quill':v.field==='gearEdit'?'gear':v.field])result='denied';
     else if(!c||(!c.locked&&!((v.field==='quill'||v.field==='powerSkill')&&c.quillMode))||c.id!==v.heroId)result='hero';
     else if((v.field==='powerSkill'?SW.powerSkillPolicy(c):(v.field==='gear'||v.field==='gearEdit')?gearSig(c):v.field==='quill'?!!c.quillMode:v.field==='money'||v.field==='xp'?c[v.field]:c.res[v.field])!==v.expected)result='conflict';
     else if(['wo','fa','sh'].indexOf(v.field)>=0 && ((SW.formOf&&SW.formOf(c))||c.res.wo>3||c.res.fa>2||(c.states||[]).indexOf('dying')>=0))result='special';

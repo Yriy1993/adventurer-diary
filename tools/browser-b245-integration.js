@@ -50,9 +50,30 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  await g1.evaluate(()=>{window.testWire=[];});await g1.locator('#area-roll225').fill('8');await g1.locator('[data-a="netareaanswer225"]').click();const saved=await g1.evaluate(()=>SW.S.netReactionOutbox[0].payload);
  await g1.reload();await g1.waitForFunction(()=>window.SW?.reactWire234&&SW.partyInit);await guest(g1,'one',true);await view(g1,'one');const cmd=(await drain(g1)).find(x=>x.t==='battleCmd'&&JSON.parse(x.text).id===saved.id);assert.ok(cmd);await deliver(h,[cmd,cmd]);
  await g2.locator('#area-roll225').fill('1');await g2.locator('[data-a="netareaanswer225"]').click();const late=(await drain(g2)).find(x=>x.t==='battleCmd');assert.ok(late);
+
+ // These rows represent a previously approved delivery and a separate,
+ // unreviewed request. Only the approved one can enter a guest snapshot.
+ await h.evaluate(()=>{
+   const r=SW.S.rooms[0];
+   const row={did:'master',heroId:'caster',sender:'Ведущий',target:'fighter-one',name:'one',damage:2,ap:0,
+     epoch:r.battleEpoch,status:'pending',at:Date.now()};
+   r.battleDamageRequests=[
+     {...row,id:'approved-246',delivery:{did:'one',heroId:'hero-one'}},
+     {...row,id:'unapproved-246',target:'fighter-two',name:'two'}
+   ];
+ });
+ const sentBeforeEnd=await snap('one');
+ assert.deepEqual(sentBeforeEnd.incoming.map(row=>row.id),['approved-246']);
+ assert.deepEqual((await snap('two')).incoming,[]);
  await h.evaluate(()=>SW.act.netgmopen());if(!await h.locator('[data-a="netbattleend"]:visible').count())await h.locator('.gm-more>summary').click();await h.locator('[data-a="netbattleend"]:visible').first().click();assert.match(await h.locator('#md').innerText(),/Незакрытые заявки будут отменены/);await h.locator('[data-a="netbattleendconfirm244"]').click();
- await deliver(h,[late,late]);const after=await h.evaluate(()=>{let r=SW.S.rooms[0];return {round:r.battleRound||null,ended:r.battleEndedEpoch,checks:r.battleAreaChecks225,rows:r.battleDamageRequests||[],receipts:r.battleReceipts};});assert.equal(after.round,null);assert.equal(after.ended,'epoch234');assert.equal(after.checks.find(x=>x.did==='one').status,'resolved');assert.equal(after.checks.find(x=>x.did==='two').status,'cancelled');assert.equal(after.rows.length,0);assert.equal(after.receipts.filter(x=>x.id===saved.id).length,1);
+ await deliver(h,[late,late]);const after=await h.evaluate(()=>{let r=SW.S.rooms[0];return {round:r.battleRound||null,ended:r.battleEndedEpoch,checks:r.battleAreaChecks225,rows:r.battleDamageRequests||[],receipts:r.battleReceipts};});assert.equal(after.round,null);assert.equal(after.ended,'epoch234');assert.equal(after.checks.find(x=>x.did==='one').status,'resolved');assert.equal(after.checks.find(x=>x.did==='two').status,'cancelled');assert.deepEqual(after.rows.map(row=>[row.id,row.status]),[['approved-246','pending'],['unapproved-246','rejected']]);assert.equal(after.receipts.filter(x=>x.id===saved.id).length,1);
  await view(g1,'one');await view(g2,'two');for(const p of [g1,g2]){await p.waitForTimeout(200);assert.equal(await p.evaluate(()=>SW.pcPlaceBlocked243(SW.cur())),false);assert.equal(await p.locator('#area-reaction-dialog').isVisible(),false);}
+ const sentAfterEnd=await snap('one');
+ assert.deepEqual(sentAfterEnd.incoming,sentBeforeEnd.incoming);
+ assert.deepEqual((await snap('two')).incoming,[]);
+ await g1.evaluate(rows=>rows.forEach(row=>SW.netBattleIncomingApply(window.testRoom,row)),sentBeforeEnd.incoming.concat(sentAfterEnd.incoming));
+ assert.equal(await g1.evaluate(()=>SW.S.netReceipts.filter(row=>row.id==='battle:approved-246').length),1);
+ console.log('PASS INTEGRATION-246 approved delivery from before forced finish applies once; unresolved damage is never sent');
  console.log('PASS INTEGRATION-02 real mandatory reactions, F5 replay, forced finish and late duplicate cancel; both PC place guards release');
  // Retained initiative entries are only preparation now; host accepts post-finish property.
  for(let i=0;i<3;i++)await partyPoll();

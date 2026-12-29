@@ -1419,7 +1419,11 @@
   };
   A.netherorefresh=function(){var api=netOnlApi(),r=selectedGuestRoom();if(api&&api.state.active&&api.state.role==='guest'&&(!r||guestConnected(r))){api.heroChanged();D.toast('Запрошено обновление снимка героя','ok');}else D.toast('Подключитесь к кампании','i');};
   function netResourcePermissionHtml(r){
-    return '<div class="net-resource-permission"><p class="sub">Мастер управляет ресурсами, развитием и инвентарём привязанного героя. Личные заметки и предыстория не передаются.</p><button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
+    var gear=r.rights?.gear!==false;
+    return '<div class="net-resource-permission"><p class="sub">Мастер управляет ресурсами и развитием привязанного героя. Личные заметки и предыстория не передаются.</p>'+
+      '<button class="btn bo sm" data-a="netresourcepermission" data-field="gear" data-id="'+esc(r.code)+'" aria-pressed="'+gear+'">'+
+      (gear?'Запретить мастеру управление инвентарём':'Разрешить мастеру управление инвентарём')+'</button> '+
+      '<button class="btn bo sm" data-a="netherorefresh">Обновить снимок героя</button></div>';
   }
   function netHeroBlock(pl){
     if(!pl.heroId||!pl.heroName)return 'Игроку нужно привязать героя';
@@ -2458,9 +2462,8 @@
     var keep=rows.filter(function(e){return e.side==='hero'||e.netRef;}),remove=rows.filter(function(e){return keep.indexOf(e)<0;});
     battleRemove(r,remove);
     damageRows(r).forEach(function(x){
-      if(x.status==='pending'&&(!x.delivery||force&&x.epoch===r.battleEndedEpoch)){
-        x.status='rejected';x.finished=Date.now();delete x.delivery;
-      }
+      // A delivery already has authority approval and awaits the recipient's receipt.
+      if(x.status==='pending'&&!x.delivery){x.status='rejected';x.finished=Date.now();}
     });
     npcList(r).forEach(function(n){if(n.summon&&n.summon.corpse)n.summon.corpseSceneEnded=true;});
     keep.forEach(function(e){e.card=null;e.netTurnSerial=0;});
@@ -2482,7 +2485,7 @@
   };
   function unfinishedBattle244(r){
     return pendingReactions(r).map(function(row){return [row.id,row.source+' → '+row.targetName];}).concat(
-      damageRows(r).filter(function(row){return row.status==='pending';}).map(function(row){
+      damageRows(r).filter(function(row){return row.status==='pending'&&!row.delivery;}).map(function(row){
         return [row.id,row.sender+' → '+row.name];
       }));
   }
@@ -2492,7 +2495,7 @@
       return '<li>'+esc(request[1])+'</li>';
     }).join('')+'</ul>':'';
     D.modal(D.mh('Завершить бой?',warning+
-      '<p>Враги и нейтральные бойцы уйдут из порядка хода. Герои и союзники останутся без карт. Учтённые эффекты и история сохранятся.</p>',
+      '<p>Враги и нейтральные бойцы уйдут из порядка хода. Герои и союзники останутся без карт. Подтверждённые результаты будут доставлены. История сохранится.</p>',
       '<button class="btn bo" data-a="mclose">Назад</button><button class="btn bd" data-a="netbattleendconfirm244" data-id="'+
       esc(r.id)+'" data-epoch="'+esc(r.battleEpoch||'')+'" data-queue="'+esc(JSON.stringify(list.map(function(request){return request[0];})))+'">'+
       (list.length?'Завершить принудительно':'Завершить')+'</button>'));
@@ -3023,12 +3026,14 @@
         ' · '+(row.status==='cancelled'?'Отменена':row.evaded===true?'Защита успешна':row.evaded===false?'Защита не пройдена':'Разрешена')+'</p>';
     }).join('')||'<p class="sub">История пока пуста.</p>';
   }
+  function battleLogRows246(rows){return rows.map(function(x){return '<p class="sub">'+esc(x.name)+' · '+(x.attackOutcome?esc(attackLabel(x))+' · ':'')+(x.noDamage?'Без урона':x.powerId?esc(powerLabel(x))+(x.powerKind==='attack'?' · '+x.damage+' / ББ '+x.ap:''):esc(String(x.damage))+' / ББ '+esc(String(x.ap)))+' · '+(x.status==='pending'?'Ожидает мастера':x.status==='applied'?'Учтён':'Отклонён')+'</p>';}).join('');}
   function battleRequestsBody244(room,guest){
     if(guest){
       var view=netOnlApi()?.battleReactionView?.(room.code);
       if(!view)return '<p class="sub">Ожидаем данные от мастера.</p>';
       return (areaGuest225({room:room})||'<p class="sub">Нет ожидающих проверок.</p>')+
-        '<h4>История защит</h4>'+defenseHistory244(view.data.areaOutcomes||[]);
+        '<h4>История защит</h4>'+defenseHistory244(view.data.areaOutcomes||[])+
+        (view.data.myDamage?.length?'<h4>Отправленные атаки и силы</h4>'+battleLogRows246(view.data.myDamage):'');
     }
     return (areaMaster225(room)||'<p class="sub">Нет ожидающих проверок.</p>')+
       '<h4>Урон и силы</h4>'+damageMasterHtml(room,true)+'<h4>История защит</h4>'+
@@ -3260,7 +3265,7 @@
     if(!b)return statusHtml+battleRequestsButton244(r,true)+'<p class="sub">Ожидаем снимок порядка хода от мастера…</p>';if(!b.data.published)return statusHtml+battleRequestsButton244(r,true)+'<p class="sub">Мастер пока не открыл порядок хода.</p>';
     var c=D.campaignHero(r),p=c&&personalBattle(c);
     return statusHtml+battleRequestsButton244(r,true)+(p?areaGuest225(p):'')+(b.data.round?'<p class="sub">'+esc((b.data.order||[]).find(e=>e.active&&!e.summonerPending&&!e.completed)?.name||'')+' · Раунд '+b.data.round.number+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[b.data.round.phase]+'</p>':'')+(Number.isInteger(b.data.sceneInfo?.deckCount243)?'<p class="sub">Колода: осталось '+b.data.sceneInfo.deckCount243+' · вне колоды '+(54-b.data.sceneInfo.deckCount243)+'</p>':'')+(b.fresh?'':'<p class="sub">Обновляем порядок хода · последний снимок, действия временно недоступны.</p>')+
-      (D.netCombatSections(b.data.order||[],true,function(e,i){return D.gmGuestCard(e,i,r,b);})||'<p class="sub">Нет видимых бойцов.</p>')+((b.data.myDamage||[]).length?netFold(JSON.stringify(['battle-log',r.code]),'Журнал боя',(b.data.myDamage||[]).map(function(x){return '<p class="sub">'+esc(x.name)+' · '+(x.attackOutcome?esc(attackLabel(x))+' · ':'')+(x.noDamage?'Без урона':x.powerId?esc(powerLabel(x))+(x.powerKind==='attack'?' · '+x.damage+' / ББ '+x.ap:''):esc(String(x.damage))+' / ББ '+esc(String(x.ap)))+' · '+(x.status==='pending'?'Ожидает мастера':x.status==='applied'?'Учтён':'Отклонён')+'</p>';}).join(''),false):'');
+      (D.netCombatSections(b.data.order||[],true,function(e,i){return D.gmGuestCard(e,i,r,b);})||'<p class="sub">Нет видимых бойцов.</p>')+((b.data.myDamage||[]).length?netFold(JSON.stringify(['battle-log',r.code]),'Журнал боя',battleLogRows246(b.data.myDamage),false):'');
   }
   D.netGuestCombatHtml=function(){var r=activeGuestRoom(),c=r&&D.campaignHero(r);return (D.sceneText&&D.sceneFor&&c?'<p class="sub">Место боя: '+esc(D.pcBattlePlace243?D.pcBattlePlace243(c):'Уточняет мастер')+' · '+esc(D.sceneText(D.sceneFor(c)))+'</p>':'')+'<h2 class="gch">'+ic('cards')+' Порядок хода</h2><div id="gm-guest-order">'+battleGuestHtml(activeGuestRoom())+'</div>';};
   /* b173: compact target selector; existing attack consumes actions/ammo once on Apply. */
