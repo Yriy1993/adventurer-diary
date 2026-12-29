@@ -1,4 +1,4 @@
-var CACHE = 'swdeluxe241';
+var CACHE = 'swdeluxe242';
 var SHELL = [
   './index.html', './reset.html', './manifest.webmanifest',
   './style.css', './style-add.css', './icon.svg', './icon-192.png', './icon-512.png',
@@ -38,7 +38,7 @@ self.addEventListener('message', function (e) {
   if (e.data === 'purge') e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
 });
 function offlinePage() {
-  return new Response('<!doctype html><meta charset="utf-8"><body style="background:#08191a;color:#ffd67e;font:16px system-ui;padding:40px;text-align:center"><h2>Дневник недоступен</h2><p>Нет сети, и кэш пуст — откройте приложение хотя бы раз при интернете.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  return new Response('<!doctype html><meta charset="utf-8"><body style="background:#08191a;color:#ffd67e;font:16px system-ui;padding:40px;text-align:center"><h2>Блокнот недоступен</h2><p>Нет сети, и кэш пуст — откройте приложение хотя бы раз при интернете.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;

@@ -1387,7 +1387,9 @@
   D.sv=function(c,id){return stepDie(permanentSV(c,id),traitSteps(c,'sk',id));};
   D.atEff=function(c,id){var bonus=(c.atB||{})[id]||0;return stepDie(permanentAT(c,id)-bonus,traitSteps(c,'at',id))+bonus;};
   D.invSk=function(c,id){var prev=traitCost;traitCost=true;try{return permanentInv(c,id);}finally{traitCost=prev;}};
-  D.netTimedPower=function(pid){return ['armor','speed','quickness','warriorGift','boostLower','darksight'].indexOf(pid)>=0;};
+  D.netTimedPower=function(pid){return ['armor','speed','quickness','warriorGift','boostLower','darksight','farsight'].indexOf(pid)>=0;};
+  D.farsight242=function(c){return timedEffects(c).filter(function(e){return e.powerId==='farsight'&&(e.remain>0||e.dtxt);}).reduce(function(n,e){return Math.max(n,e.raises>0?2:1);},0);};
+  D.farsightRange242=function(c,range){return D.farsight242(c)&&[-2,-4].includes(range)?range/2:range;};
   D.timedPowerChoice=function(pid,choice,rank,c){
     if(pid==='warriorGift'){var edge=D.ed(choice);return giftAllowed(edge,rank)?{edgeId:edge.id,label:edge.n}:null;}
     if(pid==='boostLower'){var m=/^(boost|lower):(at|sk):([A-Za-z0-9_-]{1,80})$/.exec(choice||'');if(!m)return null;var at=m[2]==='at'&&D.AT.find(function(a){return a.id===m[3];});if(m[2]==='at'&&!at||m[2]==='sk'&&c&&D.allSkillIds(c).indexOf(m[3])<0)return null;return {traitType:m[2],traitId:m[3],direction:m[1]==='boost'?1:-1,label:(m[1]==='boost'?'Усилить: ':'Ослабить: ')+(at?at.n:c?D.skName(c,m[3]):m[3])};}
@@ -3968,6 +3970,8 @@
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
     if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
     var choice=D.chosenTimed(c,pid,false);if(actualRoll()>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
+    // Opposed lowering is always an addressed action, never an unchecked self-buff.
+    if(pid==='boostLower'&&typeof choice==='string'&&choice.startsWith('lower:')){var selfChoice=document.getElementById('cp-self');if(selfChoice)selfChoice.checked=false;}
     var netRoll=actualRoll(),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&netSelf&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
     if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(!special?.manual&&D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы; рассмотрите время и исключения с мастером','i');return;}}
     if(netAvailable&&!netSelf&&(netRoll>=4||pid==='bolt'&&D.netDetailedPowerTargets&&D.netDetailedPowerTargets(c)||pid==='blast'&&D.netBlastScatter237&&D.netBlastScatter237(c))&&D.netPowerTarget(c,p,netRoll,function(cost){
@@ -4034,7 +4038,7 @@
     c.res.effects.push(e);if(D.gameClockTag)D.gameClockTag(c,e,p);
     return e;
   }
-  D.netApplyTimedPower=function(c,pid,roll,choice){if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c))return false;return !!(D.netTimedPower(pid)&&Number.isInteger(roll)&&roll>=4&&pushBuff(c,pid,roll>=8?1:0,null,choice,true));};
+  D.netApplyTimedPower=function(c,pid,roll,choice){if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c))return false;var opposedSlow=pid==='slow'&&choice==='opposedSlow242';if((opposedSlow||pid==='boostLower'&&String(choice).startsWith('lower:')||pid==='farsight')&&D.formOf&&D.formOf(c))return false;return !!((D.netTimedPower(pid)||opposedSlow)&&Number.isInteger(roll)&&roll>=4&&pushBuff(c,pid,roll>=8?1:0,null,choice,true));};
 
   /* RUN 46: «Применить» в «Наложенных Силы» — малый модал: описание силы + выбор подъёмов 0-3.
      Модал только собирает выбор; наложение и все проверки — в A.buffapply. */
@@ -4057,7 +4061,7 @@
      R58: призыв и формы (beastFriend, summonAlly, zombie, shapeChange) из списка убраны —
      у них своя механика (D.pwRoute → A.summon / A.transform), она идёт до проверки пустой силы.
      Свои силы (D.isCust) не помечаются никогда: они заведомо ведутся за столом. */
-  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'farsight', 'banish', 'puppet', 'disguise', 'intangibility', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'growthShrink', 'detectArcana', 'fear', 'elemental', 'mindReading'];
+  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'banish', 'puppet', 'disguise', 'intangibility', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'growthShrink', 'detectArcana', 'fear', 'elemental', 'mindReading'];
   D.isEmptyPower = function (p) {
     return !!p && !D.isCust(p.id) && EMPTY_POWERS.indexOf(p.id) >= 0;
   };
@@ -5375,7 +5379,7 @@ if (!g && slot === 'hand2') {
     function add(n,v,host){if(v)parts.push({n:n,v:v,host:!!host});}
     scene=scene||selection&&selection.sceneMods||(!selection&&D.sceneLocalAttack?D.sceneLocalAttack(c,arm,hand.w):null);var armMods=scene?scene.mods:arm.mods||{};if(scene&&!auto&&Number.isFinite(scene.size))auto={modifier:scene.size};
     var names={cover:'укрытие',range:'дистанция',light:'освещение',size:'размер',stable:'опора',speed:'скорость',called:'прицел',manual:'ручной'};
-    Object.keys(armMods).forEach(function(k){if(k==='size'&&auto)return;if(k==='stable'&&c.cmb.mn==='unstable'&&armMan(c,arm,hand)<0)return;if(hand.type!=='ranged'&&['range','light','stable'].indexOf(k)>=0&&!(scene&&k==='light'))return;add(names[k]||k,Number(armMods[k])||0);});
+    Object.keys(armMods).forEach(function(k){if(k==='size'&&auto)return;if(k==='stable'&&c.cmb.mn==='unstable'&&armMan(c,arm,hand)<0)return;if(hand.type!=='ranged'&&['range','light','stable'].indexOf(k)>=0&&!(scene&&k==='light'))return;add(names[k]||k,k==='range'&&!scene&&hand.type==='ranged'&&typeof D.farsightRange242==='function'?D.farsightRange242(c,Number(armMods[k])||0):Number(armMods[k])||0);});
     if(auto)add('размер',auto.modifier);
     add('бонус навыка',D.sb?D.sb(c,hand.sk):0);add('план',planPen(c));add('непривычная рука',hand.slot==='hand2'&&!D.hs(c,'ambidextrous')?-2:0);
     var man=armMan(c,arm,hand);add('манёвр',man);

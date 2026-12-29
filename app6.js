@@ -1918,7 +1918,7 @@
     if(kind==='heal'&&owner&&D.isHealingPower&&D.isHealingPower(pw.id)&&Number(owner.build)<212)return 'manual';
     if(kind==='effect'){
       if(pw.id==='boostLower'&&choice.startsWith('lower:'))return 'manual';
-      if(owner?Number(owner.build)<183||pw.id==='darksight'&&Number(owner.build)<214:!localPowerRecipient(r,e))
+      if(owner?Number(owner.build)<183||pw.id==='darksight'&&Number(owner.build)<214||pw.id==='farsight'&&Number(owner.build)<242:!localPowerRecipient(r,e))
         return 'manual';
     }
     return kind;
@@ -2656,10 +2656,13 @@
   }
   function reactionEffect237(r,row,e,roll,check,naturalOne){
     if(damageRows(r).filter(function(x){return x.status==='pending';}).length>=100)return false;
-    var owner=e.netRef&&battleOwner(r,e),recipient=localPowerRecipient(r,e),automatic=check.shock&&automation(r).effects&&(!owner||Number(owner.build)>=237)&&!(recipient&&D.formOf&&D.formOf(recipient));
+    var owner=e.netRef&&battleOwner(r,e),recipient=localPowerRecipient(r,e),opposedTimed=row.powerId==='slow'||row.powerId==='boostLower'&&typeof row.choice==='string'&&row.choice.startsWith('lower:'),
+      automatic=automation(r).effects&&!(recipient&&D.formOf&&D.formOf(recipient))&&(check.shock&&(!owner||Number(owner.build)>=237)||opposedTimed&&(owner?Number(owner.build)>=242:!!recipient));
+    // In an opposed check the raise is measured against this particular defender, not against TN 4.
+    var resultRoll=opposedTimed?(row.castRoll-(roll+check.modifier)>=4?8:4):row.castRoll;
     var damage={id:D.uid(),requestId:row.id,did:row.sourceDid||'master',heroId:row.sourceId,sender:row.source,target:e.id,name:e.name,
       mode:automatic?damageMode(r):'manual',epoch:row.epoch,status:'pending',at:Date.now(),attackId:row.attack,damage:0,ap:0,
-      powerId:row.powerId,powerKind:automatic?'effect':'manual',roll:row.castRoll,note:automatic?'defenseShaken237':
+      powerId:row.powerId,powerKind:automatic?'effect':'manual',roll:automatic?resultRoll:row.castRoll,note:automatic?(check.shock?'defenseShaken237':row.powerId==='slow'?'opposedSlow242':row.choice):
         ((naturalOne?'Единица на кубике Ловкости: полная слепота и шок. ':'Защита '+(roll+check.modifier)+' < '+check.difficulty+' · уточнить эффект за столом. ')+(row.note||row.choice||'')).slice(0,160)};
     if(!automatic)damage.manualRecord=true;
     if(damage.mode==='auto'&&!damageDeliver(r,damage,e))return false;
@@ -3386,7 +3389,7 @@
     if(!D.netPowerAvailable(c,pw))return false;
     var p=sheetBattle(c);if(!p.e||!p.b||!p.b.fresh||!p.b.data.canDamage||!p.e.active||!p.q){D.toast('Ожидаем ваш ход и свежий снимок боя','i');return true;}
     if(special&&!p.local&&Number(p.room.masterBuild)<239){if(special.cost!==(pw.ppN||1)||special.manual||special.movement){D.toast('Ведущему требуется b239 для этого варианта; расхода нет','i');return true;}special=null;}
-    var modern=modernPower236(p),kind=special?.manual?'manual':powerKind(pw);if(kind==='effect'&&(Number(p.room.masterBuild)<183||pw.id==='darksight'&&Number(p.room.masterBuild)<214))kind='manual';var rows=powerTargetRows236(p,pw,modern).filter(function(e){return kind!=='heal'||(pw.id==='succor'?e.powerSuccor:e.powerHeal);}),max=pw.id==='bolt'?3:kind==='attack'||modern&&areaPowerTargets236.has(pw.id)?12:pw.id==='boostLower'||modern&&paidPowerTargets236.has(pw.id)?5:1;
+    var modern=modernPower236(p),kind=special?.manual?'manual':powerKind(pw);if(kind==='effect'&&(Number(p.room.masterBuild)<183||pw.id==='darksight'&&Number(p.room.masterBuild)<214||pw.id==='farsight'&&Number(p.room.masterBuild)<242&&!p.local))kind='manual';var rows=powerTargetRows236(p,pw,modern).filter(function(e){return kind!=='heal'||(pw.id==='succor'?e.powerSuccor:e.powerHeal);}),max=pw.id==='bolt'?3:kind==='attack'||modern&&areaPowerTargets236.has(pw.id)?12:pw.id==='boostLower'||modern&&paidPowerTargets236.has(pw.id)?5:1;
     var opposed=pw.id==='burst'&&!!(p.local||p.b.data.reactionRules);
     powerCompose={special239:special||null,plan236:modern,scatter237:pw.id==='blast'&&roll<4&&D.netBlastScatter237(c),opposed:opposed,detailedBolt:pw.id==='bolt'&&detailedPowerTargets(p),sceneEnabled:Number(p.room.masterBuild)>=214&&kind==='attack'&&!!D.sceneConditionFields,sceneRev:D.sceneFor?D.sceneFor(c).revision:0,hero:c.id,code:p.room.code,epoch:p.b.data.battleEpoch,round:p.q.number,rev:p.q.rev,rows:rows,max:max,pw:pw,kind:kind,roll:roll,checkSig:powerCheckSignature(c),perform:perform,choice:choice||''};
     var body=kind==='attack'?targetFields(rows,D.aspectCastExtra?D.aspectCastExtra(pw).ap:0,pw.id==='bolt',powerCompose.sceneEnabled,powerCompose.detailedBolt):rows.map(function(e,i){var st=e.state||{};return '<label class="tg"><input type="checkbox" data-net-target="'+i+'"> '+esc(e.name)+' <small>'+esc([st.sh?'Шок':'',st.wo?'Ран: '+st.wo:'',st.fa?'Усталость: '+st.fa:''].filter(Boolean).join(' · '))+'</small></label>'+(modern&&kind==='manual'?'<div class="fld"><input id="net-power-note236-'+i+'" maxlength="100" placeholder="'+(pw.id==='smite'?'Укажите конкретное оружие / обойму':'Результат этой цели (вручную)')+'"></div>':'');}).join('');
