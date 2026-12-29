@@ -31,3 +31,12 @@ BUILD_236_REPORT_COMMIT: 5b20936b2b192adc3603f29fb466bd2aeed840bd
 BUILD_236_REPORT: reports/DOT_b236_f931e74_dot-b232-completion-v1_stage3a.md
 OPEN: typed power defenses, scatter/complex special powers, deep cargo, final matrix. Live MQTT excluded.
 UTC_BUILD_236_VERIFIED: 2026-12-29T00:16:31.442Z
+
+BUILD_237_DEVELOP: 3739f23595dcea0327d9f9a6b66f3f8b7c468263
+BUILD_237_TREE: 48c7e69ca0fd82a43152751fe318a72026608ca6
+BUILD_237_RESULT: 2339 PASS (1236 Node + 49 campaign + 1054 Chromium), 43+56 files, 131 syntax, smoke 237/2.37 zero console errors/warnings. Typed 14 power defenses; pure Shaken effects without wounds; actual failed Blast confirmed scatter, 2 guest profiles and F5/replay; full prior format regressions passed after correcting attempted strict guard.
+BUILD_237_REPORT_COMMIT: d5700bb68bb41a15bfdd7e398e3c81247756f66d
+BUILD_237_REPORT: reports/DOT_b237_3739f23_dot-b232-completion-v1_stage3b.md
+OWNER_DECISION_20261229: separate master-directed operation for guest personal parked cargo with automatic technical receipt, no player approval; camp remains until receipt; changed cargo rejected unchanged. Local NPC changes atomic in master save.
+OPEN: deep stock/cargo, final rules matrix and residual special powers, migration and final evidence. Live MQTT excluded.
+UTC_BUILD_237_VERIFIED: 2026-12-29T00:29:13.739Z
