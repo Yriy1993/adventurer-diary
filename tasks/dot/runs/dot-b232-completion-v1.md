@@ -23,3 +23,11 @@ BUILD_235_REPORT_COMMIT: 154b74e1fa637e266a6accb24255293de3f49248
 BUILD_235_REPORT: reports/DOT_b235_80a9133_dot-b232-completion-v1_stage2.md
 OPEN: remaining powers/area actor matrix, deep cargo, migrations and final matrix. Live MQTT remains excluded by Юра.
 UTC_BUILD_235_VERIFIED: 2026-12-29T00:04:35.634Z
+
+BUILD_236_DEVELOP: f931e74e4d754ff37b8cf8c2315bef0d82c32b66
+BUILD_236_TREE: 7eb1d9e895939c252085bef7934292f672b61e8a
+BUILD_236_RESULT: 2324 PASS (1236 Node + 49 campaign + 1039 Chromium), 43+53 files, 128 syntax, smoke 236/2.36 zero console errors/warnings. Shared multi-target power planning, explicit empty templates and guest durable outbox. Controlled guest real UI -> host receipt after F5 and replay. No data1–5, transport, LICENSE, DISCLAIMER changes.
+BUILD_236_REPORT_COMMIT: 5b20936b2b192adc3603f29fb466bd2aeed840bd
+BUILD_236_REPORT: reports/DOT_b236_f931e74_dot-b232-completion-v1_stage3a.md
+OPEN: typed power defenses, scatter/complex special powers, deep cargo, final matrix. Live MQTT excluded.
+UTC_BUILD_236_VERIFIED: 2026-12-29T00:16:31.442Z
