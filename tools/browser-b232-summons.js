@@ -52,12 +52,10 @@ async function run(){
       await page.locator('[data-a="tab"][data-t="cmb"]').first().click();
     };
     const allies=async()=>{
-      const open=page.locator('[data-a="localSummons217"]:visible');
-      if(!await open.count()){
-        const dock=page.locator('[data-dock-btn="combat-allies"]:visible');
-        if(await dock.count())await dock.first().click();
-      }
-      await open.first().click();
+      if(await page.locator('.swdock-pb [data-layout-id="combat-summons"]:visible').count())return;
+      const dock=page.locator('[data-dock-btn="combat-summons"]:visible');
+      if(await dock.count())await dock.first().click();
+      assert.ok(await page.locator('[data-layout-id="combat-summons"]:visible').count());
     };
     const ledger=()=>page.evaluate(()=>{
       const D=SW,room=D.S.rooms[0],q=room.battleRound,c=D.get('caller');
@@ -71,8 +69,8 @@ async function run(){
     assert.equal(before.ids.length,2);
     assert.deepEqual(before.cards,[{r:'Т',s:3},{r:'Т',s:3}]);
     await allies();
-    assert.equal(await page.locator('#md [data-a="netmasterattack224"]').count(),0);
-    await page.locator('#md .mf [data-a="mclose"]').click();
+    assert.equal(await page.locator('[data-local-summon] [data-a="netmasterattack224"]').count(),0);
+    if(await page.locator('[data-dock-x]:visible').count())await page.locator('[data-dock-x]:visible').click();
     await page.locator('[data-a="combatendturn"]:visible').first().click();
     assert.deepEqual((await ledger()).done,[before.caller]);
     assert.deepEqual((await ledger()).remains,[1,2]);

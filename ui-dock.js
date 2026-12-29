@@ -26,7 +26,7 @@
     { id: 'combat-memo', icon: 'book', cap: 'Памятка', title: 'Памятка раунда' },
     { id: 'combat-quick', icon: 'bag', cap: 'Доступ', title: 'Быстрый доступ' },
     { id: 'combat-ammo', icon: 'drop', cap: 'Боезапас', title: 'Боезапас' },
-    { id: 'combat-summons', icon: 'skull', cap: 'Призывы', title: 'Призванные существа' }
+    { id: 'combat-summons', icon: 'users', cap: 'Союзники', title: 'Союзники и призванные существа' }
   ];
   var BY_ID = {};
   UNITS.forEach(function (u) { BY_ID[u.id] = u; });

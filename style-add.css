@@ -2511,3 +2511,33 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .gmbar211 .gm-phase{overflow-wrap:anywhere}
 .combat-card-prompt{margin:2px 0;gap:3px;line-height:1.15}
 .combat-card-prompt .btn{min-height:28px;padding:3px 7px}
+
+/* b250 · one compact transport presentation, explicit attack dice, compact battle rows */
+.vehicle-card250{min-width:0;margin:6px 0;padding:0!important;background:rgba(8,25,24,.42);border:1px solid var(--ln);border-radius:8px}
+.vehicle-card250>summary{display:flex;align-items:center;gap:6px;min-height:38px;padding:7px;flex-wrap:wrap}
+.vehicle-card250>summary>b{min-width:0;overflow-wrap:anywhere;flex:1}
+.vehicle-card250>summary .fold-preview{max-width:100%;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.vehicle-fold-icon250{display:inline-flex;color:var(--gold);flex:none}.vehicle-fold-icon250 svg{width:20px;height:20px}
+.vehicle-card250>.compact-fold-body{padding:7px;min-width:0}.vehicle-card250 .fr{flex-wrap:wrap;gap:5px}.vehicle-card250 .vehicle-stats221 span{padding:3px 5px;border:1px solid var(--ln);border-radius:6px}
+.vehicle-card250 .vehicle-cargo250{margin:5px 0}
+.gcard .combat-icon250{width:32px;height:32px;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.gcard .combat-icon250 svg{width:18px;height:18px}.combat-icon250[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
+.gcard .gstatus,.gcard .gtools{flex-wrap:wrap;min-width:0;gap:4px}
+.gcard .gcollapsed-stats .gskills{display:none!important}.gstatechips250{display:flex;flex-wrap:wrap;gap:4px;min-width:0}.gstatechips250 .b{white-space:normal;overflow-wrap:anywhere;font-size:10px}
+.gcard .gstate-count250{font-size:11px!important;line-height:1.4;margin:2px 0}
+.gcard .master-coin250{min-height:30px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.master-coin250 svg{max-width:18px;max-height:18px}
+.gcard .damage-fold250{display:block!important;grid-column:1/-1;width:100%;min-width:0;margin-top:3px!important;padding:0!important}
+.damage-fold250>summary{display:flex;align-items:center;min-height:34px;gap:6px;padding:4px 7px}.damage-fold250:not([open])>.compact-fold-body{display:none!important}
+.damage-fold250>.compact-fold-body{padding:3px;min-width:0}.damage-fold250 .dmgbox{margin:0!important;min-width:0}.damage-icon250{display:inline-flex;color:var(--gold)}
+.quick-attack250{min-height:32px;white-space:nowrap}.quick-attacks250{display:grid;gap:7px}
+.quick-choice250{width:100%;height:auto!important;display:flex!important;flex-direction:column;align-items:stretch!important;white-space:normal!important;text-align:left;padding:9px!important;min-width:0}
+.quick-choice250>b{font-size:14px;overflow-wrap:anywhere}.attack-dice250{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin:6px 0;min-width:0}
+.attack-dice250>div{background:rgba(8,25,24,.55);border:1px solid var(--ln);border-radius:7px;padding:6px;min-width:0;overflow-wrap:anywhere;text-align:left}
+.attack-dice250 small{display:block;font-size:10px;line-height:1.3;color:var(--dim);font-weight:normal}.attack-dice250 b{display:block;font-size:14px;white-space:normal;line-height:1.35;color:var(--tx)}
+.attack-wild250{display:inline-flex;margin:3px 0;color:var(--gold);font-size:12px;font-weight:700;border:1px solid var(--ln);border-radius:5px;padding:2px 5px}
+.allies-panel250{min-width:0}.allies-panel250 h5{margin:8px 0 4px;color:var(--gold);font-size:12px}.ally-manual250{padding:6px;border:1px solid var(--ln);border-radius:7px;margin:5px 0}
+.allies-panel250 .summon-unified250{min-width:0;border-bottom:1px solid var(--ln);padding-bottom:6px}.allies-panel250 .net-campaign-actions{flex-wrap:wrap;gap:4px}.allies-panel250 .gcard{min-width:0}
+@media(max-width:390px){.attack-dice250{grid-template-columns:minmax(0,1fr)}.gcard .combat-icon250{width:34px;height:34px;min-width:34px;min-height:34px}.vehicle-card250>summary .fold-preview{flex-basis:100%}.quick-choice250{padding:6px!important}}
+.vehicle-card250>summary::after,.damage-fold250>summary::after{content:"\25b8";color:var(--gold);margin-left:auto;flex:none}
+.vehicle-card250[open]>summary::after,.damage-fold250[open]>summary::after{content:"\25be"}
+.swdock-b[data-dock-btn="combat-summons"] .swdock-c{font-size:8.5px;letter-spacing:0}.swdock-pb .allies-panel250>h4{display:none}

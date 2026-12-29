@@ -5436,9 +5436,9 @@ if (!g && slot === 'hand2') {
   /* b189: manual gang-up is independent of powers; keep the saved layout block
      and the modern campaign shortcuts, never spend actions or power points here. */
   function supportAlliesHtml(c, act) {
-    var netButtons = D.netAlliesButton ? D.netAlliesButton(c) : '';
-    return '<div class="rc" style="margin-top:8px" data-layout-id="combat-allies"><h4>Союзники</h4>' +
-      '<div class="qty"><span class="sub">Ручная поддержка</span><button class="sb" data-a="gang" data-n="-1">' + ic('minus') + '</button><b>' + (act.gang || 0) + '</b><button class="sb" data-a="gang" data-n="1">' + ic('plus') + '</button></div>' +
+    var netButtons = '';
+    return '<div class="ally-manual250" data-layout-id="combat-allies"><h5>Ручная поддержка</h5>' +
+      '<div class="qty"><span class="sub">Союзников рядом</span><button class="sb" data-a="gang" data-n="-1">' + ic('minus') + '</button><b>' + (act.gang || 0) + '</b><button class="sb" data-a="gang" data-n="1">' + ic('plus') + '</button></div>' +
       '<p class="sub">Манёвр «Объединение сил»: +1 за союзника рядом с целью, до +4. Счётчик для выбранной руки.</p>' +
       (netButtons ? '<div class="fr" style="flex-wrap:wrap;gap:4px"><span class="sub">Кампания:</span>' + netButtons + '</div>' : '') + '</div>';
   }
@@ -5520,6 +5520,36 @@ if (!g && slot === 'hand2') {
     return head + rows + (str ? '<div class="hrow"><span>Сила формы</span><b>' + esc(str) + '</b></div>' : '') +
       woRow + '</div>';
   }
+  D.sheetAttackDice250=function(c,slot,w){
+    var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,sk=D.weaponSkill(w),model=D.attackModel(c,arm,undefined,undefined,w),bonus=D.attackDamageBonus(c,arm,w);
+    var skill=D.rollParamLabel(c,sk).replace(/\((d[^)]+)\)/i,'$1');
+    var dmg=D.rollFormula(c,w.dmg||w.d||'—').replace(/\((d[^)]+)\)/ig,'$1').replace(/\s*\+\s*/g,' + ')+(bonus?' · '+D.sgn(bonus)+' авто':'');
+    return D.attackDiceHtml250(skill,dmg,'Поправки '+D.sgn(model.total)+' · учитываются в сложности',true);
+  };
+  // Get the exact buttons generated for the hands; do not generate weapons,
+  // change slots, choose a maneuver, or bypass the actual attack handlers.
+  D.quickSheetAttacks250=function(c){
+    if(!c||!c.locked||D.formOf(c)||D.stateNoActs(c)||c.cmb.plan?.blocked||c.cmb.plan?.left<=0||D.manFrozen(c)||!D.hmTwoHanded(c)&&(!c.cmb.handMode||c.cmb.handMode==='both'&&!D.hmBothOk(c)))return [];
+    return D.withHeroRules(c,function(){
+      var d=D.dv(c),box=document.createElement('div');box.innerHTML=handCard(c,d,'hand1','Основная')+handCard(c,d,'hand2','Вторая');
+      var rows=Array.from(box.querySelectorAll('button[data-a="strike"],button[data-a="shoot"],button[data-a="unarmed"],button[data-a="useammo"]')).map(function(b){
+        if(b.disabled)return null;var action=b.dataset.a,uid=b.dataset.id||'',slot=b.dataset.n||b.closest('.hcard')?.dataset.layoutId?.replace('combat-hand-',''),g=uid&&D.findU(c.ge,uid);
+        if(!['hand1','hand2'].includes(slot)||D.handInj(c,slot)||D.hmTwoHanded(c)&&(D.handInj(c,'hand1')||D.handInj(c,'hand2'))||uid&&!g)return null;
+        var w=g?D.itemOf(c,g):{n:'Удар кулаком',c:'melee',sk:'fighting',dmg:D.hs(c,'martialArtist')?'Сила+d4':'Сила'};
+        if(!w)return null;
+        if(action==='shoot'){
+          var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,mode=arm?.man||c.cmb.mn;
+          var need=(D.netAttackShotCost?D.netAttackShotCost(w,mode,1):D.shotCost(w,mode))||1;
+          var available=D.isThrownWeapon(w)?g.qty:w.sh?g.mag||0:(D.pools(c,w.ammo)||[]).reduce((n,a)=>n+(a.left??a.qty??0),0);
+          if(available<need)return null;
+        }
+        if(action==='useammo'&&(!D.handGrenade225(w)||!(g.qty>0)))return null;
+        var html=action==='useammo'?D.attackDiceHtml250(D.rollParamLabel(c,'throwing'),D.rollFormula(c,w.dmg||w.d||'—'),'Поправки в штатном окне метания',true):D.sheetAttackDice250(c,slot,w);
+        return {key:JSON.stringify([action,uid,slot]),action:action,uid:uid,slot:slot,label:w.n+' · '+(slot==='hand1'?'основная':'вторая'),html:html};
+      }).filter(Boolean);
+      return rows;
+    });
+  };
   function attackHandSummary(c,arm,w){
     var t=D.netTargetSelection&&D.netTargetSelection(c,arm),hidden=t&&(t.sizeHidden||t.kind==='melee'&&!Number.isFinite(t.parry)),m=D.attackModel(c,arm,undefined,undefined,w);
     return '<p class="sub" style="margin:3px 0;font-size:10.5px" title="'+esc(m.parts.map(function(x){return x.n+' '+D.sgn(x.v);}).join(', '))+'">'+(hidden?'Сложность: мастер':'Попадание '+m.tn+' · подъёмы '+[m.tn+4,m.tn+8,m.tn+12].join('/'))+' · поправки '+D.sgn(m.total)+'</p>';
@@ -6164,12 +6194,10 @@ if (!g && slot === 'hand2') {
     }
     /* R53: призывы героя — статблок каждого существа и ручное снятие «Отпустить»
        (для «особой» длительности обязательно: она не тикает в A.summondel) */
-    var summons = '';
-    if (c.summoned && c.summoned.length) {
-      summons = '<div class="rc" style="margin-top:8px" data-layout-id="combat-summons"><h4>Призывы<small>' +
-        c.summoned.length + '</small></h4><div class="rows smmlist">' +
-        (D.netAlliesButton?'<button class="btn bo sm" data-a="summonManage243">Управлять союзниками</button>':'')+c.summoned.map(summonCard).join('') + '</div></div>';
-    }
+    var summons = '<div class="rc allies-panel250" data-layout-id="combat-summons"><h4>Союзники</h4>'+allies+
+      '<h5>Обычные союзники</h5><div id="combat-allies-live250">'+(D.netSheetAllies250?D.netSheetAllies250(c):'<p class="sub">Обычных союзников нет.</p>')+'</div>'+
+      '<h5>Призванные существа и формы <small>'+ (c.summoned||[]).length+'</small></h5><div class="rows smmlist">'+
+      ((c.summoned||[]).map(function(s){return '<div class="summon-unified250">'+summonCard(s)+'<div data-sheet-summon250="'+esc(s.id)+'">'+(D.netSummonControl250?D.netSummonControl250(c,s):'')+'</div></div>';}).join('')||'<p class="sub">Призванных существ нет.</p>')+'</div></div>';
     var memo = '<div class="rc" data-layout-id="combat-memo" data-card-needed="'+(cardNeeded?'1':'0')+'"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button>' +
       (!cb.memoOpen && fxStrip ? '<span class="effstrip" title="' + esc(fxFull) + '">' + fxStrip + '</span>' : '') + '</h4>' +
       '<div id="combat-card-prompt">'+(cardState?cardState.html:cardNeeded?'<p class="combat-card-prompt">Выберите карту раунда вручную или вытяните её.</p>':'')+'</div><div class="initcard">' + cardHtml + '<div style="flex:1;min-width:0;font-size:11px;color:var(--dim)">' +
@@ -6195,7 +6223,7 @@ if (!g && slot === 'hand2') {
     var maneuvers = '<div class="rc" style="margin-top:8px" data-layout-id="combat-maneuvers"><h4><button class="btn bh sm" data-a="mnfold">' + (cb.mnOpen ? '▾' : '▸') + ' Манёвры</button><small>' + mnAvail + ' из ' + mans.length + '</small></h4><div class="mnlist">' + mnRows + '</div></div>';
 
     return top + handsFrame + '<div class="cmbgrid combat-lower230">' +
-      '<div class="cmbcol" data-layout-id="combat-col-main">' + D.blPanel(c) + countersFrame + magic + allies + summons + '</div>' +
+      '<div class="cmbcol" data-layout-id="combat-col-main">' + D.blPanel(c) + countersFrame + magic + summons + '</div>' +
       '<div class="cmbcol right" data-layout-id="combat-col-side">' + memo + maneuvers + quickBlock(c, d) + ammoBlock(c) + '</div>' +
       '</div>';
   };
