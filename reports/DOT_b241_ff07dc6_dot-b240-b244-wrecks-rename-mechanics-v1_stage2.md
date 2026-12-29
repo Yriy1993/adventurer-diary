@@ -1,0 +1,7 @@
+# b241 — этап 2: «Блокнот приключенца»
+
+TASK dot-b240-b244-wrecks-rename-mechanics-v1, base 01ae016af67c4804c8ac47d4a484154ce817729e, develop ff07dc6d7d57ea51d6274c624e0229ba4489b167, tree 3818fa56cbb64d386a3cab1ec1be3cfa534bf04c. [TEST_b241.md](https://github.com/Yriy1993/adventurer-diary/blob/ff07dc6d7d57ea51d6274c624e0229ba4489b167/TEST_b241.md). Main 67793356150a7e6042b683400d5452c859faa1bc неизменён.
+
+Видимые названия, HTML и PWA manifest/iOS, печатный лист, актуальные документы. README исправлен на Deluxe, история прежнего имени сохранена. Репозиторий, scope, id, start_url, URL, storage/network keys, import/export, LICENSE и DISCLAIMER неизменны. 
+
+2420 PASS: 1236 Node + 49 campaign + 1133 Chromium (62 scripts, all exit 0) + 2 actual b240→b241 upgrades (network and service worker/offline), 139 syntax, smoke 241/2.41 title Блокнот приключенца · Deluxe, zero console errors/warnings, diff check. Команды: штатный tools/test-b*, campaign-selftest, browser-b* с BROWSER_BUILD=241, selftest SELFTEST_BUILD=241; tools/upgrade-b241-brand.js с UPGRADE_NO_PWA=1 и без; node --check для всех JS. Старая реальная b240 сохраняет UID, модификации, количества, деньги, ОС, лагерь, транспорт, собственность, остатки и присутствие. Manifest id/scope/start_url сохранены; новый name/short_name/title подтверждены, viewport 320/390. Первый reload иногда возвращал старый HTML, повторный штатно обновил кэш. Подпись установленной иконки на физических устройствах отдельно не проверена. Живой MQTT и смешанные версии исключены.
