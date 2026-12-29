@@ -45,8 +45,8 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
 
  const shot=async(p,name)=>{if(process.env.POWER_SCREENSHOTS)await p.screenshot({path:process.env.POWER_SCREENSHOTS+'/'+name+'.jpg',type:'jpeg',quality:75});};
  const close=p=>p.locator('#md button[data-a="mclose"]').last().click();
- const clickApply=async(p,id,target)=>{if(target)await p.locator('#cp-target249').selectOption(target);await p.locator('#cp-roll').fill('8');await p.locator('#cp-final').check();await p.locator('[data-a="castapply"][data-id="'+id+'"]').click();};
- const heal=async(p,id,target)=>{let txt=await cast(p,id);assert.match(txt,/Цель кампании/i);assert.equal(await p.locator('#cp-self').isChecked(),false);await clickApply(p,id,target);assert.equal(await p.locator('[data-net-target]:checked').count(),1);assert.equal(await p.locator('#net-heal-confirm').count(),0);await p.locator('[data-a="netpowerapply"]').click();};
+ const clickApply=async(p,id,target)=>{await p.locator('#cp-roll').fill('8');await p.locator('#cp-final').check();await p.locator('[data-a="castapply"][data-id="'+id+'"]').click();if(target)await p.locator('[data-target-id252="'+target+'"]').check();};
+ const heal=async(p,id,target)=>{let txt=await cast(p,id);assert.doesNotMatch(txt,/Цель кампании/i);assert.equal(await p.locator('#cp-self').isChecked(),false);await clickApply(p,id,target);assert.equal(await p.locator('[data-net-target]:checked').count(),1);assert.equal(await p.locator('#net-heal-confirm').count(),0);await p.locator('[data-a="netpowerapply"]').click();};
  const pp=p=>p.evaluate(()=>SW.cur().res.pp),wo=(p,id)=>p.evaluate(id=>SW.get(id).res.wo,id);
 
 

@@ -58,8 +58,7 @@ async function run() {
         await summary.first().click({ timeout: 5000 });
       }
       await ability.first().click({ timeout: 5000 });
-      await page.locator('#cp-roll').fill('8');
-      await page.locator('#cp-final').check();
+      if(power!=='bolt'){await page.locator('#cp-roll').fill('8');await page.locator('#cp-final').check();}
       if (power === 'armor') await page.locator('#cp-self').uncheck();
       await page.locator('[data-a="castapply"][data-id="' + power + '"]').click();
       return page;
@@ -90,11 +89,11 @@ async function run() {
     const bolt = await setup('bolt');
     for (const [name, damage] of [['Первая цель','8'], ['Вторая цель','6']]) {
       const row = bolt.locator('#md .net-campaign-card').filter({ hasText:name });
-      await row.locator('[data-net-target]').check();
+      await row.locator('[data-bolt-shot252="1"]').check();
       await row.locator('[id^="net-hit-"]').fill(damage);
       await row.locator('[id^="net-bolt-roll-"][id$="-1"]').fill(damage==='8'?'8':'5');
     }
-    await bolt.locator('#net-bolt-count').fill('2');
+    assert.match(await bolt.locator('#net-power-plan236').innerText(),/Стрел: 2.*ОС: 2/);
     await bolt.locator('#net-power-final').check();
     await bolt.locator('[data-a="netpowerapply"]').click();
     result=await ledger(bolt);

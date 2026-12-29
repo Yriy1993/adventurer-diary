@@ -2541,3 +2541,20 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .vehicle-card250>summary::after,.damage-fold250>summary::after{content:"\25b8";color:var(--gold);margin-left:auto;flex:none}
 .vehicle-card250[open]>summary::after,.damage-fold250[open]>summary::after{content:"\25be"}
 .swdock-b[data-dock-btn="combat-summons"] .swdock-c{font-size:8.5px;letter-spacing:0}.swdock-pb .allies-panel250>h4{display:none}
+
+/* Target choice stays above the physical results on narrow screens. */
+#md .target-card252{min-width:0;padding:6px 8px;overflow-wrap:anywhere}
+#md .target-card252[hidden],#md .target-details252[hidden],#md [data-bolt-fields252][hidden]{display:none}
+#md .target-details252{margin:4px 0 0;padding-top:3px;border-top:1px solid var(--border,#8884);min-width:0}
+#md .target-details252>summary{cursor:pointer;font-size:.85rem;padding:4px 0}
+#md .target-numbers252{display:flex;align-items:end;flex-wrap:wrap;gap:4px 8px;margin:4px 0;min-width:0}
+#md .target-number252{display:grid;gap:2px;max-width:100%;font-size:.82rem}
+#md .target-number252 input{width:7ch;min-width:0;max-width:100%;padding:4px 5px}
+#md .target-select252 select,#md #net-bolt-mode252{max-width:100%;min-width:0}
+#md .target-numbers252>.fld{max-width:100%;min-width:0}
+#md .bolt-target252{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#md .bolt-target252>span{min-width:0}
+#md .bolt-picks252{display:flex;gap:5px;flex-shrink:0}
+#md .bolt-pick252{display:flex;align-items:center;gap:2px;min-height:32px;cursor:pointer}
+#md .bolt-pick252 span{min-width:1ch;text-align:center}
+#md .bolt-dk252{margin-bottom:3px}

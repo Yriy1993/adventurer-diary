@@ -62,11 +62,10 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => { SW.ui.v='gm'; SW.ui.gmTab='combat'; SW.render(true); });
     await page.locator('[data-a="gnext"]').first().click();
     await page.evaluate(() => { SW.ui.tab='cmb'; SW.act.open('drake'); SW.castModal('bolt',''); });
-    await page.locator('#cp-roll').fill('8');
-    await page.locator('#cp-final').check();
+    assert.equal(await page.locator('#cp-roll').count(),0);
     await page.locator('[data-a="castapply"][data-id="bolt"]').click();
-    await page.locator('[data-net-target]').first().check();
-    await page.locator('#net-bolt-count').fill('2');
+    await page.locator('[data-bolt-target252="0"][data-bolt-shot252="1"]').check();
+    await page.locator('[data-bolt-target252="0"][data-bolt-shot252="2"]').check();
     await page.locator('#net-hit-0').fill('8');
     await page.locator('#net-hit2-0').fill('6');
     if(await page.locator('#net-bolt-roll-0-1').count()){
