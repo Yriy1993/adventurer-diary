@@ -71,11 +71,10 @@ async function run() {
       }));
     }
     async function select(page,name){await page.locator('#md label').filter({hasText:name}).locator('[data-net-target]').check();}
-    async function gm(page){await page.locator('[data-a="go"][data-v="gm"]:visible').first().click();}
     async function defend(page,name,roll,dieOne=false){
-      const button=page.locator('[data-a="netareamaster225"]').filter({hasText:name});
-      if(!await button.isVisible())await page.locator('details').filter({has:button}).last().locator(':scope > summary').click();
-      await button.click();await page.locator('#area-master-roll225').fill(String(roll));
+      await page.locator('#area-master-roll225').waitFor({timeout:5000});
+      assert.ok((await page.locator('#md h3').innerText()).includes(name));
+      await page.locator('#area-master-roll225').fill(String(roll));
       if(dieOne)await page.locator('#area-master-natural237').check();
       await page.locator('[data-a="netareamasterapply225"]:not([data-cancel])').click();
     }
@@ -84,21 +83,21 @@ async function run() {
     await stun.locator('[data-a="netpowerapply"]').click();
     assert.deepEqual(await ledger(stun),{pp:8,actions:1,rows:[]});
     await stun.evaluate(()=>{let c=SW.get('first');c.res.sh=true;c.res.wo=1;c.states.push('shaken');SW.save();});
-    await gm(stun);
-    assert.match(await stun.locator('[data-a="netareamaster225"]').first().textContent(),/Выносливость −2/);
+    await stun.locator('#area-master-roll225').waitFor({timeout:5000});
+    assert.match(await stun.locator('#md h3').textContent(),/Выносливость −2/);
     await defend(stun,'Первая цель',5);await defend(stun,'Вторая цель',6);
     let state=await stun.evaluate(()=>({first:[SW.get('first').res.sh,SW.get('first').res.wo],second:[SW.get('second').res.sh,SW.get('second').res.wo],rows:SW.S.rooms[0].battleDamageRequests}));
     assert.deepEqual(state.first,[true,1]);assert.deepEqual(state.second,[false,0]);assert.equal(state.rows.length,1);assert.equal(state.rows[0].powerId,'stun');
     console.log('PASS DEF-01 Stun uses Vigor -2 on raise; failed already-shaken target gains no wound and tied defense passes');
     const blind=await setup('blind');await select(blind,'Первая цель');await select(blind,'Вторая цель');await blind.locator('#net-power-variant236').selectOption('medium');
-    await blind.locator('[data-a="netpowerapply"]').click();await gm(blind);
-    assert.match(await blind.locator('[data-a="netareamaster225"]').first().textContent(),/Ловкость −4/);
+    await blind.locator('[data-a="netpowerapply"]').click();await blind.locator('#area-master-roll225').waitFor({timeout:5000});
+    assert.match(await blind.locator('#md h3').textContent(),/Ловкость −4/);
     await defend(blind,'Первая цель',12,true);await defend(blind,'Вторая цель',8);
     state=await blind.evaluate(()=>({checks:SW.S.rooms[0].battleAreaChecks225,rows:SW.S.rooms[0].battleDamageRequests,first:SW.get('first').res.wo}));
     assert.equal(state.first,0);assert.equal(state.rows.length,1);assert.match(state.rows[0].note,/Единица/);assert.equal(state.rows[0].powerKind,'manual');assert.equal(state.checks.find(x=>x.targetName==='Первая цель').naturalOne237,true);
     console.log('PASS DEF-02 Blind natural trait die one overrides successful total, manual consequence, no fabricated damage');
-    const wave=await setup('wave');await select(wave,'Первая цель');await select(wave,'Вторая цель');await wave.locator('[data-a="netpowerapply"]').click();await gm(wave);
-    assert.match(await wave.locator('[data-a="netareamaster225"]').first().textContent(),/Сила −2/);
+    const wave=await setup('wave');await select(wave,'Первая цель');await select(wave,'Вторая цель');await wave.locator('[data-a="netpowerapply"]').click();await wave.locator('#area-master-roll225').waitFor({timeout:5000});
+    assert.match(await wave.locator('#md h3').textContent(),/Сила −2/);
     await defend(wave,'Первая цель',2);await defend(wave,'Вторая цель',6);
     state=await wave.evaluate(()=>({rows:SW.S.rooms[0].battleDamageRequests,first:SW.get('first').res.wo}));assert.equal(state.first,0);assert.equal(state.rows.length,1);assert.equal(state.rows[0].powerKind,'manual');
     console.log('PASS DEF-03 Wave requests Strength, failure is manual geometry rather than automatic damage');

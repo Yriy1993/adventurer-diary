@@ -120,10 +120,16 @@ async function run() {
     await burst.locator('#net-power-final').check();
     await burst.locator('[data-a="netpowerapply"]').click();
     assert.deepEqual(await ledger(burst),{ pp:8, actions:1, rows:[] });
+    await burst.locator('#area-master-roll225').waitFor({timeout:5000});
+    await burst.locator('#md [data-a="netbattleend"]').click();
+    assert.match(await burst.locator('#md').innerText(),/Незакрытые заявки/);
+    assert.match(await burst.locator('#md').innerText(),/Первая цель/);
+    assert.match(await burst.locator('#md').innerText(),/Вторая цель/);
+    assert.equal(await burst.locator('#md [data-a="netbattleendconfirm244"]').innerText(),'Завершить принудительно');
+    await burst.getByRole('button',{name:'Назад',exact:true}).click();
+    assert.equal(await burst.evaluate(()=>SW.S.rooms[0].battleAreaChecks225.filter(row=>row.status==='pending').length),2);
     await burst.locator('[data-a="go"][data-v="gm"]:visible').first().click();
     await burst.locator('.gm-more > summary').click();
-    await burst.locator('[data-a="netbattleend"]:visible').first().click({timeout:5000});
-    assert.match(await burst.locator('#ts').innerText(),/Ожидают защиты/);
     for (const [name, roll] of [['Первая цель','8'], ['Вторая цель','7']]) {
       const button = burst.locator('[data-a="netareamaster225"]').filter({hasText:name});
       if(!await button.isVisible()){

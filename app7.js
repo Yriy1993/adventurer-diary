@@ -853,6 +853,8 @@
     var it = g ? D.itemOf(c,g) : null;
     if (!g || !it || it.c!=='ammo' || !it.tpl || D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g))) return;
     var hand=D.handGrenade225(it);
+    if(hand&&(g.left??g.qty)<=0){D.toast('В этом запасе нет гранат','i');return;}
+    if(hand&&['hand1','hand2','hands'].includes(g.slot)&&D.handSlotBlock(c,g.slot,g.slot==='hands'))return;
     var managed=D.netCombatManaged&&D.netCombatManaged(c);
     var ctx=hand&&D.netGrenadeContext&&D.netGrenadeContext(c),battle=ctx?.battle;
     if(managed&&!ctx?.eligible){
@@ -1160,6 +1162,10 @@
     var it = g ? D.itemOf(c,g) : null;
     var t=grenadeDraft225;
     if(!g||!it||!t||t.hero!==c.id||t.uid!==uid||t.stamp!==JSON.stringify(g)||!document.getElementById('gr-throw'))return;
+    if(D.handGrenade225(it)){
+      if((g.left??g.qty)<=0)return;
+      if(['hand1','hand2','hands'].includes(g.slot)&&D.handSlotBlock(c,g.slot,g.slot==='hands'))return;
+    }
     if(D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g)))return;
     if(!t.area&&D.netCombatManaged&&D.netCombatManaged(c)){D.toast('Откройте гранату в текущем бою','i');return;}
     var roll=D.val('gr-throw'),damage=D.val('gr-dmg');
@@ -3910,13 +3916,18 @@
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
        (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
     var selfable = p.cat !== 'attack' && !D.pwRouteable(p) && !(D.netPowerRequiresTarget&&D.netPowerRequiresTarget(c,p)), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
+    var chooseAttackTargets=!!hand&&p.cat==='attack'&&(network||D.netCombatManaged?.(c));
+    if(chooseAttackTargets){
+      if(!D.netCastTurnAllowed(c,p))return;
+      if(!network){D.toast('Выбор цели ждёт актуальных данных боя. ОС не списаны','i');return;}
+    }
     var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p>'+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+'<div class="fg">' +
       D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
-      (p.cat === 'attack' ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
-      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
-      '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + ' Применить</button>'));
+      (p.cat === 'attack' && !chooseAttackTargets ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
+      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>'+(chooseAttackTargets?'<p class="sub">На следующем шаге выберите цели и внесите отдельные результаты. ОС и действие спишутся при подтверждении.</p>':'')+(p.cat==='attack'&&!network?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self" checked> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>'),
+      '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + (chooseAttackTargets?' К выбору целей':' Применить')+'</button>'));
   };
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
   D.modal.cardSelect = function (c, callback) {
@@ -5584,7 +5595,8 @@ if (!g && slot === 'hand2') {
         ((base.c === 'melee' || (base.c === 'shield' && it.dmg)) ? '<button class="btn bp sm" data-a="strike" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Удар −1</button>' : '') +
         ((base.c==='ranged'||base.c==='melee'||base.c==='shield'&&it.dmg)&&D.netTargetButton?D.netTargetButton(c,slot):'') +
         (canLoad(base) ? '<button class="btn bo sm" data-a="reload" data-id="' + g.uid + '"' + hb + '>Перезарядка</button>' : '') +
-        (it.cons ? '<button class="btn bv sm" data-a="quickuse" data-id="' + g.uid + '"' + hb + '>Использовать</button>' : '') +
+        (D.handGrenade225(it) ? '<button class="btn bv sm" data-a="useammo" data-id="'+g.uid+'"'+atkS+'>Метнуть</button>' :
+          it.cons ? '<button class="btn bv sm" data-a="quickuse" data-id="' + g.uid + '"' + hb + '>Использовать</button>' : '') +
         '<button class="btn bh sm" data-a="handback" data-id="' + g.uid + '">Убрать</button></div>');
     } else {
       /* TASK 4: пустая рука — безоружная атака «Удар» доступна всегда */
@@ -5669,7 +5681,8 @@ if (!g && slot === 'hand2') {
       if (D.gravHidden(c, g)||D.carExcluded(c,g)||g.slot==='pocketRecovery') return; /* build 116: стрелы в гравипаке не считаем */
       var inQuick = D.ZONES.some(function (z) { return z.id === g.slot; });
       if (ext && !inQuick) return;
-      if (!map[g.id]) map[g.id] = { n: i.n, quick: 0, pack: 0, id: g.id };
+      if (!map[g.id]) map[g.id] = { n: i.n, quick: 0, pack: 0, id: g.id, grenades: [] };
+      if(D.handGrenade225(i))map[g.id].grenades.push(g);
       if (inQuick) map[g.id].quick += (g.left || 0); else map[g.id].pack += (g.left || 0);
     });
     /* build 106 (баг #8): боезапас из надетых контейнеров (g.contents) при carryRules ON — скан как в pools() */
@@ -5688,7 +5701,8 @@ if (!g && slot === 'hand2') {
           var cnt = (x.left != null) ? (x.left || 0) : (x.qty || 0);
           if (cnt <= 0) return;
           if (xi.c !== 'ammo' && !(x.qty > 0)) return;
-          if (!map[x.id]) map[x.id] = { n: xi.n, quick: 0, pack: 0, id: x.id };
+          if (!map[x.id]) map[x.id] = { n: xi.n, quick: 0, pack: 0, id: x.id, grenades: [] };
+          if(D.handGrenade225(xi))map[x.id].grenades.push(x);
           map[x.id].quick += cnt;
         });
       });
@@ -5718,6 +5732,14 @@ if (!g && slot === 'hand2') {
             '<option value="">Авто (обычный первым)</option>' +
             famK[f].map(function (id) { return '<option value="' + esc(id) + '"' + (pref === id ? ' selected' : '') + '>' + esc((D.gd(id) || {}).n || id) + '</option>'; }).join('') +
             '</select></div>';
+        }
+        if(D.handGrenade225(D.gd(k))){
+          return m.grenades.filter(function(g){
+            return (g.left??g.qty)>0&&['equipped','quick','extract'].includes(D.gearAccess(c,g));
+          }).map(function(g){
+            return '<div class="ar"><span>'+esc(D.itemOf(c,g).n)+'</span><b>'+(g.left??g.qty)+'</b>'+
+              '<button class="btn bv sm" data-a="useammo" data-id="'+esc(g.uid)+'">Метнуть</button></div>';
+          }).join('');
         }
         return head + '<div class="ar"><span>' + esc(m.n) + (pref && pref === k ? ' <span class="sub">основной</span>' : '') + '</span><b>' + (ext ? m.quick : m.quick + m.pack) + '</b>' +
           (D.canLoad(D.gd(k)) || true ? '<button class="btn bo sm" data-a="chargeall" data-id="' + k + '">Зарядить</button>' : '') + '</div>';
@@ -7414,7 +7436,7 @@ A.mn = function (id) {
       if (it.c === 'melee' || it.c === 'ranged' || it.c === 'shield') {
         if (it.two) out.push(['hands', 'В две руки']);
         else { out.push(['hand1', 'Основная рука']); out.push(['hand2', 'Вторая рука']); }
-      } else if (it.c !== 'ammo' && !handOff) {
+      } else if ((it.c !== 'ammo'||D.handGrenade225(it)) && !handOff) {
         /* P6: xs/s/m — одна рука, l/xl — две руки */
         if ((it.sz || 'm') === 'l' || (it.sz || 'm') === 'xl') out.push(['hands', 'В две руки']);
         else { out.push(['hand1', 'Основная рука']); out.push(['hand2', 'Вторая рука']); }
@@ -7509,7 +7531,7 @@ A.mn = function (id) {
   };
   A.chargeall = function (ammoId) {
     var c = D.cur(), total = 0;
-    if (!D.actGate(c)) return;
+    if (D.handGrenade225(D.gd(ammoId)) || !D.actGate(c)) return;
     c.ge.forEach(function (g) {
       var w = D.itemOf(c,g);
       if (!D.canLoad(w) || !D.ammoKindFits(w.ammo, ammoId)) return; /* build 123: семейство боезапаса */
@@ -7529,6 +7551,7 @@ A.mn = function (id) {
     var c = D.cur(), src = D.findU(c.ge, uid);
     if (!src && D.contWorn) D.contWorn(c).forEach(function (w) { if (!src && w.g.uid === uid) src = w.g; });
     if (!src||src.slot==='pocketRecovery') return;
+    if (D.handGrenade225(D.itemOf(c,src))){D.grenadeModal(uid);return;}
     if (!D.actGate(c)) return;
     var total = 0;
     c.ge.forEach(function (g) {

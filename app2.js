@@ -195,7 +195,7 @@
     if(!requestToastSeen){try{requestToastSeen=JSON.parse(localStorage.getItem('sw.requests.toast.v1')||'[]');if(!Array.isArray(requestToastSeen))requestToastSeen=[];}catch(e){requestToastSeen=[];}}
     if(requestToastSeen.indexOf(key)>=0)return false;requestToastSeen.push(key);requestToastSeen=requestToastSeen.slice(-500);
     try{localStorage.setItem('sw.requests.toast.v1',JSON.stringify(requestToastSeen));}catch(e){}
-    D.toast(msg,'i',{label:'Рассмотреть',open:open});return true;
+    D.toast(msg,'i',open?{label:'Рассмотреть',open:open}:undefined);return true;
   };
   D.closeToast = function (el) {
     if (!el || el._closed) return;
