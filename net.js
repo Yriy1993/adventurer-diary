@@ -1928,6 +1928,7 @@
       if(data.order&&data.order.some(function(x){return x.skills!==undefined&&(!Array.isArray(x.skills)||x.skills.length>8||x.skills.some(function(y){return !y||typeof y.name!=='string'||typeof y.value!=='string'||y.name.length>60||y.value.length>24;}));}))return;
       if(data.order&&data.order.some(function(x){return x.state!==undefined&&(!x.state||!Number.isInteger(x.state.wo)||!Number.isInteger(x.state.fa)||typeof x.state.sh!=='boolean'||typeof x.state.incap!=='boolean'||!Array.isArray(x.state.labels)||x.state.labels.length>20||x.state.labels.some(function(v){return typeof v!=='string'||v.length>60;}));}))return;
       if(data.order&&data.order.some(function(x){var c=x.cardValue;return c!=null&&(!c||typeof c!=='object'||!(c.j===true||SW.CARDS.indexOf(c.r)>=0&&Number.isInteger(c.s)&&c.s>=0&&c.s<4));}))return;
+      if(data.peacePower249!==undefined&&(!Array.isArray(data.peacePower249)||data.round!==null||data.peacePower249.length>120||data.peacePower249.some(x=>!x||typeof x.id!=='string'||x.id.length>80||typeof x.name!=='string'||x.name.length>80||x.targetable!==true||x.dead!==false||typeof x.powerHeal!=='boolean'||typeof x.powerSuccor!=='boolean'||x.state!==undefined&&(!x.state||!Number.isInteger(x.state.wo)||!Number.isInteger(x.state.fa)||typeof x.state.sh!=='boolean'))))return;
       if(data.round!=null&&(!Number.isSafeInteger(data.round.number)||data.round.number<1||!Number.isSafeInteger(data.round.rev)||data.round.rev<1||['active','cards','finished'].indexOf(data.round.phase)<0))return;
       if(data.automation!==undefined&&(!data.automation||!['damage','hits','effects'].every(function(k){return typeof data.automation[k]==='boolean';})))return;
       if(data.summonIssues!==undefined&&(!Array.isArray(data.summonIssues)||data.summonIssues.length>5||!data.summonIssues.every(function(x){return x&&typeof x.id==='string'&&x.id.length<=80&&['owner','capacity','invalid','corpse'].indexOf(x.reason)>=0;})))return;
@@ -1980,7 +1981,7 @@
     if(!row||!onl.active||onl.role!=='guest'||!onlConnected())return;
     if(Number(r.masterBuild)<204){if(Date.now()-row.payload.at>150000)attackFinish(r,row,'unknown');return;}
     var v=row.payload,now=Date.now(),view=battleViews[r.code],data=view&&view.sid===onl.sid&&view.data,q=data&&data.round,
-      queryOnly=row.receiptOnly===true||now-v.at>120000||!!(data&&(!data.published||data.battleEpoch!==v.epoch||q&&(q.number>v.round||q.number===v.round&&(q.rev>v.rev||q.phase!=='active'))));
+      queryOnly=row.receiptOnly===true||now-v.at>120000||!!(data&&((v.round===0&&v.rev===0?(data.battleEpoch||data.endedEpoch||null):data.battleEpoch)!==v.epoch||(v.round===0&&v.rev===0?!!q||!Array.isArray(data.peacePower249):!data.published||!q||q.number>v.round||q.number===v.round&&(q.rev>v.rev||q.phase!=='active'))));
     // After reconnect/F5, do not retransmit an executable attack until the
     // master has supplied the current round; receipt-only queries remain safe.
     if(!queryOnly&&(!data||view.stale||now-view.at>=65000)){battleRequest(false);return;}
@@ -2016,8 +2017,8 @@
     return tx.full===attackFullText(r,onl.sid)?tx:null;
   }
   function battleSubmitAttack(payload,perform){
-    var r=battleRoom(),b=r&&battleView(r.code),q=b&&b.data.round;
-    if(!r||Number(r.masterBuild)<204||payload.calc!=='raw204'||['attackBatch','powerBatch'].indexOf(payload.type)<0||!b||!b.fresh||!q||!b.data.published||b.data.attackProtocol!=='raw204'||q.phase!=='active'||b.data.battleEpoch!==payload.epoch||q.number!==payload.round||q.rev!==payload.rev){
+    var r=battleRoom(),b=r&&battleView(r.code),q=b&&b.data.round,peace=payload.type==='powerBatch'&&payload.round===0&&payload.rev===0;
+    if(!r||Number(r.masterBuild)<204||payload.calc!=='raw204'||['attackBatch','powerBatch'].indexOf(payload.type)<0||!b||!b.fresh||b.data.attackProtocol!=='raw204'||(peace?(b.data.battleEpoch||b.data.endedEpoch||null):b.data.battleEpoch)!==payload.epoch||(peace?(Number(r.masterBuild)<249||q!==null||!Array.isArray(b.data.peacePower249)):(!q||!b.data.published||q.phase!=='active'||q.number!==payload.round||q.rev!==payload.rev))){
       toast('Ожидаем актуальный снимок боя; действие и боезапас не потрачены','i');battleRequest(true);return false;
     }
     if(attackOutbox(r)){toast('Дождитесь квитанции предыдущей атаки. Расхода нет.','i');return false;}

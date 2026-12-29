@@ -60,7 +60,7 @@ async function run() {
       await ability.first().click({ timeout: 5000 });
       await page.locator('#cp-roll').fill('8');
       await page.locator('#cp-final').check();
-      if(option)await page.locator('#cp-special-mode239').selectOption(option);if(units)await page.locator('#cp-special-units239').fill(String(units));if(confirm)await page.locator('#cp-special-injury239').check();if(other)await page.locator('#cp-self').uncheck();
+      if(option)await page.locator('#cp-special-mode239').selectOption(option);if(units)await page.locator('#cp-special-units239').fill(String(units));if(confirm)await page.locator('#cp-special-injury239').check();if(other)await page.locator('#cp-self').uncheck();else if(await page.locator('#cp-self:visible').count())await page.locator('#cp-self').check();
       await page.locator('[data-a="castapply"][data-id="' + power + '"]').click();
       return page;
     }

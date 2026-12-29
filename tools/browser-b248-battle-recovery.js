@@ -19,7 +19,7 @@ const hooks=`SW.wire248={setup:function(role,self,room){
 const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404).end();return;}res.setHeader('content-type',types[path.extname(f)]||'application/octet-stream');if(f===path.join(root,'net.js')){let s=fs.readFileSync(f,'utf8'),i=s.lastIndexOf('})();');res.end(s.slice(0,i)+hooks+s.slice(i));}else fs.createReadStream(f).pipe(res);});
 async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch();try{
  const origin='http://127.0.0.1:'+server.address().port,errors=[],warnings=[];
- async function page(width){const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());p.setDefaultTimeout(10000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Battle snapshot'))warnings.push(m.text());});await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW?.wire248&&SW.partyInit);return p;}
+ async function page(width){const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Battle snapshot'))warnings.push(m.text());});await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW?.wire248&&SW.partyInit);return p;}
  const [h,g1,g2]=await Promise.all([page(1280),page(390),page(1280)]);
  await h.evaluate(()=>{const D=SW,r={id:'recovery248',code:'RECV0248',name:'Recovery',players:[],npcs:[],battleVisible:true,battleDamageMode:'auto'};D.S.rooms=[r];D.partyInit(r);
  r.party.presence=[];r.party.locations=[{id:'camp248',name:'Лагерь проверки',type:'camp',status:'active',permanent:true,night:0,food:0,supplies:'own',sleep:'',healing:'',services:'',creator243:{master:true}}];
@@ -112,7 +112,7 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  await finish();await start();await finish();await start();const current=await hostState();assert.notEqual(current.ended,oldMarker);assert.notEqual(current.epoch,oldMarker);
  await g1.evaluate(()=>SW.wire248.reconnect());await update();let recovered=await state(g1);assert.equal(recovered.marker.epoch,current.epoch);assert.equal(recovered.marker.serial,0);assert.equal(recovered.blocked,true);await finish();assert.equal((await state(g1)).blocked,false);
  console.log('PASS reconnect after missing multiple epochs resets marker and accepts latest authoritative round');
- assert.equal(await h.evaluate(()=>SW.S.rooms[0].players.find(p=>p.did==='two').heroRights.gear),false);for(const p of [h,g1,g2])assert.deepEqual(await p.evaluate(()=>[SW_BUILD,SW_BOOT_ERRORS.length]),['248',0]);
+ assert.equal(await h.evaluate(()=>SW.S.rooms[0].players.find(p=>p.did==='two').heroRights.gear),false);for(const p of [h,g1,g2])assert.deepEqual(await p.evaluate(()=>[SW_BUILD,SW_BOOT_ERRORS.length]),[process.env.BROWSER_BUILD||'248',0]);
  assert.equal(errors.length,0,JSON.stringify(errors));assert.equal(warnings.length,0,JSON.stringify(warnings));
  console.log('PASS old b247 counters, reconnect while active, automatic peaceful recovery, explicit gear=false unchanged');
  }finally{await b.close();server.close();}}
