@@ -15,3 +15,11 @@ BUILD_234_REPORT_COMMIT: e5d06f3aa11a0eef116dbc2178f9a04b038728ec
 BUILD_234_REPORT: reports/DOT_b234_64ae8af_dot-b232-completion-v1_stage1.md
 OPEN: ordinary allies of full NPC, common combat and power/area actor matrix, deep cargo, migrations and final matrix. Stage 1 verified, main unchanged.
 UTC_BUILD_234_VERIFIED: 2026-12-28T23:50:53.500Z
+
+BUILD_235_DEVELOP: 80a9133a00de27a83573f664d704801ff8fb6e29
+BUILD_235_TREE: 23269651811d66982b8a13b69a57d713830a036a
+BUILD_235_RESULT: 2312 PASS (1236 Node + 49 campaign + 1027 Chromium), 43+51 files, 126 syntax, smoke 235/2.35 zero console errors/warnings. Ordinary full NPC allies, common manual conditions/statblock route, special cast turn/ticket, virtual Joker and coin pools. Main unchanged. Prior candidate 59109143afcb76e0c94940f09f6332241d412e1d; Юра confirmed publishing atop documentation-only HEAD 2928ce509198ffaafa9507196194b909e5cce1cd (29.12.2026 03:02 UTC+3). LICENSE/DISCLAIMER preserved, code/test tree identical, smoke repeated.
+BUILD_235_REPORT_COMMIT: 154b74e1fa637e266a6accb24255293de3f49248
+BUILD_235_REPORT: reports/DOT_b235_80a9133_dot-b232-completion-v1_stage2.md
+OPEN: remaining powers/area actor matrix, deep cargo, migrations and final matrix. Live MQTT remains excluded by Юра.
+UTC_BUILD_235_VERIFIED: 2026-12-29T00:04:35.634Z
