@@ -46,11 +46,11 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  const g=await page(),h=await page();
  const room=await g.evaluate(()=>{
   let D=SW,c=D.norm(D.mk());c.id='wirehero';c.name='Контроль';c.locked=true;c.at.strength=6;D.S.chars=[c];D.ui.id=c.id;D.ui.v='editor';D.ui.tab='cmb';
-  let rule={rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},r={code:'FIX203AA',roomId:'roomfix',masterDid:'master',master:'Мастер',masterBuild:'236',name:'Тест',rulesRev:1,rulesHave:1,rulesData:rule,roster:[],allowMaster:true};
+  let rule={rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},r={code:'FIX203AA',roomId:'roomfix',masterDid:'master',master:'Мастер',masterBuild:String(SW_BUILD),name:'Тест',rulesRev:1,rulesHave:1,rulesData:rule,roster:[],allowMaster:true};
   c.rulesSig=rule.sig;D.bindCampaignHero(c,r);D.combatBegin(c,true);c.res.card={j:true};c.res.wo=1;c.res.fa=1;c.cmb.atks=3;c.cmb.arm1.type='ranged';c.cmb.arm1.mods={cover:-1,range:-2};c.ge=[{uid:'laser',id:'laserPistol',slot:'hand1',qty:1,mag:24,magMax:24}];c.cmb.handMode='one';c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'envProtection'}];c.sk.spellcasting=8;c.res.pp=10;D.syncActionBudget(c,true);D.touch(c);D.act.open(c.id);D.fixWire.setup('guest',r);return r;
  });
  await h.evaluate(r=>{
-  let D=SW,p={did:'player',heroId:'wirehero',heroName:'Контроль',name:'Контроль',build:'236'};
+  let D=SW,p={did:'player',heroId:'wirehero',heroName:'Контроль',name:'Контроль',build:String(SW_BUILD)};
   let room={id:r.roomId,code:r.code,name:r.name,battleVisible:true,battleEpoch:'wireepoch',battleRound:{number:1,rev:1,phase:'active',current:'P',held:[],done:[],memberDone:[]},battleDamageMode:'auto',players:[p],npcs:[]};
   let hero=D.gmMake('Контроль','','',true,'');hero.id='P';hero.side='hero';hero.netRef={roomId:room.id,did:'player',heroId:'wirehero'};hero.card={j:true};
   let foe=D.gmMake('Цель','','',true,'');foe.id='E';foe.name='Цель 1';foe.combatRoomId=room.id;foe.par=4;foe.tgh=8;foe.size=0;foe.card={r:'A',s:0};
@@ -79,5 +79,6 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await deliver(h,[retry,original]);let st=await state();check('host processes exactly two distinct manual targets and one receipt',st.receipts.filter(x=>x.id===saved.payload.id&&x.result==='queued').length===1&&st.rows.filter(x=>x.powerId==='envProtection'&&x.powerKind==='manual'&&x.status==='pending').length===2&&new Set(st.rows.map(x=>x.target)).size===2);
  await deliver(g,(await drain(h)).filter(m=>m.t==='battleAck'));check('guest receives terminal receipt',await g.evaluate(()=>SW.S.netAttackOutbox.length===0));
  let bad={...saved.payload,id:'bad-cost',at:Date.now(),plan236:{variant:'default',cost:2}};await deliver(h,[{...original,text:JSON.stringify(bad)}]);st=await state();check('forged cost rejected without applying any new targets',st.receipts.some(x=>x.id==='bad-cost'&&x.result==='denied')&&st.rows.length===2);
+ let absent={...saved.payload,id:'missing-revision',at:Date.now()};delete absent.calc;await deliver(h,[{...original,text:JSON.stringify(absent)}]);st=await state();check('declared new plan requires negotiated revision',st.receipts.some(x=>x.id==='missing-revision'&&x.result==='denied')&&st.rows.length===2);
  check('no browser errors',errors.length===0);console.log(passed+' b236 power wire checks passed');
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

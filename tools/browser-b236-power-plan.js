@@ -100,7 +100,17 @@ async function run() {
     assert.deepEqual(await ledger(blind),{pp:3,actions:0,rows:[]});
     await blind.evaluate(()=>SW.get('caster').res.pp=10);
     await blind.locator('[data-a="netpowerapply"]').click();
-    assert.deepEqual([(await ledger(blind)).pp,(await ledger(blind)).actions,(await ledger(blind)).rows.length],[6,1,2]);
+    assert.deepEqual([(await ledger(blind)).pp,(await ledger(blind)).actions,(await ledger(blind)).rows.length],[6,1,0]);
+    const checks=await blind.evaluate(()=>SW.S.rooms[0].battleAreaChecks225);
+    assert.equal(checks.filter(x=>x.powerId==='blind'&&x.status==='pending').length,2);
+    await blind.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+    for (const name of ['Первая цель','Вторая цель']) {
+      const button=blind.locator('[data-a="netareamaster225"]').filter({hasText:name});
+      if(!await button.isVisible())await blind.locator('details').filter({has:button}).last().locator(':scope > summary').click();
+      await button.click(); await blind.locator('#area-master-roll225').fill('1');
+      await blind.locator('[data-a="netareamasterapply225"]:not([data-cancel])').click();
+    }
+    assert.equal((await ledger(blind)).rows.length,2);
     console.log('PASS PLAN-03 single mode rejects two targets, insufficient PP atomic, medium mode accepted');
     const blast=await setup('blast');
     await blast.locator('[data-a="netpowerapply"]').click();
