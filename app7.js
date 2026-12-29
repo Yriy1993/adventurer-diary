@@ -9646,7 +9646,7 @@ A.mn = function (id) {
 
   D.shopRowsLive=shopRows;
   D.views.shop = function () { return D.shopH(); };
-  D.tabs.shop.f = function () { return D.pcPlaceBlocked243&&D.pcPlaceBlocked243(D.cur())?'<p class="rnote">Лавка недоступна, пока герой участвует в бою.</p>':D.shopH(); };
+  D.tabs.shop.f = function () { return D.pcPlaceBlocked243&&D.pcPlaceBlocked243(D.cur())?D.pcBattleBlockHtml248(D.cur(),'Лавка'):D.shopH(); };
   document.addEventListener('input', function (e) {
     if (e.target.id !== 'shopq') return;
     e.stopImmediatePropagation();

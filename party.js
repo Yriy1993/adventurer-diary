@@ -928,9 +928,21 @@
     p.storages=draft.storages;p.vehicleSites=draft.vehicleSites||[];p.locations=draft.locations;p.log=draft.log;
     return result(true);
   }
-  function pcBattle243(r,did,hero){return !!(r&&r.battleVisible&&r.battleRound&&arr(D.S.gm?.combat).some(e=>!e.dead&&e.netRef?.roomId===r.id&&e.netRef.did===did&&e.netRef.heroId===hero));}
+  function pcBattle243(r,did,hero){return !!(r&&r.battleRound&&arr(D.S.gm?.combat).some(e=>!e.dead&&e.netRef?.roomId===r.id&&e.netRef.did===did&&e.netRef.heroId===hero));}
   var blockedPlace243=new Set(['campMake','campEdit','campRename243','campClose','campAbandon','campCollect','campVehicle','campStoreMove221','campStockMove218','siteCreate','siteEnter','siteLeave','siteRecover','wreckEnter240','wreckExit240','wreckTake240','restPurchase','restShare','restPlan','purchase','purchaseStore','purchaseVehicle','campLeaveBatch243']);
-  D.pcPlaceBlocked243=function(c){if(!c||placeRoom(c))return false;var p=D.netTargetRows&&D.netTargetRows(c);if(p?.b?.fresh)return !!(p.b.data.round&&p.e&&!p.e.dead);return !!(c.combat?.active||p?.b?.data?.round&&p.e&&!p.e.dead||!p?.b&&D.netCombatManaged&&D.netCombatManaged(c));};
+  D.pcBattleState248=function(c){if(!c||placeRoom(c))return 'peace';var p=D.netTargetRows&&D.netTargetRows(c),v=p&&api()?.battleReactionView?.(p.room.code)||p?.b;
+    if(v?.fresh){
+      if(!v.data.round)return 'peace';
+      if(p.e)return p.e.dead?'peace':'active';
+      // The master may hide an order or a row; absence alone is not an exit
+      // for a PC known to be in this epoch.
+      return c.netCombatSync&&c.netCombatSync.epoch===v.data.battleEpoch?'active':'peace';
+    }
+    if(c.campaign?.key&&(c.netCombatSync||v?.data?.round&&p?.e&&!p.e.dead))return 'unknown';
+    return c.combat?.active?'active':'peace';
+  };
+  D.pcPlaceBlocked243=function(c){return D.pcBattleState248(c)!=='peace';};
+  D.pcBattleBlockHtml248=function(c,label){var state=D.pcBattleState248(c);return '<div data-battle-block248="'+state+'">'+(state==='unknown'?'<p class="rnote">'+label+(label==='Лавка'?' временно недоступна':' временно недоступны')+': нет актуального состояния боя. Подключитесь к кампании или обновите снимок.</p><button class="btn bo sm" data-a="netBattleRefresh248">Обновить состояние боя</button>':'<p class="rnote">'+label+(label==='Лавка'?' недоступна':' недоступны')+', пока герой участвует в бою.</p>')+'</div>';};
   function blockPC243(c){if(!D.pcPlaceBlocked243(c))return false;say('Лавка и действия с местами недоступны, пока герой участвует в бою','err');return true;}
   function applyHost(p,r,did,cmd){
     var m=member(r,did),master=did===MASTER,kind=cmd.kind;
@@ -1784,7 +1796,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   A.wreckDestroyOpen240=function(id,el){wreckDestroyOpen240(garageRoom(),{kind:el.dataset.kind,id:el.dataset.person},id);};
   A.wreckDestroyApply240=function(){var z=D.ui.wreckDestroy240,r=z&&hostRoom(z.room);if(!r||!canHost())return;var plan=z.rows.map(function(e,i){var q=Number(val('wreck-root-'+i));return {item:e.id,to:q?'retain':'destroy',qty:q,parts:e.parts.map(function(k,j){var to=val('wreck-part-'+i+'-'+j);return {item:k.id,to:to,qty:to==='destroy'?0:Number(val('wreck-part-qty-'+i+'-'+j))};}).filter(k=>k.to!=='parent')};});if(!remoteCargoPlanValid238(plan))return say('Проверьте количество','err');D.conf('Уничтожить транспорт?','Невыбранное имущество уничтожается необратимо. Уцелевшее будет доступно только после безопасного переноса; игрок не подтверждает решение.','Уничтожить',function(){var ret=hostCommand(hostRoom(r.id),MASTER,{type:'wreckDestroy240',id:uid(),target:z.target,vehicle:z.vehicle,stamp:z.stamp,expected:z.expected,plan:plan,confirm:true});say(ret?.ok?'Операция сохранена':ret?.why||'Операция недоступна',ret?.ok?'ok':'err');if(ret?.ok){D.ui.masterPlaces240='wrecks';A.campMasterOpen(r.id,{dataset:{back:'1'}});}});};
 
-  D.tabs.camp={n:'Места',i:'flame215',cnt:function(){return null;},f:function(c){if(D.pcPlaceBlocked243(c))return '<p class="rnote">Места недоступны, пока герой участвует в бою.</p>';return wreckTabs240(false)+(D.ui.places240==='wrecks'?wreckHeroHtml240(c):campPanel(c));}};
+  D.tabs.camp={n:'Места',i:'flame215',cnt:function(){return null;},f:function(c){if(D.pcPlaceBlocked243(c))return D.pcBattleBlockHtml248(c,'Места');return wreckTabs240(false)+(D.ui.places240==='wrecks'?wreckHeroHtml240(c):campPanel(c));}};
   A.campRenameOpen243=function(id){var x=campContext(D.cur()),loc=x&&siteRecord(x.p,id);if(!x||!loc||blockPC243(x.c))return;D.ui.campRename243={hero:x.c.id,site:id,rev:x.p.rev};D.modal(D.mh('Название места','<label class="fld">Название<input id="camp-rename243" maxlength="100" value="'+esc(loc.name)+'"></label>',btn('campRenameSave243','Сохранить','')+btn('mclose','Отмена','')));};
   A.campRenameSave243=function(){var t=D.ui.campRename243,c=D.cur(),x=c&&campContext(c);if(!t||!x||t.hero!==c.id||t.rev!==x.p.rev||x.site!==t.site||blockPC243(c))return;if(campRun(x,{type:'campRename243',site:t.site,name:val('camp-rename243')})){D.mc();D.render(true);}};
   A.campEditOpen=function(id,el){var master=!!(el&&el.dataset&&el.dataset.master),r=master&&hostRoom(D.ui.campMasterRoom),c=!master&&D.cur(),x=c&&campContext(c),loc=arr(r?party(r).locations:x&&x.p&&x.p.locations).find(function(z){return z.id===id;});if(!loc||loc.status==='packed'||!master&&(!x||x.r))return;
