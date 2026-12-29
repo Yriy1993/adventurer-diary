@@ -3907,7 +3907,7 @@
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
        (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
-    var selfable = p.cat !== 'attack' && !D.pwRouteable(p), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
+    var selfable = p.cat !== 'attack' && !D.pwRouteable(p) && !(D.netPowerRequiresTarget&&D.netPowerRequiresTarget(c,p)), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     var wpnBox = (pid === 'smite' ? smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
       '<p>' + esc(p.full || p.d || '') + '</p>'+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+'<div class="fg">' +
