@@ -1627,7 +1627,7 @@
   };
   D.netGmRoster = function () {
     if (!(D.S.rooms || []).some(function (r) { return r && r.id; })) return '';
-    return netFold('gm-network-roster','Сетевой отряд <span class="sub">· управление и инициатива</span>','<div id="gm-network-roster">'+D.netGmRosterHtml()+'</div>',!(D.S.gm&&D.S.gm.combat&&D.S.gm.combat.length),'net-gm-roster');
+    var ctx=netGmRoom();return (ctx?'<div class="fr"><button class="btn bo sm" data-a="netnpcback" data-id="'+esc(ctx.room.id)+'">К кампании</button></div>':'')+netFold('gm-network-roster','Сетевой отряд <span class="sub">· управление и инициатива</span>','<div id="gm-network-roster">'+D.netGmRosterHtml()+'</div>',!(D.S.gm&&D.S.gm.combat&&D.S.gm.combat.length),'net-gm-roster');
   };
   A.netbattlepick=function(){
     var ctx=netGmRoom(),r=ctx&&ctx.room;
@@ -2440,7 +2440,7 @@
   D.netRoundDone=function(e){var r=roundRoomFor(e),q=r&&r.battleRound;return memberDone(q,e);};
   function roundDisplay(r,rows){var q=r.battleRound;if(!q)return summonOrder219(rows.slice());function rank(e){return e.dead?5:!roundAlive(e)?4:D.netRoundDone(e)?3:q.jokers&&q.jokers.indexOf(D.gmGroupKey(e))>=0&&(q.held||[]).indexOf(D.gmGroupKey(e))>=0?0:D.netRoundActive(e)?1:2;}
     return summonOrder219(rows.slice().sort(function(a,b){return rank(a)-rank(b)||D.cardVal(b.card)-D.cardVal(a.card);}));}
-  D.netCombatSections=function(list,guest,render){var groups=[[],[],[],[]],head=['','Ход завершён','Выбыли из текущего боя','Мёртвые'];list.forEach(function(e,i){var gone=e.dead?3:(guest?e.state&&e.state.incap:!roundAlive(e))?2:(guest?e.completed:D.netRoundDone(e))?1:0;groups[gone].push({e:e,i:i});});return groups.map(function(rows,k){return rows.length?(k?'<div class="gt" style="border-top:1px solid var(--ln);margin:14px 0 7px;padding-top:8px;color:var(--dim)">'+head[k]+'</div>':'')+rows.map(function(x){return render(x.e,x.i);}).join(''):'';}).join('');};
+  D.netCombatSections=function(list,guest,render){list=list.slice().sort(function(a,b){function active(e){return guest?e.active&&!e.summonerPending&&!e.completed: D.netRoundActive(e)&&summonTurnReady(roundRoomFor(e)?.battleRound,e);}return Number(!!active(b))-Number(!!active(a));});var groups=[[],[],[],[]],head=['','Ход завершён','Выбыли из текущего боя','Мёртвые'];list.forEach(function(e,i){var gone=e.dead?3:(guest?e.state&&e.state.incap:!roundAlive(e))?2:(guest?e.completed:D.netRoundDone(e))?1:0;groups[gone].push({e:e,i:i});});return groups.map(function(rows,k){return rows.length?(k?'<div class="gt" style="border-top:1px solid var(--ln);margin:14px 0 7px;padding-top:8px;color:var(--dim)">'+head[k]+'</div>':'')+rows.map(function(x){return render(x.e,x.i);}).join(''):'';}).join('');};
   D.netRoundDisplay=function(list){var r=roundRoom();return r&&r.battleRound?roundDisplay(r,roundRows(r)).concat(list.filter(function(e){return battleRoomOf(e)!==r.id;})):list;};
   D.netRoundBar=function(){var r=roundRoom();if(!r)return '';var q=r.battleRound,phase=q?q.phase:'cards';return '<span class="b">Раунд '+(q?q.number:1)+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[phase]+'</span>'+(r.initiative?'<span class="b">Колода '+r.initiative.pool.length+'</span><button class="btn bo sm" data-a="netdeckrecycle">Сброс в колоду</button><button class="btn bo sm" data-a="netdeckmanual">Реальные карты</button>':'<button class="btn bo sm" data-a="netdeckvirtual">Виртуальная колода</button>')+areaMaster225(r);};
   function battleRemove(r,rows){
@@ -2481,6 +2481,7 @@
     });
   };
   A.netbattleleave=function(){var c=D.cur(),p=c&&personalBattle(c),api=netOnlApi();if(!p||!p.e||!p.b||!p.b.fresh)return;D.conf('Выйти из боя?','Герой и его союзники выйдут из порядка хода. Кампания останется подключённой. Мастер сможет снова добавить героя.','Выйти',function(){var now=personalBattle(c);if(!now||!now.e||!now.b||!now.b.fresh||now.b.data.battleEpoch!==p.b.data.battleEpoch)return;api.battleCommand({type:'leaveBattle',target:now.e.id,heroId:c.id,epoch:now.b.data.battleEpoch});});};
+  D.roundFocus243=function(){var r=roundRoom(),q=r?.battleRound;return q?.phase==='active'?roundDisplay(r,roundRows(r)).find(e=>D.netRoundActive(e)&&summonTurnReady(q,e))?.name||'':!r?D.S.gm.combat[D.S.gm.turn||0]?.name||'':'';};
   D.netRoundDeckCount=function(){
     var r=roundRoom(),deck=r?r.initiative:D.S.gm.initiative;
     if(!deck||!D.initDeckValid(deck))return '';
@@ -3071,16 +3072,16 @@
   D.netIsGuest=function(){var api=netOnlApi();return !!(api&&api.state.active&&api.state.role==='guest');};
   function activeGuestRoom(){var api=netOnlApi();return D.netIsGuest()&&api.campaigns().find(function(r){return r.code===api.state.code&&r.masterDid===api.state.masterDid;});}
   D.netGuestGmRosterHtml=function(){var r=activeGuestRoom();if(!r)return '<p class="sub">Ожидаем данные кампании.</p>';return '<div class="net-gm-heading"><h3>'+esc(r.name||'Кампания')+'</h3><div class="net-campaign-actions"><button class="btn bo sm" data-a="campaignGuestOpen" data-id="'+esc(r.code)+'">К кампании</button><button class="btn bo sm" data-a="netheroopen" data-id="'+esc(r.code)+'">Лист</button></div></div>'+netGuestParty(r)+netFold(JSON.stringify(['gm-my-allies',r.code]),'Мои союзники',allyGuestHtml(r),true);};
-  D.netGuestGmRoster=function(){return netFold('gm-guest-roster','Сетевой отряд','<div id="gm-guest-roster">'+D.netGuestGmRosterHtml()+'</div>',true,'net-gm-roster');};
+  D.netGuestGmRoster=function(){var r=activeGuestRoom();return (r?'<div class="fr"><button class="btn bo sm" data-a="campaignGuestOpen" data-id="'+esc(r.code)+'">К кампании</button></div>':'')+netFold('gm-guest-roster','Сетевой отряд','<div id="gm-guest-roster">'+D.netGuestGmRosterHtml()+'</div>',true,'net-gm-roster');};
   function battleGuestHtml(r){
     var api=netOnlApi(),b=r&&api&&api.battleView(r.code);
     var attackStatus=r&&api&&api.battleAttackStatus&&api.battleAttackStatus(r.code),statusHtml=attackStatus?'<p class="sub">'+esc(attackStatus)+'</p>':'';
     if(!b)return statusHtml+'<p class="sub">Ожидаем снимок порядка хода от мастера…</p>';if(!b.data.published)return statusHtml+'<p class="sub">Мастер пока не открыл порядок хода.</p>';
     var c=D.campaignHero(r),p=c&&personalBattle(c);
-    return statusHtml+(p?areaGuest225(p):'')+(b.data.round?'<p class="sub">Раунд '+b.data.round.number+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[b.data.round.phase]+'</p>':'')+(b.fresh?'':'<p class="sub">Обновляем порядок хода · последний снимок, действия временно недоступны.</p>')+
+    return statusHtml+(p?areaGuest225(p):'')+(b.data.round?'<p class="sub">'+esc((b.data.order||[]).find(e=>e.active&&!e.summonerPending&&!e.completed)?.name||'')+' · Раунд '+b.data.round.number+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[b.data.round.phase]+'</p>':'')+(Number.isInteger(b.data.sceneInfo?.deckCount243)?'<p class="sub">Колода: осталось '+b.data.sceneInfo.deckCount243+' · вне колоды '+(54-b.data.sceneInfo.deckCount243)+'</p>':'')+(b.fresh?'':'<p class="sub">Обновляем порядок хода · последний снимок, действия временно недоступны.</p>')+
       (D.netCombatSections(b.data.order||[],true,function(e,i){return D.gmGuestCard(e,i,r,b);})||'<p class="sub">Нет видимых бойцов.</p>')+((b.data.myDamage||[]).length?netFold(JSON.stringify(['battle-log',r.code]),'Журнал боя',(b.data.myDamage||[]).map(function(x){return '<p class="sub">'+esc(x.name)+' · '+(x.attackOutcome?esc(attackLabel(x))+' · ':'')+(x.noDamage?'Без урона':x.powerId?esc(powerLabel(x))+(x.powerKind==='attack'?' · '+x.damage+' / ББ '+x.ap:''):esc(String(x.damage))+' / ББ '+esc(String(x.ap)))+' · '+(x.status==='pending'?'Ожидает мастера':x.status==='applied'?'Учтён':'Отклонён')+'</p>';}).join(''),false):'');
   }
-  D.netGuestCombatHtml=function(){var r=activeGuestRoom(),c=r&&D.campaignHero(r);return (D.sceneText&&D.sceneFor&&c?'<p class="sub">'+esc(D.sceneText(D.sceneFor(c)))+'</p>':'')+'<h2 class="gch">'+ic('cards')+' Порядок хода</h2><div id="gm-guest-order">'+battleGuestHtml(activeGuestRoom())+'</div>';};
+  D.netGuestCombatHtml=function(){var r=activeGuestRoom(),c=r&&D.campaignHero(r);return (D.sceneText&&D.sceneFor&&c?'<p class="sub">Место боя: '+esc(D.pcBattlePlace243?D.pcBattlePlace243(c):'Уточняет мастер')+' · '+esc(D.sceneText(D.sceneFor(c)))+'</p>':'')+'<h2 class="gch">'+ic('cards')+' Порядок хода</h2><div id="gm-guest-order">'+battleGuestHtml(activeGuestRoom())+'</div>';};
   /* b173: compact target selector; existing attack consumes actions/ammo once on Apply. */
   var targetCompose=null,targetDrafts=new Map();
   function sheetBattle(c){
@@ -3544,19 +3545,20 @@
     return (D.S.rooms||[]).flatMap(function(r){return npcList(r).filter(function(n){var owner=allyLocalOwner235(r,n,npcLive(r,n.id)||n.fighter);return owner&&npcLocalSheet(owner)===c;}).map(function(n){return {r:r,n:n};});});
   }
   D.netAlliesButton=function(c){return c&&c.campaign&&c.campaign.key?'<button class="btn bo sm" data-a="netallyopen" data-id="'+esc(c.campaign.key)+'">Мои союзники</button><button class="btn bo sm" data-a="netbattleopen" data-id="'+esc(c.campaign.key)+'">Порядок хода</button>':c&&(summonsOf217(c).length||localAllies235(c).length)?'<button class="btn bo sm" data-a="localSummons217">Мои союзники</button>':'';};
+  A.summonManage243=function(){var c=D.cur();if(!c)return;if(c.campaign?.key)A.netallyopen(c.campaign.key);else A.localSummons217();};
   A.localSummons217=function(){
     var c=D.cur(),p=c&&hostSheetBattle(c);if(!c)return;
     var html=summonsOf217(c).map(function(x){
       var n=p&&npcList(p.room).find(function(entry){return entry.summon?.localHero===c.id&&entry.summon.id===x.id;});
       var fighter=n&&npcLive(p.room,n.id),available=fighter&&D.netRoundActive(fighter)&&summonTurnReady(p.q,fighter);
-      var acts=available?(fighter.atk||[]).map(function(a,i){
+      var acts=fighter?(fighter.atk||[]).map(function(a,i){
         var button=D.netMasterAttackButton224(fighter,i,c.id);
-        return button?'<div class="row"><span>'+esc(a.n)+'</span>'+button+'</div>':'';
+        return '<div class="row"><span>'+esc(a.n)+' · '+esc(a.dmg||a.d||'')+'</span>'+(available?button:'')+'</div>';
       }).join(''):'';
       var done=available?'<button class="btn bo sm" data-a="localSummonDone232" data-id="'+esc(fighter.id)+'">Конец хода союзника</button>':'';
       var state=available?'Ход союзника':fighter&&memberDone(p.q,fighter)?'Ход завершён':D.summonStatus217(c,x);
       return '<div class="net-campaign-card" data-local-summon="'+esc(x.id)+'"><b>'+esc(x.name)+'</b><p class="sub">'+
-        esc(state)+' · раны '+(x.wounds||0)+'/'+(x.wmax||1)+'</p>'+acts+done+'</div>';
+        esc(state)+' · раны '+(fighter?.wo??x.wounds??0)+'/'+(x.wmax||1)+(fighter?.sh?' · Шок':'')+(fighter?.fa?' · Усталость '+fighter.fa:'')+'</p>'+acts+done+'</div>';
     }).join('');
     html+=localAllies235(c).map(function(entry){
       var r=entry.r,n=entry.n,f=npcLive(r,n.id),e=f||n.fighter,available=f&&p&&p.room===r&&D.netRoundActive(f);

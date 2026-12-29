@@ -2503,3 +2503,11 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .camp-choice221[hidden]{display:none}
 .camp-choice-list221 .row{padding-block:5px}
 #md button[aria-pressed="true"][data-a="campLeaveCategory221"]{background:var(--g);color:#fff}
+
+/* b243: physical placement controls and per-row quantities remain distinct on narrow screens. */
+.camp-escort-line243{display:block;width:100%;margin:5px 0}
+.camp-choice221 .rm{min-width:0;flex:1}
+.camp-choice221 input[type=number]{max-width:84px;flex-shrink:0}
+.gmbar211 .gm-phase{overflow-wrap:anywhere}
+.combat-card-prompt{margin:2px 0;gap:3px;line-height:1.15}
+.combat-card-prompt .btn{min-height:28px;padding:3px 7px}

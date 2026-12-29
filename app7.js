@@ -6124,7 +6124,7 @@ if (!g && slot === 'hand2') {
     if (c.summoned && c.summoned.length) {
       summons = '<div class="rc" style="margin-top:8px" data-layout-id="combat-summons"><h4>Призывы<small>' +
         c.summoned.length + '</small></h4><div class="rows smmlist">' +
-        c.summoned.map(summonCard).join('') + '</div></div>';
+        (D.netAlliesButton?'<button class="btn bo sm" data-a="summonManage243">Управлять союзниками</button>':'')+c.summoned.map(summonCard).join('') + '</div></div>';
     }
     var memo = '<div class="rc" data-layout-id="combat-memo" data-card-needed="'+(cardNeeded?'1':'0')+'"><h4><button class="btn bh sm" data-a="memo">' + (cb.memoOpen ? '▾' : '▸') + ' Памятка раунда</button>' +
       (!cb.memoOpen && fxStrip ? '<span class="effstrip" title="' + esc(fxFull) + '">' + fxStrip + '</span>' : '') + '</h4>' +
@@ -9459,6 +9459,7 @@ A.mn = function (id) {
     }return '';
   }
   function shopCommit(c,id,n,free,dest){
+    if(D.pcPlaceBlocked243&&D.pcPlaceBlocked243(c))return {ok:false,why:'Лавка недоступна во время боя'};
     var it=D.gd(id);if(!c||!it||c.quillMode||!Number.isSafeInteger(n)||n<1||n>999)return {ok:false,why:'Некорректная покупка'};
     if(dest==='party:new')return {ok:!!D.partyShopBuy(c,id,n,free,'new'),notified:true};
     if(shopCost(c,it,n,free)===null)return {ok:false,why:'Недостаточно средств'};
@@ -9491,7 +9492,7 @@ A.mn = function (id) {
     });
   }
   D.shopDestinations=shopDestinations;
-  function shopBuy(id,free){
+  function shopBuy(id,free){if(D.pcPlaceBlocked243&&D.pcPlaceBlocked243(D.cur())){D.toast('Лавка недоступна во время боя','err');return;}
     var c=D.cur(),it=D.gd(id),n=shopQty(id);if(!c||!it||c.quillMode){D.toast('Откройте готового персонажа для покупок','err');return;}
     if(creationShop(c)){shopDone(c,id,n,free,'draft');return;}
     var ds=shopDestinations(c,it,n,free),target=D.ui.shopTarget&&D.ui.shopTarget.hero===c.id?D.ui.shopTarget.dest:'';
@@ -9622,7 +9623,7 @@ A.mn = function (id) {
 
   D.shopRowsLive=shopRows;
   D.views.shop = function () { return D.shopH(); };
-  D.tabs.shop.f = function () { return D.shopH(); };
+  D.tabs.shop.f = function () { return D.pcPlaceBlocked243&&D.pcPlaceBlocked243(D.cur())?'<p class="rnote">Лавка недоступна, пока герой участвует в бою.</p>':D.shopH(); };
   document.addEventListener('input', function (e) {
     if (e.target.id !== 'shopq') return;
     e.stopImmediatePropagation();
@@ -9912,6 +9913,7 @@ A.mn = function (id) {
      «Добавить» без цены — бесплатно (канон R15a), «Купить» без цены — отказ.
      Пока герой не запечён строка казна не трогается: цена ложится в запись и списывается при «Герой в игре». */
   function vehAcq(needPrice) {
+    if(!D.ui.partyVehicleCompose&&D.pcPlaceBlocked243&&D.pcPlaceBlocked243(D.cur())){D.toast('Покупка транспорта недоступна во время боя','err');return;}
     var c = D.cur();
     if((D.val('va-tag')==='party'||D.ui.partyVehicleCompose&&D.ui.partyVehicleCompose.personal)&&D.partyVehicleAcquire&&(D.ui.partyVehicleCompose||D.partyVehicleContext(c))){
       var pay=D.val('va-pay')||'personal',price=vaPrice();if(pay!=='free'&&!price){if(needPrice||D.val('va-price')){D.toast('Введите стоимость транспорта','err');return;}pay='free';}
