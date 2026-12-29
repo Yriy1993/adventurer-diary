@@ -1,11 +1,12 @@
 # Очередь Codex
 
 STATUS: READY
-TASK_ID: codex-b226-systemic-completion-v1
-TASK_FILE: tasks/codex/TASK_codex-b226-systemic-completion-v1.md
-BASE_SHA: b3c8bb39be44043577269d59d80bdb5a123b0936
-TARGET_BUILD: 226+
-APPROVED_BY: Юра (28.12.2026)
+TASK_ID: codex-b244-combat-acceptance-v1
+TASK_FILE: tasks/codex/TASK_codex-b244-combat-acceptance-v1.md
+BASE_SHA: cb1be8de43f7f91e6d5ca814afd2721124feabae
+TARGET_BUILD: 244
+APPROVED_BY: Юра (29.12.2026)
 ROLE: AUDIT_AND_DEVELOP
+WORK_BRANCH: fix/b244-codex-combat
 
-Только ручной старт по команде Юры, предпочтительно новый чат локального Codex High. Единый пакет до полного закрытия согласованного ТЗ и аудита Дота: реакционные операции и полномочия, общий боевой контекст всех акторов и сил, лагеря/имущество/UI, первичная сверка Deluxe, регрессии и живой MQTT. Явное разрешение на разработку и проверенные последовательные fast-forward публикации только в develop, отчёты в reports и свой run. Main и рабочую копию владельца не менять. Дот не работает параллельно. Промежуточной живой приёмки Юры нет. Частичные результаты не DONE. Регистрация обязательна.
+Только ручной старт. Параллельная работа в собственной изолированной ветке. Develop/main не менять. См. полное ТЗ и временное исключение общего README.
