@@ -771,7 +771,7 @@
       D.S.gm = { combat: [], gen: null, full: null, turn: 0, ben: 3 };
       D.ui.v = 'list'; D.ui.id = null;
       D.save(); D.render();
-      D.toast('Дневник сброшен', 'i', 'Отменить');
+      D.toast('Блокнот сброшен', 'i', 'Отменить');
     });
   };
   A.sound = function () {

@@ -749,7 +749,7 @@
       '<div class="shm"><span>' + D.RC[c.race].n + '</span><span>' + D.RK[d.rk] + '</span><span>★ Дикая карта</span>' +
       '<span>Опыт ' + c.xp + '</span><span>Казна ' + D.mn(c.money) + '</span></div>' + states + '</div>' +
       '<div style="text-align:right;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#8a6a30;line-height:1.7">' +
-      'Дневник<br>Авантюриста<br>· Deluxe ·</div></div>' +
+      'Блокнот<br>приключенца<br>· Deluxe ·</div></div>' +
       '<div class="shp">' +
       '<div class="shpl"><span>Скорость</span><b>' + d.pace + '</b>' + D.flawBadge(c, 'pace') + '<i>бег ' + dl(D.flawIds(c).some(function (id) { return id === 'lame' || id === 'oneLeg'; }) ? Math.min(d.run, 4) : d.run) + '</i></div>' +
       '<div class="shpl"><span>Парирование</span><b>' + d.parry + '</b></div>' +
@@ -794,7 +794,7 @@
           'data-a="sttoggle" data-id="' + s.id + '" title="' + esc(D.stateDef(s.id).d) + '">' + esc(s.n) + '</button>';
       }).join('') + '</div></div>' +
       '<p style="text-align:center;font-size:10px;color:#8a6a30;margin-top:13px;letter-spacing:1px">' +
-      '«Дневник Авантюриста» · Deluxe · ' + D.fd(c.ut) + ' · Savage Worlds © Pinnacle Entertainment Group</p></div></div>';
+      '«Блокнот приключенца» · Deluxe · ' + D.fd(c.ut) + ' · Savage Worlds © Pinnacle Entertainment Group</p></div></div>';
   };
 
   /* ---------- модальные окна инвентаря ---------- */

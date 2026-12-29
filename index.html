@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
-<title>Дневник Авантюриста · Deluxe</title>
+<title>Блокнот приключенца · Deluxe</title>
 <meta name="theme-color" content="#08191a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230b1f1e'/%3E%3Cpolygon points='24,5 43,18 36,41 12,41 5,18' fill='%23e9ab34'/%3E%3Ccircle cx='24' cy='25' r='5' fill='%23b02c14'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
@@ -14,6 +14,7 @@
 <!-- iOS support -->
 <link rel="apple-touch-icon" href="./icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Блокнот приключенца">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="mobile-web-app-capable" content="yes">
 
@@ -68,7 +69,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <body>
 <div id="boot">
   <div class="bs"><svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-seal"/></svg></div>
-  <div class="bt">Дневник Авантюриста · Deluxe</div>
+  <div class="bt">Блокнот приключенца · Deluxe</div>
   <div class="stamp">загрузчик · версия <b id="boot-version"></b></div>
   <div class="loadbar"><i id="lbar"></i></div>
   <div id="bm">Определяем состав папки…</div>
@@ -184,7 +185,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '240';
+  var BUILD = '241';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
@@ -237,7 +238,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
       var cls=x.ok?(x.size<400?'warn':'ok'):'bad', mk=x.ok?(x.size<400?'⚠':'✓'):'✗';
       return '<div class="fitem '+cls+'">'+mk+' '+esc(x.name)+'<b>'+(x.ok?(x.size/1024).toFixed(1)+' КБ':'HTTP '+x.status)+'</b></div>';
     }).join('');
-    say('<div class="diag"><h3>⚠ Дневник не запустился</h3><div class="pathline">Открыт файл: '+esc(location.href)+'</div>'+
+    say('<div class="diag"><h3>⚠ Блокнот не запустился</h3><div class="pathline">Открыт файл: '+esc(location.href)+'</div>'+
       '<p>Загрузчик сборки <b>'+BUILD+'</b>. Схема: <b>'+(scheme==='new'?'модульная':'через совместители')+'</b>. '+
       (missing.length?'Нет или обрезаны: <code>'+missing.map(esc).join('</code>, <code>')+'</code>.':'Файлы на месте — смотрите ошибки ниже.')+'</p>'+
       '<div class="flist">'+items+'</div>'+(ERRORS.length?'<div class="errline">'+ERRORS.slice(0,8).map(esc).join('<br>')+'</div>':'')+(extra||'')+
@@ -249,7 +250,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
     var rl=document.getElementById('d-reload'); if(rl)rl.onclick=function(){location.replace(folder()+'index.html?r='+Date.now())};
     var cp=document.getElementById('d-copy');
     if(cp)cp.onclick=function(){
-      var txt='Дневник · отчёт\nСборка: '+BUILD+'\n'+new Date().toLocaleString('ru-RU')+'\nОткрыт: '+location.href+'\n\n'+
+      var txt='Блокнот · отчёт\nСборка: '+BUILD+'\n'+new Date().toLocaleString('ru-RU')+'\nОткрыт: '+location.href+'\n\n'+
         found.map(function(x){return (x.ok?'OK  ':'NET ')+x.name+' — '+(x.ok?x.size+' симв.':'HTTP '+x.status)}).join('\n')+
         '\n\nОшибки:\n'+(ERRORS.length?ERRORS.join('\n'):'нет');
       if(navigator.clipboard)navigator.clipboard.writeText(txt).then(function(){cp.textContent='✓ Скопировано'},function(){alert(txt)});else alert(txt);

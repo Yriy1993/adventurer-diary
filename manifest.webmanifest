@@ -1,6 +1,6 @@
 {
-  "name": "Дневник Авантюриста · Deluxe",
-  "short_name": "Авантюрист",
+  "name": "Блокнот приключенца · Deluxe",
+  "short_name": "Блокнот",
   "lang": "ru",
   "id": "./",
   "start_url": "./index.html",
