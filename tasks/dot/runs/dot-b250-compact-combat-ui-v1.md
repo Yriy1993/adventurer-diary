@@ -1,0 +1,10 @@
+# dot-b250-compact-combat-ui-v1
+TASK_ID: dot-b250-compact-combat-ui-v1
+TASK_SHA: a78ea35ba25f59d378658e1d38dbb6149e6ab2cb
+BASE_SHA: 0ceac2305780ef6d89f2eb10ca6924483826345a
+STATUS: IN_PROGRESS
+RUN_ID: dot-b250-compact-combat-ui-v1-2026-12-29T16:57:16.908Z
+UTC_STARTED: 2026-12-29T16:57:16.908Z
+WORK_BRANCH: develop
+DEPENDS_ON: dot-b249-network-powers-v1 DONE
+PREDECESSOR_REPORT_SHA: f459071cb06ababe499b378f8bca8aaaf49105ad
