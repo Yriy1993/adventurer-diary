@@ -178,8 +178,11 @@ const server=http.createServer((req,res)=>{let file=path.resolve(root,'.'+new UR
  await h.evaluate(()=>{let D=SW,r=D.S.rooms[0],a=D.gmMake('Союзник','','',false,'');a.id='ALLY';a.side='hero';a.npcRef={roomId:r.id,npcId:'ally1'};a.wo=1;a.fa=1;a.card={j:true};a.atk=[{n:'Лук',sk:'shooting',dmg:'2d6',ap:0}];r.npcs.push({id:'ally1',ownerDid:'player',ownerHeroId:'wirehero',ownerToken:'token',fighter:D.cp(a)});D.S.gm.combat.push(a);D.save();});
  await snapshot();let allyView=await view();check('real owner ally is available on current turn',allyView.allies.some(a=>a.id==='ally1')&&allyView.order.some(a=>a.id==='ALLY'&&a.active));
  await g.evaluate(()=>SW.act.netallyattack('ally1',{dataset:{n:'0',code:'FIX203AA'}}));
+ check('ranged ally uses explicit distance, cover and lighting inputs',await g.locator('#ally-range').count()===1&&await g.locator('#ally-cover').count()===1&&await g.locator('#ally-light').count()===1);
+ await g.locator('#ally-range').fill('-2');await g.locator('#ally-cover').fill('-1');await g.locator('#ally-light').fill('-1');
  await g.locator('#ally-target').selectOption('E');await g.locator('#ally-hit').fill('12');await g.locator('#ally-damage').fill('7');await g.locator('[data-a="netallyattackok"]').click();
  let allyCmd=(await drain(g)).find(m=>m.t==='battleCmd');check('real ally UI emits negotiated revision',allyCmd&&JSON.parse(allyCmd.text).calc==='raw204'&&JSON.parse(allyCmd.text).allyId==='ally1');
+ check('ranged ally carries the summed four-point manual penalty through the existing wire field',JSON.parse(allyCmd.text).targets[0].delta===4);
  await deliver(h,[allyCmd,allyCmd]);result=await state();let allyId=JSON.parse(allyCmd.text).id;
  check('ally attack own Joker once and dedupe',result.receipts.filter(x=>x.id===allyId).length===1&&result.rows.find(x=>x.attackId===allyId)?.damage===9);
  await deliver(g,(await drain(h)).filter(m=>m.t==='battleAck'));

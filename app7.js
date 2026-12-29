@@ -3956,7 +3956,7 @@
       var prow = castRoll(c), pout = prow >= 8 ? 'ace' : (prow >= 4 ? 'success' : 'fail');
       D.mc();
       if (pout === 'fail') { D.SND.play('err'); D.toast('Провал · эффекта нет', 'err'); return; }
-      D.pwRoute(pid, { mode: 'cast', val: prow, outcome: pout });
+      D.pwRoute(pid, { mode: 'cast', val: prow, outcome: pout, netCastTicket:D.netSpecialPowerTicket?D.netSpecialPowerTicket(c):'' });
       return;
     }
     /* RUN 57: Сокрушение без выбранного оружия не накладывается */

@@ -1291,7 +1291,8 @@
     var cost = p.ppN || 3;
     if(!D.setOn('noPP')&&c.res.pp<cost){D.toast('Не хватает пунктов силы','err');return;}
     if (!D.summonOpts(p,id).some(function(o){return o.id===mid;})) { D.toast('Существо недоступно для этой силы или ранга','err');return; }
-    if(D.netSummonBeforeCast&&!D.netSummonBeforeCast(c,p,corpseId))return;
+    if(D.netSummonBeforeCast&&!D.netSummonBeforeCast(c,p,corpseId,ro?.netCastTicket))return;
+    if(ro&&Object.hasOwn(ro,'netCastTicket')){ro=D.cp(ro);delete ro.netCastTicket;}
     if (D.setOn('noPP')) {
       D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
     } else {
@@ -1400,6 +1401,9 @@
     ro = ro || D.pwRollTake(id || 'summonAlly');
     if (ro && ro.outcome === 'fail') return;
     var cost = p.ppN || 3;
+    if (!D.setOn('noPP') && c.res.pp < cost) { D.toast('Не хватает пунктов силы','err'); return; }
+    if (D.netSpecialPowerBeforeCast && !D.netSpecialPowerBeforeCast(c,p,ro?.netCastTicket)) return;
+    if(ro&&Object.hasOwn(ro,'netCastTicket')){ro=D.cp(ro);delete ro.netCastTicket;}
     if (D.setOn('noPP')) {
       D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
     } else {
@@ -1574,6 +1578,9 @@
     var m = D.mon ? D.mon(mid) : null;
     if (!m) { D.SND.play('err'); D.toast('Существо не найдено в бестиарии', 'err'); return; }
     var cost = D.transformCost(c); /* R62: цена по рангу, не фиксированные 3 ОС */
+    if (!D.setOn('noPP') && c.res.pp < cost) { D.toast('Не хватает пунктов силы','err'); return; }
+    if (D.netSpecialPowerBeforeCast && !D.netSpecialPowerBeforeCast(c,p,ro?.netCastTicket)) return;
+    if(ro&&Object.hasOwn(ro,'netCastTicket')){ro=D.cp(ro);delete ro.netCastTicket;}
     if (D.setOn('noPP')) {
       D.toast('Правило «Без пунктов силы»: штраф к проверке −' + Math.floor(cost / 2), 'i');
     } else {
