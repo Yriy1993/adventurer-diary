@@ -1030,6 +1030,7 @@
   A.gang = function (id, el) { var c = D.cur(); c.cmb.gang = cl((c.cmb.gang || 0) + (+el.dataset.n), 0, 4); D.touch(c); D.SND.play('tick'); D.render(true); };
   A.sh = function () {
     var c = D.cur();
+    if(D.shockManualBlocked260?.(c))return;
     c.res.sh = !c.res.sh;
     if (c.res.sh) { if (c.states.indexOf('shaken') < 0) c.states.push('shaken'); }
     else c.states = c.states.filter(function (s) { return s !== 'shaken'; });
@@ -1062,7 +1063,9 @@
     return true;
   };
   A.rest = function () {
-    var c = D.cur(), d = D.dv(c);
+    var c = D.cur();
+    if(D.shockManualBlocked260?.(c))return;
+    var d = D.dv(c);
     c.res.wo = 0; c.res.fa = 0; c.res.sh = false;
     c.res.ben = d.ben; c.res.pp = d.ppM; c.res.card = null; c.res.log = [];
     c.states = [];

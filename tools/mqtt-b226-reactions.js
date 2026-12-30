@@ -20,6 +20,7 @@ const server = http.createServer((request, response) => {
 });
 const timeout = 45_000;
 const burst = process.argv.includes('--burst');
+const shock260 = process.argv.includes('--shock260');
 const guestGrenade = process.argv.includes('--guest-grenade');
 const interruptAttack = process.argv.includes('--interrupt-attack');
 const npcSummon = process.argv.includes('--npc-summon');
@@ -63,10 +64,11 @@ async function run() {
     async function join(page, id) {
       await page.evaluate(code => SW.net.online.guestJoin(code), code);
       await page.waitForFunction(() => SW.net.online.campaigns().some(r => r.rulesData && r.rulesHave === r.rulesRev), null, { timeout });
-      return page.evaluate(({id,guestGrenade,guestSummon}) => {
+      return page.evaluate(({id,guestGrenade,guestSummon,shock260}) => {
         const D = SW, api = D.net.online, room = api.campaigns()[0];
         const c = D.norm(D.mk());
         c.id = c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
+        if(shock260){c.res.sh=true;c.states=['shaken'];c.res.ben=3;c.at.spirit=8;}
         if(guestSummon&&id==='Первый боец'){
           c.pw=[{id:'summonAlly'}];
           c.summoned=[{id:'live-guest-summon',name:'Телохранитель',mid:'bodyguard',powerId:'summonAlly',remain:1,wounds:0,wmax:1}];
@@ -75,14 +77,14 @@ async function run() {
         D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
         api.heroChanged();
         return api.selfDid();
-      }, {id,guestGrenade,guestSummon});
+      }, {id,guestGrenade,guestSummon,shock260});
     }
     const ids = await Promise.all([join(first.page, 'Первый боец'), join(second.page, 'Второй боец')]);
     await host.page.waitForFunction(ids => ids.every(did => SW.S.rooms[0].players.some(p => p.did === did && p.heroId && p.heroStats)), ids, { timeout });
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon}) => {
+    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon,shock260}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
@@ -91,7 +93,7 @@ async function run() {
       }
       if(npcSummon)npc.summoned=[{id:'live-npc-summon',name:'Союзник ведущего',mid:'bodyguard',remain:1,wounds:0,wmax:1}];
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
-      npc.res.card = { r: guestGrenade||guestSummon?'2':'Т', s: 3 };
+      npc.res.card = { r: guestGrenade||guestSummon||shock260?'2':'Т', s: 3 };
       D.S.chars.push(npc); D.touch(npc);
       const fighter = D.gmMake(npc.name, '', '', true, npc.id);
       fighter.side = 'foe';
@@ -100,14 +102,43 @@ async function run() {
       ids.forEach((did, i) => {
         if (!D.netBattleAddParticipant(room, did)) throw Error('Could not prepare participant');
         const row = D.S.gm.combat.find(x => x.netRef?.did === did);
-        row.card = { r: (guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
+        row.card = { r: shock260?(i===0?'Т':'К'):(guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
       });
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, {ids,burst,guestGrenade,npcSummon,guestSummon});
+    }, {ids,burst,guestGrenade,npcSummon,guestSummon,shock260});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
+
+    if(shock260){
+      phase='Shaken PC on live MQTT';
+      const firstDialog=first.page.locator('#shock-dialog260');
+      await firstDialog.waitFor({timeout});
+      assert.equal(await second.page.locator('#shock-dialog260').count(),0);
+      await first.page.locator('#shock-roll260').fill('3');
+      await first.page.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+      await firstDialog.waitFor({state:'hidden',timeout});
+      assert.equal(await first.page.evaluate(()=>SW.get('Первый боец').res.sh),true);
+      await first.page.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+      await first.page.locator('[data-a="shockOpen260"]:visible').first().click();
+      await first.page.locator('[data-a="shockAnswer260"][data-choice="personal"]').click();
+      await first.page.waitForFunction(()=>{const c=SW.get('Первый боец');return !c.res.sh&&c.res.ben===2&&SW.canAct(c);},null,{timeout});
+      await host.page.waitForFunction(()=>SW.S.rooms[0].battleDamageRequests.some(x=>x.shock260==='coin'&&x.status==='applied'),null,{timeout});
+      await first.page.locator('#gm-guest-order [data-a="netguestturn"]:not([data-action]):visible').first().click();
+      await second.page.locator('#shock-dialog260').waitFor({timeout});
+      await second.page.locator('#shock-roll260').fill('4');
+      await second.page.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+      await second.page.waitForFunction(()=>{const c=SW.get('Второй боец');return !c.res.sh&&c.res.ben===3&&!SW.canAct(c);},null,{timeout});
+      await host.page.waitForFunction(()=>SW.S.rooms[0].battleDamageRequests.some(x=>x.shock260==='success'&&x.status==='applied'),null,{timeout});
+      const result=await host.page.evaluate(()=>SW.S.rooms[0].battleDamageRequests.filter(x=>x.shock260).map(x=>[x.shock260,x.status]));
+      assert.deepEqual(result,[['coin','applied'],['success','applied']]);
+      assert.equal(await first.page.evaluate(()=>SW.get('Первый боец').res.ben),2);
+      assert.equal(await first.page.evaluate(()=>SW.get('Первый боец').combat.actions),0);
+      assert.equal(await second.page.evaluate(()=>SW.get('Второй боец').combat.actions),0);
+      console.log('PASS live MQTT b260: one PC failed and spent a personal coin, second PC succeeded with actions restricted, results delivered once');
+      return;
+    }
     if(!guestGrenade)await host.page.evaluate(npc => { SW.ui.tab = 'cmb'; SW.act.open(npc); }, npc);
     await Promise.all([first, second].map(({ page }) => page.waitForFunction(() => {
       const api = SW.net.online, r = api.campaigns()[0], b = r && api.battleView(r.code);

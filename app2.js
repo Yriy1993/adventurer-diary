@@ -381,6 +381,7 @@
         for (var i = 0; i < anims.length; i++) anims[i].classList.remove('in');
       }
       D.bulkH();
+      D.shockRefresh260?.();
       if(D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.combatDockSync)D.combatDockSync();
       window.scrollTo(0, y);
       var sum2 = $('#sum');

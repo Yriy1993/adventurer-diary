@@ -1825,6 +1825,7 @@
   A.wo = function (id, el) { if (oldWo) oldWo(id, el); var c = D.cur(); syncLog(c, 'Раны: ' + c.res.wo); D.render(true); };
   A.fa = function (id, el) { if (oldFa) oldFa(id, el); var c = D.cur(); syncLog(c, 'Усталость: ' + c.res.fa); D.render(true); };
   A.sttoggle = function (id) {
+    if(id==='shaken'&&D.shockManualBlocked260?.(D.cur()))return;
     var c0 = D.cur(), wasOn = !!c0 && (c0.states || []).indexOf(id) >= 0;
     if (oldSt) oldSt(id);
     var c = D.cur(); syncLog(c, 'Состояние: ' + D.stateDef(id).n);
@@ -2251,6 +2252,7 @@
   };
   A.unshaken = function () {
     var c = D.cur();
+    if(!D.isShaken(c)||D.shockCoinSheet260?.(c))return;
     if (c.res.ben <= 0) { D.SND.play('err'); D.toast('Нет монет', 'err'); return; }
     c.res.ben--; c.res.sh = false;
     c.states = c.states.filter(function (s) { return s !== 'shaken'; });
@@ -3160,24 +3162,24 @@
   };
   /* T1: «Потрясён» и «При смерти» обнуляют число действий (как исчерпанный план) — общая точка для всех потребителей */
   D.stateNoActs = function (c) {
-    return !!(c && c.combat && c.combat.active && c.states && (c.states.indexOf('shaken') >= 0 || c.states.indexOf('dying') >= 0));
+    return !!(D.shockNoActs260?.(c)||c?.combat?.active&&(c.states||[]).includes('dying'));
   };
   D.canAct = function (c) {
-    if (!c || !c.combat || !c.combat.active) return true;
     if (D.stateNoActs(c)) return false;
+    if (!c || !c.combat || !c.combat.active) return true;
     var p=D.syncActionBudget?D.syncActionBudget(c):c.cmb&&c.cmb.plan;
     return !(p&&(p.blocked||p.left<=0));
   };
   D.actGate = function (c) {
     var ih=c.combat&&c.combat.initiative&&D.initHand&&D.initHand(c.combat.initiative,c.id);if(ih&&!ih.confirmed){D.toast('Подтвердите карту раунда','i');return false;}
-    if (!D.canAct(c)) { D.SND.play('err'); D.toast(D.blockMsg, 'err'); return false; }
+    if (!D.canAct(c)) { D.SND.play('err'); D.toast(D.shockNoActs260?.(c)?'Шок или простой успех · только свободные действия и обычный Шаг':D.blockMsg, 'err'); return false; }
     /* TASK 2: заморозка манёвра («Оборона» / «Глухая оборона») блокирует любое действие */
     if (typeof D.freezeGate === 'function' && !D.freezeGate(c)) return false;
     return true;
   };
   D.blockMsg = 'Действия хода исчерпаны · «Конец хода»';
   D.combatBegin = function (c,quiet) {
-    if(!c)return; delete c.combat.initiative;delete c.combat.jokerGiftRound; c.combat.active = true; c.combat.round = 1; c.combat.actions = 0; c.combat.log = [];
+    if(!c)return; delete c.combat.shock260;delete c.combat.initiative;delete c.combat.jokerGiftRound; c.combat.active = true; c.combat.round = 1; c.combat.actions = 0; c.combat.log = [];
     /* TASK 7: журнал боя начинается заново на «К бою!» */
     c.cmb.battleLog = [];
     c.cmb.lastDefense = null;
@@ -3282,7 +3284,7 @@
     else { c.cmb.manPhase = ''; c.cmb.lingeringMn = ''; }
     if(D.sceneLocalRound)D.sceneLocalRound(c,false);if(!quiet){D.touch(c); D.SND.play('tick'); D.render(true);}
   };
-  A.combatendturn=function(){var c=D.cur();if(D.netCombatEndTurn&&D.netCombatEndTurn(c))return;var h=c.combat.initiative&&D.initHand(c.combat.initiative,c.id);if(h&&!h.confirmed){D.toast('Подтвердите карту','i');return;}D.combatTick(c,false);};
+  A.combatendturn=function(){var c=D.cur();if(D.netCombatEndTurn&&D.netCombatEndTurn(c))return;if(D.soloShockPending260?.(c)){D.shockRefresh260();return;}var h=c.combat.initiative&&D.initHand(c.combat.initiative,c.id);if(h&&!h.confirmed){D.toast('Подтвердите карту','i');return;}D.combatTick(c,false);};
   A.combatend = function () {
     var c = D.cur();
     c.ge.forEach(function (g) { if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { var it = D.gd(g.id); var t = freeSlot(c, it); g.slot = t; g.instance = !!t; if (!t) D.mergeInto(c, g); } });
@@ -3947,6 +3949,7 @@
     if(D.netCommandBarrier)D.netCommandBarrier();if(D.campaignHeroChanged)D.campaignHeroChanged();if(hand)D.setHandRes(c,hand,note);D.mc();D.render(true);D.toast(note,'i');return true;
   }
   D.castModal = function (pid, hand) {
+    if(D.shockNoActs260?.(D.cur())){D.actGate(D.cur());return;}
     var c = D.cur(), p = D.heroPower?D.heroPower(c,pid):D.pwr(pid), arc = D.powerSource(c);
     if (!p || !arc) return;
     if(arc.extra&&(!arc.sk||!c.pw.some(function(x){return x.id===pid;}))){D.toast('Выберите навык или характеристику и изучите силу','err');return;}

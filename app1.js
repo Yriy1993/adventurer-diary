@@ -272,6 +272,7 @@
       m.combat = { active: !!bc.active, round: count(bc.round), actions: count(bc.actions),
         log: combatLog(bc.log, 'txt', 6), memoOpen: !!bc.memoOpen, mnOpen: !!bc.mnOpen };
     }
+    if(bc?.shock260&&Number.isSafeInteger(bc.shock260.round)&&bc.shock260.round===m.combat.round&&['fail','success','raise','coin'].includes(bc.shock260.outcome))m.combat.shock260=cp(bc.shock260);
     if(bc&&typeof bc.hostFighter==='string'&&bc.hostFighter.length<=120)m.combat.hostFighter=bc.hostFighter;
     if(bc&&Number.isSafeInteger(bc.jokerGiftRound))m.combat.jokerGiftRound=bc.jokerGiftRound;
     if(bc&&bc.initiative&&D.initDeckValid&&D.initDeckValid(bc.initiative))m.combat.initiative=cp(bc.initiative);

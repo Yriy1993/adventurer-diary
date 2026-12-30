@@ -22,6 +22,33 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  async function page(width){const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Battle snapshot'))warnings.push(m.text());});await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW?.wire248&&SW.partyInit);await p.evaluate(()=>{window.testToasts=[];const orig=SW.toast;SW.toast=function(...args){window.testToasts.push(String(args[0]));return orig.apply(this,args);};});return p;}
  const h=await page(1280),g1=await page(390),g2=await page(320);
 
+ if(process.env.SHOCK260==='solo'){
+   await g1.evaluate(()=>{const D=SW,c=D.norm(D.mk());c.id='shock-solo';c.name='Одиночный герой';c.locked=true;c.at.spirit=8;c.res.ben=3;D.S.chars=[c];D.act.sheet(c.id);});
+   g1.setDefaultTimeout(10000);
+   const manual=g1.locator('[data-a="sh"]:visible').first();
+   await manual.click();
+   assert.equal(await g1.evaluate(()=>SW.cur().res.sh),true);
+   await manual.click();
+   assert.equal(await g1.evaluate(()=>SW.cur().res.sh),false);
+   await manual.click();
+   await g1.evaluate(()=>SW.act.open('shock-solo'));
+   await g1.locator('[data-a="tab"][data-t="cmb"]:visible').first().click();
+   await g1.locator('[data-a="combatstart"]:visible').first().click();
+   await g1.locator('#shock-roll260').fill('4');
+   await g1.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+   assert.deepEqual(await g1.evaluate(()=>[SW.cur().res.sh,SW.canAct(SW.cur()),SW.cur().res.ben]),[false,false,3]);
+   await g1.reload();await g1.waitForFunction(()=>window.SW?.wire248);
+   await g1.evaluate(()=>{SW.ui.tab='cmb';SW.act.open('shock-solo');});
+   assert.equal(await g1.locator('#shock-dialog260').count(),0);
+   assert.equal(await g1.evaluate(()=>SW.canAct(SW.cur())),false);
+   await g1.locator('[data-a="combatendturn"]:visible').first().click();
+   assert.equal(await g1.evaluate(()=>SW.canAct(SW.cur())),true);
+   assert.deepEqual(errors,[]);
+   console.log('PASS real solo Shaken counter outside battle, successful roll is free-actions-only after F5 and expires next turn');
+   return;
+ }
+
+
  await h.evaluate(()=>{
  const D=SW,r={id:'recovery248',code:'RECV0248',name:'UI 259',players:[],npcs:[],battleVisible:true,battleDamageMode:'auto'};D.S.rooms=[r];D.partyInit(r);
  for(const did of ['one','two']){r.players.push({did,heroId:'hero-'+did,heroName:did,name:did,build:Number(SW_BUILD),heroRights:{wo:true,sh:true,fa:true,gear:did==='one'}});const e=D.gmMake(did,'','',true,'');e.id='fighter-'+did;e.netRef={roomId:r.id,did,heroId:'hero-'+did};e.side='hero';D.S.gm.combat.push(e);}
@@ -40,8 +67,10 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  });
  async function guest(p,did,reload){await p.evaluate(({did,reload})=>{const D=SW,r={code:'RECV0248',roomId:'recovery248',masterDid:'master',master:'Master',masterBuild:String(SW_BUILD),name:'UI 259',rulesRev:1,rulesHave:1,rulesData:{rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},roster:[],allowMaster:true,rights:{wo:true,sh:true,fa:true,gear:did==='one'}};let c=D.get('hero-'+did);if(!reload){c=D.norm(D.mk());c.id='hero-'+did;c.name=did;c.locked=true;c.xp=20;c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'healing'},{id:'summonAlly'},{id:'bolt'},{id:'blast'}];c.sk.spellcasting=8;c.res.pp=20;c.ge=[];c.rulesSig=r.rulesData.sig;if(did==='one'){c.ge=[{uid:'pc-laser',id:'laserPistol',qty:1,slot:'hand1',mag:24,magMax:24},{uid:'pc-grenade',id:'grenade',qty:2,left:2,slot:''}];c.sk.shooting=8;c.cmb.arm1.man='rapid';c.cmb.atks=2;c.cmb.handMode='one';}if(did==='one')c.summoned=[{id:'guest-summon250',name:'Призыв игрока',mid:'bodyguard',powerId:'summonAlly',remain:3,wounds:0,wmax:1}];D.S.chars=[c];if(!D.bindCampaignHero(c,r))throw Error('binding');D.touch(c);}D.wire248.setup('guest',did,r);D.ui.tab='cmb';D.act.open(c.id);}, {did,reload});}
  await guest(g1,'one',false);await guest(g2,'two',false);
+ if(process.env.SHOCK260)await g1.evaluate(()=>{const c=SW.get('hero-one');c.res.sh=true;c.states=['shaken'];c.at.spirit=8;c.res.wo=1;c.res.fa=1;c.ed.push({id:'combatReflexes',count:1});c.res.ben=3;SW.touch(c);});
  const peers=[[g1,'one'],[g2,'two']],drain=p=>p.evaluate(()=>SW.wire248.drain()),deliver=(p,packets)=>p.evaluate(x=>x.forEach(m=>SW.wire248.receive(m)),packets),state=p=>p.evaluate(()=>SW.wire248.state());
- async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length)await deliver(h,packets);}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
+ const duplicateShock=[];let holdShock260=false;
+ async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length){await deliver(h,holdShock260?packets.filter(m=>m.t!=='battleCmd'||JSON.parse(m.text).type!=='shake260'):packets);if(process.env.SHOCK260){const commands=packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='shake260');if(commands.length){duplicateShock.push(...commands);if(!holdShock260)await deliver(h,commands);}}}}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
  const update=()=>pump(580),request=p=>p.evaluate(()=>SW.wire248.request()),hostOrder=()=>h.locator('[data-a="go"][data-v="gm"]:visible').first().click(),guestOrder=p=>p.locator('[data-a="go"][data-v="gm"]:visible').first().click();
  const close=async p=>{let b=p.locator('#md button[data-a="netnoticereturn"]:visible');if(await b.count())await b.last().click();if(await p.locator('#md:not([hidden]) .mbox').count())await p.evaluate(()=>SW.mc());};
  const shot=async(p,name)=>{if(process.env.UI_SHOTS)await p.screenshot({path:process.env.UI_SHOTS+'/'+name+'.jpg',type:'jpeg',quality:75});};
@@ -65,6 +94,163 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  async function readyPC(p){for(let i=0;i<8;i++){await p.evaluate(()=>SW.wire248.presence());await update();if(await p.evaluate(()=>SW.net.online.battleAttackReady('RECV0248')))return;}throw Error('PC snapshot not acknowledged');}
  const active=()=>h.evaluate(()=>SW.S.gm.combat.filter(e=>SW.netRoundActive(e)).map(e=>e.id));
  const next=async()=>{await h.locator('[data-a="gnext"]:visible').click();await update();};
+
+ if(process.env.SHOCK260){
+   const dialog=p=>p.locator('#shock-dialog260');
+   async function confirm(p,value){
+     await dialog(p).waitFor({timeout:10000});
+     await p.locator('#shock-roll260').fill(String(value));
+     await p.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+     if(p!==h)await update();
+   }
+   const guestShock=()=>g1.evaluate(()=>{const c=SW.get('hero-one');return {sh:SW.isShaken(c),ben:c.res.ben,actions:c.combat.actions,gated:!SW.canAct(c)};});
+   const fighter=id=>h.evaluate(id=>{const e=SW.S.gm.combat.find(x=>x.id===id);return {sh:SW.isShaken(e),ben:e.ben};},id);
+   const clearFighter=id=>h.evaluate(id=>{const e=SW.S.gm.combat.find(x=>x.id===id);return !SW.isShaken(e);},id);
+   const finishGuest=async(id)=>{
+     await guestCard(g1,id).locator('[data-a="netguestturn"]:not([data-action])').click();
+     await update();
+   };
+
+   if(process.env.SHOCK260==='deferred'){
+     await card(foe,'Т');await card('fighter-one','К');await card(npc,'Д');await card('fighter-two','3');await card(none,'2');
+     await next();
+     await masterCard(foe).locator('[data-a="netmasterhold"][data-action="hold"]').click();
+     await update();
+     assert.equal(await dialog(h).count(),0);
+     await shock(foe,true);
+     assert.equal(await dialog(h).count(),0);
+     await masterCard(foe).locator('[data-a="netmasterhold"][data-action="resume"]').click();
+     await dialog(h).waitFor({timeout:10000});
+     await confirm(h,8);
+     assert.ok(await clearFighter(foe));
+     await button(masterCard(foe),true);
+     assert.deepEqual(errors,[]);
+     console.log('PASS Shaken acquired on hold, mandatory check only on resuming the turn');
+     return;
+   }
+   await h.evaluate(ids=>{
+     for(const id of ids){const e=SW.S.gm.combat.find(x=>x.id===id);e.sh=true;e.states=[...(e.states||[]),'shaken'];}
+     const c=SW.get('npc-caster');c.res.sh=true;c.states=['shaken'];c.at.spirit=10;
+     SW.save();SW.render(true);
+   },[foe,npc,ally,localAlly,ownSummon,guestSummon]);
+   // Start on a different screen and recover the same outstanding request after F5.
+   await g1.locator('[data-a="go"][data-v="list"]:visible').first().click();
+   await card('fighter-one','Т');await card(foe,'К');await card(npc,'Д');await card('fighter-two','3');await card(none,'2');
+   await next();
+   if(process.env.SHOCK260==='baseline'){
+     assert.equal(await dialog(g1).count(),0);
+     assert.equal((await guestShock()).sh,true);
+     console.log('BASE b259: active Shaken PC receives no recovery dialog away from combat');
+     return;
+   }
+   await dialog(g1).waitFor({timeout:10000});
+   assert.match(await dialog(g1).innerText(),/Характер d8.*d6 ДК/);
+   assert.match(await dialog(g1).innerText(),/Раны −1.*Усталость −1.*Боевая закалка \+2/);
+   await geometry(g1,'mandatory Shock 390');
+   assert.equal(await dialog(g2).count(),0);
+   await g1.evaluate(()=>SW.wire248.disconnect());
+   await g1.locator('#shock-roll260').fill('12');
+   await g1.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+   assert.equal((await guestShock()).sh,true);
+   await g1.evaluate(()=>SW.wire248.reconnect());await update();
+   assert.ok(await dialog(g1).isVisible());
+   await g1.reload();await g1.waitForFunction(()=>window.SW?.wire248);
+   await guest(g1,'one',true);await guestOrder(g1);await request(g1);await update();
+   await dialog(g1).waitFor({timeout:10000});
+
+   if(process.env.SHOCK260==='late'){
+     const ben=(await guestShock()).ben;
+     holdShock260=true;
+     await g1.locator('[data-a="shockAnswer260"][data-choice="personal"]').click();
+     await update();
+     assert.equal(duplicateShock.length,1);
+     if(!await h.locator('[data-a="netbattleend"]:visible').count())await h.locator('.gm-more>summary').click();
+     await h.locator('[data-a="netbattleend"]:visible').first().click();
+     await h.locator('[data-a="netbattleendconfirm244"]').click();await update();
+     holdShock260=false;
+     await deliver(h,duplicateShock);await update();
+     const packet=JSON.parse(duplicateShock[0].text);
+     assert.equal(await h.evaluate(id=>SW.S.rooms[0].battleReceipts.find(row=>row.id===id)?.result,packet.id),'denied');
+     assert.equal((await guestShock()).ben,ben);
+     assert.equal((await guestShock()).sh,true);
+     assert.equal((await state(g1)).view.data.round,null);
+     assert.equal(await dialog(g1).count(),0);
+     assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+     console.log('PASS late actual coin command after force end denied without effect or debit');
+     return;
+   }
+   if(process.env.SHOCK260==='coin'){
+     await confirm(g1,3);
+     await dialog(g1).waitFor({state:'hidden',timeout:10000});
+     assert.equal((await guestShock()).sh,true);
+     const ben=(await guestShock()).ben;
+     await guestCard(g1,'fighter-one').locator('[data-a="shockOpen260"]').click();
+     await g1.locator('[data-a="shockAnswer260"][data-choice="personal"]').click();
+     await update();
+     assert.deepEqual(await guestShock(),{sh:false,ben:ben-1,actions:0,gated:false});
+     await update();
+     assert.equal((await guestShock()).ben,ben-1);
+     assert.ok(duplicateShock.length>=2);
+     await deliver(h,duplicateShock);await update();
+     assert.equal((await guestShock()).ben,ben-1);
+     await g1.reload();await g1.waitForFunction(()=>window.SW?.wire248);await guest(g1,'one',true);await request(g1);await update();
+     assert.equal((await guestShock()).ben,ben-1);assert.equal(await dialog(g1).count(),0);
+     assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+     console.log('PASS Shaken PC, failed check then personal coin, one debit on duplicates and F5');
+     return;
+   }
+   await confirm(g1,4);
+   await dialog(g1).waitFor({state:'hidden',timeout:10000});
+   assert.deepEqual(await guestShock(),{sh:false,ben:3,actions:0,gated:true});
+   await g1.reload();await g1.waitForFunction(()=>window.SW?.wire248);
+   await guest(g1,'one',true);await guestOrder(g1);await request(g1);await update();
+   assert.equal(await dialog(g1).count(),0);assert.equal((await guestShock()).gated,true);
+   await button(guestCard(g1,'fighter-one'),false);
+   await finishGuest('fighter-one');
+   const allyIds=[ally,guestSummon];
+   for(let i=0;i<2;i++){
+     await dialog(g1).waitFor({timeout:10000});
+     assert.doesNotMatch(await dialog(g1).innerText(),/ДК/);
+     const pending=(await state(g1)).view.data.order.filter(e=>e.owned&&e.shock260?.pending);
+     const title=(await g1.locator('#md h3').innerText()).replace('Выход из Шока · ','');
+     const id=pending.find(e=>e.name===title).id;
+     assert.ok(allyIds.includes(id));
+     await confirm(g1,8);assert.ok(await clearFighter(id));
+   }
+   for(const id of allyIds)await finishGuest(id);
+   // The master's ordinary extra fails, then uses a coin from the GM pool.
+   await dialog(h).waitFor({timeout:10000});assert.match(await h.locator('#md h3').innerText(),/Противник/);
+   assert.doesNotMatch(await dialog(h).innerText(),/ДК/);
+   const pool=await h.evaluate(()=>SW.S.gm.ben);
+   await confirm(h,3);assert.equal((await fighter(foe)).sh,true);await button(masterCard(foe),false);
+   await masterCard(foe).locator('.ghead').click();
+   await masterCard(foe).locator('[data-a="shockOpen260"]').click();
+   await h.locator('[data-a="shockAnswer260"][data-choice="master"]').click();
+   assert.equal((await fighter(foe)).sh,false);assert.equal(await h.evaluate(()=>SW.S.gm.ben),pool-1);
+   await next();
+   await dialog(h).waitFor({timeout:10000});assert.match(await dialog(h).innerText(),/Характер d10.*d6 ДК/);
+   await confirm(h,8);assert.equal(await h.evaluate(()=>SW.isShaken(SW.get('npc-caster'))),false);
+   await button(masterCard(npc),true);
+   await attack(masterCard(npc)).click();
+   await h.locator('.quick-choice250').filter({hasText:'Кинжал'}).click();
+   await h.locator('[data-net-shot="0"]').selectOption(foe);
+   await h.locator('#net-roll-0').fill('12');await h.locator('#net-hit-0').fill('0');await h.locator('#net-final-0').check();
+   await h.locator('[data-a="nettargetapply"]').click();
+   assert.equal(await h.evaluate(()=>SW.get('npc-caster').combat.actions),1);
+   await next();
+   await dialog(h).waitFor({timeout:10000});
+   const localPending=(await h.locator('#md h3').innerText()).includes('Личный призыв')?ownSummon:localAlly;
+   await confirm(h,8);assert.ok(await clearFighter(localPending));
+   await dialog(h).waitFor({timeout:10000});
+   await h.locator('[data-a="shockEnd260"]').click();
+   assert.match(await h.locator('#md').innerText(),/Выход из Шока/);
+   await h.locator('[data-a="netbattleendconfirm244"]').click();await update();
+   assert.equal((await state(g1)).view.data.round,null);
+   assert.equal((await guestShock()).gated,false);
+   assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+   console.log('PASS Shaken PC success with free actions only, F5, two owned actors, GM coin, full NPC raise, forced finish');
+   return;
+ }
  if(process.env.PC_FOCUS){
    await card('fighter-one','Т');await card(foe,'К');await card(npc,'Д');await card('fighter-two','3');await card(none,'2');await next();await readyPC(g1);
    await button(guestCard(g1,'fighter-one'),true);await absent(guestCard(g2,'fighter-one'));await absent(masterCard('fighter-one'));
