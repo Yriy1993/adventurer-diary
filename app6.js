@@ -3671,7 +3671,7 @@
 
     var fields='<div class="target-numbers252">'+targetNumber252('ally-hit','Попадание',null,-10000,10000)+
       targetNumber252('ally-damage','Урон',null,0,10000)+targetNumber252('ally-ap','ББ',p.w.ap||'',0,1000)+
-      targetNumber252('ally-delta','Прочий штраф',0,-100,100)+'</div><div class="fg">'+
+      targetNumber252('ally-delta','Прочий штраф',0,-100,100)+'</div><div class="fg attack-conditions261">'+
       statblockConditions235('ally-','',p.w.kind==='ranged')+'</div>'+
       '<label class="tg"><input type="checkbox" id="ally-final"> Урон уже итоговый</label>';
     D.modal(D.mh('Атака · '+p.x.name,'<p class="sub">'+esc(p.w.n)+'</p>'+guestAttackDice250(p.x,p.e,p.w)+
@@ -4064,7 +4064,7 @@
 
     var fields='<div class="target-numbers252">'+targetNumber252('master-attack-roll224','Попадание',null,-10000,10000)+
       targetNumber252('master-attack-dmg224','Урон',null,0,10000)+targetNumber252('master-attack-ap224','ББ',a.ap||0,0,1000)+
-      '</div><div class="fg">'+statblockConditions235('master-attack-','224',ranged)+'</div>'+
+      '</div><div class="fg attack-conditions261">'+statblockConditions235('master-attack-','224',ranged)+'</div>'+
       '<p class="sub">Пустой бросок означает ручное попадание, пустой урон означает промах. Урон включает кубик подъёма, когда применим.</p>'+
       '<label class="tg"><input type="checkbox" id="master-attack-final235" checked> Урон уже итоговый</label>';
     var body=masterAttackDice250(e,a)+singleAttackTarget252('master-attack-target224',rows,fields,false);

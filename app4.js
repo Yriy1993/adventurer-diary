@@ -480,9 +480,6 @@
       if (def.stab) flags.push('стабилизатор −1');
       if (def.stab2) flags.push('стабилизатор 0');
       if (def.space) flags.push('космос');
-      /* компактная карточка: .btn.sm сам по себе высоту не уменьшает, поэтому размеры
-         и вертикальные отступы задаются здесь, иначе строка действий распухает до ~38px */
-      var bsm = ' style="height:30px;padding:0 10px;font-size:12px;line-height:1;flex:0 0 auto"';
       return '<div class="personal-vehicle-focus230" data-layout-id="veh-card">' +
         '<p class="sub personal-vehicle-type255">' + esc(def.type === 'air' ? 'воздушный' : def.type === 'water' ? 'водный' : def.type === 'animal' ? 'животное' : 'наземный') +
         ' · ' + (v.tag === 'party' ? 'транспорт группы' : 'личный') + '</p>' +
@@ -494,22 +491,24 @@
         '<span class="sub">Ранения</span>' +
         '<div class="qty"><button class="sb" data-a="vehwo" data-n="-1">' + ic('minus') + '</button><b>' + (v.wounds || 0) + '</b>' +
         '<button class="sb" data-a="vehwo" data-n="1">' + ic('plus') + '</button></div>' +
-        '<button class="btn bo sm"' + bsm + ' data-a="vehroll" data-id="loc">' + ic('cards') + ' Потеря управления</button>' +
-        '<button class="btn bo sm"' + bsm + ' data-a="vehroll" data-id="crit">' + ic('cards') + ' Крит</button>' +
-        '<button class="btn bo sm"' + bsm + ' data-a="vehrepair">' + ic('gear') + ' Ремонт</button></div>' +
+        '</div>' +
         (crits ? '<div class="bds" style="margin:0 0 4px">' + crits + '</div>' : '') +
         (flags.length ? '<div class="bds" style="margin:0 0 4px">' + flags.map(function (f) { return '<span class="b bl">' + f + '</span>'; }).join('') + '</div>' : '') +
         (nv('wpn', '') ? '<p style="font-size:11.5px;line-height:1.35;color:var(--v2);margin:3px 0 0">Вооружение: ' + esc(nv('wpn', '')) + '</p>' : '') +
         (nv('d', '') ? '<p style="font-size:11.5px;line-height:1.35;color:var(--dim);margin:2px 0 0">' + esc(nv('d', '')) + '</p>' : '') +
-        '<div class="fr" style="margin:8px 0 0;gap:7px">' + D.personalVehiclePark221(c,v) +
-        '<button class="btn bo sm"' + bsm + ' data-a="vehedit">' + ic('edit') + ' Характеристики</button>' +
-        '<button class="btn bo sm"' + bsm + ' data-a="vehtag">' + ic('users') + ' ' + (v.tag === 'party' ? 'Сделать личным' : 'Сделать групповым') + '</button>' +
-        '<button class="btn bo sm"' + bsm + ' data-a="vehshare">' + ic('share') + ' Поделиться</button>' +
-        '<button class="btn bd sm"' + bsm + ' data-a="vehdel">' + ic('trash') + ' Удалить</button></div></div>' +
+        '<div class="vehicle-actions261">' +
+        '<button class="btn bo sm" data-a="vehroll" data-id="loc">' + ic('cards') + ' Потеря управления</button>' +
+        '<button class="btn bo sm" data-a="vehroll" data-id="crit">' + ic('cards') + ' Крит</button>' +
+        '<button class="btn bo sm" data-a="vehrepair">' + ic('gear') + ' Ремонт</button>' +
+        D.personalVehiclePark221(c,v) +
+        '<button class="btn bo sm" data-a="vehedit">' + ic('edit') + ' Характеристики</button>' +
+        '<button class="btn bo sm" data-a="vehtag">' + ic('users') + ' ' + (v.tag === 'party' ? 'Сделать личным' : 'Сделать групповым') + '</button>' +
+        '<button class="btn bo sm" data-a="vehshare">' + ic('share') + ' Поделиться</button>' +
+        '<button class="btn bd sm" data-a="vehdel">' + ic('trash') + ' Удалить</button></div></div>' +
         D.foldBlock(JSON.stringify(['personal-cargo',c.id,v.uid||v.id]),'Грузовой отсек · '+(v.items||[]).length+' записей',
         '<label class="fld party-storage-search215">Поиск в отсеке<input type="search" data-personal-cargo-search216 placeholder="Название предмета"></label>'+
         (!cargoReady?'<p class="sub">Транспорт вне доступа. Груз доступен только на месте.</p>':'')+
-        '<div class="fr"><button class="btn bo sm" data-a="vehfrombag"'+cargoOff+'>' + ic('bag') + ' Забрать из рюкзака</button>' +
+        '<div class="vehicle-actions261"><button class="btn bo sm" data-a="vehfrombag"'+cargoOff+'>' + ic('bag') + ' Забрать из рюкзака</button>' +
         '<button class="btn bo sm" data-a="vehbuy"'+cargoOff+'>' + ic('bag') + ' Купить прямо в отсек</button></div>' +
         (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>'),true,'','party-panel camp-inline215 personal-cargo230')+
         '<div class="fr"><button class="btn bo sm" data-a="personalVehicleBack216">Свернуть</button></div>';

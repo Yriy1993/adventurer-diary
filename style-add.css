@@ -2565,3 +2565,19 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 #md .bolt-pick252 input:disabled{cursor:not-allowed}
 #md .bolt-pick252 input:disabled+span{opacity:.42}
 @media(forced-colors:active){#md .bolt-pick252 span{forced-color-adjust:none;background:Canvas;border-color:ButtonText;color:ButtonText}#md .bolt-pick252 input:checked+span{background:Highlight;color:HighlightText;border-color:Highlight}#md .bolt-pick252 input:focus-visible+span{outline-color:Highlight}}
+
+/* b261: same compact condition grid in weapon, power and local attack dialogs. */
+.scene-target-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 8px;align-items:start}
+.scene-target-controls>.fld{min-width:0;margin:0;font-size:11px;line-height:1.25;color:var(--tx)}
+.scene-target-controls>.fld>input,.scene-target-controls>.fld>select{display:block;width:100%;min-width:0;max-width:100%;height:34px;margin:3px 0 0;padding:4px 5px;font-size:12px}
+.scene-target-controls>.scene-pills{margin:0;gap:3px;min-width:0}
+.scene-target-controls>.scene-pills>.sub{margin:0 0 1px}
+.scene-target-controls .scene-pill span{min-height:28px;display:flex;align-items:center;justify-content:center;padding:3px 5px;font-size:11px}
+.scene-target-controls>.scene-size261,.scene-target-controls>.scene-size-note261{grid-column:1/-1;margin:0}
+#md .attack-conditions261{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+#md .attack-conditions261>.fld{min-width:0;margin:0}
+#md .attack-conditions261 input{max-width:100%;min-width:0;padding:4px 6px}
+.vehicle-card250 .vehicle-actions261{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:6px 0;align-items:stretch}
+.vehicle-card250 .vehicle-actions261>.btn{width:100%;min-width:0;height:auto;min-height:34px;max-width:100%;padding:5px 6px;gap:4px;font-size:11.5px;line-height:1.18;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.vehicle-card250 .vehicle-actions261>.btn svg{width:14px;height:14px;flex:none}
+.vehicle-card250 .vehicle-actions261>small{grid-column:1/-1}
