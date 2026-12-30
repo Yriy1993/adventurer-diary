@@ -1,0 +1,12 @@
+# Reproduction of the deployed diagnostic Worker, not app configuration.
+name = "adventurer-cloud-test"
+main = "worker-do.js"
+compatibility_date = "2026-12-30"
+workers_dev = true
+[durable_objects]
+bindings = [{name="DIAG_ROOM",class_name="DiagnosticRoom"}]
+[[migrations]]
+tag = "diag-v1"
+new_sqlite_classes = ["DiagnosticRoom"]
+[observability]
+enabled = true
