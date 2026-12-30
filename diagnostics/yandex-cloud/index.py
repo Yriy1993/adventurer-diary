@@ -56,7 +56,7 @@ def default_store():
         return _store
 
 def response(status, data=None, headers=None, raw=None):
-    hd = {"cache-control": "no-store", "content-type": "application/json; charset=utf-8", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer"}
+    hd = {"cache-control": "no-store", "Content-Type": "application/json; charset=utf-8", "x-content-type-options":"nosniff", "referrer-policy":"no-referrer"}
     hd.update(headers or {})
     return {"statusCode": status, "headers": hd, "body": raw if raw is not None else json.dumps(data, ensure_ascii=False),
             "isBase64Encoded": False}
@@ -80,7 +80,7 @@ def dispatch(event, key, get_store=default_store):
     event_type = ctx.get("eventType")
     headers = {k.lower():v for k,v in (event.get("headers") or {}).items() if isinstance(v,str)}
     if path == "/" and method == "GET" and not event_type:
-        return response(200, headers={"content-type":"text/html; charset=utf-8"}, raw=PAGE)
+        return response(200, headers={"Content-Type":"text/html; charset=utf-8"}, raw=PAGE)
     if path == "/favicon.ico" and method == "GET" and not event_type:
         return response(204, raw="")
     if not key:
@@ -92,7 +92,7 @@ def dispatch(event, key, get_store=default_store):
             return response(400, {"error":"invalid ws context"})
         if event_type == "CONNECT":
             offered = [s.strip() for s in headers.get("sec-websocket-protocol","").split(",")]
-            if "diag-v1" not in offered or not any(hmac.compare_digest(s, "key."+key) for s in offered):
+            if "diag-v1" not in offered or not any(hmac.compare_digest(s.encode(), ("key."+key).encode()) for s in offered):
                 return response(401, {"error":"Неверный код"})
             return response(200, headers={"sec-websocket-protocol":"diag-v1"}, raw="")
         if event_type == "DISCONNECT":
@@ -106,7 +106,7 @@ def dispatch(event, key, get_store=default_store):
             except (ValueError,TypeError):
                 return response(400, {"error":"invalid"})
         return response(400, {"error":"invalid ws event"})
-    if not hmac.compare_digest(headers.get("authorization",""), "Bearer "+key):
+    if not hmac.compare_digest(headers.get("authorization","").encode(), ("Bearer "+key).encode()):
         return response(401, {"error":"Неверный код"})
     if path == "/ping" and method == "GET":
         return response(200, {"ok":True, "at":int(time.time()*1000), "colo":REGION})
