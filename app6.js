@@ -3992,14 +3992,15 @@
   function masterChoices250(id,scope){
     scope=scope||masterQuickScope256(D.find(D.S.gm.combat,id));if(!scope)return null;
     var e=scope.e,room=scope.r,c=scope.c,q=room.battleRound;
-    if(!q||q.phase!=='active'||!D.netRoundActive(e)||!roundAlive(e)||shockBlocks260(room,e)||!summonTurnReady(q,e)||!roundRows(room).some(x=>x!==e&&damageTarget(room,x.id)===x))return null;
-    var options=[];
+    if(!q||q.phase!=='active'||!D.netRoundActive(e)||!roundAlive(e)||shockBlocks260(room,e)||!summonTurnReady(q,e))return null;
+    var hasTargets=roundRows(room).some(x=>x!==e&&damageTarget(room,x.id)===x),options=[],panel=null;
+    if(!c&&!hasTargets)return null;
     if(c){
-      var owner=hostSheetBattle(c);if(!owner||owner.e!==e||!c.locked||!D.quickSheetAttacks250)return null;
-      options=D.quickSheetAttacks250(c); // the same enabled hand actions and cast route as the actual sheet
+      var owner=hostSheetBattle(c);if(!owner||owner.e!==e||!c.locked||!D.quickSheetActions264)return null;
+      panel=D.quickSheetActions264(c,hasTargets);if(!panel)return null;options=panel.options;
     }else if(masterAttacker224(e))options=(e.atk||[]).map((a,i)=>({key:String(i),label:a.n,html:masterAttackDice250(e,a),index:i}));
-    if(!options.length)return null;
-    return {role:scope.role,id:e.id,hero:scope.hero,name:e.name,room:room.id,epoch:room.battleEpoch,round:q.number,rev:q.rev,options:options};
+    if(!panel&&!options.length)return null;
+    return {role:scope.role,id:e.id,hero:scope.hero,name:e.name,room:room.id,epoch:room.battleEpoch,round:q.number,rev:q.rev,options:options,panel:panel};
   }
   function guestQuickScope256(code,id){
     var r=guestBattleRow(code),b=r&&netOnlApi()?.battleView(code),c=r&&D.campaignHero(r),e=b&&(b.data.order||[]).find(z=>z.id===id);
@@ -4016,28 +4017,61 @@
       var e=scope.e,c=scope.c,q=b.data.round;
       var personal=personalBattle(c);
       if(!b.fresh||!b.data.published||!b.data.canDamage||!q||q.phase!=='active'||!e.active||e.dead||e.completed||e.state?.sh||e.state?.incap||
-        personal?.e?.id!==id||!targetRows(personal).length||!netOnlApi()?.battleAttackReady(code))return null;
-      var rows=D.quickSheetAttacks250(c);
-      return rows.length?{role:'guestSheet',id:id,hero:c.id,name:scope.name,room:code,epoch:b.data.battleEpoch,round:q.number,rev:q.rev,options:rows}:null;
+        personal?.e?.id!==id||!netOnlApi()?.battleAttackReady(code))return null;
+      var panel=D.quickSheetActions264?.(c,!!targetRows(personal).length);
+      return panel?{role:'guestSheet',id:id,hero:c.id,name:scope.name,room:code,epoch:b.data.battleEpoch,round:q.number,rev:q.rev,options:panel.options,panel:panel}:null;
     }
     var options=(x.attacks||[]).map((a,i)=>{var p=allyAttackContext(code,x.id,i);return p&&p.targets.length?{key:String(i),label:a.n,html:guestAttackDice250(x,p.e,a),index:i}:null;}).filter(Boolean);
     return options.length?{role:'guest',id:id,ally:x.id,token:x.token,name:x.name,room:code,epoch:b.data.battleEpoch,round:b.data.round.number,rev:b.data.round.rev,options:options}:null;
   }
-  function quickButton250(scope,ready){return scope?'<button type="button" class="btn bo sm quick-attack250" data-a="quickAttack250" data-id="'+esc(scope.id)+'" data-role="'+scope.role+'" data-code="'+esc(scope.room)+'" title="'+(ready?'Выбрать доступную атаку':'Сейчас атака недоступна')+'" aria-label="Атака · '+esc(scope.name)+'"'+(ready?'':' disabled')+'>'+ic('sword')+' Атака</button>':'';}
+  function quickButton250(scope,ready){var title=scope&&['sheet','guestSheet'].includes(scope.role)?'Действия':'Атака';return scope?'<button type="button" class="btn bo sm quick-attack250" data-a="quickAttack250" data-id="'+esc(scope.id)+'" data-role="'+scope.role+'" data-code="'+esc(scope.room)+'" title="'+(ready?'Выбрать доступное действие':'Сейчас действия недоступны')+'" aria-label="'+title+' · '+esc(scope.name)+'"'+(ready?'':' disabled')+'>'+ic('sword')+' '+title+'</button>':'';}
   D.quickMasterAttackButton250=function(e){var scope=masterQuickScope256(e);return quickButton250(scope,scope&&masterChoices250(e.id,scope));};
   D.quickGuestAttackButton250=function(e,r,b){var scope=e.owned&&guestQuickScope256(r.code,e.id);return quickButton250(scope,scope&&b.fresh&&guestChoices250(r.code,e.id,scope));};
   var quickCompose250=null;
+  D.quickDice264=function(skill,damage,mods,wild){return '<div class="quick-dice264"><span><b>'+esc(skill)+'</b>'+(wild?' <span class="attack-wild250">d6 ДК</span>':'')+'</span><span>Урон <b>'+esc(damage)+'</b></span><small>'+esc(mods)+'</small></div>';};
+  function quickRow264(o){
+    return '<button type="button" class="btn bo quick-choice250 quick-choice264" data-a="quickAttackSelect250" data-id="'+esc(o.key)+'"'+(o.reason?' disabled title="'+esc(o.reason)+'"':'')+'><b>'+esc(o.label)+'</b>'+o.html+(o.reason?'<small class="quick-reason264">'+esc(o.reason)+'</small>':'')+'</button>';
+  }
+  function quickPanel264(ctx){
+    var p=ctx.panel,rows=p.options.filter(o=>!o.variant||o.variant===ctx.hand264),list=group=>rows.filter(o=>o.group===group).map(quickRow264).join('')||'<span class="sub">Нет доступных позиций</span>';
+    var hand=p.hands.map(h=>'<div class="quick-hand264"><small>'+esc(p.two?'Обе руки':h.slot==='hand1'?'Основная рука':'Вторая рука')+'</small><b>'+esc(h.name)+'</b>'+(h.desc?'<small>'+esc(h.desc)+'</small>':'')+(h.injured?'<small class="quick-reason264">Увечье руки</small>':'')+'</div>');
+    var handPick=p.free.length===2?'<div class="quick-pick264"><span class="sub">Свободная рука</span>'+p.free.map(s=>'<button class="btn bo xs'+(ctx.hand264===s?' active':'')+'" aria-pressed="'+(ctx.hand264===s)+'" data-a="quickHand264" data-id="'+s+'">'+(s==='hand1'?'Основная':'Вторая')+'</button>').join('')+'</div>':'';
+    return '<div class="quick-panel264"><div class="quick-plan264"><b>Действий</b><div class="qty"><button class="sb" data-a="quickPlan264" data-id="-1"'+(p.locked||p.atks<=1?' disabled':'')+' aria-label="Уменьшить число действий">'+ic('minus')+'</button><b>'+p.atks+'</b><button class="sb" data-a="quickPlan264" data-id="1"'+(p.locked||p.atks>=5?' disabled':'')+' aria-label="Увеличить число действий">'+ic('plus')+'</button></div><span class="b r">Штраф '+D.sgn(p.pen)+'</span><small>Выполнено '+p.spent+' / '+p.capacity+' · осталось '+p.left+(p.locked?' · план зафиксирован':'')+'</small></div>'+
+      '<div class="quick-hands264'+(p.two?' two':'')+'">'+(p.two?hand[0]:hand.join(''))+'</div>'+handPick+'<div class="quick-grid264">'+list('hands')+'</div>'+
+      D.foldBlock('quick264-gear:'+ctx.hero,'Быстрый доступ','<div class="quick-grid264">'+list('gear')+'</div>',false,String(rows.filter(o=>o.group==='gear').length),'quick-fold264')+
+      D.foldBlock('quick264-powers:'+ctx.hero,'Силы','<p class="sub"><b>'+esc(p.noPP?'Без ОС':p.pp+'/'+p.ppMax+' ОС')+'</b> · '+(!p.free.length?'Обе руки заняты или недоступны. Освободите руку.':p.free.length===1?'Доступна '+(p.free[0]==='hand1'?'основная':'вторая')+' рука':'Выберите свободную руку выше.')+'</p><div class="quick-grid264">'+list('powers')+'</div>',false,(p.noPP?'Без ОС':p.pp+'/'+p.ppMax+' ОС')+' · '+rows.filter(o=>o.group==='powers').length,'quick-fold264')+
+      '<button class="btn bo sm" data-a="quickGear264">Управление экипировкой</button></div>';
+  }
+  function quickContext264(old){
+    if(!old||D.ui.v!=='gm')return null;
+    var c=['guest','guestSheet'].includes(old.role)?guestChoices250(old.room,old.id):masterChoices250(old.id);
+    return c&&c.role===old.role&&c.hero===old.hero&&c.token===old.token&&c.epoch===old.epoch&&c.round===old.round&&c.rev===old.rev?c:null;
+  }
+  function openQuick264(ctx,hand){
+    if(ctx.panel)ctx.hand264=ctx.panel.free.includes(hand)?hand:ctx.panel.free[0]||'';
+    quickCompose250=ctx;
+    D.modal(D.mh((ctx.panel?'Действия':'Атака')+' · '+ctx.name,ctx.panel?quickPanel264(ctx):'<div class="quick-attacks250">'+ctx.options.map(quickRow264).join('')+'</div>','<button class="btn bo" data-a="mclose">Отмена</button>'));
+  }
+  A.quickHand264=function(slot){var old=quickCompose250,ctx=quickContext264(old);if(!ctx?.panel?.free.includes(slot))return;openQuick264(ctx,slot);};
+  A.quickPlan264=function(delta){
+    var old=quickCompose250,ctx=quickContext264(old),p=ctx?.panel,n=Number(delta);
+    if(!p||p.locked||![-1,1].includes(n)||p.atks+n<1||p.atks+n>5)return;
+    runQuickHero259(ctx,()=>A.atks('',{dataset:{n:String(n)}}));
+    var fresh=ctx.role==='guestSheet'?guestChoices250(ctx.room,ctx.id):masterChoices250(ctx.id);
+    if(fresh&&fresh.hero===ctx.hero&&fresh.epoch===ctx.epoch&&fresh.round===ctx.round)openQuick264(fresh,old.hand264);
+    else{quickCompose250=null;D.mc();}
+  };
+  A.quickGear264=function(){var ctx=quickContext264(quickCompose250);if(!ctx?.panel)return;quickCompose250=null;D.mc();D.ui.tab='cmb';A.open(ctx.hero);};
   A.quickAttack250=function(id,el){
     if(D.ui.v!=='gm')return;
     var ctx=['guest','guestSheet'].includes(el.dataset.role)?guestChoices250(el.dataset.code,id):masterChoices250(id);
     if(!ctx){D.toast('Нет доступных атак или ход изменился','i');return;}
-    quickCompose250=ctx;
-    D.modal(D.mh('Атака · '+ctx.name,'<div class="quick-attacks250">'+ctx.options.map(o=>'<button type="button" class="btn bo quick-choice250" data-a="quickAttackSelect250" data-id="'+esc(o.key)+'"><b>'+esc(o.label)+'</b>'+o.html+'</button>').join('')+'</div>','<button class="btn bo" data-a="mclose">Отмена</button>'));
+    openQuick264(ctx);
   };
   A.quickAttackSelect250=function(key){
     if(D.ui.v!=='gm')return;
     var old=quickCompose250,ctx=old&&(['guest','guestSheet'].includes(old.role)?guestChoices250(old.room,old.id):masterChoices250(old.id)),option=ctx&&ctx.options.find(o=>o.key===key);
-    if(!ctx||ctx.role!==old.role||ctx.hero!==old.hero||ctx.token!==old.token||ctx.epoch!==old.epoch||ctx.round!==old.round||ctx.rev!==old.rev||!option||!old.options.some(o=>o.key===key&&o.label===option.label&&o.html===option.html)){D.toast('Ход или доступная атака изменились; откройте заново','i');return;}
+    if(!ctx||ctx.role!==old.role||ctx.hero!==old.hero||ctx.token!==old.token||ctx.epoch!==old.epoch||ctx.round!==old.round||ctx.rev!==old.rev||!option||option.reason||option.variant&&option.variant!==old.hand264||!old.options.some(o=>o.key===key&&o.label===option.label&&o.html===option.html&&!o.reason)){D.toast('Ход или доступная атака изменились; откройте заново','i');return;}
     quickCompose250=null;
     if(ctx.role==='guest'){A.netallyattack(ctx.ally,{dataset:{code:ctx.room,n:String(option.index)}});return;}
     if(ctx.role==='master'){A.netmasterattack224(ctx.id,{dataset:{n:String(option.index)}});return;}
@@ -4047,6 +4081,7 @@
     D.mc();
     ctx.selected259=key;
     runQuickHero259(ctx,()=>A[option.action](option.uid||'',{dataset:{n:option.slot}}));
+    if(option.action==='takehand'){var fresh=ctx.role==='guestSheet'?guestChoices250(ctx.room,ctx.id):masterChoices250(ctx.id);if(fresh&&fresh.hero===ctx.hero&&fresh.epoch===ctx.epoch&&fresh.round===ctx.round)openQuick264(fresh,old.hand264);}
   };
   var quickDialog259=null;
   function runQuickHero259(ctx,fn){
@@ -4057,7 +4092,7 @@
     finally{
       D.cur=cur;
       var box=document.querySelector('#md:not([hidden]) .mbox');
-      quickDialog259=box&&box.querySelector('#net-weapon-draft, [data-a="castapply"], [data-a="netpowerapply"], #gr-throw')&&D.ui.v===view?{ctx:ctx,box:box,view:view}:null;
+      quickDialog259=box&&box.querySelector('#net-weapon-draft, [data-a="castapply"], [data-a="netpowerapply"], #gr-throw, [data-a="consapply"], [data-a="healkitapply"], [data-a="summonadd"], [data-a="transformadd"]')&&D.ui.v===view?{ctx:ctx,box:box,view:view}:null;
     }
   }
   D.quickModalRun259=function(event,fn){
@@ -4072,7 +4107,7 @@
     var ctx=old.role==='guestSheet'?guestChoices250(old.room,old.id):masterChoices250(old.id);
     // Revalidate ownership and live turn for each submission. Existing
     // weapon/power composers additionally verify their own item, cast and draft.
-    if(!ctx||ctx.role!==old.role||ctx.hero!==old.hero||ctx.epoch!==old.epoch||ctx.round!==old.round||ctx.rev!==old.rev||!ctx.options.some(o=>o.key===old.selected259)){
+    if(!ctx||ctx.role!==old.role||ctx.hero!==old.hero||ctx.epoch!==old.epoch||ctx.round!==old.round||ctx.rev!==old.rev||!ctx.options.some(o=>o.key===old.selected259&&!o.reason)){
       quickDialog259=null;D.mc();D.toast('Ход или доступная атака изменились; откройте заново','i');return;
     }
     return runQuickHero259(old,fn);

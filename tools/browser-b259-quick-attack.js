@@ -95,6 +95,32 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  const active=()=>h.evaluate(()=>SW.S.gm.combat.filter(e=>SW.netRoundActive(e)).map(e=>e.id));
  const next=async()=>{await h.locator('[data-a="gnext"]:visible').click();await update();};
 
+ if(process.env.ACTIONS264){
+   const powers=p=>p.locator('#md details[data-compact-fold^="quick264-powers:"]');
+   const gear=p=>p.locator('#md details[data-compact-fold^="quick264-gear:"]');
+   const row=(p,a,uid,slot)=>p.locator('#md [data-a="quickAttackSelect250"]').filter({hasText:/.+/}).and(p.locator('[data-id='+JSON.stringify(JSON.stringify([a,uid,slot]))+']'));
+   const show=async d=>{if(!(await d.evaluate(e=>e.open)))await d.locator('summary').click();};
+   const data=(p,id)=>p.evaluate(id=>{const c=SW.get(id);return {atks:c.cmb.atks,actions:c.combat.actions,pp:c.res.pp,slots:c.ge.map(g=>[g.uid,g.slot]),wo:c.res.wo};},id);
+   await g1.evaluate(()=>{const c=SW.get('hero-one');c.ge.find(g=>g.uid==='pc-grenade').slot='belt';c.ge.push({uid:'quick-dagger',id:'dagger',qty:1,slot:'belt'},{uid:'bag-dagger',id:'dagger',qty:1,slot:''},{uid:'quick-potion',id:'potionHeal',qty:1,left:1,slot:'belt'});SW.touch(c);});
+   await card('fighter-one','Т');await card(npc,'К');await card(foe,'Д');await card('fighter-two','3');await card(none,'2');await next();await readyPC(g1);
+   await button(guestCard(g1,'fighter-one'),true);await attack(guestCard(g1,'fighter-one')).click();await geometry(g1,'PC actions 390');
+   assert.equal(await g1.locator('#md .quick-hand264').count(),2);await show(powers(g1));await show(gear(g1));
+   assert.ok(await row(g1,'casthand','healing','hand2').isEnabled());assert.ok(await row(g1,'casthand','summonAlly','hand2').isVisible());
+   assert.ok(await row(g1,'takehand','quick-dagger','hand2').isEnabled());assert.equal(await row(g1,'takehand','bag-dagger','hand2').count(),0);
+   assert.ok(await row(g1,'quickuse','quick-potion','').isEnabled());assert.ok(await row(g1,'useammo','pc-grenade','').isEnabled());
+   await g1.setViewportSize({width:320,height:844});await geometry(g1,'PC actions 320');await shot(g1,'b264-pc');
+   const before=await data(g1,'hero-one');await g1.locator('#md [data-a="quickPlan264"][data-id="1"]').click();await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();
+   assert.equal((await data(g1,'hero-one')).atks,before.atks+1);await show(gear(g1));await show(powers(g1));
+   await row(g1,'casthand','healing','hand2').click();await gmView(g1);assert.ok(await g1.locator('[data-a="castapply"][data-id="healing"]').isVisible());await close(g1);
+   assert.equal((await data(g1,'hero-one')).pp,before.pp);await attack(guestCard(g1,'fighter-one')).click();await show(gear(g1));await row(g1,'takehand','quick-dagger','hand2').click();await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();
+   assert.equal((await data(g1,'hero-one')).actions,before.actions+1);assert.ok((await data(g1,'hero-one')).slots.some(x=>x[0]==='quick-dagger'&&x[1]==='hand2'));await show(powers(g1));
+   assert.ok(await row(g1,'casthand','healing','').isDisabled());assert.ok(await g1.locator('#md [data-a="quickPlan264"][data-id="1"]').isDisabled());await show(gear(g1));await row(g1,'quickuse','quick-potion','').click();await gmView(g1);await readyPC(g1);await g1.locator('[data-a="consapply"]').click();await update();assert.equal((await data(g1,'hero-one')).actions,before.actions+2);assert.ok(!(await data(g1,'hero-one')).slots.some(x=>x[0]==='quick-potion'));await close(g1);
+   await g1.locator('#gm-guest-order [data-gcard="guest:RECV0248:fighter-one"] [data-a="netguestturn"]:not([data-action])').click();await update();for(let j=0;j<5&&!(await active()).includes(npc);j++)await next();
+   await button(masterCard(npc),true);await attack(masterCard(npc)).click();await show(powers(h));assert.ok(await row(h,'casthand','bolt','').isDisabled());assert.equal(await h.locator('#md .quick-hand264').count(),2);await geometry(h,'NPC actions');await close(h);
+   await h.evaluate(()=>{const c=SW.get('npc-caster');c.ge.find(g=>g.uid==='npc-dagger').slot='belt';SW.touch(c);SW.render(true);});await attack(masterCard(npc)).click();await show(powers(h));assert.ok(await row(h,'casthand','bolt','hand1').isEnabled());await shot(h,'b264-npc');
+   const beforeNPC=await data(h,'npc-caster'),twoTgh=await g2.evaluate(()=>SW.dv(SW.get('hero-two')).tough);await bolt(h,'two',twoTgh+1);await update();assert.ok(await g2.evaluate(()=>SW.isShaken(SW.get('hero-two'))));const afterNPC=await data(h,'npc-caster');assert.equal(afterNPC.pp,beforeNPC.pp-1);assert.equal(afterNPC.actions,beforeNPC.actions+1);
+   assert.deepEqual(errors,[]);console.log('PASS b264: PC/NPC live actions, free hand, gear, fold, plan, exact hand transfer, potion, no overflow');return;
+ }
  if(process.env.SHOCK260){
    const dialog=p=>p.locator('#shock-dialog260');
    async function confirm(p,value){

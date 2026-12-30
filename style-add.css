@@ -2586,3 +2586,31 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .battle-time263{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11px}
 .clock-current-face215 .clock-date215{font-variant-numeric:tabular-nums;font-size:clamp(20px,6.8vw,29px)}
 .clock-panel215 input[type=time]{max-width:100%;min-width:0;box-sizing:border-box}
+
+/* b264: compact action panel, shared by local full NPC and guest PC. */
+.quick-panel264{display:grid;gap:8px;min-width:0}
+.quick-plan264{display:grid;grid-template-columns:1fr auto auto;gap:5px;align-items:center;padding:7px;border:1px solid var(--br);border-radius:8px}
+.quick-plan264>small{grid-column:1/-1;color:var(--dim);font-size:11px}
+.quick-plan264 .qty{margin:0;gap:4px}
+.quick-plan264 .sb{width:26px;height:26px;margin:0}
+.quick-hands264,.quick-grid264{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
+.quick-hands264.two{grid-template-columns:minmax(0,1fr)}
+.quick-hand264{display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid var(--br);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.quick-hand264 small,.quick-choice264 small{font-size:11px;color:var(--dim);line-height:1.2}
+.quick-hand264 b{font-size:12px}
+.quick-grid264 .quick-choice264{min-width:0;max-width:100%;width:100%;height:auto;min-height:40px;padding:6px;white-space:normal;overflow-wrap:anywhere;align-items:flex-start;text-align:left;gap:3px;font-size:12px}
+.quick-grid264 .quick-choice264 .attack-dice250{max-width:100%;min-width:0;flex-wrap:wrap}
+.quick-grid264 .quick-choice264:disabled{opacity:.55}
+.quick-pick264{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.quick-pick264 .active{border-color:var(--gold);color:var(--gold)}
+.quick-reason264{color:var(--gold)!important}
+.quick-fold264{margin:0;min-width:0}
+.quick-fold264 .compact-fold-body{padding:5px}
+
+/* b264: brief dice summary, full calculation stays in the target dialog. */
+.quick-grid264 .quick-choice264{justify-content:flex-start!important;padding:6px!important;background:rgba(8,25,24,.24)}
+.quick-grid264 .quick-choice264>b{font-size:12px;line-height:1.25}
+.quick-dice264{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:11px;line-height:1.25;font-weight:normal;color:var(--tx)}
+.quick-dice264 b{font-size:11px;color:var(--tx)}
+.quick-dice264 .attack-wild250{font-size:10px;padding:1px 3px}
+.quick-plan264,.quick-hand264{border-color:var(--ln)}
