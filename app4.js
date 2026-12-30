@@ -455,18 +455,8 @@
         return '<button class="ch' + (D.ui.vehTag === x[0] ? ' on' : '') + '" data-a="vehtag2" data-v="' + x[0] + '">' + x[1] + '</button>';
       }).join('') + '</div>';
       var focus=D.ui.personalVehicle216;
-      var selected=visible.find(function(o){return focus&&focus.hero===c.id&&focus.uid===(o.v.uid||o.v.id);});
-      var tabs='<div class="party-store-grid215 personal-vehicles216" data-layout-id="veh-tabs">'+(visible.length?visible.map(function(o){
-        var v=o.v,d=D.veh(v.vid)||{},name=v.name||d.n||'Транспорт',m=D.vehicleCargoSummary216(c,v),pct=m.cap>0?Math.min(100,m.used/m.cap*100):m.used>0?100:0;
-        return '<article class="party-panel party-store-card215'+(m.ready?'':' is-unavailable')+'"><button class="party-store-toggle" data-a="personalVehicleOpen216" data-id="'+esc(v.uid||v.id)+'"><span class="party-store-icon215">'+ic('vehicle215')+'</span><b>'+esc(name)+'</b></button><div class="party-store-meta215"><small class="sub">'+esc(v.tag==='party'?'Локальная метка группы':'Личный')+' · '+(v.items||[]).length+' записей</small></div>'+D.vehicleStats221(v)+'<div class="party-cap215'+(m.used>m.cap?' over':'')+'"><span>Груз, кг</span><b>'+esc(m.label)+'</b><span class="party-cap-meter215"><i style="width:'+pct+'%"></i></span></div>'+(m.site?'<p class="party-unavailable215">'+esc(m.site)+(m.ready?'':' · вне доступа')+'</p>':!m.ready?'<p class="party-unavailable215">Вне доступа</p>':'')+'</article>';
-      }).join(''):'<p class="sub">Под фильтр не подходит ни одна машина.</p>')+'</div>';
-      var head=headOpen+D.filterPanel(fk,'',chips)+'</div>';
-      if(!c.vehicles.length)return head+'<div class="emp"><h3>Личного транспорта пока нет</h3><button class="btn bp" data-a="vehadd">'+ic('plus')+' Добавить транспорт</button></div>';
-      if(!selected)return head+tabs;
-      var v=selected.v;
-      if(c.vehActive!==selected.i)return head+tabs;
+      function personalBody(v){
       var cargoReady=D.vehicleCargoAvailable(c,v),cargoOff=cargoReady?'':' disabled';
-      head='<div class="store-focus215 fr"><button class="btn bo sm" data-a="personalVehicleBack216">← К транспорту</button></div>';
       var def = D.veh(v.vid) || {}, ov = v.ov || {};
       function nv(k, dflt) { return ov[k] != null ? ov[k] : (def[k] != null ? def[k] : dflt); }
       var load = D.vehicleCargoUsed?D.vehicleCargoUsed(c,v):(v.items || []).reduce(function (s, g) {
@@ -493,11 +483,9 @@
       /* компактная карточка: .btn.sm сам по себе высоту не уменьшает, поэтому размеры
          и вертикальные отступы задаются здесь, иначе строка действий распухает до ~38px */
       var bsm = ' style="height:30px;padding:0 10px;font-size:12px;line-height:1;flex:0 0 auto"';
-      return head +
-        '<div class="party-panel party-store-card215 personal-vehicle-focus230" data-layout-id="veh-card">' +
-        '<h4 style="margin-bottom:5px;font-size:13px;line-height:1.25">' + esc(v.name || def.n || 'Транспорт') +
-        '<small>' + esc(def.type === 'air' ? 'воздушный' : def.type === 'water' ? 'водный' : 'наземный') +
-        ' · ' + (v.tag === 'party' ? 'транспорт группы' : 'личный') + '</small></h4>' +
+      return '<div class="personal-vehicle-focus230" data-layout-id="veh-card">' +
+        '<p class="sub personal-vehicle-type255">' + esc(def.type === 'air' ? 'воздушный' : def.type === 'water' ? 'водный' : def.type === 'animal' ? 'животное' : 'наземный') +
+        ' · ' + (v.tag === 'party' ? 'транспорт группы' : 'личный') + '</p>' +
         D.vehicleStats221(v,true) + (def.vm!=null?'<span class="sub">ВМ '+D.sgn(def.vm)+'</span>':'') +
         '<div style="margin-bottom:-3px">' + D.barW('Груз отсека', Math.round(load * 10) / 10, cap, 'g', ' кг') + '</div>' +
         '<div class="fr" style="margin:4px 0 0;gap:7px"><span class="sub">Скорость</span>' +
@@ -523,13 +511,25 @@
         (!cargoReady?'<p class="sub">Транспорт вне доступа. Груз доступен только на месте.</p>':'')+
         '<div class="fr"><button class="btn bo sm" data-a="vehfrombag"'+cargoOff+'>' + ic('bag') + ' Забрать из рюкзака</button>' +
         '<button class="btn bo sm" data-a="vehbuy"'+cargoOff+'>' + ic('bag') + ' Купить прямо в отсек</button></div>' +
-        (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>'),true,'','party-panel camp-inline215 personal-cargo230');
+        (items || '<p class="sub">Отсек пуст. Загрузите вещи из рюкзака или купите в лавке.</p>'),true,'','party-panel camp-inline215 personal-cargo230')+
+        '<div class="fr"><button class="btn bo sm" data-a="personalVehicleBack216">Свернуть</button></div>';
+      }
+      var tabs='<div class="personal-vehicles216" data-layout-id="veh-tabs">'+(visible.length?visible.map(function(o){
+        var v=o.v,d=D.veh(v.vid)||{},id=v.uid||v.id,m=D.vehicleCargoSummary216(c,v),selected=!!(focus&&focus.hero===c.id&&focus.uid===id&&c.vehActive===o.i);
+        var status=m.site?m.site+(m.ready?'':' · вне доступа'):m.ready?'':'Вне доступа';
+        var preview=m.label+' кг · '+(v.items||[]).length+' записей'+(m.used>m.cap?' · Перегруз':'')+(status?' · '+status:'');
+        return D.vehicleCard250('sheet:'+c.id+':'+id,(v.name||d.n||'Транспорт')+' · '+(v.tag==='party'?'локальная метка группы':'личный'),preview,selected?personalBody(v):'','personal-vehicle-sheet-'+id,selected)
+          .replace('<summary>','<summary data-a="personalVehicleOpen216" data-id="'+esc(id)+'">');
+      }).join(''):'<p class="sub">Под фильтр не подходит ни одна машина.</p>')+'</div>';
+      var head=headOpen+D.filterPanel(fk,'',chips)+'</div>';
+      if(!c.vehicles.length)return head+'<div class="emp"><h3>Личного транспорта пока нет</h3><button class="btn bp" data-a="vehadd">'+ic('plus')+' Добавить транспорт</button></div>';
+      return head+tabs;
     }
   };
 
-  A.personalVehicleOpen216=function(id){
-    var c=D.cur(),i=c&&c.vehicles.findIndex(function(v){return (v.uid||v.id)===id;});
-    if(!c||i<0)return;c.vehActive=i;D.ui.personalVehicle216={hero:c.id,uid:id};D.touch(c);D.render(true);
+  A.personalVehicleOpen216=function(id,el,ev){
+    if(ev)ev.preventDefault();var c=D.cur(),i=c&&c.vehicles.findIndex(function(v){return (v.uid||v.id)===id;});
+    if(!c||i<0)return;var focus=D.ui.personalVehicle216;if(focus&&focus.hero===c.id&&focus.uid===id&&c.vehActive===i){D.ui.personalVehicle216=null;D.render(true);return;}c.vehActive=i;D.ui.personalVehicle216={hero:c.id,uid:id};D.touch(c);D.render(true);
   };
   A.personalVehicleBack216=function(){D.ui.personalVehicle216=null;D.render(true);};
   document.addEventListener('input',function(e){

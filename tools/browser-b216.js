@@ -14,7 +14,7 @@ const [handsBox,lowerBox]=await Promise.all([hands.boundingBox(),lower.boundingB
 check('desktop hand block spans the full combat width',Math.abs(handsBox.width-lowerBox.width)<2);
 check('shoot and strike controls retained',await p.locator('[data-a="shoot"]').count()>0&&await p.locator('[data-a="strike"]').count()>0);
 await p.locator('[data-a="handLayout215"][data-id="stack"]').click();check('stack mode still available',await p.locator('.hand-layout-stack').count()===1);
-await p.evaluate(()=>{SW.ui.tab='veh';SW.render(true);});check('personal vehicle tiles compact and overflow visible',await p.locator('.personal-vehicles216 .party-store-card215').count()===2&&await p.locator('.personal-vehicles216 .over').count()===1&&await p.locator('[data-a="vehout"]').count()===0);
+await p.evaluate(()=>{SW.ui.tab='veh';SW.render(true);});check('personal vehicle tiles compact and overflow visible',await p.locator('.personal-vehicles216 > .vehicle-card250').count()===2&&await p.locator('.personal-vehicles216 > details > summary').filter({hasText:'Перегруз'}).count()===1&&await p.locator('[data-a="vehout"]').count()===0);
 for(const width of [320,360,390,430,1280]){await p.setViewportSize({width,height:844});check('vehicle grid geometry '+width,await p.locator('.personal-vehicles216').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1));}
 await p.locator('[data-a="personalVehicleOpen216"]').first().click();check('selected cargo and actions',await p.locator('[data-a="vehout"]').count()===1&&await p.locator('[data-a="vehedit"]').count()===1);
 await p.locator('[data-personal-cargo-search216]').fill('zzzz');check('cargo search hides nonmatching row',await p.locator('.personal-cargo-row216').first().isHidden());await p.locator('[data-personal-cargo-search216]').fill('');check('clear search restores row',await p.locator('.personal-cargo-row216').first().isVisible());
@@ -26,8 +26,8 @@ await p.evaluate(()=>{
   SW.touch(c);
 });
 await p.locator('[data-a="personalVehicleOpen216"][data-id="cargo1"]').click();
-const title=p.locator('.personal-vehicle-focus230 h4');
-check('vehicle type has its own line below the title',await title.locator('small').evaluate(el=>getComputedStyle(el).display==='block'));
+const title=p.locator('.personal-vehicle-type255');
+check('vehicle type has its own line below the title',await title.evaluate(el=>getComputedStyle(el).display==='block'));
 const cargo=p.locator('.personal-cargo230'),summary=cargo.locator('summary');
 check('loaded cargo lists 13 rows',await cargo.locator('.personal-cargo-row216').count()===13);
 const captureDir=process.env.SW_VISUAL_SCREENSHOTS;
@@ -69,6 +69,5 @@ const deskCargo=desk.locator('.personal-cargo230');
 if(await deskCargo.getAttribute('open')===null)await deskCargo.locator('summary').click();
 check('desktop context keeps 13 accessible cargo rows',await deskCargo.locator('[data-a="vehout"]:visible:enabled').count()===13);
 if(captureDir)await desk.screenshot({path:path.join(captureDir,'b230-cargo-desktop.png'),fullPage:true});
-await desktop.close();
 check('no JS errors',errors.length===0);console.log(n+' browser UI checks passed');
 }finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
