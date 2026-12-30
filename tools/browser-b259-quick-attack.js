@@ -1,0 +1,137 @@
+'use strict';
+// Controlled application wire: only the connection and final transport send are
+// substituted. Actual battleGet, battleDirty, battlePart, validation, ACK and
+// campaign party handlers run unchanged. No direct snapshot injection.
+const assert=require('node:assert/strict'),http=require('node:http'),path=require('node:path'),fs=require('node:fs');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..'),types={'.js':'text/javascript','.css':'text/css','.html':'text/html'};
+const hooks=`SW.wire248={setup:function(role,self,room){
+ window.testWire=[];window.testConnected=true;window.testRoom=room;deviceId=function(){return self;};onlConnected=function(){return window.testConnected;};
+ onlSendOne=function(t,to,pl){if(!window.testConnected)return Promise.resolve(false);window.testWire.push(Object.assign({t,to,from:self,ts:Date.now()},pl));return Promise.resolve(true);};
+ onlCampaignList=function(){return role==='guest'?[room]:[];};onlCampaignHostRoom=function(){return role==='host'?SW.S.rooms[0]:null;};
+ SW.net.online.selfDid=deviceId;SW.net.online.partyConnected=onlConnected;st.room=room.id||room.roomId;st.peers={};
+ for(const did of (role==='host'?['one','two']:['master']))st.peers[did]={did,name:did,status:'open',transport:'mqtt',lastSeen:Date.now()};
+ Object.assign(onl,{active:true,role,code:room.code,masterDid:'master',sid:onl.sid+1,key:true,subOk:true,connectedOnce:true,presBusy:false});onlNotify();},
+ drain:function(){return window.testWire.splice(0);},receive:function(m){if(!window.testConnected)return;if(onl.role==='host')onlHostMsg(m);else onlGuestMsg(m);},
+ request:function(){battleRequest(false);},presence:function(){sendHeroPresence('test',onl.sid);},flush:function(){battleAttackFlush(battleRoom(),true);},disconnect:function(){window.testConnected=false;onlNotify();},reconnect:function(){onl.sid++;window.testConnected=true;battleRequest(false);onlNotify();},
+ state:function(){var r=battleRoom(),v=r&&battleSnapshotView(r.code),c=r&&SW.campaignHero(r);return {req:battleReq&&{id:battleReq.id,dirty:battleReq.dirty},view:v,active:c?.combat.active,marker:c?.netCombatSync,blocked:c&&SW.pcPlaceBlocked243(c),build:SW_BUILD};}
+ };`;
+const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404).end();return;}res.setHeader('content-type',types[path.extname(f)]||'application/octet-stream');if(f===path.join(root,'net.js')){let s=fs.readFileSync(f,'utf8'),i=s.lastIndexOf('})();');res.end(s.slice(0,i)+hooks+s.slice(i));}else fs.createReadStream(f).pipe(res);});
+async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch();try{
+ const origin='http://127.0.0.1:'+server.address().port,errors=[],warnings=[];
+ async function page(width){const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Battle snapshot'))warnings.push(m.text());});await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW?.wire248&&SW.partyInit);await p.evaluate(()=>{window.testToasts=[];const orig=SW.toast;SW.toast=function(...args){window.testToasts.push(String(args[0]));return orig.apply(this,args);};});return p;}
+ const h=await page(1280),g1=await page(390),g2=await page(320);
+
+ await h.evaluate(()=>{
+ const D=SW,r={id:'recovery248',code:'RECV0248',name:'UI 259',players:[],npcs:[],battleVisible:true,battleDamageMode:'auto'};D.S.rooms=[r];D.partyInit(r);
+ for(const did of ['one','two']){r.players.push({did,heroId:'hero-'+did,heroName:did,name:did,build:Number(SW_BUILD),heroRights:{wo:true,sh:true,fa:true,gear:did==='one'}});const e=D.gmMake(did,'','',true,'');e.id='fighter-'+did;e.netRef={roomId:r.id,did,heroId:'hero-'+did};e.side='hero';D.S.gm.combat.push(e);}
+ const c=D.norm(D.mk());c.id='npc-caster';c.name='Дрейк';c.locked=true;c.xp=20;c.hostCampaign={roomId:r.id,role:'npc'};c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'healing'},{id:'summonAlly'},{id:'bolt'},{id:'blast'}];c.sk.spellcasting=8;c.sk.fighting=10;c.sk.shooting=8;c.at.strength=12;c.res.pp=20;c.cmb.atks=2;c.cmb.handMode='both';
+ c.ge=[{uid:'npc-dagger',id:'dagger',qty:1,slot:'hand1'},{uid:'npc-laser',id:'laserPistol',qty:1,slot:'hand2',mag:24,magMax:24}];
+ c.summoned=[{id:'local-summon250',name:'Личный призыв',mid:'bodyguard',powerId:'summonAlly',remain:3,wounds:0,wmax:1}];
+ D.S.chars=[c];
+ const f=D.gmMake(c.name,'','',true,c.id);f.side='hero';r.npcs.push({id:'npc-drake',heroId:c.id,heroMode:'link',fighter:f});D.act.netnpcadd('npc-drake',{dataset:{room:r.id}});
+ const foe=D.gmMake('Противник','','',false,'');foe.at.strength=12;foe.sk=[{n:'Драка',v:10},{n:'Стрельба',v:6}];foe.atk=[{n:'Коготь',sk:'fighting',dmg:'Сила+d8'},{n:'Бросок',sk:'shooting',dmg:'2d6'}];foe.side='foe';foe.fa=1;r.npcs.push({id:'enemy250',fighter:foe});D.act.netnpcadd('enemy250',{dataset:{room:r.id}});
+ for(const [id,nm,owner] of [['ordinary250','Телохранитель','one'],['npc-ordinary250','Союзник Дрейка','npc']]){
+  const a=D.gmMake(nm,'','bodyguard',false);a.side='hero';a.atk=[{n:'Удар',sk:'fighting',dmg:'Сила+d6'},{n:'Толчок',sk:'fighting',dmg:'Сила'}];a.sk=[{n:'Драка',v:8}];
+  const n={id,fighter:a,ownerToken:'token-'+id};if(owner==='one'){n.ownerDid='one';n.ownerHeroId='hero-one';}else n.ownerNpc235={id:'npc-drake',hero:c.id};r.npcs.push(n);D.act.netnpcadd(id,{dataset:{room:r.id}});
+ }
+ const none=D.gmMake('Без атак','','',false,'');none.atk=[];none.side='neutral';r.npcs.push({id:'noattack256',fighter:none});D.act.netnpcadd('noattack256',{dataset:{room:r.id}});
+ D.wire248.setup('host','master',r);D.save();D.render(true);
+ });
+ async function guest(p,did,reload){await p.evaluate(({did,reload})=>{const D=SW,r={code:'RECV0248',roomId:'recovery248',masterDid:'master',master:'Master',masterBuild:String(SW_BUILD),name:'UI 259',rulesRev:1,rulesHave:1,rulesData:{rules:D.cp(D.S.rules),states:{},sig:D.rulesSig()},roster:[],allowMaster:true,rights:{wo:true,sh:true,fa:true,gear:did==='one'}};let c=D.get('hero-'+did);if(!reload){c=D.norm(D.mk());c.id='hero-'+did;c.name=did;c.locked=true;c.xp=20;c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'healing'},{id:'summonAlly'},{id:'bolt'},{id:'blast'}];c.sk.spellcasting=8;c.res.pp=20;c.ge=[];c.rulesSig=r.rulesData.sig;if(did==='one'){c.ge=[{uid:'pc-laser',id:'laserPistol',qty:1,slot:'hand1',mag:24,magMax:24},{uid:'pc-grenade',id:'grenade',qty:2,left:2,slot:''}];c.sk.shooting=8;c.cmb.arm1.man='rapid';c.cmb.atks=2;c.cmb.handMode='one';}if(did==='one')c.summoned=[{id:'guest-summon250',name:'Призыв игрока',mid:'bodyguard',powerId:'summonAlly',remain:3,wounds:0,wmax:1}];D.S.chars=[c];if(!D.bindCampaignHero(c,r))throw Error('binding');D.touch(c);}D.wire248.setup('guest',did,r);D.ui.tab='cmb';D.act.open(c.id);}, {did,reload});}
+ await guest(g1,'one',false);await guest(g2,'two',false);
+ const peers=[[g1,'one'],[g2,'two']],drain=p=>p.evaluate(()=>SW.wire248.drain()),deliver=(p,packets)=>p.evaluate(x=>x.forEach(m=>SW.wire248.receive(m)),packets),state=p=>p.evaluate(()=>SW.wire248.state());
+ async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length)await deliver(h,packets);}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
+ const update=()=>pump(580),request=p=>p.evaluate(()=>SW.wire248.request()),hostOrder=()=>h.locator('[data-a="go"][data-v="gm"]:visible').first().click(),guestOrder=p=>p.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+ const close=async p=>{let b=p.locator('#md button[data-a="netnoticereturn"]:visible');if(await b.count())await b.last().click();if(await p.locator('#md:not([hidden]) .mbox').count())await p.evaluate(()=>SW.mc());};
+ const shot=async(p,name)=>{if(process.env.UI_SHOTS)await p.screenshot({path:process.env.UI_SHOTS+'/'+name+'.jpg',type:'jpeg',quality:75});};
+ const geometry=async(p,label)=>{const a=await p.evaluate(()=>({w:innerWidth,doc:document.documentElement.scrollWidth,modal:document.querySelector('#md .mbox')?.scrollWidth,client:document.querySelector('#md .mbox')?.clientWidth}));assert.ok(a.doc<=a.w+1,label+': '+JSON.stringify(a));if(a.modal&&a.client)assert.ok(a.modal<=a.client+2,label+' modal '+JSON.stringify(a));};
+ async function sheet(p,id){await p.evaluate(id=>{SW.ui.tab='cmb';SW.act.open(id);},id);await p.locator('[data-a="tab"][data-t="cmb"]:visible').first().click();}
+ async function dock(p){const a=p.locator('[data-dock-btn="combat-summons"]:visible');assert.ok(await a.isEnabled());assert.match((await a.innerText())+' '+(await a.getAttribute('title'))+' '+(await a.getAttribute('aria-label')),/Союзники/);await a.click();}
+ async function undock(p){await p.locator('[data-dock-x]:visible').click();}
+ for(const [p] of peers){await p.evaluate(()=>SW.wire248.presence());await guestOrder(p);await request(p);}await hostOrder();await update();
+ const ids=await h.evaluate(()=>SW.S.gm.combat.map(e=>({id:e.id,name:e.name,n:e.npcRef?.npcId,ref:e.summonRef,atk:e.atk?.length})));
+ console.log('Fighter fixtures',JSON.stringify(ids));
+ const foe=ids.find(x=>x.n==='enemy250').id,npc=ids.find(x=>x.n==='npc-drake').id,ally=ids.find(x=>x.n==='ordinary250').id,localAlly=ids.find(x=>x.n==='npc-ordinary250').id,none=ids.find(x=>x.n==='noattack256').id;
+ const ownSummon=ids.find(x=>x.ref==='local-summon250')?.id,guestSummon=ids.find(x=>x.ref==='guest-summon250')?.id;assert.ok(ownSummon&&guestSummon,'Both real summons must enter roster');
+ const masterCard=id=>h.locator('[data-gcard="'+id+'"]'),guestCard=(p,id)=>p.locator('#gm-guest-order [data-gcard="guest:RECV0248:'+id+'"]'),attack=card=>card.locator('[data-a="quickAttack250"]');
+ async function button(card,enabled){await card.waitFor();const btn=attack(card);assert.equal(await btn.count(),1,await card.innerText());assert.ok(await btn.isVisible());assert.equal(await btn.isEnabled(),enabled,await card.innerText());if(!enabled)assert.equal(await btn.getAttribute('disabled'),'');}
+ async function absent(card){assert.equal(await attack(card).count(),0);}
+ async function shock(id,value){await masterCard(id).locator('[data-a="gststate"]').click();await h.locator('#md input[data-c="gmstate"][data-k="shaken"]').setChecked(value);await h.locator('#md button.btn.bg[data-a="mclose"]').click();await update();}
+ async function card(id,rank){await h.locator('[data-a="gpick"][data-id="'+id+'"]:visible').click();await h.locator('#pc-r').selectOption(rank);await h.locator('[data-a="pcok"]').click();}
+ const gmView=async p=>{assert.deepEqual(await p.evaluate(()=>[SW.ui.v,SW.ui.id,SW.cur()?.id||null]),['gm',null,null]);};
+ async function bolt(p,rowName,damage){await p.locator('.quick-choice250').filter({hasText:'Стрела'}).click();await gmView(p);await p.locator('[data-a="castapply"][data-id="bolt"]').click();
+ const row=p.locator('#power-targets252 .target-card252').filter({has:p.getByRole('checkbox',{name:rowName+' · стрела 1',exact:true})});await row.locator('[data-bolt-shot252="1"]').check();await row.locator('[id^="net-bolt-roll-"][id$="-1"]').fill('8');await row.locator('[id^="net-hit-"]').fill(String(damage));await p.locator('#net-power-final').check();await geometry(p,'Bolt');if(p!==h)await readyPC(p);await p.locator('[data-a="netpowerapply"]').click();await p.locator('[data-a="netpowerapply"]').waitFor({state:'hidden',timeout:8000});await gmView(p);}
+ async function readyPC(p){for(let i=0;i<8;i++){await p.evaluate(()=>SW.wire248.presence());await update();if(await p.evaluate(()=>SW.net.online.battleAttackReady('RECV0248')))return;}throw Error('PC snapshot not acknowledged');}
+ const active=()=>h.evaluate(()=>SW.S.gm.combat.filter(e=>SW.netRoundActive(e)).map(e=>e.id));
+ const next=async()=>{await h.locator('[data-a="gnext"]:visible').click();await update();};
+ if(process.env.PC_FOCUS){
+   await card('fighter-one','Т');await card(foe,'К');await card(npc,'Д');await card('fighter-two','3');await card(none,'2');await next();await readyPC(g1);
+   await button(guestCard(g1,'fighter-one'),true);await absent(guestCard(g2,'fighter-one'));await absent(masterCard('fighter-one'));
+   for(const w of [320,390,1280]){await g1.setViewportSize({width:w,height:844});await attack(guestCard(g1,'fighter-one')).click();await geometry(g1,'active PC choices '+w);assert.match(await g1.locator('#md').innerText(),/Стрела/);await g1.locator('#md [data-a="mclose"]').last().click();}
+   await g1.setViewportSize({width:320,height:844});await attack(guestCard(g1,'fighter-one')).click();await g1.locator('.quick-choice250').filter({hasText:/лазерный пистолет/i}).click();await gmView(g1);
+   const target=process.env.NEUTRAL?none:foe,foeTgh=await h.evaluate(id=>SW.S.gm.combat.find(x=>x.id===id).tgh,target);
+   await g1.locator('[data-net-shot="0"]').selectOption(target);await g1.locator('#net-roll-0').fill('20');await g1.locator('#net-hit-0').fill(String(foeTgh+1));await g1.locator('#net-final-0').check();await geometry(g1,'weapon 320');
+   await readyPC(g1);await g1.locator('[data-a="nettargetapply"]').click();await update();await gmView(g1);assert.deepEqual(await g1.evaluate(()=>[SW.get('hero-one').combat.actions,SW.get('hero-one').ge.find(x=>x.uid==='pc-laser').mag]),[1,23],JSON.stringify(await g1.evaluate(()=>({toasts:testToasts.slice(-8),md:document.querySelector('#md')?.innerText,outbox:SW.S.netAttackOutbox}))));assert.ok(await h.evaluate(id=>SW.isShaken(SW.S.gm.combat.find(x=>x.id===id)),target));
+   await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();await g1.locator('.quick-choice250').filter({hasText:/гранат/i}).click();await gmView(g1);assert.ok(await g1.locator('#gr-throw').count());await geometry(g1,'grenade 320');await g1.locator('#md [data-a="mclose"]').last().click();assert.equal(await g1.evaluate(()=>SW.get('hero-one').ge.find(x=>x.uid==='pc-grenade').qty),2);
+   // Deliberate fixture depletion (not a user operation) before a new chooser.
+   await g1.evaluate(()=>{const c=SW.get('hero-one');c.res.pp=0;c.ge.find(x=>x.uid==='pc-laser').mag=0;SW.touch(c);SW.render(true);});await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();
+   assert.doesNotMatch(await g1.locator('#md').innerText(),/Стрела|Взрыв|лазерный пистолет/i);assert.match(await g1.locator('#md').innerText(),/гранат/i);
+   await g1.locator('#md [data-a="mclose"]').last().click();
+   // Only the authoritative snapshot's gear permission may expose the area item.
+   // Change the controlled guest fixture's permission; then send the normal
+   // full sheet/presence and request the master's actual snapshot.
+   await g1.evaluate(()=>{window.testRoom.rights.gear=false;SW.touch(SW.get('hero-one'));});
+   await readyPC(g1);await request(g1);await update();assert.equal((await state(g1)).view.data.gearForAreaWeapons,false);
+   if(await attack(guestCard(g1,'fighter-one')).isEnabled()){await attack(guestCard(g1,'fighter-one')).click();assert.doesNotMatch(await g1.locator('#md').innerText(),/гранат/i);await g1.locator('#md [data-a="mclose"]').last().click();}
+   await g1.evaluate(()=>SW.wire248.disconnect());await button(guestCard(g1,'fighter-one'),false);
+   for(const p of [h,g1,g2])assert.equal(await p.locator('#ft:visible').count(),0,await p.locator('#ft').innerText());assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+   console.log('PASS PC focus '+(process.env.NEUTRAL?'neutral':'foe')+': real damage from weapon, grenade window from accessible stock, no charge on cancel, depleted ammo/PP omitted, private gear excluded, disconnected disabled, geometry, rights, no fatal or JS errors');return;
+ }
+ if(process.env.PC_ROUND){
+   // One deliberately short, actual round: PC first, held enemy, Drake's
+   // full NPC group last. This avoids repeating the already verified enemy
+   // and NPC physical/magical checks.
+   await card('fighter-one','Т');await card(foe,'К');await card('fighter-two','Д');await card(none,'3');await card(npc,'2');await next();await readyPC(g1);
+   const phase=()=>h.evaluate(()=>SW.S.rooms[0].battleRound.phase),label=()=>h.locator('[data-a="gnext"]:visible').innerText();
+   await button(guestCard(g1,'fighter-one'),true);await absent(guestCard(g2,'fighter-one'));await attack(guestCard(g1,'fighter-one')).click();const pp=await g1.evaluate(()=>SW.get('hero-one').res.pp),drakeTgh=await h.evaluate(()=>SW.dv(SW.get('npc-caster')).tough);
+   await bolt(g1,'Дрейк',drakeTgh+1);await update();assert.deepEqual(await g1.evaluate(()=>[SW.get('hero-one').combat.actions,SW.get('hero-one').res.pp]),[1,pp-1],JSON.stringify(await g1.evaluate(()=>testToasts.slice(-8))));assert.ok(await h.evaluate(()=>SW.isShaken(SW.get('npc-caster'))));await gmView(g1);console.log('PASS PC Bolt actual NPC shock and one PP/action, same order');
+   await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();await g1.locator('.quick-choice250').filter({hasText:'Стрела'}).click();const stalePP=await g1.evaluate(()=>SW.get('hero-one').res.pp);assert.match(await guestCard(g1,'fighter-one').locator('[data-a="netguestturn"]:not([data-action])').innerText(),/Завершить ход/);
+   await next();if(await g1.locator('[data-a="castapply"]').count())await g1.locator('[data-a="castapply"]').click();await gmView(g1);assert.equal(await g1.evaluate(()=>SW.get('hero-one').res.pp),stalePP);await close(g1);console.log('PASS stale caster dialog rejected without debit');
+   await button(guestCard(g1,guestSummon),true);await attack(guestCard(g1,guestSummon)).click();assert.ok(await g1.locator('.quick-choice250').count());await close(g1);
+   await shock(ally,true);await button(guestCard(g1,ally),false);await shock(ally,false);await button(guestCard(g1,ally),true);await absent(guestCard(g2,ally));
+   await attack(guestCard(g1,ally)).click();assert.equal(await g1.locator('.quick-choice250').count(),2);await g1.locator('.quick-choice250').filter({hasText:'Удар'}).click();await g1.locator('#ally-target').selectOption(foe);await g1.locator('#ally-hit').fill('12');await g1.locator('#ally-damage').fill('0');await g1.locator('#ally-final').check();await readyPC(g1);await g1.locator('[data-a="netallyattackok"]').click();await update();await button(guestCard(g1,ally),false);assert.ok(await h.evaluate(id=>SW.S.rooms[0].battleRound.allyAttacks.includes(id),ally));
+   await guestCard(g1,ally).locator('.gstatus [data-a="netguestturn"][data-id="'+ally+'"]:not([data-action])').click();await update();assert.ok((await state(g1)).view.data.order.find(e=>e.id===ally).completed);
+   for(let i=0;i<5&&!(await active()).includes(foe);i++)await next();assert.ok((await active()).includes(foe));console.log('PASS guest bodyguard actual attack once, summon after owner, rights and shock gates');
+   await masterCard(foe).locator('[data-a="netmasterhold"][data-action="hold"]').click();await update();assert.match(await label(),/Завершить ход/);
+   for(let i=0;i<8&&!(await active()).includes(npc);i++)await next();assert.ok((await active()).includes(npc));assert.match(await label(),/Завершить ход/);
+   await masterCard(foe).locator('[data-a="netmasterhold"][data-action="resume"]').click();await update();assert.ok((await active()).includes(foe));assert.match(await label(),/Завершить ход/);await next();assert.ok((await active()).includes(npc));assert.match(await label(),/Завершить ход/);
+   await next();assert.ok(!(await active()).includes(npc));assert.equal(await phase(),'active');const finished=[];
+   for(let i=0;i<5&&await phase()==='active';i++){const ids=await active(),text=await label();finished.push({ids,text});assert.equal(text.includes('Завершить раунд'),ids.length===1);await next();}
+   assert.equal(await phase(),'finished');assert.ok(finished.some(x=>x.ids.includes(localAlly)));console.log('PASS deferred and restored turn, Drake then his ally/summon and final member label',JSON.stringify(finished));
+   for(const p of [h,g1,g2])assert.equal(await p.locator('#ft:visible').count(),0,await p.locator('#ft').innerText());assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);console.log('PASS no page, fatal banner or protocol errors');return;
+ }
+ for(const id of [foe,npc,localAlly,ownSummon])await button(masterCard(id),false);
+ for(const id of [ally,guestSummon,'fighter-one',none])await absent(masterCard(id));
+ for(const id of [ally,guestSummon])await button(guestCard(g1,id),false);
+ for(const id of [ally,guestSummon,npc,ownSummon])await absent(guestCard(g2,id));await button(guestCard(g1,'fighter-one'),false);await button(guestCard(g2,'fighter-two'),false);await absent(guestCard(g2,'fighter-one'));
+ for(const w of [320,390,1280]){await h.setViewportSize({width:w,height:844});await geometry(h,'GM '+w);await g1.setViewportSize({width:w,height:844});await geometry(g1,'PC '+w);await button(masterCard(npc),false);await button(guestCard(g1,ally),false);await button(guestCard(g1,'fighter-one'),false);}
+ await h.setViewportSize({width:1280,height:844});await g1.setViewportSize({width:390,height:844});
+ console.log('PASS permanently visible disabled before turn, actual NPC/foe/ordinary/summons, foreign and no-attack hidden, all widths');
+ await card(foe,'Т');await card(npc,'К');await card('fighter-one','Д');await card('fighter-two','2');await card(none,'3');await next();assert.ok((await active()).includes(foe));
+ await button(masterCard(foe),true);await button(masterCard(npc),false);await shock(foe,true);await button(masterCard(foe),false);
+ // Re-check direct stale action as well as native disabled status.
+ await h.evaluate(id=>SW.act.quickAttack250(id,{dataset:{role:'master',code:'recovery248'}}),foe);assert.equal(await h.locator('.quick-choice250').count(),0);await shock(foe,false);await button(masterCard(foe),true);
+ await attack(masterCard(foe)).click();assert.equal(await h.locator('.quick-choice250').count(),2);assert.match(await h.locator('#md').innerText(),/Драка d10/);assert.match(await h.locator('#md').innerText(),/Сила d12 \+ d8/);assert.doesNotMatch(await h.locator('#md').innerText(),/d6 ДК/);await h.locator('.quick-choice250').filter({hasText:'Коготь'}).click();await h.locator('#master-attack-target224').selectOption('fighter-two');await h.locator('#master-attack-roll224').fill('12');await h.locator('#master-attack-dmg224').fill('0');await h.locator('[data-a="netmasterattackapply224"]').click();await update();await button(masterCard(foe),false);
+ console.log('PASS master enemy shock disables action; choice uses real dice and after actual attack remains disabled');
+ await next();assert.ok((await active()).includes(npc));await button(masterCard(npc),true);await shock(npc,true);await button(masterCard(npc),false);await shock(npc,false);await button(masterCard(npc),true);await button(masterCard(localAlly),true);await button(masterCard(ownSummon),false);
+ await attack(masterCard(npc)).click();assert.match(await h.locator('#md').innerText(),/d6 ДК/);assert.match(await h.locator('#md').innerText(),/Стрела/);assert.match(await h.locator('#md').innerText(),/1 действие/);assert.match(await h.locator('#md').innerText(),/1 за стрелу ОС/);await h.locator('.quick-choice250').filter({hasText:/лазерный пистолет/i}).click();assert.ok(await h.locator('#net-weapon-draft').count());await gmView(h);assert.match(await h.locator('#md').innerText(),/d6 ДК/);await geometry(h,'actual NPC weapon dialog');
+ const tgh=await h.evaluate(id=>SW.S.gm.combat.find(x=>x.id===id).tgh,foe);await h.locator('[data-net-shot="0"]').selectOption(foe);await h.locator('#net-roll-0').fill('12');await h.locator('#net-hit-0').fill(String((tgh||5)+1));await h.locator('#net-final-0').check();await h.locator('[data-a="nettargetapply"]').click();await update();assert.deepEqual(await h.evaluate(()=>[SW.get('npc-caster').combat.actions,SW.get('npc-caster').ge.find(x=>x.uid==='npc-laser').mag]),[1,23]);assert.ok(await h.evaluate(id=>SW.isShaken(SW.S.gm.combat.find(x=>x.id===id)),foe),'actual hit must change target');
+ await gmView(h);await button(masterCard(npc),true);await attack(masterCard(npc)).click();const npcPP=await h.evaluate(()=>SW.get('npc-caster').res.pp);const twoTgh=await g2.evaluate(()=>SW.dv(SW.get('hero-two')).tough);await bolt(h,'two',twoTgh+1);await update();assert.ok(await g2.evaluate(()=>SW.isShaken(SW.get('hero-two'))),'NPC Bolt changed remote PC');assert.deepEqual(await h.evaluate(()=>[SW.get('npc-caster').combat.actions,SW.get('npc-caster').res.pp]),[2,npcPP-1]);assert.ok(await h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.some(x=>x.powerId==='bolt'&&x.sender==='Дрейк')));await button(masterCard(npc),false);
+ console.log('PASS Дрейк: real hand weapon and Bolt, actual target shock, one ammo, one PP and action each, exhausted budget disabled');
+ await next();await button(masterCard(npc),false);await button(masterCard(ownSummon),true);await attack(masterCard(ownSummon)).click();assert.ok(await h.locator('.quick-choice250').count());await close(h);await button(masterCard(localAlly),true);await attack(masterCard(localAlly)).click();assert.equal(await h.locator('.quick-choice250').count(),2);await close(h);
+ console.log('PASS Master summons wait for owner then enable, local ally opens existing attack choices');
+ for(const p of [h,g1,g2])assert.equal(await p.locator('#ft:visible').count(),0,await p.locator('#ft').innerText());
+ assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);console.log('PASS NPC/foe no page, fatal banner or protocol errors');
+ }finally{await b.close();server.close();}}
+run().catch(e=>{console.error(e);process.exitCode=1;server.close();});

@@ -67,7 +67,7 @@
     var fn = D.act[t.dataset.a];
     if (!fn) return;
     if (t.tagName === 'A' && !t.getAttribute('href')) ev.preventDefault();
-    try { fn(t.dataset.id, t, ev); }
+    try { if(D.quickModalRun259)D.quickModalRun259(ev,()=>fn(t.dataset.id,t,ev));else fn(t.dataset.id, t, ev); }
     catch (e) { D.fatal(e); }
   });
 
@@ -3979,8 +3979,8 @@
   document.addEventListener('change',function(ev){
     if(ev.target?.id!=='cp-self')return;
     var apply=document.querySelector('#md [data-a="castapply"]');
-    if(apply&&D.netPowerAvailable?.(D.cur(),D.heroPower(D.cur(),apply.dataset.id)))
-      apply.textContent=ev.target.checked?'Применить на себя':'К выбору целей';
+    if(apply)D.quickModalRun259(ev,()=>{var c=D.cur();if(c&&D.netPowerAvailable?.(c,D.heroPower(c,apply.dataset.id)))
+      apply.textContent=ev.target.checked?'Применить на себя':'К выбору целей';});
   });
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
   D.modal.cardSelect = function (c, callback) {
@@ -5561,11 +5561,11 @@ if (!g && slot === 'hand2') {
     return head + rows + (str ? '<div class="hrow"><span>Сила формы</span><b>' + esc(str) + '</b></div>' : '') +
       woRow + '</div>';
   }
-  D.sheetAttackDice250=function(c,slot,w){
+  D.sheetAttackDice250=function(c,slot,w,cost){
     var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,sk=D.weaponSkill(w),model=D.attackModel(c,arm,undefined,undefined,w),bonus=D.attackDamageBonus(c,arm,w);
     var skill=D.rollParamLabel(c,sk).replace(/\((d[^)]+)\)/i,'$1');
     var dmg=D.rollFormula(c,w.dmg||w.d||'—').replace(/\((d[^)]+)\)/ig,'$1').replace(/\s*\+\s*/g,' + ')+(bonus?' · '+D.sgn(bonus)+' авто':'');
-    return D.attackDiceHtml250(skill,dmg,'Поправки '+D.sgn(model.total)+' · учитываются в сложности',true);
+    return D.attackDiceHtml250(skill,dmg,'Поправки '+D.sgn(model.total)+' · учитываются в сложности'+(cost?' · '+cost:''),true);
   };
   // Get the exact buttons generated for the hands; do not generate weapons,
   // change slots, choose a maneuver, or bypass the actual attack handlers.
@@ -5573,27 +5573,55 @@ if (!g && slot === 'hand2') {
     var d=D.dv(c),box=document.createElement('div');box.innerHTML=handCard(c,d,'hand1','Основная')+handCard(c,d,'hand2','Вторая');
     return Array.from(box.querySelectorAll('button[data-a="strike"],button[data-a="shoot"],button[data-a="unarmed"],button[data-a="useammo"]'));
   }
-  D.quickSheetHasAttacks256=function(c){
-    return !!(c&&c.locked&&!D.formOf(c)&&D.withHeroRules(c,function(){return quickHandButtons250(c).some(function(b){var g=b.dataset.id&&D.findU(c.ge,b.dataset.id);return b.dataset.a!=='useammo'||!!(g&&D.handGrenade225(D.itemOf(c,g)));});}));
-  };
   D.quickSheetAttacks250=function(c){
-    if(!c||!c.locked||D.formOf(c)||D.isShaken(c)||D.stateNoActs(c)||c.cmb.plan?.blocked||c.cmb.plan?.left<=0||D.manFrozen(c)||!D.hmTwoHanded(c)&&(!c.cmb.handMode||c.cmb.handMode==='both'&&!D.hmBothOk(c)))return [];
+    if(!c||!c.locked||!c.combat?.active||D.formOf(c)||D.isShaken(c)||D.stateNoActs(c)||D.manFrozen(c))return [];
     return D.withHeroRules(c,function(){
-      var rows=quickHandButtons250(c).map(function(b){
+      if(!D.canAct(c))return [];
+      var handsOK=D.hmTwoHanded(c)||c.cmb.handMode&&!(c.cmb.handMode==='both'&&!D.hmBothOk(c));
+      var grenadeCtx=D.netGrenadeContext?.(c),grenadeOK=!!(grenadeCtx?.eligible&&(grenadeCtx.battle.local||grenadeCtx.battle.b.data.gearForAreaWeapons===true));
+      var rows=(handsOK?quickHandButtons250(c):[]).map(function(b){
         if(b.disabled)return null;var action=b.dataset.a,uid=b.dataset.id||'',slot=b.dataset.n||b.closest('.hcard')?.dataset.layoutId?.replace('combat-hand-',''),g=uid&&D.findU(c.ge,uid);
         if(!['hand1','hand2'].includes(slot)||D.handInj(c,slot)||D.hmTwoHanded(c)&&(D.handInj(c,'hand1')||D.handInj(c,'hand2'))||uid&&!g)return null;
         var w=g?D.itemOf(c,g):{n:'Удар кулаком',c:'melee',sk:'fighting',dmg:D.hs(c,'martialArtist')?'Сила+d4':'Сила'};
         if(!w)return null;
+        var cost='1 действие';
         if(action==='shoot'){
           var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,mode=arm?.man||c.cmb.mn;
           var need=(D.netAttackShotCost?D.netAttackShotCost(w,mode,1):D.shotCost(w,mode))||1;
           var available=D.isThrownWeapon(w)?g.qty:w.sh?g.mag||0:(D.pools(c,w.ammo)||[]).reduce((n,a)=>n+(a.left??a.qty??0),0);
           if(available<need)return null;
+          cost+=' · '+need+(['rapid','auto'].includes(mode)?' / бросок':'')+' боепр.';
         }
-        if(action==='useammo'&&(!D.handGrenade225(w)||!(g.qty>0)))return null;
-        var html=action==='useammo'?D.attackDiceHtml250(D.rollParamLabel(c,'throwing'),D.rollFormula(c,w.dmg||w.d||'—'),'Поправки в штатном окне метания',true):D.sheetAttackDice250(c,slot,w);
+        if(action==='useammo'&&(!D.handGrenade225(w)||!D.handGrenade225(D.gd(g.id))||!((g.left??g.qty)>0)||!['equipped','quick','extract'].includes(D.gearAccess(c,g))||!grenadeOK))return null;
+        var html=action==='useammo'?D.attackDiceHtml250(D.rollParamLabel(c,'throwing'),D.rollFormula(c,w.dmg||w.d||'—'),'1 действие · 1 предмет',true):D.sheetAttackDice250(c,slot,w,cost);
         return {key:JSON.stringify([action,uid,slot]),action:action,uid:uid,slot:slot,label:w.n+' · '+(slot==='hand1'?'основная':'вторая'),html:html};
       }).filter(Boolean);
+      // The existing grenade dialog also accepts accessible items outside
+      // the hands (including a worn container). It consumes the exact record.
+      if(grenadeOK){
+        var seen=new Set(rows.filter(o=>o.action==='useammo').map(o=>o.uid));
+        c.ge.concat(D.contWorn(c).map(x=>x.g)).forEach(function(g){
+          var w=D.itemOf(c,g);
+          if(seen.has(g.uid)||['hand1','hand2','hands'].includes(g.slot)||!D.handGrenade225(w)||!D.handGrenade225(D.gd(g.id))||
+            !((g.left??g.qty)>0)||!['equipped','quick','extract'].includes(D.gearAccess(c,g)))return;
+          seen.add(g.uid);rows.push({key:JSON.stringify(['useammo',g.uid,'']),action:'useammo',uid:g.uid,slot:'',label:w.n+' · доступный запас',
+            html:D.attackDiceHtml250(D.rollParamLabel(c,'throwing'),D.rollFormula(c,w.dmg||w.d||'—'),'1 действие · 1 предмет',true)});
+        });
+      }
+      // The learned-powers panel already permits quickcast without choosing a
+      // hand. Do not invent a separate magical attack or require a free hand.
+      var source=D.powerSource(c);
+      if(source?.sk)(c.pw||[]).forEach(function(x){
+        var p=D.heroPower(c,x.id);
+        if(!p||!['attack','control'].includes(p.cat)||!D.netPowerAvailable(c,p))return;
+        var min=D.quickPowerCost259(p);
+        if(!Number.isFinite(min)||!D.setOn('noPP')&&c.res.pp<min)return;
+        var extra=D.aspectCastExtra?.(p).pp||0;
+        var dmg=p.cat==='attack'?D.rollFormula(c,p.d||'—'):(p.d||'по правилам силы');
+        var cost=D.setOn('noPP')?'без ОС':(p.pp||min)+' ОС'+(extra?' · аспект +'+extra+' ОС':'');
+        rows.push({key:JSON.stringify(['quickcast',p.id,'']),action:'quickcast',uid:p.id,slot:'',label:p.n,
+          html:D.attackDiceHtml250(D.rollParamLabel(c,source.sk),dmg,'1 действие · '+cost,true,p.cat!=='attack'||p.id==='damageField')});
+      });
       return rows;
     });
   };

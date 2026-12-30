@@ -1433,15 +1433,18 @@
     try{
       var ha=JSON.parse(m.text);
       if(!heroTx||heroTx.sid!==onl.sid||ha.roomId!==heroTx.roomId||ha.rev!==heroTx.rev)return;
+      var wasReady=!!(heroTx.acked&&heroTx.attackReady);
       heroTx.acked=true;
       var r=battleRoom();
       if(!r||Number(r.masterBuild)<204)return;
       if(typeof ha.attackToken!=='string'||ha.attackToken.length>80)return;
       var sent=JSON.parse(heroTx.full);
       if(sent.attackToken!==ha.attackToken){
-        heroFence={sid:onl.sid,roomId:r.roomId,token:ha.attackToken};heroTx=null;onlHeroChanged();return;
+        heroFence={sid:onl.sid,roomId:r.roomId,token:ha.attackToken};heroTx=null;onlHeroChanged();if(wasReady)onlNotify();return;
       }
       heroTx.attackReady=ha.attackReady===true;
+      // b259: repaint the order action when the authoritative sheet becomes ready.
+      if(wasReady!==heroTx.attackReady)onlNotify();
     }catch(e){}
   }
   function sendHeroPresence(id,sid){

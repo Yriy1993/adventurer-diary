@@ -2617,7 +2617,13 @@
     var left=deck.pool.length;
     return '<span class="b" title="Карты у бойцов и в сбросе">Вне колоды '+(54-left)+' · осталось '+left+'</span>';
   };
-  D.netRoundNextLabel=function(){var r=roundRoom(),q=r&&r.battleRound;return !r?'Следующий ход':!q||q.phase==='cards'?'Начать раунд':q.phase==='finished'?'Новый раунд':!q.current&&jokerWaiting(r)?'Ожидаем джокера':roundPending(r).length===1&&!jokerWaiting(r)?'Завершить раунд':'Следующий ход';};
+  // The next button completes a single member, not the whole initiative group.
+  function lastRoundMember259(r,e){
+    var q=r?.battleRound;
+    return !!(q?.phase==='active'&&e&&D.netRoundActive(e)&&summonTurnReady(q,e)&&
+      !roundRows(r).some(x=>x!==e&&roundAlive(x)&&!memberDone(q,x)&&x.waitRound!==q.number));
+  }
+  D.netRoundNextLabel=function(){var r=roundRoom(),q=r&&r.battleRound;return !r?'Следующий ход':!q||q.phase==='cards'?'Начать раунд':q.phase==='finished'?'Новый раунд':!q.current&&jokerWaiting(r)?'Ожидаем джокера':lastRoundMember259(r,groupRemaining(r,q.current).find(e=>summonTurnReady(q,e)))?'Завершить раунд':'Завершить ход';};
   D.netRoundNext=function(){var r=roundRoom();if(!r)return false;var q=r.battleRound;
     if(q&&q.phase==='finished'&&warnPendingReactions(r))return true;
     var before=D.cp(D.S),ok=!q||q.phase==='cards'?roundBegin(r):q.phase==='finished'?roundPrepare(r):roundComplete(r,groupRemaining(r,q.current).find(function(e){return summonTurnReady(q,e);}),false);
@@ -2641,7 +2647,7 @@
     if(!r.battleVisible)return [];
     return roundDisplay(r,list.filter(function(e){return battleRoomOf(e)===r.id&&!e.battleHidden&&(!e.netRef||D.netBattleInfo(e));})).slice(0,120).map(function(e){
       var info=e.netRef&&D.netBattleInfo(e),owner=battleOwner(r,e),owned=!!(owner&&owner.did===did),ih=owned&&r.initiative&&D.initHand(r.initiative,D.gmGroupKey(e));return {id:e.id,owned:owned,initDraw:ih?D.initHandText(ih):undefined,initConfirmed:ih?ih.confirmed:undefined,turnSerial:owned&&e.netRef?e.netTurnSerial||0:undefined,summonSerial:owned&&e.netRef&&Number(owner.build)>=232?Math.min(e.netSummonSerial??(e.netTurnSerial||0),e.netTurnSerial||0):undefined,combat:owned&&info&&info.stats?info.stats.combat:undefined,shared:revealKeys(e,'all').some(function(k){return k!=='name';}),name:info?String(info.player.heroName||'').slice(0,80):battlePublicName(e,did),kind:D.gmCombatKind(e),wild:!!e.wild,targetable:!!damageTarget(r,e.id),targetParry:owned||revealKeys(e,did).indexOf('par')>=0?battleParry(e):undefined,targetSize:owned||revealKeys(e,did).indexOf('size')>=0?battleSize(e):undefined,targetSizeHidden:!owned&&revealKeys(e,did).indexOf('size')<0&&Number.isFinite(battleSize(e)),raisable:!!(e.dead&&!e.netRef&&!e.summonRef),...healFields257(r,e,!!battlePublicState(e,info)),powerHeal:!e.netRef||!!(owner&&Number(owner.build)>=174),powerSuccor:!e.netRef||!!(owner&&Number(owner.build)>=174&&owner.heroRights&&owner.heroRights.fa),
-        side:e.side==='hero'?'hero':e.side==='neutral'?'neutral':'foe',card:e.card?D.cardLabel(e.card):'',cardValue:e.card?roundCardClean(e.card):null,held:!!(r.battleRound&&!memberDone(r.battleRound,e)&&(r.battleRound.held||[]).indexOf(D.gmGroupKey(e))>=0),requested:!!(r.battleRound&&(r.battleRound.requests||[]).indexOf(D.gmGroupKey(e))>=0),active:!!(r.battleRound&&D.netRoundActive(e)),summonerPending:owned&&Number(owner.build)>=232&&e.summonRef?!summonTurnReady(r.battleRound,e):undefined,waitingNext:!!(r.battleRound&&e.waitRound===r.battleRound.number),completed:D.netRoundDone(e),last:!!(r.battleRound&&r.battleRound.phase==='active'&&roundPending(r).length===1&&groupRemaining(r,D.gmGroupKey(e)).length===1&&!jokerWaiting(r)),dead:!!e.dead,state:battlePublicState(e,info),stats:revealStats(e,did,owned,info),skills:battlePublicSkills(e,did,owned,info)};
+        side:e.side==='hero'?'hero':e.side==='neutral'?'neutral':'foe',card:e.card?D.cardLabel(e.card):'',cardValue:e.card?roundCardClean(e.card):null,held:!!(r.battleRound&&!memberDone(r.battleRound,e)&&(r.battleRound.held||[]).indexOf(D.gmGroupKey(e))>=0),requested:!!(r.battleRound&&(r.battleRound.requests||[]).indexOf(D.gmGroupKey(e))>=0),active:!!(r.battleRound&&D.netRoundActive(e)),summonerPending:owned&&Number(owner.build)>=232&&e.summonRef?!summonTurnReady(r.battleRound,e):undefined,waitingNext:!!(r.battleRound&&e.waitRound===r.battleRound.number),completed:D.netRoundDone(e),last:lastRoundMember259(r,e),dead:!!e.dead,state:battlePublicState(e,info),stats:revealStats(e,did,owned,info),skills:battlePublicSkills(e,did,owned,info)};
     });
   }
   function allyState(e){return {wo:e.wo||0,fa:e.fa||0,sh:!!e.sh};}
@@ -3306,7 +3312,7 @@
       var e=local.e,q=local.q,active=D.netRoundActive(e);
       var status=e.dead?'Выбыл':q.phase==='cards'?'Выбор карт':e.waitRound===q.number?'Ожидает следующего раунда':D.netRoundDone(e)?'Ход завершён':active?'Ваш ход':'Ожидание хода';
       return '<span class="b g">Раунд '+q.number+'</span><span class="b">'+status+'</span>'+
-        battleRequestsButton244(local.room,false)+(active?'<button class="btn bg sm" data-a="combatendturn">Завершить ход</button>':'');
+        battleRequestsButton244(local.room,false)+(active?'<button class="btn bg sm" data-a="combatendturn">'+(lastRoundMember259(local.room,e)?'Завершить раунд':'Завершить ход')+'</button>':'');
     }
     var p=personalBattle(c);if(!p)return D.netCombatManaged(c)?'<span class="b">Состояние боя неизвестно. Подключитесь к кампании для обновления.</span>':null;if(!p.e&&!D.netCombatManaged(c))return null;if(!p.b||!p.e)return '<span class="b">Ожидаем свежий порядок хода от мастера</span>'+orderLink(p.room);var b=p.b,e=p.e,q=p.q,fresh=b.fresh,code=esc(p.room.code),id=esc(e.id);
     if(battleIdle248(b.data))return '<span class="b">'+(fresh?'Бой завершён':'Обновляем состояние боя…')+'</span>'+orderLink(p.room)+battleRequestsButton244(p.room,true);
@@ -3353,8 +3359,8 @@
     return [0,-2,-4].includes(range)&&[0,-1,-2,-4,-6].includes(cover)&&[0,-1,-2,-4,-6].includes(light)?{penalty:-range-cover-light}:null;
   }
   var allyAttackCompose=null;
-  D.attackDiceHtml250=function(skill,damage,mods,wild){
-    return '<div class="attack-dice250"><div><small>Проверка · '+(wild?'лучший результат':'кость навыка')+'</small><b>'+esc(skill)+'</b>'+(wild?'<span class="attack-wild250">d6 ДК</span>':'')+'<small>'+esc(mods||'Поправки уточняются в диалоге цели')+'</small></div><div><small>Урон · сумма кубиков</small><b>'+esc(damage)+'</b></div></div>';
+  D.attackDiceHtml250=function(skill,damage,mods,wild,effect){
+    return '<div class="attack-dice250"><div><small>Проверка · '+(wild?'лучший результат':'кость навыка')+'</small><b>'+esc(skill)+'</b>'+(wild?'<span class="attack-wild250">d6 ДК</span>':'')+'<small>'+esc(mods||'Поправки уточняются в диалоге цели')+'</small></div><div><small>'+(effect?'Эффект':'Урон · сумма кубиков')+'</small><b>'+esc(damage)+'</b></div></div>';
   };
   function attackFormula250(formula,str){
     return String(formula||'—').replace(/Сила|str/gi,()=>str?'Сила '+str:'Сила').replace(/\s*\+\s*/g,' + ');
@@ -3570,7 +3576,7 @@
     t.draft.selected=t.draft.selected.filter(function(id){return checked.indexOf(id)>=0;}).concat(checked.filter(function(id){return t.draft.selected.indexOf(id)<0;}));
     if(!t.preview)t.rows.forEach(function(e,i){var h=document.getElementById('net-hit-'+i),ap=document.getElementById('net-ap-'+i);if(h&&ap)t.draft.values[e.id]={damage:h.value,ap:ap.value};});
   }
-  if(typeof document!=='undefined'){document.addEventListener('input',saveWeaponDraft);document.addEventListener('change',saveWeaponDraft);}
+  if(typeof document!=='undefined'){document.addEventListener('input',e=>{if(document.getElementById('net-weapon-draft'))D.quickModalRun259(e,saveWeaponDraft);});document.addEventListener('change',e=>{if(document.getElementById('net-weapon-draft'))D.quickModalRun259(e,saveWeaponDraft);});}
   D.netTargetButton=function(c,slot){var p=sheetBattle(c);if(!p||!p.e)return '';var g=targetGear(c,slot),d=targetDraft(c,p,slot,g&&g.uid,false),rows=targetRows(p),count=d?d.selected.filter(function(id){return rows.some(function(e){return e.id===id;});}).length:0;var target=D.netTargetSelection(c,slot==='hand2'?c.cmb.arm2:c.cmb.arm1);return '<button class="btn bo sm" data-a="nettargetpick" data-n="'+slot+'">Цели'+(target?' · '+esc(target.name)+(count>1?' +'+(count-1):''):'')+'</button>';};
   A.nettargetpick=function(id,el){var c=D.cur(),slot=targetSlot(c,el.dataset.n),g=targetGear(c,slot),w=g?D.itemOf(c,g):{n:'Удар кулаком',c:'melee',dmg:D.hs(c,'martialArtist')?'Сила+d4':'Сила',sk:'fighting'};if(w){var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1;D.netWeaponTarget(c,w,arm&&arm.man||c.cmb.mn,null,slot,g&&g.uid,true);}};
   function weaponContext253(c){var p=powerContext249(c);return p?.peace?p:sheetBattle(c);}
@@ -3667,7 +3673,7 @@
     if(!e||e.netRef||D.netIsGuest())return null;
     var room=netRoomGet(battleRoomOf(e)),n=room&&e.npcRef&&npcFind(room,e.npcRef.npcId),c=n&&npcLocalSheet(n);
     if(!room||battleOwner(room,e))return null;
-    if(n?.heroId){if(!c||!c.locked||c.hostCampaign&&c.hostCampaign.roomId!==room.id||!D.quickSheetHasAttacks256?.(c))return null;}
+    if(n?.heroId){if(!c||!c.locked||c.hostCampaign&&c.hostCampaign.roomId!==room.id)return null;}
     else if(!(e.atk||[]).length)return null;
     return {role:c?'sheet':'master',id:e.id,hero:c?.id||'',name:e.name,room:room.id,e:e,r:room,c:c};
   }
@@ -3678,19 +3684,30 @@
     var options=[];
     if(c){
       var owner=hostSheetBattle(c);if(!owner||owner.e!==e||!c.locked||!D.quickSheetAttacks250)return null;
-      options=D.quickSheetAttacks250(c); // the same enabled hand actions as the actual sheet
+      options=D.quickSheetAttacks250(c); // the same enabled hand actions and cast route as the actual sheet
     }else if(masterAttacker224(e))options=(e.atk||[]).map((a,i)=>({key:String(i),label:a.n,html:masterAttackDice250(e,a),index:i}));
     if(!options.length)return null;
     return {role:scope.role,id:e.id,hero:scope.hero,name:e.name,room:room.id,epoch:room.battleEpoch,round:q.number,rev:q.rev,options:options};
   }
   function guestQuickScope256(code,id){
-    var r=guestBattleRow(code),b=r&&netOnlApi()?.battleView(code),c=r&&D.campaignHero(r),x=b&&(b.data.allies||[]).find(z=>z.fighterId===id),e=x&&(b.data.order||[]).find(z=>z.id===id);
-    if(!c||!x||!e?.owned||!x.live||x.heroId!==c.id||!x.token||!(x.attacks||[]).length)return null;
+    var r=guestBattleRow(code),b=r&&netOnlApi()?.battleView(code),c=r&&D.campaignHero(r),e=b&&(b.data.order||[]).find(z=>z.id===id);
+    if(!c||!e?.owned||code!==activeGuestRoom()?.code)return null;
+    if(e.kind==='pc'&&c.locked)return {role:'guestSheet',id:id,hero:c.id,name:e.name,room:code,b:b,e:e,c:c};
+    var x=(b.data.allies||[]).find(z=>z.fighterId===id);
+    if(!x||!x.live||x.heroId!==c.id||!x.token||!(x.attacks||[]).length)return null;
     return {role:'guest',id:id,ally:x.id,token:x.token,name:x.name,room:code,b:b,x:x};
   }
   function guestChoices250(code,id,scope){
     scope=scope||guestQuickScope256(code,id);if(!scope)return null;
     var b=scope.b,x=scope.x;
+    if(scope.role==='guestSheet'){
+      var e=scope.e,c=scope.c,q=b.data.round;
+      var personal=personalBattle(c);
+      if(!b.fresh||!b.data.published||!b.data.canDamage||!q||q.phase!=='active'||!e.active||e.dead||e.completed||e.state?.sh||e.state?.incap||
+        personal?.e?.id!==id||!targetRows(personal).length||!netOnlApi()?.battleAttackReady(code))return null;
+      var rows=D.quickSheetAttacks250(c);
+      return rows.length?{role:'guestSheet',id:id,hero:c.id,name:scope.name,room:code,epoch:b.data.battleEpoch,round:q.number,rev:q.rev,options:rows}:null;
+    }
     var options=(x.attacks||[]).map((a,i)=>{var p=allyAttackContext(code,x.id,i);return p&&p.targets.length?{key:String(i),label:a.n,html:guestAttackDice250(x,p.e,a),index:i}:null;}).filter(Boolean);
     return options.length?{role:'guest',id:id,ally:x.id,token:x.token,name:x.name,room:code,epoch:b.data.battleEpoch,round:b.data.round.number,rev:b.data.round.rev,options:options}:null;
   }
@@ -3699,21 +3716,54 @@
   D.quickGuestAttackButton250=function(e,r,b){var scope=e.owned&&guestQuickScope256(r.code,e.id);return quickButton250(scope,scope&&b.fresh&&guestChoices250(r.code,e.id,scope));};
   var quickCompose250=null;
   A.quickAttack250=function(id,el){
-    var ctx=el.dataset.role==='guest'?guestChoices250(el.dataset.code,id):masterChoices250(id);
+    if(D.ui.v!=='gm')return;
+    var ctx=['guest','guestSheet'].includes(el.dataset.role)?guestChoices250(el.dataset.code,id):masterChoices250(id);
     if(!ctx){D.toast('Нет доступных атак или ход изменился','i');return;}
     quickCompose250=ctx;
     D.modal(D.mh('Атака · '+ctx.name,'<div class="quick-attacks250">'+ctx.options.map(o=>'<button type="button" class="btn bo quick-choice250" data-a="quickAttackSelect250" data-id="'+esc(o.key)+'"><b>'+esc(o.label)+'</b>'+o.html+'</button>').join('')+'</div>','<button class="btn bo" data-a="mclose">Отмена</button>'));
   };
   A.quickAttackSelect250=function(key){
-    var old=quickCompose250,ctx=old&&(old.role==='guest'?guestChoices250(old.room,old.id):masterChoices250(old.id)),option=ctx&&ctx.options.find(o=>o.key===key);
+    if(D.ui.v!=='gm')return;
+    var old=quickCompose250,ctx=old&&(['guest','guestSheet'].includes(old.role)?guestChoices250(old.room,old.id):masterChoices250(old.id)),option=ctx&&ctx.options.find(o=>o.key===key);
     if(!ctx||ctx.role!==old.role||ctx.hero!==old.hero||ctx.token!==old.token||ctx.epoch!==old.epoch||ctx.round!==old.round||ctx.rev!==old.rev||!option||!old.options.some(o=>o.key===key&&o.label===option.label&&o.html===option.html)){D.toast('Ход или доступная атака изменились; откройте заново','i');return;}
     quickCompose250=null;
     if(ctx.role==='guest'){A.netallyattack(ctx.ally,{dataset:{code:ctx.room,n:String(option.index)}});return;}
     if(ctx.role==='master'){A.netmasterattack224(ctx.id,{dataset:{n:String(option.index)}});return;}
-    D.mc();D.ui.tab='cmb';A.open(ctx.hero);
-    var c=D.cur(),live=c&&c.id===ctx.hero&&D.quickSheetAttacks250(c).find(o=>o.key===key),owner=c&&hostSheetBattle(c);
-    if(!live||!owner||owner.e.id!==ctx.id||!D.netRoundActive(owner.e)||owner.q.rev!==ctx.rev){D.toast('Атака больше недоступна','i');return;}
-    A[live.action](live.uid||'',{dataset:{n:live.slot}});
+    // The existing sheet actions need D.cur(), not a navigated sheet. Bind
+    // only the synchronous modal action to its owner; never change ui.id,
+    // ui.v or the return-to-sheet history. A replaced/closed dialog ends scope.
+    D.mc();
+    ctx.selected259=key;
+    runQuickHero259(ctx,()=>A[option.action](option.uid||'',{dataset:{n:option.slot}}));
+  };
+  var quickDialog259=null;
+  function runQuickHero259(ctx,fn){
+    var c=D.get(ctx.hero);if(!c)return;
+    var cur=D.cur,view=D.ui.v;
+    D.cur=()=>D.get(ctx.hero);
+    try{return D.withHeroRules(c,fn);}
+    finally{
+      D.cur=cur;
+      var box=document.querySelector('#md:not([hidden]) .mbox');
+      quickDialog259=box&&box.querySelector('#net-weapon-draft, [data-a="castapply"], [data-a="netpowerapply"], #gr-throw')&&D.ui.v===view?{ctx:ctx,box:box,view:view}:null;
+    }
+  }
+  D.quickModalRun259=function(event,fn){
+    var binding=quickDialog259;
+    if(!binding||binding.box!==document.querySelector('#md:not([hidden]) .mbox')||
+      !event.target.closest?.('#md'))return fn();
+    if(D.ui.v!==binding.view){quickDialog259=null;D.mc();D.toast('Откройте атаку заново из порядка хода','i');return;}
+    var action=event.target.closest?.('[data-a]')?.dataset.a;
+    if(action==='mclose'){quickDialog259=null;return fn();}
+    var old=binding.ctx;
+    if(event.type==='input'||event.type==='change')return D.get(old.hero)?runQuickHero259(old,fn):undefined;
+    var ctx=old.role==='guestSheet'?guestChoices250(old.room,old.id):masterChoices250(old.id);
+    // Revalidate ownership and live turn for each submission. Existing
+    // weapon/power composers additionally verify their own item, cast and draft.
+    if(!ctx||ctx.role!==old.role||ctx.hero!==old.hero||ctx.epoch!==old.epoch||ctx.round!==old.round||ctx.rev!==old.rev||!ctx.options.some(o=>o.key===old.selected259)){
+      quickDialog259=null;D.mc();D.toast('Ход или доступная атака изменились; откройте заново','i');return;
+    }
+    return runQuickHero259(old,fn);
   };
   A.netmasterattack224=function(id,el){
     var e=D.find(D.S.gm.combat,id),r=masterAttacker224(e),index=Number(el.dataset.n);
@@ -3845,6 +3895,11 @@
     if(count>max||count===0&&!area)return null;
     return {cost:pp*(paidPowerTargets236.has(pw.id)?count:1),max:max,area:area,special:special};
   }
+  D.quickPowerCost259=function(pw){
+    var variant=pw.id==='bolt'?'normal':pw.id==='blast'?'standard':powerVariants236[pw.id]?.[0]?.[0]||
+      (extraModes239[pw.id]?'special239:'+extraModes239[pw.id][0][0]+':1':'default');
+    return powerPlan236(pw,variant,1,1)?.cost;
+  };
   D.peaceFreePowerLimit253=function(pw){return pw.id==='bolt'?3:paidPowerTargets236.has(pw.id)?5:1;};
   D.peaceFreePowerPlan253=function(pw,variant,count,special){if(!Number.isInteger(count)||count<1||count>D.peaceFreePowerLimit253(pw))return null;if(pw.id==='bolt')return powerPlan236(pw,variant,count,count);return powerPlan236(pw,special?.variant||variant||'default',count,1);};
   D.peaceFreePowerVariants253=function(pw){if(Object.hasOwn(extraModes239,pw.id))return [];return pw.id==='blast'?[['standard','Средний · 2 ОС'],['damage','Средний · 4 ОС'],['large','Большой · 4 ОС'],['both','Большой · 6 ОС']]:powerVariants236[pw.id]||[];};
@@ -3963,7 +4018,7 @@
   }
   document.addEventListener('change',refreshPowerTargets252);
   function powerSceneHints(){var t=powerCompose,c=D.cur();if(!t||!t.sceneEnabled||!c||!D.sceneReadCondition)return;document.querySelectorAll('[data-power-scene-hint]').forEach(function(el){var i=Number(el.dataset.powerSceneHint),z=D.sceneReadCondition('power-scene-'+i),e=t.rows[i],m=z&&D.sceneAttackMods(c,{mods:{}},{c:'ranged',rg:t.pw.rg},e,z);el.textContent=m?D.sceneConditionHint(m)+' · '+(e&&e.targetSizeHidden?'размер определяет мастер':'размер '+D.sgn(m.size))+' · учесть по фактической силе, итоговый общий бросок уже введён.':'';});}
-  document.addEventListener('change',powerSceneHints);document.addEventListener('input',powerSceneHints);document.addEventListener('change',powerPlanHints236);document.addEventListener('input',powerPlanHints236);
+  document.addEventListener('change',e=>{if(document.querySelector('[data-power-scene-hint]'))D.quickModalRun259(e,powerSceneHints);});document.addEventListener('input',e=>{if(document.querySelector('[data-power-scene-hint]'))D.quickModalRun259(e,powerSceneHints);});document.addEventListener('change',powerPlanHints236);document.addEventListener('input',powerPlanHints236);
 
   function readDetailedBolt(t,p,shots){
     var targets=[],rows=targetRows(p);
