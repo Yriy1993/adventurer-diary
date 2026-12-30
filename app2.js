@@ -382,6 +382,7 @@
       }
       D.bulkH();
       D.shockRefresh260?.();
+      D.refreshMemo265?.();
       if(D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.combatDockSync)D.combatDockSync();
       window.scrollTo(0, y);
       var sum2 = $('#sum');

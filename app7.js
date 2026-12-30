@@ -5647,18 +5647,25 @@ if (!g && slot === 'hand2') {
       if(!D.canAct(c))return null;
       var free=D.quickFreeHands264(c),two=D.hmTwoHanded(c),worn=D.contWorn(c).map(x=>x.g),quick=g=>!!g&&(['equipped','quick'].includes(D.gearAccess(c,g))||worn.includes(g)&&D.gearAccess(c,g)==='extract'),rows=D.quickSheetAttacks250(c,true).filter(o=>o.action!=='quickcast'&&(o.slot||o.action!=='useammo'||quick(c.ge.concat(worn).find(g=>g.uid===o.uid))));
       rows.forEach(o=>{o.group=o.slot?'hands':'gear';if(!hasTargets)o.reason='Нет доступной цели';});
-      var seen=new Set(rows.filter(o=>o.action==='useammo').map(o=>o.uid)),hands=['hand1','hand2'].map(slot=>{
+      var seen=new Set(rows.filter(o=>o.action==='useammo').map(o=>o.uid)),hands=(two?['hand1']:['hand1','hand2']).map(slot=>{
         var g=handG(c,slot)||(two&&handG(c,'hand1')),w=g&&D.itemOf(c,g),pid=c.cmb.handPower?.[slot],p=pid&&D.heroPower(c,pid);
-        return {slot:slot,name:w?.n||p?.n||'Свободна',physical:!!g,injured:!!D.handInj(c,slot),desc:g&&w?.sh?String(g.mag||0)+'/'+String(g.magMax||w.sh)+' боепр.':p?'Выбрана сила':'',uid:g?.uid||''};
+        const reload=D.canLoad(w)?D.reloadState265(c,g):null;
+        if(reload){
+          const option={key:JSON.stringify(['reload',g.uid,slot]),action:'reload',uid:g.uid,slot,group:'reload',label:'Перезарядить',html:'',reason:reload.reason};
+          rows.push(option);reload.option=option;
+        }
+        return {slot,name:w?.n||p?.n||'Свободна',physical:!!g,injured:!!D.handInj(c,slot),
+          desc:reload?reload.loaded+'/'+reload.capacity+' · запас '+reload.stock:p?'Выбрана сила':'',uid:g?.uid||'',reload};
       });
       var gearSeen=new Set();
+      const area=D.netGrenadeContext?.(c)?.battle,grenadesHidden=area&&!area.local&&area.b?.data.gearForAreaWeapons===false;
       function add(g,group,action,slot,reason,variant,note){
         rows.push({key:JSON.stringify([action,g.uid,slot]),action:action,uid:g.uid,slot:slot,group:group,variant:variant||'',label:D.itemOf(c,g).n,html:note?'<small>'+esc(note)+'</small>':'',reason:reason||''});
       }
       c.ge.concat(worn).forEach(g=>{
         if(!g||gearSeen.has(g.uid))return;gearSeen.add(g.uid);
         var w=D.itemOf(c,g),base=D.gd(g.id),access=D.gearAccess?.(c,g),inHand=['hand1','hand2','hands'].includes(g.slot),group=inHand?'hands':'gear';
-        if(!w||!quick(g))return;
+        if(!w||!quick(g)||w.c==='ammo'&&!D.handGrenade225(w)||grenadesHidden&&D.handGrenade225(w))return;
         if(!inHand&&['melee','ranged','shield'].includes(w.c)){
           var both=!!(w.two||w.twoHanded),slots=both?(free.length===2?['hands']:[]):free;
           if(!slots.length)add(g,group,'takehand','',both?'Нужны обе руки':'Нет свободной руки','','Взять в руки');
@@ -5681,7 +5688,7 @@ if (!g && slot === 'hand2') {
         (free.length?free:['']).forEach(slot=>rows.push({key:JSON.stringify(['casthand',p.id,slot]),action:'casthand',uid:p.id,slot:slot,variant:slot,group:'powers',label:p.n,html:'<small>'+esc(price)+'</small>',reason:reason}));
       });
       var plan=D.syncActionBudget(c),spent=Math.max(0,plan.attacks-plan.left,c.combat.actions||0);
-      return {options:rows,hands:hands,free:free,two:two,atks:c.cmb.atks||1,pen:D.actionPenalty(c),spent:spent,left:plan.left,capacity:plan.attacks,locked:!!(plan.frozen||spent>0),pp:c.res.pp,ppMax:D.dv(c).ppM,noPP:noPP};
+      return {options:rows,hands:hands,ammo:D.loadableAmmo265(c),free:free,two:two,atks:c.cmb.atks||1,pen:D.actionPenalty(c),spent:spent,left:plan.left,capacity:plan.attacks,locked:!!(plan.frozen||spent>0),pp:c.res.pp,ppMax:D.dv(c).ppM,noPP:noPP};
     });
   };
   function attackHandSummary(c,arm,w){
@@ -5920,6 +5927,23 @@ if (!g && slot === 'hand2') {
     if (b && b.actCap) out.push('не более 1 действия');
     return out.join(' · ');
   }
+
+  function effectTime265(c,e){
+    const clock=e.gameTime&&D.gameClockEffectLabel?.(c,e);
+    return {value:clock||e.dtxt||(e.remain>0?e.remain:null),last:!clock&&e.remain===1};
+  }
+  D.sheetMemo265=function(c){
+    const rows=(c.res.effects||[]).map(e=>{
+      const time=effectTime265(c,e),rounds=typeof time.value==='number';
+      const text=[fxBonusTxt(e.bonuses),e.desc,
+        e.powerId==='smite'&&e.shots!=null?'Снарядов: '+Math.max(0,20-e.shots):''].filter(Boolean).join(' · ');
+      return {name:e.name,detail:text||'Описание неизвестно',
+        duration:rounds?time.value+' рнд':time.value||(!e.gameTime&&e.remain===0?'Без таймера':'Срок неизвестен'),last:time.last};
+    });
+    (c.summoned||[]).filter(s=>!s.isTransform&&!s.isDoppelganger&&!s.corpseId&&(s.remain>0||s.durationType==='особая')).forEach(s=>
+      rows.push({name:s.name,detail:'Призыв',duration:s.durationType==='особая'?'Особая длительность':s.remain+' рнд',last:s.remain===1&&s.durationType!=='особая'}));
+    return rows;
+  };
   /* подсказка по плитке: эффект силы ищем по id, иначе это состояние характера */
   function fxInfo(c, id) {
     var e = null;
@@ -6186,7 +6210,8 @@ if (!g && slot === 'hand2') {
       /* RUN 54: долгая сила — r = текст длительности («1 час»), без счётчика; lg → приглушённый цвет */
       /* RUN 57: дальнее Сокрушение — подпись остатка снарядов (20 − счёт) */
       var smL = (e.powerId === 'smite' && e.shots != null) ? ' · осталось ' + (20 - e.shots) + ' снарядов' : '';
-      return { id: e.id, n: e.name + smL, r: ((D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e))||e.dtxt || (e.remain > 0 ? e.remain : null)), lg: !!e.dtxt, act: 'effstop', st: false, warn: (e.remain === 1) };
+      const time=effectTime265(c,e);
+      return { id:e.id,n:e.name+smL,r:time.value,lg:typeof time.value==='string',act:'effstop',st:false,warn:time.last };
     }));
     /* «×» с собственным data-a: клик по нему находится через closest раньше плитки,
        поэтому снятие эффекта не открывает подсказку */
@@ -7683,11 +7708,39 @@ A.mn = function (id) {
   D.canLoad = function (w) { return !!(w && w.c === 'ranged' && (w.sh || w.preload)); };
   D.pools = pools;
 
+  function ammoQuantity265(g){return g.left??g.qty??0;}
+  D.loadableAmmo265=function(c){
+    const byName=new Map();
+    D.ammoSources262(c).forEach(g=>{
+      const item=D.instanceBase(c,g);
+      if(!item||D.handGrenade225(item))return;
+      byName.set(item.n,(byName.get(item.n)||0)+ammoQuantity265(g));
+    });
+    return Array.from(byName,([name,count])=>name+' '+count);
+  };
+  D.reloadState265=function(c,g){
+    const w=g&&D.itemOf(c,g);
+    if(!D.canLoad(w))return null;
+    const capacity=g.magMax||w.sh||1,loaded=g.mag||0;
+    const stock=pools(c,w.ammo).reduce((sum,item)=>sum+ammoQuantity265(item),0);
+    const hand=g.slot==='hands'?'hand1':g.slot;
+    const injury=['hand1','hand2'].includes(hand)&&
+      (D.handInj(c,hand)||g.slot==='hands'&&D.handInj(c,'hand2'));
+    const turn=D.reloadTurn265?.(c);
+    const choice=c.combat?.initiative&&D.initHand(c.combat.initiative,c.id);
+    const reason=loaded>=capacity?'Магазин полон':injury?'Увечье руки':turn||
+      (D.shockNoActs260?.(c)?'Шок или только свободные действия':!D.canAct(c)||D.manFrozen(c)?'Действие недоступно':
+      choice&&!choice.confirmed?'Подтвердите карту':!stock?D.ammoQuickOnly262(c)?'Нет подходящего боезапаса в быстром доступе':'Нет подходящего боезапаса':'');
+    return {capacity,loaded,stock,reason};
+  };
+
   A.reload = function (uid) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!D.canLoad(w)) { D.SND.play('err'); D.toast('Это оружие не заряжается заранее', 'err'); return; }
+    const status=D.reloadState265(c,g);
+    if(status.reason){D.toast(status.reason,'i');return;}
     if (!D.actGate(c)) return;
-    var need = (g.magMax || w.sh || 1) - (g.mag || 0);
+    var need = status.capacity-status.loaded;
     if (need <= 0) { D.toast('Уже заряжено', 'i'); return; }
     var got = 0;
     pools(c, w.ammo).forEach(function (p) {

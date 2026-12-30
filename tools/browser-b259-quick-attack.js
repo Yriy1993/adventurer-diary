@@ -86,15 +86,106 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  const masterCard=id=>h.locator('[data-gcard="'+id+'"]'),guestCard=(p,id)=>p.locator('#gm-guest-order [data-gcard="guest:RECV0248:'+id+'"]'),attack=card=>card.locator('[data-a="quickAttack250"]');
  async function button(card,enabled){await card.waitFor();const btn=attack(card);assert.equal(await btn.count(),1,await card.innerText());assert.ok(await btn.isVisible());assert.equal(await btn.isEnabled(),enabled,await card.innerText());if(!enabled)assert.equal(await btn.getAttribute('disabled'),'');}
  async function absent(card){assert.equal(await attack(card).count(),0);}
- async function shock(id,value){await masterCard(id).locator('[data-a="gststate"]').click();await h.locator('#md input[data-c="gmstate"][data-k="shaken"]').setChecked(value);await h.locator('#md button.btn.bg[data-a="mclose"]').click();await update();}
+ async function shock(id,value){
+   if(!value&&await h.locator('#shock-dialog260').isVisible()){
+     await h.locator('#shock-roll260').fill('8');
+     await h.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+   }else{
+     await masterCard(id).locator('[data-a="gststate"]').click();
+     const flag=h.locator('#md input[data-c="gmstate"][data-k="shaken"]');
+     if(await flag.isChecked()!==value)await flag.click();
+   }
+   await update();
+   const done=h.locator('#md button.btn.bg[data-a="mclose"]');
+   if(await done.isVisible())await done.click();
+   await update();
+   assert.equal(await h.evaluate(id=>SW.isShaken(SW.S.gm.combat.find(e=>e.id===id)),id),value);
+ }
+ const powerFold=p=>p.locator('#md details[data-compact-fold^="quick264-powers:"]');
+ const gearFold=p=>p.locator('#md details[data-compact-fold^="quick264-gear:"]');
+ async function showFold(group){if(await group.count()&&!await group.evaluate(el=>el.open))await group.locator('summary').click();}
  async function card(id,rank){await h.locator('[data-a="gpick"][data-id="'+id+'"]:visible').click();await h.locator('#pc-r').selectOption(rank);await h.locator('[data-a="pcok"]').click();}
  const gmView=async p=>{assert.deepEqual(await p.evaluate(()=>[SW.ui.v,SW.ui.id,SW.cur()?.id||null]),['gm',null,null]);};
- async function bolt(p,rowName,damage){await p.locator('.quick-choice250').filter({hasText:'Стрела'}).click();await gmView(p);await p.locator('[data-a="castapply"][data-id="bolt"]').click();
+ async function bolt(p,rowName,damage){await showFold(powerFold(p));await p.locator('.quick-choice250').filter({hasText:'Стрела'}).click();await gmView(p);await p.locator('[data-a="castapply"][data-id="bolt"]').click();
  const row=p.locator('#power-targets252 .target-card252').filter({has:p.getByRole('checkbox',{name:rowName+' · стрела 1',exact:true})});await row.locator('[data-bolt-shot252="1"]').check();await row.locator('[id^="net-bolt-roll-"][id$="-1"]').fill('8');await row.locator('[id^="net-hit-"]').fill(String(damage));await p.locator('#net-power-final').check();await geometry(p,'Bolt');if(p!==h)await readyPC(p);await p.locator('[data-a="netpowerapply"]').click();await p.locator('[data-a="netpowerapply"]').waitFor({state:'hidden',timeout:8000});await gmView(p);}
  async function readyPC(p){for(let i=0;i<8;i++){await p.evaluate(()=>SW.wire248.presence());await update();if(await p.evaluate(()=>SW.net.online.battleAttackReady('RECV0248')))return;}throw Error('PC snapshot not acknowledged');}
  const active=()=>h.evaluate(()=>SW.S.gm.combat.filter(e=>SW.netRoundActive(e)).map(e=>e.id));
  const next=async()=>{await h.locator('[data-a="gnext"]:visible').click();await update();};
 
+
+ if(process.env.RELEASE265){
+   const memo=card=>card.locator('[data-a="orderMemo265"]');
+   const reload=p=>p.locator('#md .quick-reload265');
+   const mtext=p=>p.locator('#order-memo-live265').innerText();
+   const gear=p=>p.locator('#md details[data-compact-fold^="quick264-gear:"]');
+   const local=(p,id,uid,ammo)=>p.evaluate(({id,uid,ammo})=>{
+     const c=SW.get(id);
+     return [c.ge.find(g=>g.uid===uid).mag,c.ge.find(g=>g.uid===ammo)?.left||0,c.combat.actions];
+   },{id,uid,ammo});
+   await g1.evaluate(()=>{
+     const c=SW.get('hero-one');
+     c.ge.find(g=>g.uid==='pc-laser').mag=20;
+     c.ge.find(g=>g.uid==='pc-grenade').slot='belt';
+     c.summoned[0].remain=1;
+     c.ge.push({uid:'quick-cell265',id:'battery',qty:1,left:2,slot:'belt'},
+       {uid:'bag-cell265',id:'battery',qty:1,left:10,slot:''});
+     c.res.effects=[{id:'one265',name:'Личный эффект',remain:1,desc:'Проверяемое усиление',bonuses:{parry:1}},
+       {id:'two265',name:'Замедление проверки',remain:2,desc:'Проверяемое ослабление',bonuses:{pace:-2}}];
+     SW.touch(c);
+   });
+   await h.evaluate(()=>{
+     const c=SW.get('npc-caster');
+     c.ge=[{uid:'npc-rifle265',id:'laserRifle',qty:1,slot:'hands',mag:22,magMax:24},
+       {uid:'npc-cell265',id:'battery',qty:1,left:4,slot:'belt'}];
+     c.res.effects=[{id:'private265',name:'Закрытый эффект ведущего',remain:2,desc:'Памятка ведущего'}];
+     SW.touch(c);SW.render(true);
+   });
+   await card('fighter-one','Т');await card(npc,'К');await card(foe,'Д');await card('fighter-two','3');await card(none,'2');await next();await readyPC(g1);
+   for(const width of [320,390,1280]){
+     await g1.setViewportSize({width,height:844});await geometry(g1,'order memo '+width);
+     const own=guestCard(g1,'fighter-one');
+     if(!(await own.evaluate(el=>el.classList.contains('collapsed'))))await own.locator('.ghead').click({position:{x:6,y:6}});
+     assert.equal(await memo(own).locator('b').innerText(),'3');
+     await memo(own).click();await geometry(g1,'memo '+width);
+     assert.match(await mtext(g1),/Личный эффект.*последний раунд/s);
+     assert.match(await mtext(g1),/Замедление проверки.*Шаг -2/s);await close(g1);
+   }
+   for(const [p,card] of [[g2,guestCard(g2,'fighter-one')],[g1,guestCard(g1,npc)],[g1,guestCard(g1,foe)],[g1,guestCard(g1,ally)]]){
+     assert.equal(await memo(card).locator('b').count(),0);
+     await memo(card).click();assert.doesNotMatch(await mtext(p),/Закрытый эффект|Личный эффект|Замедление проверки/);await close(p);
+   }
+   assert.doesNotMatch(JSON.stringify((await state(g2)).view.data),/Закрытый эффект|Личный эффект|Замедление проверки/);
+   await memo(masterCard(npc)).click();assert.match(await mtext(h),/Закрытый эффект/);await close(h);
+   await memo(guestCard(g1,guestSummon)).click();assert.match(await mtext(g1),/Срок существования/);await close(g1);
+   await memo(masterCard(ownSummon)).click();assert.match(await mtext(h),/Срок существования/);await close(h);
+   await g1.setViewportSize({width:320,height:844});
+   await attack(guestCard(g1,'fighter-one')).click();
+   await gear(g1).locator('summary').click();assert.match(await gear(g1).innerText(),/Боезапас:.*2/);
+   assert.doesNotMatch(await gear(g1).innerText(),/Боезапас:.*12/);
+   assert.equal(await gear(g1).locator('button[data-id*="quick-cell265"]').count(),0);
+   assert.match(await g1.locator('#md .quick-hand264').first().innerText(),/20\/24 · запас 2/);
+   await g1.locator('#md .mf [data-a="mclose"]').click();
+   assert.deepEqual(await local(g1,'hero-one','pc-laser','quick-cell265'),[20,2,0]);
+   await attack(guestCard(g1,'fighter-one')).click();await reload(g1).click();await readyPC(g1);await close(g1);
+   assert.deepEqual(await local(g1,'hero-one','pc-laser','quick-cell265'),[22,0,1]);
+   await attack(guestCard(g1,'fighter-one')).click();
+   assert.ok(await reload(g1).isDisabled());assert.match(await reload(g1).innerText(),/быстром доступе/);await close(g1);
+   await g1.reload();await g1.waitForFunction(()=>window.SW?.wire248);await guest(g1,'one',true);await guestOrder(g1);await request(g1);await update();
+   assert.deepEqual(await local(g1,'hero-one','pc-laser','quick-cell265'),[22,0,1]);assert.equal(await memo(guestCard(g1,'fighter-one')).locator('b').innerText(),'3');
+   await guestCard(g1,'fighter-one').locator('[data-a="netguestturn"]:not([data-action])').click();await update();
+   assert.equal(await memo(guestCard(g1,'fighter-one')).locator('b').innerText(),'2');
+   await memo(guestCard(g1,'fighter-one')).click();assert.doesNotMatch(await mtext(g1),/Личный эффект/);assert.match(await mtext(g1),/Замедление.*последний раунд/s);await close(g1);
+   for(let i=0;i<5&&!(await active()).includes(npc);i++)await next();
+   await g1.waitForFunction(()=>!SW.get('hero-one').summoned.some(s=>s.id==='guest-summon250'));
+   await update();assert.equal(await memo(guestCard(g1,'fighter-one')).locator('b').innerText(),'1');
+   await attack(masterCard(npc)).click();assert.equal(await h.locator('#md .quick-hand264').count(),1);
+   assert.equal(await reload(h).count(),1);await reload(h).click();
+   assert.deepEqual(await local(h,'npc-caster','npc-rifle265','npc-cell265'),[24,2,1]);
+   assert.ok(await reload(h).isDisabled());assert.match(await reload(h).innerText(),/Магазин полон/);await close(h);
+   assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+   console.log('PASS b265 controlled: compact ammo, PC partial reload, NPC two-handed/full, debit and F5, private and shared memo, expiry, 320/390/1280');
+   return;
+ }
  if(process.env.ACTIONS264){
    const powers=p=>p.locator('#md details[data-compact-fold^="quick264-powers:"]');
    const gear=p=>p.locator('#md details[data-compact-fold^="quick264-gear:"]');
@@ -278,27 +369,31 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
    return;
  }
  if(process.env.PC_FOCUS){
+   await g1.evaluate(()=>{const c=SW.get('hero-one');c.ge.find(g=>g.uid==='pc-grenade').slot='belt';SW.touch(c);});
    await card('fighter-one','Т');await card(foe,'К');await card(npc,'Д');await card('fighter-two','3');await card(none,'2');await next();await readyPC(g1);
    await button(guestCard(g1,'fighter-one'),true);await absent(guestCard(g2,'fighter-one'));await absent(masterCard('fighter-one'));
-   for(const w of [320,390,1280]){await g1.setViewportSize({width:w,height:844});await attack(guestCard(g1,'fighter-one')).click();await geometry(g1,'active PC choices '+w);assert.match(await g1.locator('#md').innerText(),/Стрела/);await g1.locator('#md [data-a="mclose"]').last().click();}
+   for(const w of [320,390,1280]){await g1.setViewportSize({width:w,height:844});await attack(guestCard(g1,'fighter-one')).click();await showFold(powerFold(g1));await geometry(g1,'active PC choices '+w);assert.ok(await powerFold(g1).getByRole('button',{name:/Стрела/}).isEnabled());await g1.locator('#md [data-a="mclose"]').last().click();}
    await g1.setViewportSize({width:320,height:844});await attack(guestCard(g1,'fighter-one')).click();await g1.locator('.quick-choice250').filter({hasText:/лазерный пистолет/i}).click();await gmView(g1);
    const target=process.env.NEUTRAL?none:foe,foeTgh=await h.evaluate(id=>SW.S.gm.combat.find(x=>x.id===id).tgh,target);
    await g1.locator('[data-net-shot="0"]').selectOption(target);await g1.locator('#net-roll-0').fill('20');await g1.locator('#net-hit-0').fill(String(foeTgh+1));await g1.locator('#net-final-0').check();await geometry(g1,'weapon 320');
    await readyPC(g1);await g1.locator('[data-a="nettargetapply"]').click();await update();await gmView(g1);assert.deepEqual(await g1.evaluate(()=>[SW.get('hero-one').combat.actions,SW.get('hero-one').ge.find(x=>x.uid==='pc-laser').mag]),[1,23],JSON.stringify(await g1.evaluate(()=>({toasts:testToasts.slice(-8),md:document.querySelector('#md')?.innerText,outbox:SW.S.netAttackOutbox}))));assert.ok(await h.evaluate(id=>SW.isShaken(SW.S.gm.combat.find(x=>x.id===id)),target));
-   await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();await g1.locator('.quick-choice250').filter({hasText:/гранат/i}).click();await gmView(g1);assert.ok(await g1.locator('#gr-throw').count());await geometry(g1,'grenade 320');await g1.locator('#md [data-a="mclose"]').last().click();assert.equal(await g1.evaluate(()=>SW.get('hero-one').ge.find(x=>x.uid==='pc-grenade').qty),2);
+   await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();await showFold(gearFold(g1));await g1.locator('.quick-choice250').filter({hasText:/гранат/i}).click();await gmView(g1);assert.ok(await g1.locator('#gr-throw').count());await geometry(g1,'grenade 320');await g1.locator('#md [data-a="mclose"]').last().click();assert.equal(await g1.evaluate(()=>SW.get('hero-one').ge.find(x=>x.uid==='pc-grenade').qty),2);
    // Deliberate fixture depletion (not a user operation) before a new chooser.
    await g1.evaluate(()=>{const c=SW.get('hero-one');c.res.pp=0;c.ge.find(x=>x.uid==='pc-laser').mag=0;SW.touch(c);SW.render(true);});await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();
-   assert.doesNotMatch(await g1.locator('#md').innerText(),/Стрела|Взрыв|лазерный пистолет/i);assert.match(await g1.locator('#md').innerText(),/гранат/i);
+   await showFold(powerFold(g1));await showFold(gearFold(g1));
+   for(const name of [/Стрела/,/Взрыв/])assert.ok(await powerFold(g1).getByRole('button',{name}).isDisabled());
+   assert.equal(await g1.locator('#md .quick-choice250').filter({hasText:/лазерный пистолет/i}).count(),0);
+   assert.match(await gearFold(g1).innerText(),/гранат/i);
    await g1.locator('#md [data-a="mclose"]').last().click();
    // Only the authoritative snapshot's gear permission may expose the area item.
    // Change the controlled guest fixture's permission; then send the normal
    // full sheet/presence and request the master's actual snapshot.
    await g1.evaluate(()=>{window.testRoom.rights.gear=false;SW.touch(SW.get('hero-one'));});
    await readyPC(g1);await request(g1);await update();assert.equal((await state(g1)).view.data.gearForAreaWeapons,false);
-   if(await attack(guestCard(g1,'fighter-one')).isEnabled()){await attack(guestCard(g1,'fighter-one')).click();assert.doesNotMatch(await g1.locator('#md').innerText(),/гранат/i);await g1.locator('#md [data-a="mclose"]').last().click();}
+   if(await attack(guestCard(g1,'fighter-one')).isEnabled()){await attack(guestCard(g1,'fighter-one')).click();await showFold(gearFold(g1));assert.doesNotMatch(await gearFold(g1).innerText(),/гранат/i);await g1.locator('#md [data-a="mclose"]').last().click();}
    await g1.evaluate(()=>SW.wire248.disconnect());await button(guestCard(g1,'fighter-one'),false);
    for(const p of [h,g1,g2])assert.equal(await p.locator('#ft:visible').count(),0,await p.locator('#ft').innerText());assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
-   console.log('PASS PC focus '+(process.env.NEUTRAL?'neutral':'foe')+': real damage from weapon, grenade window from accessible stock, no charge on cancel, depleted ammo/PP omitted, private gear excluded, disconnected disabled, geometry, rights, no fatal or JS errors');return;
+   console.log('PASS PC focus '+(process.env.NEUTRAL?'neutral':'foe')+': real damage from weapon, grenade window from accessible stock, no charge on cancel, depleted weapon action omitted and powers disabled, private gear excluded, disconnected disabled, geometry, rights, no fatal or JS errors');return;
  }
  if(process.env.PC_ROUND){
    // One deliberately short, actual round: PC first, held enemy, Drake's
@@ -308,7 +403,7 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
    const phase=()=>h.evaluate(()=>SW.S.rooms[0].battleRound.phase),label=()=>h.locator('[data-a="gnext"]:visible').innerText();
    await button(guestCard(g1,'fighter-one'),true);await absent(guestCard(g2,'fighter-one'));await attack(guestCard(g1,'fighter-one')).click();const pp=await g1.evaluate(()=>SW.get('hero-one').res.pp),drakeTgh=await h.evaluate(()=>SW.dv(SW.get('npc-caster')).tough);
    await bolt(g1,'Дрейк',drakeTgh+1);await update();assert.deepEqual(await g1.evaluate(()=>[SW.get('hero-one').combat.actions,SW.get('hero-one').res.pp]),[1,pp-1],JSON.stringify(await g1.evaluate(()=>testToasts.slice(-8))));assert.ok(await h.evaluate(()=>SW.isShaken(SW.get('npc-caster'))));await gmView(g1);console.log('PASS PC Bolt actual NPC shock and one PP/action, same order');
-   await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();await g1.locator('.quick-choice250').filter({hasText:'Стрела'}).click();const stalePP=await g1.evaluate(()=>SW.get('hero-one').res.pp);assert.match(await guestCard(g1,'fighter-one').locator('[data-a="netguestturn"]:not([data-action])').innerText(),/Завершить ход/);
+   await readyPC(g1);await attack(guestCard(g1,'fighter-one')).click();await showFold(powerFold(g1));await g1.locator('.quick-choice250').filter({hasText:'Стрела'}).click();const stalePP=await g1.evaluate(()=>SW.get('hero-one').res.pp);assert.match(await guestCard(g1,'fighter-one').locator('[data-a="netguestturn"]:not([data-action])').innerText(),/Завершить ход/);
    await next();if(await g1.locator('[data-a="castapply"]').count())await g1.locator('[data-a="castapply"]').click();await gmView(g1);assert.equal(await g1.evaluate(()=>SW.get('hero-one').res.pp),stalePP);await close(g1);console.log('PASS stale caster dialog rejected without debit');
    await button(guestCard(g1,guestSummon),true);await attack(guestCard(g1,guestSummon)).click();assert.ok(await g1.locator('.quick-choice250').count());await close(g1);
    await shock(ally,true);await button(guestCard(g1,ally),false);await shock(ally,false);await button(guestCard(g1,ally),true);await absent(guestCard(g2,ally));
@@ -316,7 +411,9 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
    await guestCard(g1,ally).locator('.gstatus [data-a="netguestturn"][data-id="'+ally+'"]:not([data-action])').click();await update();assert.ok((await state(g1)).view.data.order.find(e=>e.id===ally).completed);
    for(let i=0;i<5&&!(await active()).includes(foe);i++)await next();assert.ok((await active()).includes(foe));console.log('PASS guest bodyguard actual attack once, summon after owner, rights and shock gates');
    await masterCard(foe).locator('[data-a="netmasterhold"][data-action="hold"]').click();await update();assert.match(await label(),/Завершить ход/);
-   for(let i=0;i<8&&!(await active()).includes(npc);i++)await next();assert.ok((await active()).includes(npc));assert.match(await label(),/Завершить ход/);
+   for(let i=0;i<8&&!(await active()).includes(npc);i++)await next();assert.ok((await active()).includes(npc));
+   await h.locator('#shock-roll260').fill('8');await h.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+   assert.equal(await h.evaluate(()=>SW.isShaken(SW.get('npc-caster'))),false);assert.match(await label(),/Завершить ход/);
    await masterCard(foe).locator('[data-a="netmasterhold"][data-action="resume"]').click();await update();assert.ok((await active()).includes(foe));assert.match(await label(),/Завершить ход/);await next();assert.ok((await active()).includes(npc));assert.match(await label(),/Завершить ход/);
    await next();assert.ok(!(await active()).includes(npc));assert.equal(await phase(),'active');const finished=[];
    for(let i=0;i<5&&await phase()==='active';i++){const ids=await active(),text=await label();finished.push({ids,text});assert.equal(text.includes('Завершить раунд'),ids.length===1);await next();}
@@ -337,9 +434,11 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  await attack(masterCard(foe)).click();assert.equal(await h.locator('.quick-choice250').count(),2);assert.match(await h.locator('#md').innerText(),/Драка d10/);assert.match(await h.locator('#md').innerText(),/Сила d12 \+ d8/);assert.doesNotMatch(await h.locator('#md').innerText(),/d6 ДК/);await h.locator('.quick-choice250').filter({hasText:'Коготь'}).click();await h.locator('#master-attack-target224').selectOption('fighter-two');await h.locator('#master-attack-roll224').fill('12');await h.locator('#master-attack-dmg224').fill('0');await h.locator('[data-a="netmasterattackapply224"]').click();await update();await button(masterCard(foe),false);
  console.log('PASS master enemy shock disables action; choice uses real dice and after actual attack remains disabled');
  await next();assert.ok((await active()).includes(npc));await button(masterCard(npc),true);await shock(npc,true);await button(masterCard(npc),false);await shock(npc,false);await button(masterCard(npc),true);await button(masterCard(localAlly),true);await button(masterCard(ownSummon),false);
- await attack(masterCard(npc)).click();assert.match(await h.locator('#md').innerText(),/d6 ДК/);assert.match(await h.locator('#md').innerText(),/Стрела/);assert.match(await h.locator('#md').innerText(),/1 действие/);assert.match(await h.locator('#md').innerText(),/1 за стрелу ОС/);await h.locator('.quick-choice250').filter({hasText:/лазерный пистолет/i}).click();assert.ok(await h.locator('#net-weapon-draft').count());await gmView(h);assert.match(await h.locator('#md').innerText(),/d6 ДК/);await geometry(h,'actual NPC weapon dialog');
+ await attack(masterCard(npc)).click();await showFold(powerFold(h));assert.match(await h.locator('#md').innerText(),/d6 ДК/);assert.ok(await powerFold(h).getByRole('button',{name:/Стрела/}).isDisabled());assert.match(await powerFold(h).innerText(),/1 ОС/);await h.locator('.quick-choice250').filter({hasText:/лазерный пистолет/i}).click();assert.ok(await h.locator('#net-weapon-draft').count());await gmView(h);assert.match(await h.locator('#md').innerText(),/d6 ДК/);await geometry(h,'actual NPC weapon dialog');
  const tgh=await h.evaluate(id=>SW.S.gm.combat.find(x=>x.id===id).tgh,foe);await h.locator('[data-net-shot="0"]').selectOption(foe);await h.locator('#net-roll-0').fill('12');await h.locator('#net-hit-0').fill(String((tgh||5)+1));await h.locator('#net-final-0').check();await h.locator('[data-a="nettargetapply"]').click();await update();assert.deepEqual(await h.evaluate(()=>[SW.get('npc-caster').combat.actions,SW.get('npc-caster').ge.find(x=>x.uid==='npc-laser').mag]),[1,23]);assert.ok(await h.evaluate(id=>SW.isShaken(SW.S.gm.combat.find(x=>x.id===id)),foe),'actual hit must change target');
- await gmView(h);await button(masterCard(npc),true);await attack(masterCard(npc)).click();const npcPP=await h.evaluate(()=>SW.get('npc-caster').res.pp);const twoTgh=await g2.evaluate(()=>SW.dv(SW.get('hero-two')).tough);await bolt(h,'two',twoTgh+1);await update();assert.ok(await g2.evaluate(()=>SW.isShaken(SW.get('hero-two'))),'NPC Bolt changed remote PC');assert.deepEqual(await h.evaluate(()=>[SW.get('npc-caster').combat.actions,SW.get('npc-caster').res.pp]),[2,npcPP-1]);assert.ok(await h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.some(x=>x.powerId==='bolt'&&x.sender==='Дрейк')));await button(masterCard(npc),false);
+ await gmView(h);await button(masterCard(npc),true);
+ await h.evaluate(()=>{const c=SW.get('npc-caster');c.ge.find(g=>g.uid==='npc-dagger').slot='belt';SW.touch(c);SW.render(true);});
+ await attack(masterCard(npc)).click();const npcPP=await h.evaluate(()=>SW.get('npc-caster').res.pp);const twoTgh=await g2.evaluate(()=>SW.dv(SW.get('hero-two')).tough);await bolt(h,'two',twoTgh+1);await update();assert.ok(await g2.evaluate(()=>SW.isShaken(SW.get('hero-two'))),'NPC Bolt changed remote PC');assert.deepEqual(await h.evaluate(()=>[SW.get('npc-caster').combat.actions,SW.get('npc-caster').res.pp]),[2,npcPP-1]);assert.ok(await h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.some(x=>x.powerId==='bolt'&&x.sender==='Дрейк')));await button(masterCard(npc),false);
  console.log('PASS Дрейк: real hand weapon and Bolt, actual target shock, one ammo, one PP and action each, exhausted budget disabled');
  await next();await button(masterCard(npc),false);await button(masterCard(ownSummon),true);await attack(masterCard(ownSummon)).click();assert.ok(await h.locator('.quick-choice250').count());await close(h);await button(masterCard(localAlly),true);await attack(masterCard(localAlly)).click();assert.equal(await h.locator('.quick-choice250').count(),2);await close(h);
  console.log('PASS Master summons wait for owner then enable, local ally opens existing attack choices');

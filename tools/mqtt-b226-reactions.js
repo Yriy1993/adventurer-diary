@@ -21,6 +21,7 @@ const server = http.createServer((request, response) => {
 const timeout = 45_000;
 const burst = process.argv.includes('--burst');
 const shock260 = process.argv.includes('--shock260');
+const release265 = process.argv.includes('--release265');
 const guestGrenade = process.argv.includes('--guest-grenade');
 const interruptAttack = process.argv.includes('--interrupt-attack');
 const npcSummon = process.argv.includes('--npc-summon');
@@ -48,7 +49,7 @@ async function run() {
       await page.waitForFunction(() => window.SW?.net?.online && SW.netBattleSnapshot);
       return { context, page };
     }
-    const [host, first, second] = await Promise.all([client(), client(true), client()]);
+    const [host, first, second] = await Promise.all([client(), client(!release265), client()]);
     phase = 'connect real guests and receive rules';
     const code = await host.page.evaluate(() => {
       const D = SW, api = D.net.online, code = api.newCode();
@@ -64,10 +65,15 @@ async function run() {
     async function join(page, id) {
       await page.evaluate(code => SW.net.online.guestJoin(code), code);
       await page.waitForFunction(() => SW.net.online.campaigns().some(r => r.rulesData && r.rulesHave === r.rulesRev), null, { timeout });
-      return page.evaluate(({id,guestGrenade,guestSummon,shock260}) => {
+      return page.evaluate(({id,guestGrenade,guestSummon,shock260,release265}) => {
         const D = SW, api = D.net.online, room = api.campaigns()[0];
         const c = D.norm(D.mk());
         c.id = c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
+        if(release265&&id==='Первый боец'){
+          c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'bolt'}];c.sk.spellcasting=8;c.res.pp=10;c.cmb.atks=2;
+          c.ge=[{uid:'live-laser265',id:'laserPistol',slot:'hand1',qty:1,mag:20,magMax:24},
+            {uid:'live-stock265',id:'battery',slot:'belt',qty:1,left:2}];
+        }
         if(shock260){c.res.sh=true;c.states=['shaken'];c.res.ben=3;c.at.spirit=8;}
         if(guestSummon&&id==='Первый боец'){
           c.pw=[{id:'summonAlly'}];
@@ -77,23 +83,24 @@ async function run() {
         D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
         api.heroChanged();
         return api.selfDid();
-      }, {id,guestGrenade,guestSummon,shock260});
+      }, {id,guestGrenade,guestSummon,shock260,release265});
     }
     const ids = await Promise.all([join(first.page, 'Первый боец'), join(second.page, 'Второй боец')]);
     await host.page.waitForFunction(ids => ids.every(did => SW.S.rooms[0].players.some(p => p.did === did && p.heroId && p.heroStats)), ids, { timeout });
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon,shock260}) => {
+    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
+      if(release265)npc.res.effects=[{id:'host-only265',name:'Закрытый эффект',desc:'Эффект ведущего',remain:2}];
       if(burst){
         npc.ed=[{id:'ab_magic',count:1}];npc.pw=[{id:'burst'}];npc.sk.spellcasting=8;npc.res.pp=10;
       }
       if(npcSummon)npc.summoned=[{id:'live-npc-summon',name:'Союзник ведущего',mid:'bodyguard',remain:1,wounds:0,wmax:1}];
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
-      npc.res.card = { r: guestGrenade||guestSummon||shock260?'2':'Т', s: 3 };
+      npc.res.card = { r: guestGrenade||guestSummon||shock260||release265?'2':'Т', s: 3 };
       D.S.chars.push(npc); D.touch(npc);
       const fighter = D.gmMake(npc.name, '', '', true, npc.id);
       fighter.side = 'foe';
@@ -102,15 +109,74 @@ async function run() {
       ids.forEach((did, i) => {
         if (!D.netBattleAddParticipant(room, did)) throw Error('Could not prepare participant');
         const row = D.S.gm.combat.find(x => x.netRef?.did === did);
-        row.card = { r: shock260?(i===0?'Т':'К'):(guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
+        row.card = { r: shock260||release265?(i===0?'Т':'К'):(guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
       });
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, {ids,burst,guestGrenade,npcSummon,guestSummon,shock260});
+    }, {ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
 
+
+    if(release265){
+      phase='release b265 live MQTT';
+      const [master,one,two]=[host.page,first.page,second.page];
+      for(const p of [master,one,two])assert.equal(await p.evaluate(()=>String(SW_BUILD)),'265');
+      const ready=async p=>p.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0];return r&&api.battleAttackReady(r.code);},null,{timeout});
+      const turn=p=>p.locator('#gm-guest-order [data-a="netguestturn"]:not([data-action]):visible').first();
+      const close=p=>p.locator('#md .mf [data-a="mclose"]').click();
+      const card=(p,name)=>p.locator('#gm-guest-order .gcard').filter({has:p.locator('.gname').getByText(name,{exact:true})});
+      const own=card(one,'Первый боец'),foreign=card(one,'Ведущий боец');
+      await one.evaluate(()=>{window.liveToast265=[];const origin=SW.toast;SW.toast=function(...args){window.liveToast265.push(String(args[0]));return origin.apply(this,args);};});
+      await one.locator('[data-a="go"][data-v="gm"]:visible').first().click();await ready(one);
+      await foreign.locator('[data-a="orderMemo265"]').click();
+      assert.equal(await foreign.locator('[data-a="orderMemo265"] b').count(),0);
+      assert.doesNotMatch(await one.locator('#order-memo-live265').innerText(),/Закрытый эффект/);
+      const viewText=await one.evaluate('JSON.stringify(SW.net.online.battleView(SW.net.online.campaigns()[0].code).data)');
+      assert.doesNotMatch(viewText,/Закрытый эффект/);await close(one);
+      await master.locator('.gcard').filter({hasText:'Ведущий боец'}).locator('[data-a="orderMemo265"]').click();
+      assert.match(await master.locator('#order-memo-live265').innerText(),/Закрытый эффект/);await close(master);
+      await own.locator('[data-a="quickAttack250"]').click();
+      await one.locator('#md .quick-reload265').click();
+      const spend=()=>one.evaluate(()=>{const c=SW.get('Первый боец');return [c.ge.find(g=>g.uid==='live-laser265').mag,c.ge.find(g=>g.uid==='live-stock265')?.left||0,c.combat.actions,c.res.pp];});
+      assert.deepEqual(await spend(),[22,0,1,10]);
+      if(await one.locator('#md .mf [data-a="mclose"]:visible').count())await close(one);
+      await ready(one);await own.locator('[data-a="quickAttack250"]').click();
+      const powers=one.locator('#md details[data-compact-fold^="quick264-powers:"]');
+      if(!await powers.evaluate(x=>x.open))await powers.locator('summary').click();
+      phase='live Bolt from PC actions';
+      await powers.getByRole('button',{name:/Стрела/}).click();
+      const cast=one.locator('[data-a="castapply"][data-id="bolt"]');
+      await cast.waitFor({timeout:5000}).catch(async error=>{
+        console.error(await one.evaluate(()=>({modal:document.getElementById('md').innerText,toasts:window.liveToast265,screen:SW.ui.v,active:SW.net.online.battleView(SW.net.online.campaigns()[0].code)?.data.round})));
+        throw error;
+      });
+      await cast.click();
+      const target=one.locator('#power-targets252 .target-card252').filter({hasText:'Ведущий боец'});
+      await target.locator('[data-bolt-shot252="1"]').check();
+      await target.locator('[id^="net-bolt-roll-"][id$="-1"]').fill('8');
+      await target.locator('[id^="net-hit-"]').fill('8');
+      await one.locator('#net-power-final').check();await one.locator('[data-a="netpowerapply"]').click();
+      await master.waitForFunction(()=>SW.isShaken(SW.get('test-npc')),null,{timeout});
+      assert.deepEqual(await spend(),[22,0,2,9]);
+      await one.reload();await one.waitForFunction(()=>window.SW?.net?.online);
+      await one.evaluate(code=>SW.net.online.guestJoin(code),code);
+      await one.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+      await one.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0],b=r&&api.battleView(r.code);return b?.fresh&&b.data.round?.number===1;},null,{timeout});
+      assert.deepEqual(await spend(),[22,0,2,9]);
+      await turn(one).click();
+      await two.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+      await turn(two).click();
+      await master.locator('#shock-roll260').fill('8');
+      await master.locator('[data-a="shockAnswer260"][data-choice="roll"]').click();
+      await master.locator('[data-a="gnext"]:visible').click();
+      await master.waitForFunction(()=>{const r=SW.S.rooms[0];return r.battleRound?.phase==='finished'&&SW.battleDuration263(r)===6;},null,{timeout});
+      await one.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0],b=r&&api.battleView(r.code);return b?.fresh&&b.data.round?.seconds263===6;},null,{timeout});
+      assert.equal((await spend())[0],22);
+      console.log('PASS b265 live MQTT: same build, one reload debit, real Bolt effect, private memo, F5 reconnect, exactly six seconds');
+      return;
+    }
     if(shock260){
       phase='Shaken PC on live MQTT';
       const firstDialog=first.page.locator('#shock-dialog260');
