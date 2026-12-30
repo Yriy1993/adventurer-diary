@@ -127,6 +127,14 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
        assert.match(await p.locator('#net-bolt-help252').innerText(),/d6 ДК/);
        assert.equal(await form.locator('details:visible').count(),0);
        if(example.boost)await p.locator('#net-bolt-mode252').selectOption('boost');
+       if(number===0){
+         const toggle=form.locator('.bolt-pick252 input:not(:disabled)').first();
+         const visual=()=>toggle.evaluate(e=>{const s=getComputedStyle(e.nextElementSibling),i=getComputedStyle(e.nextElementSibling,'::before'),r=e;return {bg:s.backgroundColor,outline:s.outlineStyle,mask:i.maskImage,w:r.offsetWidth,h:r.offsetHeight};});
+         const off=await visual();assert.equal(off.bg,'rgb(23, 47, 42)');assert.equal(off.w,38);assert.equal(off.h,38);assert.match(off.mask,/data:image/);
+         await toggle.focus();await toggle.press('Space');assert.ok(await toggle.isChecked());
+         const on=await visual();assert.equal(on.bg,'rgb(89, 76, 44)');assert.equal(on.outline,'solid');
+         await toggle.press('Space');assert.equal(await toggle.isChecked(),false);
+       }
        for(const [i,count] of example.counts.entries()){
          const card=form.locator('.target-card252').filter({hasText:names[i]});
          for(let shot=1;shot<=count;shot++){
@@ -140,7 +148,10 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
          const value=await first.inputValue();await summary.click();await summary.click();assert.equal(await first.inputValue(),value);
          if(number===0&&i===0){const toggle=card.locator('[data-bolt-shot252="1"]');await toggle.uncheck();assert.equal(await first.isVisible(),false);await toggle.check();assert.equal(await first.inputValue(),value);}
        }
+       if(number===0)await shot(p,'b258-'+role+'-'+width);
        if(example.boost){
+         assert.equal(await form.locator('[data-bolt-target252]:disabled').first().evaluate(e=>getComputedStyle(e.nextElementSibling).opacity),'0.42');
+         if(process.env.POWER_SCREENSHOTS)await shot(p,'b258-boost-'+role+'-'+width);
          assert.equal(await form.locator('[data-bolt-target252]:disabled').count(),await form.locator('[data-bolt-target252]').count()-1);
          // Enter the final physical check only; no separate Wild Die input or assignment.
          await form.locator('[id^="net-bolt-roll-"]:visible').fill('5');
