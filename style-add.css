@@ -2529,7 +2529,7 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .gcard .damage-fold250{display:block!important;grid-column:1/-1;width:100%;min-width:0;margin-top:3px!important;padding:0!important}
 .damage-fold250>summary{display:flex;align-items:center;min-height:34px;gap:6px;padding:4px 7px}.damage-fold250:not([open])>.compact-fold-body{display:none!important}
 .damage-fold250>.compact-fold-body{padding:3px;min-width:0}.damage-fold250 .dmgbox{margin:0!important;min-width:0}.damage-icon250{display:inline-flex;color:var(--gold)}
-.quick-attack250{min-height:32px;white-space:nowrap}.quick-attacks250{display:grid;gap:7px}
+.quick-attack250{min-height:32px;white-space:nowrap}.quick-attack250:disabled{opacity:.5;filter:grayscale(1);cursor:not-allowed}.quick-attacks250{display:grid;gap:7px}
 .quick-choice250{width:100%;height:auto!important;display:flex!important;flex-direction:column;align-items:stretch!important;white-space:normal!important;text-align:left;padding:9px!important;min-width:0}
 .quick-choice250>b{font-size:14px;overflow-wrap:anywhere}.attack-dice250{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin:6px 0;min-width:0}
 .attack-dice250>div{background:rgba(8,25,24,.55);border:1px solid var(--ln);border-radius:7px;padding:6px;min-width:0;overflow-wrap:anywhere;text-align:left}

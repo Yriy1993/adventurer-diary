@@ -2132,7 +2132,7 @@
     if(!p||!hero||!peace&&(!r.battleVisible||!D.netRoundActive(hero)||!q||r.battleEpoch!==v.epoch||q.number!==v.round||q.rev!==v.rev)||!Array.isArray(v.targets)||!v.targets.length||v.targets.length>12||['ranged','melee'].indexOf(v.kind)<0)return 'denied';
     var oldRows=damageRows(r).filter(function(x){return x.attackId===v.id&&x.did===did;});if(oldRows.length===v.targets.length)return oldRows.some(function(x){return x.status==='pending';})?'queued':'applied';
     if((Number(p.build)>=204&&v.calc!=='raw204')||(v.calc==='raw204'&&!D.netAttackRevisionReady(r,p,v.heroRev)))return 'denied';
-    if(ally&&(!summonTurnReady(q,ally)||!statblockAttackAvailable(q,ally)))return 'denied';
+    if(ally&&(D.isShaken(ally)||!summonTurnReady(q,ally)||!statblockAttackAvailable(q,ally)))return 'denied';
     var max=v.man==='rapid'?(v.kind==='ranged'?6:3):v.man==='auto'?Math.max(1,Math.min(12,Number(v.rof)||1)):v.man==='suppress'?12:1;
     if(v.targets.length>max||v.targets.some(function(x){return !x||typeof x.id!=='string'||peace&&x.id===hero.id||!powerTarget249(r,did,x.id,peace)||!Number.isInteger(x.delta)||Math.abs(x.delta)>100||x.roll!==null&&(!Number.isInteger(x.roll)||Math.abs(x.roll)>10000)||x.damage!==null&&!damageNumbers(x.damage,x.ap)||!damageNumbers(0,x.ap)||v.sizePolicy==='host'&&(!Number.isInteger(x.manualSize)||Math.abs(x.manualSize)>8);}))return 'denied';
     if(damageRows(r).filter(function(x){return x.status==='pending';}).length+v.targets.length>100)return 'denied';
@@ -3341,7 +3341,7 @@
   }
   function allyAttackContext(code,id,weapon){
     var r=guestBattleRow(code),api=netOnlApi(),b=r&&api.battleView(code),c=r&&D.campaignHero(r),x=b&&(b.data.allies||[]).find(function(a){return a.id===id;}),e=x&&(b.data.order||[]).find(function(a){return a.id===x.fighterId;});
-    if(!r||Number(r.masterBuild)<182||!c||!x||x.heroId!==c.id||!b.fresh||!b.data.canDamage||!e||!e.owned||!e.active||e.summonerPending||e.dead||x.acted||!b.data.round||b.data.round.phase!=='active'||!(x.attacks||[])[weapon])return null;
+    if(!r||Number(r.masterBuild)<182||!c||!x||x.heroId!==c.id||!b.fresh||!b.data.canDamage||!e||!e.owned||!e.active||e.summonerPending||e.dead||e.state?.sh||e.state?.incap||x.state?.sh||x.state?.incap||x.dead||x.acted||!b.data.round||b.data.round.phase!=='active'||!(x.attacks||[])[weapon])return null;
     return {r:r,b:b,c:c,x:x,e:e,w:x.attacks[weapon],api:api,targets:(b.data.order||[]).filter(function(a){return a.targetable&&!a.dead&&a.id!==e.id;})};
   }
   A.netallyattack=function(id,el){
@@ -3618,7 +3618,7 @@
   }
   var masterAttack224=null;
   function masterAttacker224(e){
-    if(!e||D.netIsGuest()||e.netRef)return null;
+    if(!e||D.netIsGuest()||e.netRef||D.isShaken(e))return null;
     var r=netRoomGet(battleRoomOf(e));
     return r&&D.netRoundActive(e)&&summonTurnReady(r.battleRound,e)&&!battleOwner(r,e)&&statblockAttackAvailable(r.battleRound,e)?r:null;
   }
@@ -3627,27 +3627,42 @@
     var r=masterAttacker224(e),n=r&&e.npcRef&&npcFind(r,e.npcRef.npcId);
     return r&&!n?.heroId&&(e.atk||[])[index]&&(!controller||ownedSheetAlly235(D.get(controller),r,n))?'<button class="btn bo xs" data-a="netmasterattack224" data-id="'+esc(e.id)+'" data-n="'+index+'"'+(controller?' data-controller="'+esc(controller)+'"':'')+'>Выбрать цель</button>':'';
   };
-  function masterChoices250(id){
-    var e=D.find(D.S.gm.combat,id);if(!e||e.netRef||D.netIsGuest()||!D.netRoundActive(e)||!roundAlive(e))return null;
-    var room=netRoomGet(battleRoomOf(e)),n=room&&e.npcRef&&npcFind(room,e.npcRef.npcId),c=n&&npcLocalSheet(n),q=room?.battleRound;
-    if(!q||q.phase!=='active'||!summonTurnReady(q,e)||!roundRows(room).some(x=>x!==e&&damageTarget(room,x.id)===x))return null;
+  // Visibility is ownership + an actual attack route; readiness is determined
+  // separately by the same live turn and action gates used to open the form.
+  function masterQuickScope256(e){
+    if(!e||e.netRef||D.netIsGuest())return null;
+    var room=netRoomGet(battleRoomOf(e)),n=room&&e.npcRef&&npcFind(room,e.npcRef.npcId),c=n&&npcLocalSheet(n);
+    if(!room||battleOwner(room,e))return null;
+    if(n?.heroId){if(!c||!c.locked||c.hostCampaign&&c.hostCampaign.roomId!==room.id||!D.quickSheetHasAttacks256?.(c))return null;}
+    else if(!(e.atk||[]).length)return null;
+    return {role:c?'sheet':'master',id:e.id,hero:c?.id||'',name:e.name,room:room.id,e:e,r:room,c:c};
+  }
+  function masterChoices250(id,scope){
+    scope=scope||masterQuickScope256(D.find(D.S.gm.combat,id));if(!scope)return null;
+    var e=scope.e,room=scope.r,c=scope.c,q=room.battleRound;
+    if(!q||q.phase!=='active'||!D.netRoundActive(e)||!roundAlive(e)||D.isShaken(e)||!summonTurnReady(q,e)||!roundRows(room).some(x=>x!==e&&damageTarget(room,x.id)===x))return null;
     var options=[];
     if(c){
       var owner=hostSheetBattle(c);if(!owner||owner.e!==e||!c.locked||!D.quickSheetAttacks250)return null;
       options=D.quickSheetAttacks250(c); // the same enabled hand actions as the actual sheet
     }else if(masterAttacker224(e))options=(e.atk||[]).map((a,i)=>({key:String(i),label:a.n,html:masterAttackDice250(e,a),index:i}));
     if(!options.length)return null;
-    return {role:c?'sheet':'master',id:e.id,hero:c?.id||'',name:e.name,room:room.id,epoch:room.battleEpoch,round:q.number,rev:q.rev,options:options};
+    return {role:scope.role,id:e.id,hero:scope.hero,name:e.name,room:room.id,epoch:room.battleEpoch,round:q.number,rev:q.rev,options:options};
   }
-  function guestChoices250(code,id){
-    var r=guestBattleRow(code),b=r&&netOnlApi()?.battleView(code),x=b&&(b.data.allies||[]).find(z=>z.fighterId===id);
-    if(!x)return null;
+  function guestQuickScope256(code,id){
+    var r=guestBattleRow(code),b=r&&netOnlApi()?.battleView(code),c=r&&D.campaignHero(r),x=b&&(b.data.allies||[]).find(z=>z.fighterId===id),e=x&&(b.data.order||[]).find(z=>z.id===id);
+    if(!c||!x||!e?.owned||!x.live||x.heroId!==c.id||!x.token||!(x.attacks||[]).length)return null;
+    return {role:'guest',id:id,ally:x.id,token:x.token,name:x.name,room:code,b:b,x:x};
+  }
+  function guestChoices250(code,id,scope){
+    scope=scope||guestQuickScope256(code,id);if(!scope)return null;
+    var b=scope.b,x=scope.x;
     var options=(x.attacks||[]).map((a,i)=>{var p=allyAttackContext(code,x.id,i);return p&&p.targets.length?{key:String(i),label:a.n,html:guestAttackDice250(x,p.e,a),index:i}:null;}).filter(Boolean);
     return options.length?{role:'guest',id:id,ally:x.id,token:x.token,name:x.name,room:code,epoch:b.data.battleEpoch,round:b.data.round.number,rev:b.data.round.rev,options:options}:null;
   }
-  function quickButton250(ctx){return ctx?'<button type="button" class="btn bo sm quick-attack250" data-a="quickAttack250" data-id="'+esc(ctx.id)+'" data-role="'+ctx.role+'" data-code="'+esc(ctx.room)+'" title="Выбрать доступную атаку" aria-label="Атака · '+esc(ctx.name)+'">'+ic('sword')+' Атака</button>':'';}
-  D.quickMasterAttackButton250=function(e){return quickButton250(masterChoices250(e.id));};
-  D.quickGuestAttackButton250=function(e,r,b){return b.fresh&&e.owned?quickButton250(guestChoices250(r.code,e.id)):'';};
+  function quickButton250(scope,ready){return scope?'<button type="button" class="btn bo sm quick-attack250" data-a="quickAttack250" data-id="'+esc(scope.id)+'" data-role="'+scope.role+'" data-code="'+esc(scope.room)+'" title="'+(ready?'Выбрать доступную атаку':'Сейчас атака недоступна')+'" aria-label="Атака · '+esc(scope.name)+'"'+(ready?'':' disabled')+'>'+ic('sword')+' Атака</button>':'';}
+  D.quickMasterAttackButton250=function(e){var scope=masterQuickScope256(e);return quickButton250(scope,scope&&masterChoices250(e.id,scope));};
+  D.quickGuestAttackButton250=function(e,r,b){var scope=e.owned&&guestQuickScope256(r.code,e.id);return quickButton250(scope,scope&&b.fresh&&guestChoices250(r.code,e.id,scope));};
   var quickCompose250=null;
   A.quickAttack250=function(id,el){
     var ctx=el.dataset.role==='guest'?guestChoices250(el.dataset.code,id):masterChoices250(id);

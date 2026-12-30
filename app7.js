@@ -5569,11 +5569,17 @@ if (!g && slot === 'hand2') {
   };
   // Get the exact buttons generated for the hands; do not generate weapons,
   // change slots, choose a maneuver, or bypass the actual attack handlers.
+  function quickHandButtons250(c){
+    var d=D.dv(c),box=document.createElement('div');box.innerHTML=handCard(c,d,'hand1','Основная')+handCard(c,d,'hand2','Вторая');
+    return Array.from(box.querySelectorAll('button[data-a="strike"],button[data-a="shoot"],button[data-a="unarmed"],button[data-a="useammo"]'));
+  }
+  D.quickSheetHasAttacks256=function(c){
+    return !!(c&&c.locked&&!D.formOf(c)&&D.withHeroRules(c,function(){return quickHandButtons250(c).some(function(b){var g=b.dataset.id&&D.findU(c.ge,b.dataset.id);return b.dataset.a!=='useammo'||!!(g&&D.handGrenade225(D.itemOf(c,g)));});}));
+  };
   D.quickSheetAttacks250=function(c){
-    if(!c||!c.locked||D.formOf(c)||D.stateNoActs(c)||c.cmb.plan?.blocked||c.cmb.plan?.left<=0||D.manFrozen(c)||!D.hmTwoHanded(c)&&(!c.cmb.handMode||c.cmb.handMode==='both'&&!D.hmBothOk(c)))return [];
+    if(!c||!c.locked||D.formOf(c)||D.isShaken(c)||D.stateNoActs(c)||c.cmb.plan?.blocked||c.cmb.plan?.left<=0||D.manFrozen(c)||!D.hmTwoHanded(c)&&(!c.cmb.handMode||c.cmb.handMode==='both'&&!D.hmBothOk(c)))return [];
     return D.withHeroRules(c,function(){
-      var d=D.dv(c),box=document.createElement('div');box.innerHTML=handCard(c,d,'hand1','Основная')+handCard(c,d,'hand2','Вторая');
-      var rows=Array.from(box.querySelectorAll('button[data-a="strike"],button[data-a="shoot"],button[data-a="unarmed"],button[data-a="useammo"]')).map(function(b){
+      var rows=quickHandButtons250(c).map(function(b){
         if(b.disabled)return null;var action=b.dataset.a,uid=b.dataset.id||'',slot=b.dataset.n||b.closest('.hcard')?.dataset.layoutId?.replace('combat-hand-',''),g=uid&&D.findU(c.ge,uid);
         if(!['hand1','hand2'].includes(slot)||D.handInj(c,slot)||D.hmTwoHanded(c)&&(D.handInj(c,'hand1')||D.handInj(c,'hand2'))||uid&&!g)return null;
         var w=g?D.itemOf(c,g):{n:'Удар кулаком',c:'melee',sk:'fighting',dmg:D.hs(c,'martialArtist')?'Сила+d4':'Сила'};
