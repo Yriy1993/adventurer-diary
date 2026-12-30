@@ -1,0 +1,10 @@
+# dot-b256-quick-attack-ui-v1
+TASK_ID: dot-b256-quick-attack-ui-v1
+TASK_SHA: d2a6970943eaf2ac7f84604e46b545ace1b7b3bf
+BASE_SHA: 9c21aac7e2f813667819c5c843e91559d2a20c8a
+STATUS: IN_PROGRESS
+RUN_ID: dot-b256-quick-attack-ui-v1-2026-12-30T00:30:32.671Z
+UTC_STARTED: 2026-12-30T00:30:32.671Z
+WORK_BRANCH: develop
+DEPENDS_ON: dot-b255-personal-transport-ui-v1
+PREDECESSOR_REPORT_SHA: 2bf3b5d7aa76596b99b845cb3ec05e5ea435f3f8
