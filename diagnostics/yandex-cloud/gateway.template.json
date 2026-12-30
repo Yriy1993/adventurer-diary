@@ -1,0 +1,134 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "adventurer-yc-diagnostic",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Diagnostic response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/favicon.ico": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Diagnostic response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/ping": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Diagnostic response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/event": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Diagnostic response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/state": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Diagnostic response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/apply": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Diagnostic response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/ws": {
+      "x-yc-apigateway-websocket-connect": {
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      },
+      "x-yc-apigateway-websocket-message": {
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      },
+      "x-yc-apigateway-websocket-disconnect": {
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_DIAGNOSTIC_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_GATEWAY_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+-- Isolated diagnostic table, not a game schema.
+CREATE TABLE diag_ops (
+    room Utf8 NOT NULL,
+    op Utf8 NOT NULL,
+    receipt Uint64 NOT NULL,
+    PRIMARY KEY (room, op)
+);
