@@ -3485,6 +3485,9 @@
   /* build 125: название семейства боезапаса для выбора основного вида */
   D.ammoFamName = function (fam) {
     if (!fam) return '';
+    if(fam==='small')return 'Малый калибр';
+    if(fam==='medium')return 'Средний калибр';
+    if(fam==='large')return 'Большой калибр';
     if (fam === 'arrows') return 'Стрелы';
     if (fam === 'bolts') return 'Болты';
     var it = D.gd(fam);
@@ -3668,7 +3671,7 @@
       var cntOf = function (x) { return (x.left != null) ? (x.left || 0) : (x.qty || 0); };
       var srcs = D.pools ? D.pools(c, w.ammo) : [], have = 0;
       srcs.forEach(function (x) { have += cntOf(x); });
-      if (have < cost) { D.SND.play('err'); D.toast(D.setOn('carryRules') ? 'Нет боезапаса в быстром доступе' : 'Нет боезапаса', 'err'); return; }
+      if (have < cost) { D.SND.play('err'); D.toast(D.ammoQuickOnly262(c) ? 'Нет подходящего боезапаса в быстром доступе' : 'Нет подходящего боезапаса', 'err'); return; }
       var needA = cost;
       srcs.forEach(function (x) {
         if (needA <= 0) return;
@@ -5716,7 +5719,7 @@ if (!g && slot === 'hand2') {
       h += (itWpn ? '<div class="hrow"><span>Бросок</span><b title="Кость указана вместе с постоянным бонусом; все перечисленные поправки уже в сложности">' + esc(D.skName(c, sk2)) + ' ' + D.traitTxt(D.sv(c, sk2), D.sb(c, sk2)) + personalTag + '</b></div>' + (!mirror?attackHandSummary(c,armH,it):'') +
         '<div class="hrow"><span>Урон/эффект</span><b>' + esc(D.rollFormula(c,it.dmg || it.d || '—')) + (dmgBonus?' <small style="color:var(--gold)">('+D.sgn(dmgBonus)+' авто)</small>':'') + '</b></div>' : '') +
         '<div class="hrow hand-params216"><span>Параметры</span><b>' + esc(gstT) + '</b></div>' +
-        (canLoad(base) ? '<div class="hrow"><span>Магазин</span><b>' + (g.mag || 0) + '/' + g.magMax + '</b></div>' : '') +
+        (canLoad(base) ? '<div class="hrow"><span>Магазин</span><b>'+(g.mag||0)+'/'+(g.magMax||base.sh||1)+'</b></div><div class="hrow"><span>Боезапас</span><b>'+esc(D.ammoFamName(it.ammo))+' · '+D.pools(c,it.ammo).reduce(function(n,a){return n+(a.left??a.qty??0);},0)+'</b></div>' : '') +
         /* RUN 57: на оружии, к которому привязано дальнее Сокрушение — остаток снарядов */
         (smBound ? '<div class="hrow"><span>Сокрушение</span><b>осталось ' + (20 - smBound.shots) + ' снарядов</b></div>' : '') +
         (mirror ? '<p class="sub" style="margin:6px 0 0;font-size:11px">' + (itWpn ? 'Занята двуручным оружием основной руки.' : 'Занята вещью основной руки.') + '</p>' :
@@ -5803,44 +5806,20 @@ if (!g && slot === 'hand2') {
     return '<div class="rc" data-layout-id="combat-quick" style="border-color:rgba(111,201,95,.4)"><h4>' + ic('bag') + ' Быстрый доступ</h4>' + zones +
       '<div class="gt" style="margin:8px 0 4px;font-size:12px">Надето</div><div class="bds">' + (worn || '<span class="sub">пусто</span>') + '</div></div>';
   }
-  function combatAmmoMap(c) {
-    var ext = D.setOn('carryRules'), map = {};
-    c.ge.forEach(function (g) {
-      var i = D.gd(g.id);
-      if (!i || i.c !== 'ammo'||g.slot==='pocketRecovery') return;
-      if (D.gravHidden(c, g)||D.carExcluded(c,g)||g.slot==='pocketRecovery') return; /* build 116: стрелы в гравипаке не считаем */
-      var inQuick = D.ZONES.some(function (z) { return z.id === g.slot; });
-      if (ext && !inQuick) return;
-      if (!map[g.id]) map[g.id] = { n: i.n, quick: 0, pack: 0, id: g.id, grenades: [] };
+  function combatAmmoMap(c){
+    var map={};
+    var sources=D.ammoSources262(c).filter(function(g){return !D.handGrenade225(D.instanceBase(c,g));});
+    D.netGearRows(c).forEach(function(z){var g=z.g,it=D.instanceBase(c,g),access=D.gearAccess(c,g);if(D.handGrenade225(it)&&(g.left??g.qty??0)>0&&(access==='quick'||access==='equipped'||access==='extract'&&(!D.rulesFor(c).setting.carryRules||D.contWorn(c).some(function(w){return w.g===g;}))))sources.push(g);});
+    sources.forEach(function(g){
+      var i=D.instanceBase(c,g),inQuick=!!g.slot||!c.ge.includes(g),cnt=g.left??g.qty??0;
+      if(!map[g.id])map[g.id]={n:i.n,quick:0,pack:0,id:g.id,grenades:[]};
       if(D.handGrenade225(i))map[g.id].grenades.push(g);
-      if (inQuick) map[g.id].quick += (g.left || 0); else map[g.id].pack += (g.left || 0);
+      map[g.id][inQuick?'quick':'pack']+=cnt;
     });
-    /* build 106 (баг #8): боезапас из надетых контейнеров (g.contents) при carryRules ON — скан как в pools() */
-    if (ext) {
-      c.ge.forEach(function (g) {
-        if (g.slot !== 'worn') return;
-        if (D.gravHidden(c, g)||D.carExcluded(c,g)||g.slot==='pocketRecovery') return; /* build 116: контейнер в гравипаке не считаем */
-        if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
-        if (!Array.isArray(g.contents)) return;
-        g.contents.forEach(function (x) {
-          if (!x) return;
-          var xi = D.gd(x.id);
-          if (!xi) return;
-          /* build 108 (баг #8): стрелы в колчане хранят количество в qty (без left) — как в A.contview;
-             патроны — в left. Если left есть — берём только его (потраченные патроны не считаем). */
-          var cnt = (x.left != null) ? (x.left || 0) : (x.qty || 0);
-          if (cnt <= 0) return;
-          if (xi.c !== 'ammo' && !(x.qty > 0)) return;
-          if (!map[x.id]) map[x.id] = { n: xi.n, quick: 0, pack: 0, id: x.id, grenades: [] };
-          if(D.handGrenade225(xi))map[x.id].grenades.push(x);
-          map[x.id].quick += cnt;
-        });
-      });
-    }
     return map;
   }
   D.combatPresence=function(c){var p=c.cmb.plan||{},m=D.find(D.MAN,c.cmb.mn),map=combatAmmoMap(c);return {active:!!c.combat.active,round:c.combat.round||0,total:p.attacks||c.cmb.atks||1,left:D.stateNoActs(c)?0:p.left==null?c.cmb.atks||1:p.left,maneuver:m?m.n:'',effects:(c.res.effects||[]).slice(0,12).map(function(x){return {name:x.name,count:x.remain||0};}),ammo:Object.keys(map).slice(0,15).map(function(k){var x=map[k];return {name:x.n,count:x.quick+x.pack};}),weapons:D.hands(c).list.filter(function(x){return x.i.c==='ranged'&&x.i.sh;}).map(function(x){return {name:x.i.n,count:x.g.mag||0,max:x.g.magMax||x.i.sh};}).slice(0,4)};};
-  function ammoBlock(c){var ext=D.setOn('carryRules'),map=combatAmmoMap(c);
+  function ammoBlock(c){var ext=D.ammoQuickOnly262(c),map=combatAmmoMap(c);
     var keys = Object.keys(map);
     if (!keys.length) return '<div class="rc" data-layout-id="combat-ammo" style="margin-top:8px"><h4>Боезапас</h4><p class="sub">' + (ext ? 'В быстром доступе нет боезапаса.' : 'Боезапаса нет.') + '</p></div>';
     /* build 125: семейства с двумя и более видами — выбор основного боезапаса */
@@ -6811,6 +6790,15 @@ A.mn = function (id) {
     }
     return D.fld('Цена, $', D.inp('f-p', o.p || 0, 'number')) + D.fld('Вес, кг', D.inp('f-w', o.w || 0, 'number'));
   };
+  D.ammoChoices262=function(current){
+    var ids=new Set(['small','medium','large','arrows','bolts','stones','powder','shells','battery']);
+    D.GEAR().forEach(function(g){
+      if(g.c==='ranged'&&g.ammo)ids.add(g.ammo);
+      if(g.c==='ammo'&&!g.useItem&&!g.spareMag&&!g.tpl&&!D.handGrenade225(g))ids.add(D.ammoFamily(g));
+    });
+    if(current)ids.add(current);
+    return [['','Не требуется']].concat(Array.from(ids).filter(Boolean).map(function(id){return [id,D.ammoFamName(id)];}));
+  };
   D.gearFields = function (cat, o) {
     var base = '', stats = '';
     if (cat === 'melee') stats += D.gearDmgBlock(o.dmg || 'Сила+d4') +
@@ -6822,7 +6810,7 @@ A.mn = function (id) {
       D.fld('Дистанция', D.inp('f-rg', o.rg || '12/24/48')) + D.fld('Скорострельность', D.inp('f-rof', o.rof || 1, 'number')) +
       D.fld('Магазин / обойма', D.inp('f-sh', o.sh || 0, 'number')) + D.fld('ББ', D.inp('f-ap', o.ap || 0, 'number')) +
       D.fld('Мин. Сила', D.sel('f-ms', [[0, '—'], [4, 'd4'], [6, 'd6'], [8, 'd8']], o.ms || 0)) +
-      D.fld('Боезапас, id', D.inp('f-ammo', o.ammo || '')) + D.fld('Перезарядка, действий', D.inp('f-reload', o.reload || 0, 'number')) +
+      D.fld('Боезапас (категория)', D.sel('f-ammo', D.ammoChoices262(o.ammo), o.ammo || '')) + D.fld('Перезарядка, действий', D.inp('f-reload', o.reload || 0, 'number')) +
       '<div class="fld full" style="display:flex;gap:10px;flex-wrap:wrap">' +
       '<label class="tg"><input type="checkbox" id="f-two"' + (o.two ? ' checked' : '') + '> двуручное</label>' +
       '<label class="tg"><input type="checkbox" id="f-auto"' + (o.auto ? ' checked' : '') + '> Авто</label>' +
@@ -7597,37 +7585,39 @@ A.mn = function (id) {
 
   /* ================= боезапас ================= */
   function cellCap(g, it) { return g.cap || (it.uses || 1) * g.qty; }
-  function pools(c, ammoId) {
-    var pack = [], quick = [];
-    c.ge.forEach(function (g) {
-      if (!D.ammoIdFitsStack(g, ammoId) || (g.left || 0) <= 0) return; /* build 123: семейство боезапаса */
-      if (D.gravHidden(c, g)||D.carExcluded(c,g)||g.slot==='pocketRecovery') return; /* build 116: гравипак — не боезапас */
-      if (!g.slot) pack.push(g);
-      else if (D.ZONES.some(function (z) { return z.id === g.slot; })) quick.push(g);
-    });
-    if (D.setOn('carryRules')) {
-      c.ge.forEach(function (g) {
-        if (g.slot !== 'worn') return;
-        if (!(g.isContainer || (D.gd(g.id) || {}).isContainer || ((D.gd(g.id) || {}).quiverOnly && (D.gd(g.id) || {}).c !== 'ammo'))) return;
-        if (!Array.isArray(g.contents)) return;
-        g.contents.forEach(function (x) {
-          if (!x || !D.ammoIdFitsStack(x, ammoId)) return; /* build 123: семейство боезапаса */
-          /* build 116: стрелы в колчане хранят количество в qty (без left) — как в ammoBlock (build 108) */
-          var cnt = (x.left != null) ? (x.left || 0) : (x.qty || 0);
-          if (cnt > 0) quick.push(x);
-        });
-      });
+  // b262: one source of truth for reload, ammunition buttons and direct-use weapons.
+  // Peaceful loading may use carried backpack stock; in a battle only quick access.
+  D.ammoQuickOnly262=function(c){
+    return !!(c&&(c.combat?.active||D.sceneRoundContext?.(c)?.active||c.netCombatSync&&D.sceneBattleStatus?.(c)));
+  };
+  D.ammoSources262=function(c){
+    if(!c)return [];
+    var quick=[],pack=[],seen=new Set(),onlyQuick=D.ammoQuickOnly262(c),ext=D.rulesFor(c).setting.carryRules===true;
+    function usable(g){return g&&g.slot!=='pocketRecovery'&&!D.gravHidden(c,g)&&!D.carExcluded(c,g);}
+    function add(g,into,child){
+      if(!g||seen.has(g)||!child&&!usable(g))return;
+      var it=D.instanceBase(c,g);
+      if(!it||it.c!=='ammo'||(g.left??(child?g.qty:0)??0)<=0)return;
+      seen.add(g);into.push(g);
     }
-    /* build 125: основной вид (выбор игрока) первым, затем обычный (id === ammoId), остальные — следом */
-    var pref = (D.ammoPrefer ? D.ammoPrefer(c, ammoId) : '') || '';
-    var rk = function (x) { return (x && pref && x.id === pref) ? 0 : ((x && x.id === ammoId) ? 1 : 2); };
-    var s = function (a, b) {
-      var ao = rk(a), bo = rk(b);
-      if (ao !== bo) return ao - bo;
-      return (a.left || 0) - (b.left || 0);
-    };
-    pack.sort(s); quick.sort(s);
-    return D.setOn('carryRules') ? quick : pack.concat(quick);
+    c.ge.forEach(function(g){
+      if(!usable(g))return;
+      if(D.ZONES.some(function(z){return z.id===g.slot;}))add(g,quick,false);
+      else if(!g.slot&&!onlyQuick)add(g,pack,false);
+      if(ext&&g.slot==='worn'&&Array.isArray(g.contents)){
+        var b=D.itemOf(c,g);
+        if(g.isContainer||b?.isContainer||b?.quiverOnly&&b.c!=='ammo')
+          g.contents.forEach(function(x){add(x,quick,true);});
+      }
+    });
+    return pack.concat(quick);
+  };
+  function pools(c,ammoId){
+    if(!ammoId)return [];
+    var pref=D.ammoPrefer?D.ammoPrefer(c,ammoId):'',rk=function(g){return pref&&g.id===pref?0:g.id===ammoId?1:2;};
+    var quick=function(g){return !c.ge.includes(g)||!!g.slot;};
+    return D.ammoSources262(c).filter(function(g){return D.ammoFits({ammo:ammoId},D.instanceBase(c,g));})
+      .sort(function(a,b){return Number(quick(a))-Number(quick(b))||rk(a)-rk(b)||(a.left??a.qty??0)-(b.left??b.qty??0);});
   }
   function take(g, n) {
     var have = (g.left != null) ? (g.left || 0) : (g.qty || 0);
@@ -7650,7 +7640,7 @@ A.mn = function (id) {
       var t = take(p, need); need -= t; got += t;
       if ((p.left != null ? p.left : p.qty) <= 0) D.oGeDel(c, p.uid);
     });
-    if (!got) { D.SND.play('err'); D.toast(D.setOn('carryRules') ? 'Нет боезапаса в быстром доступе' : 'Нет боезапаса', 'err'); return; }
+    if (!got) { D.SND.play('err'); D.toast(D.ammoQuickOnly262(c) ? 'Нет подходящего боезапаса в быстром доступе · переложите из рюкзака' : 'Нет подходящего боезапаса · требуется: '+D.ammoFamName(w.ammo), 'err'); return; }
     g.mag = (g.mag || 0) + got;
     D.smiteEndHand(c, g.uid); /* RUN 54: перезарядка → Сокрушение дальнего снято (одна обойма) */
     if (D.addAction) D.addAction(c, 'Перезарядка ' + w.n);
@@ -7660,11 +7650,11 @@ A.mn = function (id) {
   A.chargeall = function (ammoId) {
     var c = D.cur(), total = 0;
     if (D.handGrenade225(D.gd(ammoId)) || !D.actGate(c)) return;
-    c.ge.forEach(function (g) {
+    c.ge.slice().forEach(function (g) {
       var w = D.itemOf(c,g);
-      if (!D.canLoad(w) || !D.ammoKindFits(w.ammo, ammoId)) return; /* build 123: семейство боезапаса */
+      if (!D.canLoad(w)||D.gearAccess(c,g)==='unavailable') return; /* build 123: семейство боезапаса */
       var need = (g.magMax || w.sh || 1) - (g.mag || 0);
-      pools(c, ammoId).forEach(function (p) {
+      pools(c, w.ammo).filter(function(p){return p.id===ammoId;}).forEach(function (p) {
         if (need <= 0) return;
         var t = take(p, need); need -= t; g.mag = (g.mag || 0) + t; total += t;
         if ((p.left != null ? p.left : p.qty) <= 0) D.oGeDel(c, p.uid);
@@ -7681,12 +7671,13 @@ A.mn = function (id) {
     if (!src||src.slot==='pocketRecovery') return;
     if (D.handGrenade225(D.itemOf(c,src))){D.grenadeModal(uid);return;}
     if (!D.actGate(c)) return;
+    if(!D.ammoSources262(c).includes(src)){D.toast('Боезапас недоступен для зарядки','err');return;}
     var total = 0;
-    c.ge.forEach(function (g) {
+    c.ge.slice().forEach(function (g) {
       var w = D.itemOf(c,g);
-      if (!D.canLoad(w) || !D.ammoKindFits(w.ammo, src.id)) return; /* build 123: семейство боезапаса */
+      if (!D.canLoad(w) || D.gearAccess(c,g)==='unavailable' || !D.ammoFits(w,D.instanceBase(c,src))) return; /* build 123: семейство боезапаса */
       var need = (g.magMax || w.sh || 1) - (g.mag || 0);
-      if (need <= 0 || (src.left || 0) <= 0) return;
+      if (need <= 0 || (src.left ?? src.qty ?? 0) <= 0) return;
       var t = take(src, need); g.mag = (g.mag || 0) + t; total += t;
     });
     if (!total) { D.SND.play('err'); D.toast('Нечего заряжать из этой ячейки', 'err'); return; }

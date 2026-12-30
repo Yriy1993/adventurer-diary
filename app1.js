@@ -650,7 +650,12 @@
     var cu = D.S.custom.gear;
     /* del:1 — надгробие удалённой встроенной вещи: скрывает её из каталога и всех списков выбора */
     var keep = function (g) { return !g.del && D.VEH_ONLY_GEAR.indexOf(g.id) < 0; };
-    var base = D.GE.map(function (g) { return D.find(cu, g.id) || g; }).filter(keep);
+    // b262: one effective catalog definition; original data and custom definitions stay intact.
+    var base = D.GE.map(function (g) {
+      var custom=D.find(cu,g.id);
+      if(custom)return custom;
+      return g.id==='ak47'&&g.c==='ranged'&&g.ammo==='large'?Object.assign({},g,{ammo:'medium'}):g;
+    }).filter(keep);
     return base.concat(cu.filter(function (x) { return keep(x) && !D.find(D.GE, x.id); }));
   };
   D.MONS = function () { return D.BEAST.concat(D.S.custom.monsters); };
