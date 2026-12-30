@@ -198,7 +198,7 @@
     }
     h += '</div></div></div>';
     var pen = Math.min(wo, 3) + Math.min(fa, 2);
-    return h + (pen ? '<div class="wpen2">штраф −' + pen + '</div>' : '');
+    return h + (pen ? '<div class="wpen2">штраф −' + pen + '</div>' : '')+(D.gmWoundAgeHtml257?D.gmWoundAgeHtml257(e):'');
   }
 
   /* ---------- R22: сворачивание карточек бойцов (только вид) ----------
@@ -1147,8 +1147,8 @@
     var e = D.find(D.S.gm.combat, id);
     if (!e) return;
     var n = +el.dataset.n, cap = e.wild ? 3 : 1;
-    var previousWo=e.wo||0;e.wo=e.wo===n?n-1:n;
-    if(e.wo>previousWo&&D.markGmWound)D.markGmWound(e);
+    if(e.netRef||D.netIsGuest&&D.netIsGuest()||!Number.isInteger(n)||n<1||n>cap)return;
+    var next=e.wo===n?n-1:n;if(D.gmWoundSet257)D.gmWoundSet257(e,next);else e.wo=next;
     if (e.wo > cap && e.states.indexOf('dying') < 0) e.states.push('dying');
     if (e.wo <= cap) e.states = e.states.filter(function (s) { return s !== 'dying'; });
     D.save(); D.SND.play('thud'); D.patchCard(id);
@@ -1164,8 +1164,9 @@
     var e = D.find(D.S.gm.combat, id);
     if (!e) return;
     var cap = e.wild ? 3 : 1;
-    if (e.wo > cap) { e.wo = 0; e.states = e.states.filter(function (s) { return s !== 'dying'; }); }
-    else { e.wo = cap + 1; if (e.states.indexOf('dying') < 0) e.states.push('dying'); }
+    if(e.netRef||D.netIsGuest&&D.netIsGuest())return;
+    if (e.wo > cap) { if(D.gmWoundSet257)D.gmWoundSet257(e,0);else e.wo=0; e.states = e.states.filter(function (s) { return s !== 'dying'; }); }
+    else { if(D.gmWoundSet257)D.gmWoundSet257(e,cap+1);else e.wo=cap+1; if (e.states.indexOf('dying') < 0) e.states.push('dying'); }
     D.save(); D.SND.play('thud'); D.patchCard(id);
   };
   A.gsh = function (id) {
@@ -1189,7 +1190,7 @@
       e.sh = true;
       if (e.states.indexOf('shaken') < 0) e.states.push('shaken');
       var cap = e.wild ? 3 : 1;
-      var oldWo=e.wo||0;e.wo=Math.min(cap+1,oldWo+res.wounds);if(e.wo>oldWo&&D.markGmWound)D.markGmWound(e);
+      var oldWo=e.wo||0,next=Math.min(cap+1,oldWo+res.wounds);if(D.gmWoundSet257)D.gmWoundSet257(e,next);else e.wo=next;
       if (e.wo > cap && e.states.indexOf('dying') < 0) e.states.push('dying');
       e.log.unshift('Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : ''));
     }
@@ -1210,7 +1211,7 @@
     if (!e.wild || (e.ben || 0) <= 0) { D.SND.play('err'); D.toast('Впитывание требует дикую карту и монету', 'err'); return; }
     e.ben--;
     var removed = Math.min(e.wo || 0, 1);
-    e.wo = Math.max(0, (e.wo || 0) - 1);
+    if(D.gmWoundSet257)D.gmWoundSet257(e,Math.max(0,(e.wo||0)-1));else e.wo=Math.max(0,(e.wo||0)-1);
     var cap = e.wild ? 3 : 1;
     if (e.wo <= cap) {
       e.states = e.states.filter(function (s) { return s !== 'dying'; });
@@ -1225,7 +1226,7 @@
   A.gdclear = function (id) {
     var e = D.find(D.S.gm.combat, id);
     if (!e) return;
-    e.wo = 0; e.fa = 0; e.sh = false; e.states = []; e.log = [];
+    if(D.gmWoundSet257)D.gmWoundSet257(e,0);else e.wo=0; e.fa = 0; e.sh = false; e.states = []; e.log = [];
     D.save(); D.render(true);
   };
   A.gststate = function (id) { D.gmStatesModal(id); };

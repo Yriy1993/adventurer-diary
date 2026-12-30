@@ -36,7 +36,7 @@
     var flag = x.sh || (x.res && x.res.sh);
     return !!(flag || (st.indexOf && st.indexOf('shaken') >= 0));
   };
-  D.applyDamage = function (c, res, quiet) {
+  D.applyDamage = function (c, res, quiet, woundStamp257) {
     /* R56c: активная форма — урон идёт в счётчик ЗВЕРЯ (form.wounds). Раны, усталость и шок
        героя в форме заморожены: D.formHit ниже не трогает c.res.wo/c.res.fa/c.res.sh. */
     var fm = (typeof D.formOf === 'function') ? D.formOf(c) : null;
@@ -46,7 +46,7 @@
     else {
       c.res.sh = true;
       if (c.states.indexOf('shaken') < 0) c.states.push('shaken');
-      c.res.wo = Math.min(4, c.res.wo + res.wounds);if(D.woundAfterDamage)D.woundAfterDamage(c);
+      if(D.woundSet257)D.woundSet257(c,'res',Math.min(4,c.res.wo+res.wounds),woundStamp257===undefined?D.woundClock257(c):woundStamp257);else{c.res.wo=Math.min(4,c.res.wo+res.wounds);if(D.woundAfterDamage)D.woundAfterDamage(c);}
       if(quiet){if(c.res.wo>3&&c.states.indexOf('dying')<0)c.states.push('dying');}else D.dyingCheck(c);
       c.res.log.unshift({ t: Date.now(), txt: 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') });
     }
@@ -1465,7 +1465,7 @@
     if (w < 0) w = 0;
     if (w > mx) w = mx;
     if (w === old) return;
-    s.wounds = w;
+    if(D.woundSet257)D.woundSet257(s,'wounds',w,D.woundClock257(c));else s.wounds=w;
     D.touch(c); D.render(true);
   };
   /* R55: «Превращение» (data3.js, shapeChange, cat:'utility') — сила-оборот: выбранный зверь бестиария

@@ -4088,8 +4088,8 @@
     D.render(true);
     if (!hand) D.toast(out, 'ok');
   };
-  D.netPowerHeal=function(c,pid,roll){if(!c||!c.res||!Number.isInteger(roll)||roll<4)return false;var count=roll>=8?2:1;
-    if(pid==='healing'||pid==='greaterHealing'){if(D.racialHealPolicy&&D.racialHealPolicy(c,'heal'))return false;if(D.magicHealApply){if(D.magicHealApply(c,pid,count)===false)return false;}else c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
+  D.netPowerHeal=function(c,pid,roll,roomClock){if(!c||!c.res||!Number.isInteger(roll)||roll<4)return false;var count=roll>=8?2:1;
+    if(pid==='healing'||pid==='greaterHealing'){if(D.racialHealPolicy&&D.racialHealPolicy(c,'heal'))return false;if(D.magicHealApply){if(D.magicHealApply(c,pid,count,roomClock)===false)return false;}else c.res.wo=Math.max(0,c.res.wo-count);if(c.res.wo<=3)c.states=(c.states||[]).filter(function(k){return k!=='dying';});D.injHealCheck(c);}
     else if(pid==='succor'){c.res.fa=Math.max(0,c.res.fa-count);c.res.sh=false;c.states=(c.states||[]).filter(function(k){return k!=='shaken';});if(c.stTimers)delete c.stTimers.shaken;}else return false;return true;
   };
   /* RUN 46: единая сборка эффекта наложенной силы — единственный путь push в c.res.effects */

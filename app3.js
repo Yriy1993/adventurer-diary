@@ -1236,10 +1236,8 @@
   };
   A.wo = function (id, el) {
     var c = D.cur(), n = +el.dataset.n, injN = c.injuries.length;
-    var nextWo=c.res.wo===n?n-1:n, fresh=nextWo>c.res.wo;
-    if(fresh&&D.woundBefore)D.woundBefore(c);
-    c.res.wo=nextWo;
-    if(fresh&&D.woundAfterDamage)D.woundAfterDamage(c);
+    var nextWo=c.res.wo===n?n-1:n;
+    if(D.woundSet257)D.woundSet257(c,'res',nextWo,D.woundClock257(c));else c.res.wo=nextWo;
     D.dyingCheck(c);
     D.injHealCheck(c);
     D.touch(c); D.SND.play('thud'); D.patchSum();
@@ -1260,7 +1258,7 @@
       c.states = c.states.filter(function (s) { return s !== 'dying'; });
       D.injHealCheck(c);
     } else {
-      c.res.wo = 4;
+      if(D.woundSet257)D.woundSet257(c,'res',4,D.woundClock257(c));else c.res.wo=4;
       D.dyingCheck(c);
     }
     D.touch(c); D.SND.play('thud'); D.patchSum();
