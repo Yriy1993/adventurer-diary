@@ -123,6 +123,8 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
        assert.doesNotMatch(pre,/цель кампании|выбрать на следующем шаге/i);
        await clickApply(p,'bolt');
        const form=p.locator('#power-targets252');
+       assert.equal(await p.locator('#net-bolt-wild252, [name="bolt-wild252"]').count(),0);
+       assert.match(await p.locator('#net-bolt-help252').innerText(),/d6 ДК/);
        assert.equal(await form.locator('details:visible').count(),0);
        if(example.boost)await p.locator('#net-bolt-mode252').selectOption('boost');
        for(const [i,count] of example.counts.entries()){
@@ -140,13 +142,11 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
        }
        if(example.boost){
          assert.equal(await form.locator('[data-bolt-target252]:disabled').count(),await form.locator('[data-bolt-target252]').count()-1);
-         // Strengthened mode and the single Wild Die share one final roll. It cannot be added twice.
-         await form.locator('[id^="net-bolt-roll-"]:visible').fill('3');
-         await form.locator('[name="bolt-wild252"]:visible').check();
-         await p.locator('#net-bolt-wild252').fill('5');
+         // Enter the final physical check only; no separate Wild Die input or assignment.
+         await form.locator('[id^="net-bolt-roll-"]:visible').fill('5');
          await p.locator('#net-bolt-mode252').selectOption('normal');
          await p.locator('#net-bolt-mode252').selectOption('boost');
-         assert.equal(await form.locator('[id^="net-bolt-roll-"]:visible').inputValue(),'3');
+         assert.equal(await form.locator('[id^="net-bolt-roll-"]:visible').inputValue(),'5');
        }
        assert.match(await p.locator('#net-power-plan236').innerText(),new RegExp('ОС: '+example.cost));
        assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.querySelector('#md .mb').scrollWidth>document.querySelector('#md .mb').clientWidth+1),false);

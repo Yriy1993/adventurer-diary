@@ -3450,8 +3450,7 @@
           '" data-bolt-shot252="'+shot+'" aria-label="'+esc(e.name)+' · стрела '+shot+'"><span>'+shot+'</span></label>';
         fields+='<div class="target-numbers252" data-bolt-fields252="'+id+'" hidden>'+
           targetNumber252('net-bolt-roll-'+id,'Проверка '+shot,'',-10000,10000)+
-          targetNumber252('net-hit'+(shot===1?'':shot)+'-'+i,'Урон '+shot,'',0,10000)+
-          (t.wild252?'<label class="tg bolt-dk252"><input type="radio" name="bolt-wild252" value="'+id+'"> ДК</label>':'')+'</div>';
+          targetNumber252('net-hit'+(shot===1?'':shot)+'-'+i,'Урон '+shot,'',0,10000)+'</div>';
       }
       return targetCard252('<div class="bolt-target252"><span>'+targetName252(e)+'</span><div class="bolt-picks252">'+picks+'</div></div>',
         fields+'<div class="target-numbers252">'+targetNumber252('net-ap-'+i,'ББ',t.ap252,0,1000)+'</div>'+targetScene252(t,e,i),false);
@@ -3868,7 +3867,6 @@
     var body=powerTargetFields252(powerCompose);
     var boltMode=powerCompose.detailedBolt?'<div class="target-numbers252">'+
       D.fld('Режим',D.sel('net-bolt-mode252',[['normal','Обычные · 1 ОС за стрелу'],['boost','Усиленная · 2 ОС']], 'normal'))+
-      (powerCompose.wild252?targetNumber252('net-bolt-wild252','d6 ДК · по желанию','',null,10000):'')+
       '</div><p class="sub" id="net-bolt-help252"></p>':'';
     var source=D.powerSource(c),powerHint=source&&source.sk?'Проверка: '+D.rollParamLabel(c,source.sk)+' · ':'';
     if(powerCompose.detailedBolt)powerHint+=D.powerCheckBonus?'Поправки к навыку '+D.sgn(D.powerCheckBonus(c,source.sk))+' · ':'';
@@ -3896,14 +3894,13 @@
       });
       form.querySelectorAll('[data-bolt-fields252]').forEach(function(row){
         row.hidden=!picked.has(row.dataset.boltFields252);
-        var radio=row.querySelector('[name="bolt-wild252"]');if(row.hidden&&radio)radio.checked=false;
       });
       form.querySelectorAll('.target-card252').forEach(function(card){
         revealTargetDetails252(card.querySelector('[data-target-details252]'),!!card.querySelector('[data-bolt-target252]:checked'));
       });
       document.getElementById('net-bolt-help252').textContent='Урон '+(boost?'3d6':'2d6')+
         ' за попадание: сложите кубы урона. Введите итог проверки каждой выбранной стрелы с поправками.'+
-        (t.wild252?' Если ввели ДК отдельно, отметьте одну стрелу. Берётся больший результат. ДК и проверку вводите с одинаковыми поправками.':'');
+        (t.wild252?' Не забудьте бросить d6 ДК и учесть его при выборе итогового результата за столом.':'');
       return;
     }
     var checked=Array.from(form.querySelectorAll('[data-net-target]:checked'));
@@ -3920,16 +3917,13 @@
   document.addEventListener('change',powerSceneHints);document.addEventListener('input',powerSceneHints);document.addEventListener('change',powerPlanHints236);document.addEventListener('input',powerPlanHints236);
 
   function readDetailedBolt(t,p,shots){
-    var targets=[],rows=targetRows(p),wild=D.val('net-bolt-wild252');
-    var wildPick=document.querySelector('#power-targets252 [name="bolt-wild252"]:checked');
-    if(wild!==''&&(!wildPick||!Number.isInteger(Number(wild))||Math.abs(Number(wild))>10000))return null;
+    var targets=[],rows=targetRows(p);
     for(var box of shots){
       var index=Number(box.dataset.boltTarget252),shot=Number(box.dataset.boltShot252),target=t.rows[index];
       if(!target||!rows.some(row=>row.id===target.id))return null;
       var id=index+'-'+shot,raw=D.val('net-bolt-roll-'+id),input=D.val('net-hit'+(shot===1?'':shot)+'-'+index);
       var roll=Number(raw),ap=Number(D.val('net-ap-'+index)||0);
       if(raw===''||!Number.isInteger(roll)||Math.abs(roll)>10000)return null;
-      if(wild!==''&&wildPick.value===id)roll=Math.max(roll,Number(wild));
       var miss=roll<4,damage=miss?0:Number(input);
       if(!damageNumbers(damage,ap)||!miss&&input==='')return null;
       targets.push({id:target.id,attackRoll:roll,damage:damage,ap:ap,noDamage:miss});
