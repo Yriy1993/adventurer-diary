@@ -506,7 +506,7 @@
     var managed=D.netBattleRoomId&&D.netBattleRoomId(),round=D.S.gm.battleRound,netbar=D.netRoundBar?D.netRoundBar():'';
     var phase=netbar?netbar.match(/<span class="b">([^<]+)<\/span>/):null;
     var state=phase?phase[1]:round?'Раунд '+round.number+' · '+({cards:'Выбор карт',active:'В бою',finished:'Завершён'})[round.phase]:'Порядок хода';
-    return '<div class="gmbar cmp gmbar211"><span class="gm-phase">'+esc(state)+(D.roundFocus243&&D.roundFocus243()?' · '+esc(D.roundFocus243()):'')+'</span><button class="btn bg" data-a="gnext">'+ic('chev')+' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundDeckCount?D.netRoundDeckCount():'')+
+    return '<div class="gmbar cmp gmbar211"><span class="gm-phase">'+esc(state)+(D.roundFocus243&&D.roundFocus243()?' · '+esc(D.roundFocus243()):'')+'</span>'+(D.battleDurationBar263?D.battleDurationBar263():'')+'<button class="btn bg" data-a="gnext">'+ic('chev')+' '+(D.netRoundNextLabel?D.netRoundNextLabel():'Следующий ход')+'</button>'+(D.netRoundDeckCount?D.netRoundDeckCount():'')+
       '<button class="btn bo sm" data-a="gmdeal" aria-label="'+(managed?'Раздать недостающие':'Раздать всем')+'" title="'+(managed?'Раздать недостающие':'Раздать всем')+'">'+ic('cards')+' <span>Карты</span></button>'+
       '<details class="gm-more"><summary aria-label="Полное управление боем" title="Полное управление боем">⋯</summary><div class="gm-more-panel">'+netbar+(!managed&&!netbar?D.localInitiativeBar():'')+
       '<button class="btn bo sm" data-a="gmsort">'+ic('cards')+' По картам</button>'+
@@ -1038,6 +1038,7 @@
     if(next<0)next=fallback;
     if (next < 0) { D.SND.play('err'); D.toast('В бою не осталось живых бойцов', 'err'); return; }
     g.initiativeBoundary=next<=cur;
+    if(g.initiativeBoundary)g.legacyBattleSeconds263=(g.legacyBattleSeconds263||0)+6;
     D.S.gm.turn = next;
     /* R29: тик таймеров состояний у ЖИВЫХ бойцов; истёкшие снимаются (R28 dead не тронут) */
     list.forEach(function (e) {
@@ -1288,7 +1289,7 @@
     var active=D.S.gm.combat[D.S.gm.turn||0];
     D.S.gm.combat = D.S.gm.combat.filter(function (x) { return x.id !== id; });
     var pos=D.S.gm.combat.findIndex(function(x){return x===active||D.gmSameTurn(x,active);});
-    if(pos>=0)D.S.gm.turn=pos;else if ((D.S.gm.turn || 0) >= D.S.gm.combat.length) D.S.gm.turn = 0;
+    if(pos>=0)D.S.gm.turn=pos;else if ((D.S.gm.turn || 0) >= D.S.gm.combat.length) D.S.gm.turn = 0;if(!D.S.gm.combat.length)delete D.S.gm.legacyBattleSeconds263;
     D.save(); D.SND.play('down'); D.render(true);
   };
   A.gmsort = function () {
@@ -1304,7 +1305,7 @@
       var before=cp(D.S),network=D.netBattleRecordClear&&D.netBattleRecordClear();
       if(!network)D.push('очистка боя');
       if(D.npcSyncCombat)D.npcSyncCombat();
-      D.S.gm.combat = []; D.S.gm.turn = 0;delete D.S.gm.initiative;delete D.S.gm.battleRound;delete D.S.gm.battleEpoch;delete D.S.gm.initiativeBoundary;
+      D.S.gm.combat = []; D.S.gm.turn = 0;delete D.S.gm.initiative;delete D.S.gm.battleRound;delete D.S.gm.battleEpoch;delete D.S.gm.battleTime263;delete D.S.gm.legacyBattleSeconds263;delete D.S.gm.initiativeBoundary;
       if(D.save()===false){D.S=before;D.render(true);D.toast('Очистка не сохранена','err');return;}
       if(network&&D.netCommandBarrier)D.netCommandBarrier();
       D.render(true);

@@ -2581,3 +2581,8 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .vehicle-card250 .vehicle-actions261>.btn{width:100%;min-width:0;height:auto;min-height:34px;max-width:100%;padding:5px 6px;gap:4px;font-size:11.5px;line-height:1.18;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .vehicle-card250 .vehicle-actions261>.btn svg{width:14px;height:14px;flex:none}
 .vehicle-card250 .vehicle-actions261>small{grid-column:1/-1}
+
+/* b263: compact, stable game-time readout, not a running wall clock. */
+.battle-time263{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11px}
+.clock-current-face215 .clock-date215{font-variant-numeric:tabular-nums;font-size:clamp(20px,6.8vw,29px)}
+.clock-panel215 input[type=time]{max-width:100%;min-width:0;box-sizing:border-box}

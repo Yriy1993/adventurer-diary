@@ -26,13 +26,13 @@ const H=profile(),D=H.D,c=D.norm(D.mk());c.id='local210';c.locked=true;c.res.pp=
 const C=()=>D.get('local210'),W=()=>C().gameClock,local=cmd=>D.gameClockLocal(C(),cmd),advance=n=>{let f=D.clockTest.forecast(W(),n,null,null,C());return local({type:'clockAdvance',expected:W().rev,delta:n,stamp:f?.stamp});};
 check('explicit calendar rejects 24:00 and day zero',!local({type:'clockInit',day:1,time:'24:00'})&&!local({type:'clockInit',day:0,time:'12:00'}));
 check('no automatic time before explicit start',!W()&&!D.gameClockTrack(C(),'darksight',0,true));
-check('explicit day and time begins elapsed zero',local({type:'clockInit',day:2,time:'23:55'})&&W().elapsed===0&&D.clockTest.date(W())==='День 2 · 23:55');
+check('explicit day and time begins elapsed zero',local({type:'clockInit',day:2,time:'23:55'})&&W().elapsed===0&&D.clockTest.date(W())==='День 2 · 23:55:00');
 check('parse only unambiguous >5 minute effects',D.clockTest.parseLong(D.pwr('disguise'),0).duration===10&&D.clockTest.parseLong(D.pwr('darksight'),0).duration===60&&!D.clockTest.parseLong(D.pwr('light'),0)&&!D.clockTest.parseLong(D.pwr('shapeChange'),0)&&!D.clockTest.parseLong({du:'5 мин'},0)&&!D.clockTest.parseLong({du:'3 (1/раунд)'},0));
 check('raise maintenance period follows catalogue',D.clockTest.parseLong(D.pwr('envProtection'),1).period===120);
 C().res.effects.push({id:'old',name:'Старый долгий',remain:0,dtxt:'1 час'},{id:'round',name:'Боевой',remain:3,maintain:1});
 check('manual mark no activation cost or bonus',D.gameClockTrack(C(),'disguise',0,true)&&C().res.pp===10&&C().res.effects.find(e=>e.powerId==='disguise').gameTime.ends===10&&Object.keys(C().res.effects.find(e=>e.powerId==='disguise').bonuses).length===0);
 let eid=C().res.effects.find(e=>e.powerId==='disguise').id;check('explicit extension has price and no elapsed advance',D.gameClockExtend(C(),eid)&&C().res.pp===9&&C().res.effects.find(e=>e.id===eid).gameTime.ends===20&&W().elapsed===0);
-check('advance +5 rolls day boundary, no action and no resource changes',advance(5)&&W().elapsed===5&&D.clockTest.date(W())==='День 3 · 00:00'&&C().res.pp===9&&C().res.effects.find(e=>e.id==='round').remain===3);
+check('advance +5 rolls day boundary, no action and no resource changes',advance(5)&&W().elapsed===5&&D.clockTest.date(W())==='День 3 · 00:00:00'&&C().res.pp===9&&C().res.effects.find(e=>e.id==='round').remain===3);
 let before=JSON.stringify(C().res.effects);check('edit calendar display only',local({type:'clockDisplay',expected:W().rev,day:9,time:'08:15'})&&W().elapsed===5&&JSON.stringify(C().res.effects)===before);
 let f=D.clockTest.forecast(W(),15,null,null,C());check('forecast actual tagged effect only',f.expired.length===1&&f.expired[0].id===eid);
 H.fail(true);check('failed storage advancement rolls back both clock and effect',!advance(15)&&W().elapsed===5&&C().res.effects.some(e=>e.id===eid));H.fail(false);

@@ -8,6 +8,8 @@
   D.act = D.act || {};
   D.views = D.views || {};
   D.tabs = D.tabs || {};
+  // Used by early boot renderers as well as campaign clocks.
+  D.duration263=function(sec){sec=Math.max(0,Math.round(sec));var m=Math.floor(sec/60),r=sec%60;return (m?m+' мин':'')+(m&&r?' ':'')+(r||!m?r+' с':'');};
 
   /* ---------- состояние ---------- */
   D.S = {
@@ -272,6 +274,7 @@
       m.combat = { active: !!bc.active, round: count(bc.round), actions: count(bc.actions),
         log: combatLog(bc.log, 'txt', 6), memoOpen: !!bc.memoOpen, mnOpen: !!bc.mnOpen };
     }
+    if(bc&&Number.isSafeInteger(bc.seconds263)&&bc.seconds263>=0&&bc.seconds263%6===0)m.combat.seconds263=bc.seconds263;
     if(bc?.shock260&&Number.isSafeInteger(bc.shock260.round)&&bc.shock260.round===m.combat.round&&['fail','success','raise','coin'].includes(bc.shock260.outcome))m.combat.shock260=cp(bc.shock260);
     if(bc&&typeof bc.hostFighter==='string'&&bc.hostFighter.length<=120)m.combat.hostFighter=bc.hostFighter;
     if(bc&&Number.isSafeInteger(bc.jokerGiftRound))m.combat.jokerGiftRound=bc.jokerGiftRound;
@@ -357,7 +360,7 @@
     for (k in base) m[k] = base[k];
     m.id = c.id || base.id;
     if(obj(c.placeState))m.placeState=cp(c.placeState);
-    if(obj(c.gameClock))m.gameClock=cp(c.gameClock);if(obj(c.gameClockSeen))m.gameClockSeen=cp(c.gameClockSeen);if(Array.isArray(c.gameClockLog))m.gameClockLog=cp(c.gameClockLog.filter(obj).slice(-100));
+    if(obj(c.gameClock)){m.gameClock=cp(c.gameClock);if(m.gameClock.seconds===undefined)m.gameClock.seconds=0;if(m.gameClock.offsetSecond===undefined)m.gameClock.offsetSecond=0;}if(obj(c.gameClockSeen))m.gameClockSeen=cp(c.gameClockSeen);if(Array.isArray(c.gameClockLog))m.gameClockLog=cp(c.gameClockLog.filter(obj).slice(-100));
     if(obj(c.woundAgeRef))m.woundAgeRef=cp(c.woundAgeRef); // unknown legacy timestamps stay unknown
     if(obj(c.restState))m.restState=cp(c.restState);if(obj(c.sceneState))m.sceneState=cp(c.sceneState);
     m.name = c.name || ''; m.concept = c.concept || '';
@@ -563,10 +566,10 @@
         D.S.gm.full = generatorDraft(d.gm.full, true);
         if (d.gm.turn != null) D.S.gm.turn = d.gm.turn;
         if (d.gm.ben != null) D.S.gm.ben = d.gm.ben;
-        if(d.gm.initiative&&D.initDeckValid&&D.initDeckValid(d.gm.initiative))D.S.gm.initiative=cp(d.gm.initiative);if(obj(d.gm.battleRound)){D.S.gm.id='';D.S.gm.battleRound=cp(d.gm.battleRound);if(typeof d.gm.battleEpoch==='string')D.S.gm.battleEpoch=d.gm.battleEpoch;}D.S.gm.initiativeBoundary=d.gm.initiativeBoundary===true;
+        if(d.gm.initiative&&D.initDeckValid&&D.initDeckValid(d.gm.initiative))D.S.gm.initiative=cp(d.gm.initiative);if(obj(d.gm.battleRound)){D.S.gm.id='';D.S.gm.battleRound=cp(d.gm.battleRound);if(typeof d.gm.battleEpoch==='string')D.S.gm.battleEpoch=d.gm.battleEpoch;}D.S.gm.initiativeBoundary=d.gm.initiativeBoundary===true;if(obj(d.gm.battleTime263))D.S.gm.battleTime263=cp(d.gm.battleTime263);if(Number.isSafeInteger(d.gm.legacyBattleSeconds263)&&d.gm.legacyBattleSeconds263>=0&&d.gm.legacyBattleSeconds263%6===0)D.S.gm.legacyBattleSeconds263=d.gm.legacyBattleSeconds263;
       }
       if (obj(d.states)) D.S.states = d.states;
-      if (Array.isArray(d.rooms)) D.S.rooms = d.rooms;
+      if (Array.isArray(d.rooms)){D.S.rooms=d.rooms;D.S.rooms.forEach(function(r){var w=r?.party?.clock;if(obj(w)){if(w.seconds===undefined)w.seconds=0;if(w.offsetSecond===undefined)w.offsetSecond=0;}});}
       if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
       if (Array.isArray(d.netAttackOutbox)) D.S.netAttackOutbox=d.netAttackOutbox.filter(function(x){return x&&typeof x.roomId==='string'&&typeof x.masterDid==='string'&&x.payload&&x.payload.roomId===x.roomId&&x.payload.calc==='raw204'&&['attackBatch','powerBatch'].indexOf(x.payload.type)>=0&&typeof x.payload.id==='string'&&Number.isFinite(x.payload.at);});
       if(Array.isArray(d.netReactionOutbox)){
@@ -578,7 +581,7 @@
             Number.isSafeInteger(v.round)&&v.round>0&&Number.isInteger(v.roll)&&Math.abs(v.roll)<=10000);
         });
       }
-      if (Array.isArray(d.partyLocal)) D.S.partyLocal = d.partyLocal;if(obj(d.tableScene))D.S.tableScene=cp(d.tableScene);
+      if (Array.isArray(d.partyLocal)){D.S.partyLocal=d.partyLocal;D.S.partyLocal.forEach(function(x){var w=x?.view?.clock;if(obj(w)){if(w.seconds===undefined)w.seconds=0;if(w.offsetSecond===undefined)w.offsetSecond=0;}});}if(obj(d.tableScene))D.S.tableScene=cp(d.tableScene);
       if (obj(d.rules)) {
         D.carryRuleMigrate(d.rules);
         for (var q in D.S.rules) {
