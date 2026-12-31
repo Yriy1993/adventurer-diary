@@ -1,9 +1,9 @@
 # Очередь Дота
 STATUS: READY
-TASK_ID: dot-b262-b263-ammo-clock-v1
-TASK_FILE: tasks/dot/TASK_dot-b262-b263-ammo-clock-v1.md
-BASE_SHA: c9894eaf90215dfa495ce39238f95271bd11a8ef
-TARGET_BUILD: 263
-APPROVED_BY: Юра (30.12.2026)
+TASK_ID: dot-cloud-01-foundation-v1
+TASK_FILE: tasks/dot/TASK_dot-cloud-01-foundation-v1.md
+BASE_SHA: 1e1063cb16563ce2404c22316291750c2c52c08e
+TARGET_BUILD: 265 (без изменения версии приложения)
+APPROVED_BY: Юра (31.12.2026)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт. Последовательно b262, b263. Другие разработчики develop не изменяют.
+Ручной старт. Только CLOUD-01, изолированный фундамент.
