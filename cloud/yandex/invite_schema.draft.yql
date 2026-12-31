@@ -1,0 +1,64 @@
+-- CLOUD-03B DESIGN ONLY; not executed, not part of schema.yql or gateway deployment.
+-- Row tables, explicit primary-key lookup mappings, timestamps in Unix seconds.
+-- All value/role/scope cross-table invariants enforced in a single
+-- SerializableReadWrite transaction, not by SQL foreign keys.
+CREATE TABLE cloud03b_campaigns (
+    account_ref Utf8 NOT NULL,
+    campaign_id Utf8 NOT NULL,
+    public_label Utf8 NOT NULL,
+    expires_at Uint64 NOT NULL,
+    epoch Utf8 NOT NULL,
+    lease_holder_hash Utf8 NOT NULL,
+    lease_expires_at Uint64 NOT NULL,
+    invite_count Uint64 NOT NULL,
+    session_count Uint64 NOT NULL,
+    PRIMARY KEY (account_ref, campaign_id)
+);
+CREATE TABLE cloud03b_invites (
+    code_hash Utf8 NOT NULL,
+    invite_id Utf8 NOT NULL,
+    account_ref Utf8 NOT NULL,
+    campaign_id Utf8 NOT NULL,
+    epoch Utf8 NOT NULL,
+    issuer_hash Utf8 NOT NULL,
+    expires_at Uint64 NOT NULL,
+    revoked Bool NOT NULL,
+    proof_hash Utf8,
+    claimed_session_id Utf8,
+    derivation_key_id Utf8,
+    PRIMARY KEY (code_hash)
+);
+CREATE TABLE cloud03b_invite_lookup (
+    account_ref Utf8 NOT NULL,
+    campaign_id Utf8 NOT NULL,
+    invite_id Utf8 NOT NULL,
+    code_hash Utf8 NOT NULL,
+    PRIMARY KEY (account_ref, campaign_id, invite_id)
+);
+CREATE TABLE cloud03b_sessions (
+    token_hash Utf8 NOT NULL,
+    session_id Utf8 NOT NULL,
+    account_ref Utf8 NOT NULL,
+    campaign_id Utf8 NOT NULL,
+    actor_id Utf8 NOT NULL,
+    role Utf8 NOT NULL,
+    expires_at Uint64 NOT NULL,
+    revoked Bool NOT NULL,
+    PRIMARY KEY (token_hash)
+);
+CREATE TABLE cloud03b_session_lookup (
+    account_ref Utf8 NOT NULL,
+    campaign_id Utf8 NOT NULL,
+    session_id Utf8 NOT NULL,
+    token_hash Utf8 NOT NULL,
+    PRIMARY KEY (account_ref, campaign_id, session_id)
+);
+CREATE TABLE cloud03b_budget (
+    bucket_id Utf8 NOT NULL,
+    deadline Uint64 NOT NULL,
+    requests Uint64 NOT NULL,
+    window_id Uint64 NOT NULL,
+    window_count Uint64 NOT NULL,
+    last_now Uint64 NOT NULL,
+    PRIMARY KEY (bucket_id)
+);
