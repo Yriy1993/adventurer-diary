@@ -1,4 +1,6 @@
 # Сравнение Cloudflare и Yandex Cloud — 31.12.2026
+
+> Исторический отчёт испытания до окончательного выбора. 31.12.2026 владелец утвердил Yandex Cloud основным, Cloudflare альтернативным; актуальное решение и план — [CLOUD_ARCHITECTURE.md](CLOUD_ARCHITECTURE.md) и [ROADMAP.md](ROADMAP.md). Измерения ниже не изменены.
 Оба — кандидаты, выбор за владельцем. База b265. Облачный режим не разрабатывался. Источник фактических измерений Cloudflare — [отчёт](CLOUDFLARE_DIAGNOSTIC.md); Yandex — [отдельный отчёт](YANDEX_CLOUD_DIAGNOSTIC.md).
 
 | Критерий | Cloudflare (проверено) | Yandex Cloud (проверено; тарифы — официальные сведения) |
