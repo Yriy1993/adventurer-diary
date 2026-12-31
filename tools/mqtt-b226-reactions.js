@@ -19,10 +19,12 @@ const server = http.createServer((request, response) => {
   fs.createReadStream(file).pipe(response);
 });
 const timeout = 45_000;
+const expectedBuild = process.env.BROWSER_BUILD || '267';
 const burst = process.argv.includes('--burst');
 const shock260 = process.argv.includes('--shock260');
 const release265 = process.argv.includes('--release265');
 const protection266 = process.argv.includes('--protection266');
+const replay267 = process.argv.includes('--replay267');
 const mobility266 = process.argv.includes('--mobility266');
 const guestGrenade = process.argv.includes('--guest-grenade');
 const interruptAttack = process.argv.includes('--interrupt-attack');
@@ -136,7 +138,7 @@ async function run() {
     if(mobility266){
       phase='mobility live MQTT b266';
       const [master,one,two]=[host.page,first.page,second.page];
-      for(const p of [master,one,two])assert.equal(await p.evaluate(()=>String(SW_BUILD)),'266');
+      for(const p of [master,one,two])assert.equal(await p.evaluate(()=>String(SW_BUILD)),expectedBuild);
       const hero='Первый боец', target=await master.evaluate(()=>SW.S.gm.combat.find(x=>x.npcRef?.npcId==='npc-record').id);
       const ready=()=>one.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0];return !!(r&&api.battleView(r.code)?.data.round?.phase==='active'&&api.battleAttackReady(r.code));},null,{timeout});
       const own=one.locator('#gm-guest-order .gcard').filter({has:one.locator('.gname').getByText(hero,{exact:true})});
@@ -189,13 +191,13 @@ async function run() {
       await two.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0];return api.battleView(r.code)?.data.order.some(x=>x.name==='Первый боец');},null,{timeout});
       assert.equal(await two.evaluate(()=>{const api=SW.net.online,r=api.campaigns()[0];return api.battleView(r.code).data.order.find(e=>e.name==='Первый боец').mobility266;}),undefined);
       assert.equal(await master.evaluate(()=>SW.S.rooms[0].battleDamageRequests.length),1);
-      console.log('PASS b266 MQTT mobility: raised Speed free run, private Quickness, one RoF-1 shot and no second after F5');
+      console.log('PASS MQTT mobility: raised Speed free run, private Quickness, one RoF-1 shot and no second after F5');
       return;
     }
     if(protection266){
       phase='protection live MQTT b266';
       const [master,one,two]=[host.page,first.page,second.page];
-      for(const p of [master,one,two])assert.equal(await p.evaluate(()=>String(SW_BUILD)),'266');
+      for(const p of [master,one,two])assert.equal(await p.evaluate(()=>String(SW_BUILD)),expectedBuild);
       const [firstId,secondId,npcId]=await master.evaluate(()=>{
         const e=SW.S.gm.combat;
         return [e.find(x=>x.netRef?.heroId==='Первый боец').id,e.find(x=>x.netRef?.heroId==='Второй боец').id,e.find(x=>x.npcRef?.npcId==='npc-record').id];
@@ -240,17 +242,55 @@ async function run() {
         await one.locator('[data-a="nettargetapply"]').click();
         await master.waitForFunction(id=>SW.S.rooms[0].battleDamageRequests?.some(x=>x.target===id&&x.attackOutcome==='miss'),target,{timeout});
       }
+      // Retain the actual saved command to simulate losing its acknowledgement.
+      // No attack is composed again and no transport hook is installed.
+      if(replay267)await one.evaluate(()=>{
+        const write=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(key,value){
+          const result=write.call(this,key,value);
+          if(this===localStorage&&key===SW.KEY){
+            const row=JSON.parse(value).netAttackOutbox?.find(x=>x.payload.type==='attackBatch');
+            if(row&&!window.issuedAttack267)window.issuedAttack267=row;
+          }
+          return result;
+        };
+      });
       await attack(npcId,7);
       await one.waitForFunction(()=>SW.S.netAttackOutbox.length===0,null,{timeout});
+      let replayState;
+      if(replay267){
+        const id=await one.evaluate(()=>{
+          const row=window.issuedAttack267;
+          if(!row)return null;
+          const state=JSON.parse(localStorage.getItem(SW.KEY));
+          state.netAttackOutbox=[row];
+          localStorage.setItem(SW.KEY,JSON.stringify(state));
+          return row.payload.id;
+        });
+        assert.ok(id,'Expected the original persisted attack');
+        replayState=await master.evaluate(id=>{
+          const room=SW.S.rooms[0];
+          return {id,receipt:room.battleReceipts.find(x=>x.id===id),rows:room.battleDamageRequests.length};
+        },id);
+        assert.equal(replayState.receipt.result,'applied');
+      }
       await one.reload();await one.waitForFunction(()=>window.SW?.net?.online);
       await one.evaluate(code=>{window.protectionToasts266=[];const toast=SW.toast;SW.toast=function(text,...rest){window.protectionToasts266.push(String(text));return toast.call(this,text,...rest);};SW.net.online.guestJoin(code);},code);
       await one.locator('[data-a="go"][data-v="gm"]:visible').first().click();await waitFresh(one);
-      phase='protection live MQTT b266 after F5';
+      phase='protection live MQTT '+expectedBuild+' after F5';
+      if(replayState){
+        assert.deepEqual(await one.evaluate(()=>{const c=SW.get('Первый боец');return [c.combat.actions,c.ge[0].mag,SW.S.netAttackOutbox.length];}),[1,23,0]);
+        assert.deepEqual(await master.evaluate(id=>{
+          const room=SW.S.rooms[0];
+          return {id,receipt:room.battleReceipts.find(x=>x.id===id),rows:room.battleDamageRequests.length};
+        },replayState.id),replayState);
+        console.log('PASS MQTT replay: original acknowledged attack restored at F5 with the same receipt and no new spend or result');
+      }
       await attack(secondId,9);
       assert.equal(await two.evaluate(()=>SW.get('Второй боец').res.sh),false);
       assert.deepEqual(await one.evaluate(()=>{const c=SW.get('Первый боец');return [c.combat.actions,c.ge[0].mag];}),[2,22]);
       assert.equal(await master.evaluate(()=>SW.S.rooms[0].battleDamageRequests.filter(x=>x.attackOutcome==='miss').length),2);
-      console.log('PASS b266 MQTT: same build, private individual Notice, Shield and noticed Invisibility cause separate misses, reconnect preserves authorised target and exact spend');
+      console.log('PASS MQTT protection: same build, private individual Notice, Shield and noticed Invisibility cause separate misses, reconnect preserves authorised target and exact spend');
       return;
     }
     if(release265){

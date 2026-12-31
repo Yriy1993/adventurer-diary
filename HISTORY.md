@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- b267 (31.12.2026): сведены две истории разработки. В бою учтены Щит, индивидуальное обнаружение Невидимости, Ускорение и Проворство. В репозитории сохранены локальные серверные модули CLOUD-03C/04A, облачная вкладка продолжает работать в деморежиме. BUILD 267 / CACHE swdeluxe267.
+
 - CLOUD-04A (31.12.2026, без bump b266): изолированные compact scoped rows, parameterized YQL/native SDK recording, локальный serializable join/retry/revoke/stop, synthetic increment/receipt/event/fencing, read-only projection и отдельный budget. 32 новых + 268 регрессий PASS, 60 equal comparison calls; write payload 39.1× меньше, реальные YDB/RU/GBh SKIP, R39c прежний FAIL. CLOUD_04A_REPORT.md; runtime/main неизменны.
 
 - CLOUD-03C (31.12.2026, без bump b266): локальная RS256/JWKS выдача bootstrap и game JWT, scope/binding, доверенный профиль и full envelope, refresh/rotation, retry после рестарта и private emergency revoke/stop. 36 новых + 232 регрессии PASS; R39c прежний FAIL. Native YDB/provisioning/real Gateway и UI не подключены. CLOUD_03C_REPORT.md.

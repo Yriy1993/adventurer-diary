@@ -22,7 +22,7 @@ D.fatal=e=>{fatal.push(String(e.stack||e));throw e;};
 D.toast=()=>{};D.SND.play=()=>{};
 // Seed a b265-compatible synthetic save before the new module exists. app1 schema is unchanged.
 window.SW_BUILD='265';D.load();const c=D.norm(D.mk());c.id='synthetic-local-hero';c.name='Локальный герой';D.S.chars=[c];D.profileName();D.save();
-window.SW_BUILD='266';load('cloud-connect.js');load('app6.js');
+window.SW_BUILD=process.env.BROWSER_BUILD||'267';load('cloud-connect.js');load('app6.js');
 const net=D.net={state:{tab:'host',room:'',peers:{},invite:'',answer:'',useStun:false},onchange:[],onhello:[],supported:true,
  online:{state:{active:false,role:'',code:''},campaigns:()=>[],status:()=>'',fmt:x=>x,norm:x=>x.trim(),guestJoin:s=>{network.push(['online join',s]);return true;}},
  guestJoin:s=>{network.push(['local join',s]);return true;},hostAccept:s=>{network.push(['local accept',s]);return true;},closeAll:()=>{network.push('close all');}};
