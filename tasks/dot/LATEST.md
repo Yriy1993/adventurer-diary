@@ -1,9 +1,9 @@
 # Очередь Дота
 STATUS: READY
-TASK_ID: dot-cloud-01-foundation-v1
-TASK_FILE: tasks/dot/TASK_dot-cloud-01-foundation-v1.md
-BASE_SHA: 1e1063cb16563ce2404c22316291750c2c52c08e
-TARGET_BUILD: 265 (без изменения версии приложения)
+TASK_ID: dot-cloud-02-yandex-adapter-v1
+TASK_FILE: tasks/dot/TASK_dot-cloud-02-yandex-adapter-v1.md
+BASE_SHA: 8e640abe1028a43495eda0526c48fc5bef16b100
+TARGET_BUILD: 265 (изолированный слой)
 APPROVED_BY: Юра (31.12.2026)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт. Только CLOUD-01, изолированный фундамент.
+Ручной старт. Только CLOUD-02.
