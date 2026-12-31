@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+CLOUD-03A / **b266** (31.12.2026, BUILD 266, CACHE swdeluxe266): существующая вкладка «Облако» теперь содержит интерфейс мастера/игрока и явно локальное демо одноразовых приглашений (QR / ручной код, срок, отзыв, отмена, повтор, mock-связь). Реальная настройка/подключение отсутствуют; локальные сейвы и старые пути неизменны. 197 локальных PASS, R39c legacy rules FAIL совпадает с b265; Chromium/F5/геометрия SKIP. CLOUD_03A_REPORT.md. Main b265, следующий этап только отдельно.
+
 CLOUD-02D (31.12.2026): b265, без bump. JWT HTTPS-only public Gateway + private Function/YDB, 30/30 живых проверок, 36 HTTP запросов, медиана 135.5 мс из Yandex Cloud Shell; Gateway удалён через 30с. Изолированный адаптер и тесты, 82 PASS локально. Не production; сначала оптимизация YDB и фактические RU/биллинг, WSS/F5 отдельно. CLOUD_02D_REPORT.md.
 
 CLOUD-02C (31.12.2026): b265 без bump. Реальный private Function CORS preflight без auth = 403 до handler (positive control 204); прямой PWA путь не подтверждён. Gateway JWT/HTTP + адаптивный polling — условный кандидат, Gateway расходы до auth не ограничены. Временная функция удалена, никакого public Gateway. CLOUD_02C_REPORT.md; внешний транспорт BLOCKED до отдельного решения владельца.

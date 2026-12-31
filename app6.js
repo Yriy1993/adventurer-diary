@@ -571,7 +571,7 @@
      декоде и на любом закрытии (scrim, ✕ и «Отмена» несут data-a="mclose" —
      клик перехватывается в фазе захвата на #md, то есть раньше обработчика
      app2, который закроет окно). */
-  var SCAN = { stream: null, raf: 0, gen: 0, ts: 0, video: null, canvas: null, ctx: null, hooked: 0 };
+  var SCAN = { stream: null, raf: 0, gen: 0, ts: 0, video: null, canvas: null, ctx: null, hooked: 0, target: '' };
   function scanReady() {
     var md = navigator.mediaDevices;
     return !!(window.jsQR && md && md.getUserMedia);
@@ -599,7 +599,7 @@
     }
     var w = document.getElementById('qr-scan');
     if (w) w.style.display = 'none';
-    SCAN.video = null; SCAN.canvas = null; SCAN.ctx = null;
+    SCAN.video = null; SCAN.canvas = null; SCAN.ctx = null; SCAN.target = '';
   };
   /* ~10 кадров в секунду: декоду хватает, телефон не греется */
   function scanTick() {
@@ -615,7 +615,7 @@
         try { img = SCAN.ctx.getImageData(0, 0, w, h); } catch (e) { img = null; }
         if (img && window.jsQR) {
           var r = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
-          if (r && r.data) { D.qrScanStop(); D.qrApply(r.data); D.mc(); return; }
+          if (r && r.data) { var target=SCAN.target; D.qrScanStop(); if(target==='cloud') D.cloudAcceptCode266(r.data); else if(D.qrApply(r.data)!=='cloud-preview') D.mc(); return; }
         }
       }
     }
@@ -678,6 +678,8 @@
     scanHook();
   };
   D.qrApply = function (text) {
+    /* b266: отдельный облачный код никогда не проходит в импорт персонажа/сетевые коды. */
+    if (typeof text === 'string' && text.trim().indexOf('SWCLOUD1:') === 0) { D.cloudAcceptCode266(text); return 'cloud-preview'; }
     /* R120: сетевые коды не отдаём старым форматам */
     if (typeof text === 'string' && text.indexOf('SWNET1:') === 0) { D.netOnScan(text); return; }
     try {
@@ -5152,10 +5154,108 @@
   function netTrTabsHtml() {
     return netSwitch([['local','Без интернета'],['online','Онлайн'],['cloud','Облако']],netTrGet(),'tr:','Способ подключения');
   }
-  function netCloudHtml() {
-    return '<p class="sub" style="margin:6px 0">Облачное подключение</p>' +
-      '<p class="sub" style="margin:0 0 8px">Этот способ подключения пока в разработке.</p>';
+  /* b266: entirely local demonstration; never changes D.S or the real network.
+     One fixture per tab, no real provider login/endpoint/credentials. */
+  var cloudDemo266 = D.createCloudDemo266 ? D.createCloudDemo266() : null;
+  var cloudProvider266='yandex',cloudSetup266=false,cloudHostError266='',cloudInput266='',cloudTimer266=null;
+  var cloudStatus266={idle:'Не настроено',connected:'Подключено',offline:'Нет связи',disconnected:'Отключено',
+    preview:'Проверьте приглашение',pending:'Ожидание подтверждения…',error:'Ошибка',expired:'Срок истёк',revoked:'Приглашение отозвано',reused:'Код уже использован'};
+  var cloudErr266={invalid:'Неверный формат. Введите только код облачного демо, не ссылку и не код другого режима.',
+    unknown:'Приглашение не найдено в этой вкладке или не подходит к демо-кампании.',
+    expired:'Срок приглашения истёк. Попросите новое демо-приглашение.',
+    revoked:'Приглашение отозвано. Попросите новое демо-приглашение.',
+    reused:'Код уже использован. Попросите новый код.',
+    offline:'Нет связи с локальным демо. Восстановите демо-связь и повторите.',
+    already:'Сначала отключитесь от текущего демо.',pending:'Подтверждение уже выполняется.',
+    limit:'Лимит демо-кодов исчерпан. Обновите страницу для нового демо.',random:'Не удалось создать демо-код в этом браузере.'};
+  function cloudButton266(a,t,id,primary){
+    return '<button class="btn '+(primary?'bg':'bo')+' sm" data-a="'+a+'"'+(id?' data-id="'+id+'"':'')+'>'+esc(t)+'</button>';
   }
+  function cloudInfo266(inv){
+    return '<div class="net-campaign-hero"><b>'+esc(inv.campaign)+'</b><p class="sub">Провайдер: Yandex Cloud (демо) · Роль: игрок<br>Действует до '+esc(new Date(inv.expires).toLocaleTimeString('ru-RU'))+'</p></div>';
+  }
+  function cloudStatusHtml266(role,state){
+    return '<p class="cloud266-status" role="status" aria-live="polite"><b>Демо: '+esc(cloudStatus266[state]||'Не настроено')+'</b></p>';
+  }
+  function cloudHeader266(){
+    return '<p class="sub cloud266-warning"><b>Облако пока не настроено.</b> Реальное подключение недоступно. Демо работает только в этой вкладке, без интернета, не изменяет кампании и персонажей.</p>';
+  }
+  function netCloudHtml(){
+    if(!cloudDemo266)return cloudHeader266()+'<p class="sub">Модуль демо недоступен. Обновите приложение.</p>';
+    var v=cloudDemo266.view(),inv=v.latest;
+    var providers='<div class="net-switch cloud266-providers" role="group" aria-label="Облачный провайдер">'+
+      '<button class="net-switch-btn'+(cloudProvider266==='yandex'?' on':'')+'" aria-pressed="'+(cloudProvider266==='yandex')+'" data-a="cloudprovider266" data-id="yandex">Yandex Cloud<br><small>Основной</small></button>'+
+      '<button class="net-switch-btn'+(cloudProvider266==='cloudflare'?' on':'')+'" aria-pressed="'+(cloudProvider266==='cloudflare')+'" data-a="cloudprovider266" data-id="cloudflare">Cloudflare<br><small>В будущем</small></button></div>';
+    var setup=cloudProvider266==='cloudflare'?'<p class="sub">Cloudflare пока недоступен. Поддержка запланирована.</p>':
+      '<div class="net-campaign-actions">'+cloudButton266('cloudsetup266','Настроить облако',null,true)+'</div>'+
+      (cloudSetup266?'<div class="net-campaign-hero"><b>1. Вход в аккаунт</b><p class="sub">Откройте официальную консоль Яндекса в браузере. Вход в Яндекс ID подтверждает личность, но не даёт прав управления Cloud через OAuth.</p>'+
+      '<a class="btn bo sm" href="https://console.yandex.cloud/" target="_blank" rel="noopener noreferrer">Открыть консоль Яндекса ↗</a>'+
+      '<p><b>2. Настройка ресурсов</b></p><p class="sub">Понадобятся отдельные YDB, приватная функция, защищённый HTTPS-шлюз, права и контроль расходов. Настройка и проверка будут добавлены позже; сейчас приложение ничего не создаёт и не запрашивает пароль или IAM.</p></div>':'');
+    var demo='<section class="cloud266-card"><h4>Локальное демо мастера · Yandex Cloud</h4>'+cloudStatusHtml266('host',v.host)+
+      '<div class="net-campaign-actions">'+(!v.active?cloudButton266('cloudstart266','Запустить демо',null,true):
+      cloudButton266('cloudoffline266',v.online?'Пауза демо-связи':'Восстановить демо-связь')+cloudButton266('cloudstop266','Отключить демо'))+'</div>'+
+      (v.active&&v.online?'<div class="net-campaign-actions">'+cloudButton266('cloudissue266','Создать демо-приглашение',null,true)+'</div>':'')+
+      (cloudHostError266?'<p role="alert" class="sub">'+esc(cloudErr266[cloudHostError266]||'Ошибка демо')+'</p>':'');
+    if(inv)demo+=cloudInfo266(inv)+'<p class="sub">Код: '+esc(inv.status==='available'?'готов к использованию':cloudStatus266[inv.status]||inv.status)+'</p>'+
+      (inv.status==='available'?'<textarea id="cloud-invite266" class="cloud266-code" readonly aria-label="Демо-приглашение">'+esc(inv.code)+'</textarea>'+netQrHtml(inv.code)+
+        '<div class="net-campaign-actions">'+cloudButton266('netcopy','Копировать код','cloud-invite266')+cloudButton266('cloudrevoke266','Отозвать')+cloudButton266('nettab','Я игрок','guest',true)+'</div>':
+        inv.status==='reused'?'<div class="net-campaign-actions">'+cloudButton266('cloudrevoke266','Отозвать демо-сессию')+'</div>':'');
+    demo+='<p class="sub">Для проверки скопируйте код, переключитесь на «Я игрок» в этой же вкладке и подтвердите вход. Код действует 2 минуты и используется один раз.</p></section>';
+    return cloudHeader266()+providers+setup+demo;
+  }
+  function cloudGuestHtml266(){
+    if(!cloudDemo266)return cloudHeader266()+'<p class="sub">Модуль демо недоступен. Обновите приложение.</p>';
+    var v=cloudDemo266.view(),error=v.error;
+    var h=cloudHeader266()+'<section class="cloud266-card"><h4>Подключение игрока</h4><p class="sub">Аккаунт Yandex Cloud или Cloudflare игроку не нужен. Получите приглашение от мастера. Здесь доступны только тестовые приглашения этой вкладки.</p>'+cloudStatusHtml266('guest',v.guest);
+    if(error)h+='<p role="alert" class="sub">'+esc(cloudErr266[error]||'Ошибка демо')+'</p>';
+    if(v.joined) h+='<div class="net-campaign-hero"><b>'+esc(v.joined.campaign)+'</b><p class="sub">Вымышленный игрок · ваши персонажи не привязаны к демо.</p></div>'+
+      '<div class="net-campaign-actions">'+cloudButton266('cloudleave266','Выйти из демо')+(v.guest==='offline'?cloudButton266('cloudresume266','Повторить связь',null,true):'')+'</div>';
+    else if(v.preview)h+=cloudInfo266(v.preview)+'<p class="sub">Присоединиться только к локальному демо?</p><div class="net-campaign-actions">'+
+      (v.guest!=='pending'?cloudButton266('cloudconfirm266',v.guest==='offline'?'Повторить':'Подтвердить',null,true):'')+cloudButton266('cloudcancel266','Отмена')+'</div>';
+    else h+='<label for="cloud-code266">Код приглашения</label><textarea id="cloud-code266" class="cloud266-code" maxlength="128" placeholder="SWCLOUD1:DEMO:…" autocomplete="off">'+esc(cloudInput266)+'</textarea>'+
+      '<div class="net-campaign-actions">'+cloudButton266('cloudpreview266','Проверить код',null,true)+(scanReady()?cloudButton266('netscan','Сканировать QR','cloud'):'')+cloudButton266('cloudcancel266','Очистить')+'</div>'+
+      (scanReady()?'':'<p class="sub">Камера недоступна. Введите код вручную.</p>')+
+      '<div class="net-campaign-actions">'+cloudButton266('nettab','К мастеру / создать демо','host')+'</div>';
+    return h+'</section>';
+  }
+  function cloudViewRefresh266(){
+    // Timer only updates the open Cloud panel, never opens a modal or alters another transport.
+    var e=document.getElementById('cloud266-panel');
+    if(netTrGet()==='cloud'&&e){var active=document.activeElement;if(active&&active.id==='cloud-code266'){cloudInput266=String(active.value||'').slice(0,128);return;}D.netModal();}
+  }
+  function cloudGuard266(){return netTrGet()==='cloud'&&!!cloudDemo266;}
+  function cloudScheduleExpiry266(){
+    if(cloudTimer266!==null)clearTimeout(cloudTimer266);
+    var v=cloudDemo266.view(),inv=v.latest;
+    if(inv&&inv.status==='available')cloudTimer266=setTimeout(function(){cloudTimer266=null;cloudViewRefresh266();},Math.max(1,inv.expires-Date.now()+10));
+  }
+  D.cloudAcceptCode266=function(text){
+    if(!cloudDemo266){D.toast('Модуль облачного демо недоступен','err');return;}
+    var net=window.SW&&window.SW.net;if(!net)return;
+    netTr='cloud';net.state.tab='guest';
+    cloudInput266=typeof text==='string'&&text.length<=128?text.trim():'';
+    var r=cloudDemo266.inspect(cloudInput266);
+    if(r.reason==='already')D.toast(cloudErr266.already,'i');
+    D.netModal();
+  };
+  A.cloudprovider266=function(id){if(!cloudGuard266()||(id!=='yandex'&&id!=='cloudflare'))return;cloudProvider266=id;cloudSetup266=false;D.netModal();};
+  A.cloudsetup266=function(){if(!cloudGuard266()||cloudProvider266!=='yandex')return;cloudSetup266=!cloudSetup266;D.netModal();};
+  A.cloudstart266=function(){if(!cloudGuard266())return;cloudHostError266='';cloudDemo266.start();D.netModal();};
+  A.cloudstop266=function(){if(!cloudGuard266())return;cloudDemo266.stop();cloudHostError266='';cloudInput266='';cloudScheduleExpiry266();D.netModal();};
+  A.cloudoffline266=function(){if(!cloudGuard266())return;cloudDemo266.setOnline(!cloudDemo266.view().online);D.netModal();};
+  A.cloudissue266=function(){if(!cloudGuard266())return;var r=cloudDemo266.issue();cloudHostError266=r.ok?'':r.reason;cloudScheduleExpiry266();D.netModal();};
+  A.cloudrevoke266=function(){if(!cloudGuard266())return;cloudDemo266.revoke();cloudScheduleExpiry266();D.netModal();};
+  A.cloudpreview266=function(){if(!cloudGuard266())return;D.cloudAcceptCode266(D.val('cloud-code266'));};
+  A.cloudconfirm266=function(){
+    if(!cloudGuard266())return;
+    var r=cloudDemo266.begin();D.netModal();
+    if(r.ok)setTimeout(function(){if(!cloudGuard266()||!document.getElementById('cloud266-panel')||window.SW.net.state.tab!=='guest'){cloudDemo266.cancelPending();return;}cloudDemo266.finish(r.id);cloudViewRefresh266();},300);
+  };
+  A.cloudcancel266=function(){if(!cloudGuard266())return;cloudDemo266.cancel();cloudInput266='';D.netModal();};
+  A.cloudleave266=function(){if(!cloudGuard266())return;cloudDemo266.disconnect();cloudInput266='';D.netModal();};
+  A.cloudresume266=function(){if(!cloudGuard266())return;cloudDemo266.resume();D.netModal();};
+  A.cloudscanback266=function(){D.qrScanStop();if(cloudGuard266())D.netModal();};
+  D.cloudClose266=function(){if(!cloudDemo266)return;if(document.getElementById('cloud266-panel')||SCAN.target==='cloud'){cloudDemo266.cancelPending();D.qrScanStop();}};
   function netLocalBodyHtml(net, tab) {
     var st = net.state;
     var stun = '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
@@ -5171,8 +5271,7 @@
     return tab === 'host' ? netOnlHostHtml(room) : netRoomViewHtml(net, 'online');
   }
   function netCloudBodyHtml(net, tab) {
-    if (tab === 'rooms' && !netRoomsList && netRoomGet(net.state.room)) return netRoomViewHtml(net, 'cloud');
-    return netCloudHtml() + netRoomsTabHtml(net);
+    return '<div id="cloud266-panel">'+(tab==='guest'?cloudGuestHtml266():tab==='host'?netCloudHtml():cloudHeader266()+'<p class="sub">Облачных кампаний пока нет. Существующие комнаты доступны во вкладках «Онлайн» и «Без интернета».</p>'+cloudButton266('nettab','Я мастер','host')+cloudButton266('nettab','Я игрок','guest',true))+'</div>';
   }
   D.netModal = function (restoreScroll) {
     var old=netRootBody(),previous=rememberCampaignPanel(old),scroll=typeof restoreScroll==='number'?restoreScroll:old?old.scrollTop:0;
@@ -5181,15 +5280,15 @@
     if (!net) return;
     var st = net.state, tab = st.tab === 'guest' ? 'guest' : (st.tab === 'rooms' ? 'rooms' : 'host');
     var tr = netTrGet();
-    var compact=tab==='rooms'&&!netRoomsList&&!!netRoomGet(st.room)||tab==='guest'&&tr==='online'&&!!selectedGuestRoom();
-    var body = (compact?'':'<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', D.profileName()) + '</div></div>' +
-      '<button class="btn bo sm net-sound-toggle" id="net-notice-sound" data-a="netnoticesound" aria-pressed="'+noticeSound+'">Звуки уведомлений: '+(noticeSound?'вкл.':'выкл.')+'</button>'+
+    var compact=tr!=='cloud'&&(tab==='rooms'&&!netRoomsList&&!!netRoomGet(st.room)||tab==='guest'&&tr==='online'&&!!selectedGuestRoom());
+    var body = (compact?'':(tr==='cloud'?'':'<div class="fg"><div class="fld full"><label>Ваше имя</label>' + D.inp('net-name', D.profileName()) + '</div></div>' +
+      '<button class="btn bo sm net-sound-toggle" id="net-notice-sound" data-a="netnoticesound" aria-pressed="'+noticeSound+'">Звуки уведомлений: '+(noticeSound?'вкл.':'выкл.')+'</button>')+
       netTrTabsHtml() +
       netSwitch([['host','Я мастер'],['guest','Я игрок'],['rooms','Комнаты']],tab,'','Роль')) +
       (tr === 'local' ? netLocalBodyHtml(net, tab) : tr === 'cloud' ? netCloudBodyHtml(net, tab) : netOnlBodyHtml(net, tab));
     if (tr === 'local'&&!compact) body += '<p class="sub" style="margin-top:8px">Не подключается? На компьютере разрешите браузер в брандмауэре Windows для общедоступных сетей или раздайте Wi-Fi с телефона мастера.</p>';
     D.modal(D.mh('Сетевая игра', body,
-      (compact?'':'<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>') +
+      (compact||tr==='cloud'?'':'<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>') +
       '<button class="btn bg" data-a="mclose">Готово</button>').replace('<div class="mb">','<div class="mb" data-net-root="1">'));
     var root=netRootBody(),panel=root&&root.querySelector('[data-campaign-panel]');if(root){if(panel&&typeof restoreScroll!=='number'&&(!previous||previous.key!==panel.dataset.campaignPanel||previous.section!==panel.dataset.section))scroll=panelState(panel.dataset.campaignPanel).scroll[panel.dataset.section]||0;root.scrollTop=scroll;restorePanelNav(root);}
   };
@@ -5332,10 +5431,12 @@
     D.netReadFields();
     var s = String(id || '');
     if (s.indexOf('tr:') === 0) {
+      if(netTrGet()==='cloud'&&s!=='tr:cloud'&&cloudDemo266)cloudDemo266.cancelPending();
       netTr = s === 'tr:local' ? 'local' : (s === 'tr:cloud' ? 'cloud' : 'online');
       D.netModal();
       return;
     }
+    if(netTrGet()==='cloud'&&cloudDemo266&&id!=='guest'&&cloudDemo266.view().guest==='pending')cloudDemo266.cancelPending();
     net.state.tab = id === 'guest' ? 'guest' : (id === 'rooms' ? 'rooms' : 'host');
     D.netModal();
   };
@@ -5523,14 +5624,18 @@
     } catch (e) { D.toast('Не удалось скопировать отчёт', 'err'); }
   };
   /* R120: сканирование сетевых кодов камерой */
-  A.netscan = function () {
+  A.netscan = function (id) {
     D.netReadFields();
+    var cloud=id==='cloud'&&cloudGuard266();
+    if(cloud)cloudInput266=String(D.val('cloud-code266')||'').slice(0,128);
+    D.qrScanStop();
+    SCAN.target=cloud?'cloud':'';
     D.modal('<div class="mh"><h3>Сканировать код</h3><button class="ib" data-a="mclose">' + ic('x') + '</button></div>' +
-      '<div class="mb"><p>Наведите камеру на QR-код приглашения или ответа.</p>' +
+      '<div class="mb"><p>'+(cloud?'Наведите камеру на QR-код облачного демо. Другие форматы не применяются.':'Наведите камеру на QR-код приглашения или ответа.')+'</p>' +
       '<div id="qr-scan" style="display:none;margin-top:8px">' +
       '<video id="qr-video" playsinline muted style="display:block;width:100%;max-width:320px;background:#000;border-radius:8px"></video>' +
       '<p id="qr-scan-msg" class="sub" style="display:none;margin-top:6px"></p></div></div>' +
-      '<div class="mf"><button class="btn bh" data-a="mclose">Отмена</button></div>');
+      '<div class="mf"><button class="btn bh" data-a="'+(cloud?'cloudscanback266':'mclose')+'">Отмена</button></div>');
     scanHook();
     D.qrScanStart();
   };

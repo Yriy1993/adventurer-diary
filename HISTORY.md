@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-03A / b266: вход мастера и игрока в существующей вкладке «Облако», Yandex Cloud setup guide, Cloudflare future, изолированное локальное демо QR/ручного приглашения, одноразовость/срок/отзыв/отмена/повтор, старые режимы и локальные сейвы сохранены. BUILD 266 / CACHE swdeluxe266. 197 локальных PASS, browser SKIP, исторический R39c FAIL без регрессии. CLOUD_03A_REPORT.md.
+
 - CLOUD-02D (31.12.2026, без bump b265): реальная короткая JWT HTTPS-only проба Yandex Gateway, CORS preflight + отдельная игровая авторизация, native transactions/receipts/fencing/revoke, 30/30 PASS; Gateway удалён за 30 с. Изолированный adapter, 82 локальных PASS, CLOUD_02D_REPORT.md. Runtime/main неизменны.
 
 - CLOUD-02C (31.12.2026, без bump b265): сравнительный анализ транспорта и расходов; узкая живая проба private HTTPS показала 403 до handler для OPTIONS и POST без auth/с неверным ключом, positive control выполнен. Временная функция удалена. Внешний транспорт BLOCKED, условный кандидат JWT HTTP-only, см. CLOUD_02C_REPORT.md. Runtime/main неизменны.

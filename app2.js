@@ -217,6 +217,7 @@
     r.innerHTML = '<div class="scrim" data-a="mclose"></div><div class="mbox">' + html + '</div>';
   };
   D.mc = function () {
+    if (D.cloudClose266) D.cloudClose266();
     $('#md').hidden = true; $('#md').innerHTML = ''; D.ui.cf = null;
     if (modalScroll !== null) {
       var y = modalScroll; modalScroll = null;

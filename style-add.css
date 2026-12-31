@@ -2626,3 +2626,13 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .memo-rows265 li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:7px;border:1px solid var(--ln);border-radius:8px;overflow-wrap:anywhere}
 .memo-rows265 small{width:100%;color:var(--dim)}
 .memo-last265 span{color:var(--gold);font-weight:600}
+
+/* b266 isolated cloud connection demo, mobile-first */
+.cloud266-card{min-width:0;max-width:100%;margin:10px 0;padding:10px;border:1px solid var(--br,#655b48);border-radius:9px;overflow-wrap:anywhere}
+.cloud266-card h4{margin:0 0 6px}
+.cloud266-warning{padding:8px;border-left:3px solid var(--fa,#c5a15b);overflow-wrap:anywhere}
+.cloud266-status{margin:6px 0;overflow-wrap:anywhere}
+.cloud266-providers{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cloud266-code{display:block;width:100%;min-width:0;min-height:68px;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;font:12px var(--mo);margin:5px 0}
+.cloud266-card .qrwrap{max-width:100%;overflow:hidden}
+.cloud266-card .qrwrap svg{display:block;width:100%;height:auto;max-width:280px;margin:auto}
