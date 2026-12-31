@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+CLOUD-04A / **b266 без bump** (31.12.2026): 12 компактных scoped YDB таблиц, native SDK adapter (recording), рабочая SQLite-модель authority/invite/session/receipt/projection/counters, signed 03C и atomic join/submit/revoke/stop, reads без projection rewrite. 32 новых + 268 регрессий PASS; R39c прежний FAIL. 60 одинаковых локальных вызовов, write payload в 39.1 раза меньше, statements больше; реальные RU/GBh/native YDB SKIP. CLOUD_04A_REPORT.md, main b265; нет расходов.
+
 CLOUD-03C / **b266 без bump** (31.12.2026): локальный защищённый bootstrap/game RS256 JWT, независимый bearer, profile routing без URL, refresh до expiry, rotation/replay/revoke и приватный emergency stop. 36 новых + 232 регрессии PASS; старый R39c FAIL неизменен. Реальный Gateway/provisioning, native YDB/финансовый контроль и UI/телефон ещё отдельно. CLOUD_03C_REPORT.md; main b265, расходов нет.
 
 CLOUD-03B / **b266 без bump** (31.12.2026): локальная серверная SQLite-основа одноразовых приглашений и scoped игровых сессий, проверка мастерского lease/epoch, атомарный join/revoke и безопасный replay после потери ответа. 35 новых + 197 регрессионных PASS, R39c прежний FAIL; native YDB DDL/transaction только черновой проект, публичный bootstrap/issuer/provisioning, реальные клиенты и финансовый контроль ещё не реализованы. UI остаётся demo, ресурсов/расходов нет. CLOUD_03B_REPORT.md; main b265.

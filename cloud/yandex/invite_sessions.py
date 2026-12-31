@@ -262,6 +262,11 @@ class InviteService:
             # Transaction is rolled back; never leak database errors/parameters.
             return 503, {"error": "storage"}
 
+    def invite_account(self, con, code_hash):
+        """Local adapter lookup used only by the trusted bootstrap guard."""
+        row=con.execute("SELECT account FROM join_invites WHERE code_hash=?",(code_hash,)).fetchone()
+        return row["account"] if row else None
+
     def _invite(self, con, code, now, allow_consumed=False):
         ch = _code_hash(code)
         i = con.execute("SELECT * FROM join_invites WHERE code_hash=?", (ch,)).fetchone()

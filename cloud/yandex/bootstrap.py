@@ -255,10 +255,9 @@ class BootstrapService:
                 ch = _code_hash(b.get("code"))
                 verifier.verify(credential,BOOT_AUD,BOOT_SCOPE,ch,now)
                 # Independent profile/account binding in the same transaction.
-                i = con.execute("SELECT account FROM join_invites WHERE code_hash=?",(ch,)).fetchone()
-                if not i or i["account"] != self.profile.account:
+                if self._store.invite_account(con,ch) != self.profile.account:
                     reject(401,"unauthorized")
-            elif action in ("issue","verify","refresh","revoke_invite","revoke_session"):
+            elif action in ("issue","verify","refresh","revoke_invite","revoke_session","read","state","receipt","watch","events","submit"):
                 th = _token_hash(game_bearer)
                 verifier.verify(credential,GAME_AUD,GAME_SCOPE,th,now)
                 if scope(b.get("scope"))["accountRef"] != self.profile.account:
