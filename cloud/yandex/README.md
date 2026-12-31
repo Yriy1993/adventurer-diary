@@ -1,6 +1,8 @@
 # CLOUD-02 / Yandex Cloud — изолированный синтетический адаптер
 Не загружается приложением b265. Основной Gateway не развёрнут в Yandex. CLOUD-02B подтвердил native YDB/Function в отдельном временном IAM-only контуре, который удалён: [живой отчёт](../../CLOUD_02B_REPORT.md). См. [архитектуру](../../CLOUD_ARCHITECTURE.md), [отчёт](../../CLOUD_02_REPORT.md), [вход мастера](../../CLOUD_MASTER_AUTH.md).
 
+**CLOUD-02D:** [живой отчёт JWT HTTPS-only](../../CLOUD_02D_REPORT.md). `jwt_live_run.sh`, `jwt_live_probe.py`, `jwt_live_handler.py` — только отдельный явно согласованный synthetic proof с временными ресурсами, не запускать автоматически. 30/30 проверок на реальном Gateway/YDB, no WSS, Gateway удалён через 30с. `https_adapter.mjs` отделяет короткий JWT от game token, polling/foreground resume ограничен, без WS. Перед реальной игрой — read-only projection, компактный rate accounting, receipts/events атомарно, реальные RU; остаточный Gateway PAYG риск остаётся. Ни один файл не загружается приложением b265.
+
 **CLOUD-02C:** [отчёт транспорта](../../CLOUD_02C_REPORT.md). Реальная закрытая Function отклонила unauthenticated cross-origin OPTIONS (403 до handler), поэтому не переносить provider IAM/API-key в PWA. Публичный Gateway JWT/HTTP-only пока условный кандидат; JWT не доказан как защита от начислений самого Gateway, WSS предавторизационная частота не подтверждена. Шаблон Gateway ниже — только историческая изолированная заготовка, не публиковать как безопасный. Временная проба удалена, runtime и адаптер неизменны. Для настоящей игры row JSON и тестовые caps требуют отдельного проекта измерения RU и оптимизации; не увеличивать их ради длительного теста.
 
 ## Состав и запуск локальных тестов

@@ -208,7 +208,9 @@ def call(d,s,h,action,payload,now,cid=None):
             reject(401,"unauthorized")
         h=link["session"]
     r=authenticated(d,s,h,now)
+    if r.get("requests",0)>=160:reject(429,"quota")
     count(d,now)
+    r["requests"]=r.get("requests",0)+1
     # Business errors consume authenticated test quota, but never partial apply.
     try:
         if action in ("state","open","resume"):

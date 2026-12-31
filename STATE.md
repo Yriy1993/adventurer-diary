@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+CLOUD-02D (31.12.2026): b265, без bump. JWT HTTPS-only public Gateway + private Function/YDB, 30/30 живых проверок, 36 HTTP запросов, медиана 135.5 мс из Yandex Cloud Shell; Gateway удалён через 30с. Изолированный адаптер и тесты, 82 PASS локально. Не production; сначала оптимизация YDB и фактические RU/биллинг, WSS/F5 отдельно. CLOUD_02D_REPORT.md.
+
 CLOUD-02C (31.12.2026): b265 без bump. Реальный private Function CORS preflight без auth = 403 до handler (positive control 204); прямой PWA путь не подтверждён. Gateway JWT/HTTP + адаптивный polling — условный кандидат, Gateway расходы до auth не ограничены. Временная функция удалена, никакого public Gateway. CLOUD_02C_REPORT.md; внешний транспорт BLOCKED до отдельного решения владельца.
 
 CLOUD-02B (31.12.2026): b265 без bump. Native YDB и IAM-only private Function реально проверены: 28/28; counter=3, revision=5, 9 receipts/5 events после отдельного вызова. Все временные ресурсы удалены; внешний Gateway HTTPS/WSS BLOCKED, исходная диагностика и runtime/main не изменены. CLOUD_02B_REPORT.md.

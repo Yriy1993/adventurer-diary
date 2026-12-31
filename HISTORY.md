@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-02D (31.12.2026, без bump b265): реальная короткая JWT HTTPS-only проба Yandex Gateway, CORS preflight + отдельная игровая авторизация, native transactions/receipts/fencing/revoke, 30/30 PASS; Gateway удалён за 30 с. Изолированный adapter, 82 локальных PASS, CLOUD_02D_REPORT.md. Runtime/main неизменны.
+
 - CLOUD-02C (31.12.2026, без bump b265): сравнительный анализ транспорта и расходов; узкая живая проба private HTTPS показала 403 до handler для OPTIONS и POST без auth/с неверным ключом, positive control выполнен. Временная функция удалена. Внешний транспорт BLOCKED, условный кандидат JWT HTTP-only, см. CLOUD_02C_REPORT.md. Runtime/main неизменны.
 
 - CLOUD-02B (31.12.2026, без bump b265): реальная частная YDB/Function, 28/28 проверок native transactions/receipts/roles/lease, отдельный readback. Временные ресурсы удалены, к оплате 0 ₽ на момент проверки. Публичный Gateway HTTPS/WSS BLOCKED до отдельной безопасной предавторизационной защиты. CLOUD_02B_REPORT.md.
