@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+CLOUD-02B (31.12.2026): b265 без bump. Native YDB и IAM-only private Function реально проверены: 28/28; counter=3, revision=5, 9 receipts/5 events после отдельного вызова. Все временные ресурсы удалены; внешний Gateway HTTPS/WSS BLOCKED, исходная диагностика и runtime/main не изменены. CLOUD_02B_REPORT.md.
+
 CLOUD-02 (31.12.2026): b265 без bump, изолированный YandexProvider и synthetic server auth, YDB транзакционный слой, HTTPS/WS invalidation/resume, проект официального входа. Локальные тесты; живой YDB/Gateway BLOCKED до отдельного безопасного контура. CLOUD_02_REPORT.md, CLOUD_MASTER_AUTH.md. Runtime, main и диагностика неизменны.
 
 CLOUD-01 (31.12.2026) — отдельный фундамент облака, не новая сборка: BUILD 265, CACHE swdeluxe265, main b265 принята. Yandex Cloud основной, Cloudflare альтернативный, Яндекс.Диск опционально. Контракт/очередь/тестовый адаптер и модель расходов изолированы, приложение не подключено; [архитектура](CLOUD_ARCHITECTURE.md), [отчёт](CLOUD_01_REPORT.md). Реальные адаптеры и авторизация — отдельный этап. Исторические отметки main b211 ниже относятся к времени старых волн.

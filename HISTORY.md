@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-02B (31.12.2026, без bump b265): реальная частная YDB/Function, 28/28 проверок native transactions/receipts/roles/lease, отдельный readback. Временные ресурсы удалены, к оплате 0 ₽ на момент проверки. Публичный Gateway HTTPS/WSS BLOCKED до отдельной безопасной предавторизационной защиты. CLOUD_02B_REPORT.md.
+
 - CLOUD-02 (31.12.2026, без bump b265): изолированный Yandex адаптер, native YDB source/SQLite reference, тестовые scoped/sessions и lease, права, дубли, WS invalidation/resume, проект входа и provisioning. Живой контур BLOCKED. CLOUD_02_REPORT.md, CLOUD_MASTER_AUTH.md. Runtime и main неизменны.
 
 - CLOUD-01 (31.12.2026, без bump b265): утверждён Yandex Cloud основным, Cloudflare альтернативным; изолированный контракт, сохранённая очередь и квитанции, синтетический адаптер, финансовая модель и план независимого файлового хранилища. CLOUD_ARCHITECTURE.md, CLOUD_01_REPORT.md. Игровое приложение и BUILD/CACHE не изменены.
