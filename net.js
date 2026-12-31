@@ -1315,6 +1315,8 @@
       const x=protectedState.invisible;
       s.defense266={shield:protectedState.shield,invisible:x&&[4,6].includes(x.notice)&&typeof x.id==='string'&&x.id.length>0&&x.id.length<=80?{id:x.id,notice:x.notice}:null};
     }
+    const mobility=raw.mobility266;
+    if(mobility&&[0,1,2].includes(mobility.speed)&&[0,1,2].includes(mobility.quickness))s.mobility266={speed:mobility.speed,quickness:mobility.quickness,running:[1,2].includes(mobility.running)?mobility.running:0};
     if(typeof raw.wild260==='boolean')s.wild260=raw.wild260;
     if(Number.isInteger(raw.attackPen)&&raw.attackPen>=0&&raw.attackPen<=5)s.attackPen=raw.attackPen;
     if(Number.isFinite(raw.size)&&raw.size>=-20&&raw.size<=1000)s.size=raw.size;
@@ -1370,7 +1372,7 @@
           attrs[id] = SW.traitTxt(fv != null ? fv : SW.atBase(c,id), form ? 0 : (c.atB[id] || 0));
         });
         data.stats = onlHeroStats({v:1, locked:!!c.locked, quill:!!c.quillMode, rank:d.rk, xp:c.xp, pace:d.pace, parry:d.parry, tough:d.tough,
-          armor:d.arm, size:d.size, defense266:Number(r?.masterBuild)>=266?SW.defensePowerInfo266?.(c.res.effects):undefined, heal257:SW.magicHealReason251?.(c,'healing'),greaterHeal257:SW.magicHealReason251?.(c,'greaterHealing'),wounds:c.res.wo, fatigue:c.res.fa, attackPen:d.pen, shaken:SW.isShaken(c), wild260:!!c.wild, incap:(c.states||[]).indexOf('dying')>=0, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
+          armor:d.arm, size:d.size, defense266:Number(r?.masterBuild)>=266?SW.defensePowerInfo266?.(c.res.effects):undefined, mobility266:Number(r?.masterBuild)>=266?{...SW.mobilityEffects266?.(c.res.effects),running:c.combat.active?c.cmb.running266:0}:undefined, heal257:SW.magicHealReason251?.(c,'healing'),greaterHeal257:SW.magicHealReason251?.(c,'greaterHealing'),wounds:c.res.wo, fatigue:c.res.fa, attackPen:d.pen, shaken:SW.isShaken(c), wild260:!!c.wild, incap:(c.states||[]).indexOf('dying')>=0, bennies:c.res.ben, pp:c.res.pp, ppMax:d.ppM,
           summons:(c.summoned||[]).filter(function(s){return !s.isTransform&&!s.isDoppelganger&&s.mid&&s.powerId;}).slice(0,5).map(function(s){return {id:s.id,mid:s.mid,powerId:s.powerId,remain:Math.max(0,Math.trunc(s.remain||0)),wounds:Math.min(4,Math.max(0,Math.trunc(s.wounds||0))),ace:!!s.ace,corpseId:s.corpseId||null};}),combat:SW.combatPresence&&(function(){var cb=SW.combatPresence(c);if(!data.rights.gear){cb.ammo=[];cb.weapons=[];}return cb;})(),initEdges:SW.initEdges?SW.initEdges(c):(c.ed||[]).map(function(e){return e.id;}),states:(c.states||[]).slice(0,20).map(function(k){var st=SW.stateDef&&SW.stateDef(k);return st&&st.n||String(k);}),form:form && form.name || '', formWounds:form ? (+form.wounds || 0) : 0, attrs:attrs,money:data.rights.money||data.rights.profile?c.money:undefined});
         if(data.rights.gear)data.inventory=gearSnapshot(c,full);
         if(data.rights.profile){
@@ -1973,6 +1975,9 @@
           return !x||typeof x.id!=='string'||x.id.length>80||typeof x.source!=='string'||x.source.length>80||
             typeof x.target!=='string'||x.target.length>80||typeof x.result!=='string'||x.result.length>60;
         })))return;
+      if(data.order?.some(e=>e.mobility266!==undefined&&(!e.owned||!e.mobility266||
+        !['speed','quickness','run'].every(k=>[0,1,2].includes(e.mobility266[k]))||
+        !['canRun','wait'].every(k=>typeof e.mobility266[k]==='boolean'))))return;
       if(data.order?.some(e=>e.directTargets266!==undefined&&(!e.owned||!Array.isArray(e.directTargets266)||e.directTargets266.length>120||e.directTargets266.some(id=>typeof id!=='string'||id.length>80))))return;
       if(data.order?.some(e=>e.shock260!==undefined&&(!e.owned||!e.shock260||typeof e.shock260.pending!=='boolean'||typeof e.shock260.noActs!=='boolean'||typeof e.shock260.wait!=='boolean'||e.shock260.outcome!==undefined&&!['fail','success','raise','coin'].includes(e.shock260.outcome))))return;
       if(data.incoming?.some(x=>x?.shock260!==undefined&&!['success','raise','coin'].includes(x.shock260)))return;

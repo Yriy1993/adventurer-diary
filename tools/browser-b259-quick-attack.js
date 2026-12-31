@@ -22,6 +22,52 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  async function page(width){const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Battle snapshot'))warnings.push(m.text());});await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW?.wire248&&SW.partyInit);await p.evaluate(()=>{window.testToasts=[];const orig=SW.toast;SW.toast=function(...args){window.testToasts.push(String(args[0]));return orig.apply(this,args);};});return p;}
  const h=await page(1280),g1=await page(390),g2=await page(320);
 
+ if(process.env.SPEED266==='solo'){
+   g1.setDefaultTimeout(10000);
+   assert.deepEqual(await g1.evaluate(()=>{
+     const D=SW,d=D.initDeck(),tail=[52,20,0];
+     d.pool=d.pool.filter(x=>!tail.includes(x)).concat(tail);
+     const hand=D.initDraw(d,'mobility',['quick','levelHeaded'],false,8);
+     const saved=JSON.stringify(d);
+     const same=D.initDraw(d,'mobility',[],true,8);
+     return {drawn:same.drawn,best:same.best,valid:D.initDeckValid(d),
+       already:hand===same&&same.confirmed&&JSON.parse(saved).pool.length===d.pool.length};
+   }),{drawn:[0,20,52],best:52,valid:true,already:true});
+   await g1.evaluate(()=>{
+     const D=SW,c=D.norm(D.mk());c.id='speed-solo';c.name='Проверка движения';c.locked=true;c.res.wo=1;
+     c.res.effects=[{id:'old-speed266',powerId:'speed',bonuses:{pace:6},remain:2},
+       {id:'old-quick-a266',powerId:'quickness',bonuses:{actFree:1,atk:2},remain:2},
+       {id:'old-quick-b266',powerId:'quickness',bonuses:{actFree:1},remain:2}];
+     D.S.chars=[c];D.ui.tab='cmb';D.act.open(c.id);D.touch(c);
+   });
+   const turn=g1.locator('[data-a="combatendturn"]:visible').first(),run=g1.locator('[data-a="speedRun266"]:visible');
+   await g1.locator('[data-a="combatstart"]:visible').first().click();
+   const values=()=>g1.evaluate(()=>{
+     const D=SW,c=D.get('speed-solo'),d=D.dv(c),p=D.syncActionBudget(c);
+     return [d.pace,p.attacks,p.left,D.actionPenalty(c)||0,c.combat.actions,c.cmb.running266||0,d.fxAtk];
+   });
+   assert.deepEqual(await values(),[11,2,2,0,0,0,2]);
+   await run.click();assert.deepEqual(await values(),[11,2,1,0,1,1,2]);
+   await g1.reload();await g1.waitForFunction(()=>window.SW?.wire248);
+   await g1.evaluate(()=>{SW.ui.tab='cmb';SW.act.open('speed-solo');});
+   assert.deepEqual(await values(),[11,2,1,0,1,1,2]);
+   assert.equal(await run.count(),0);
+   await turn.click();
+   assert.deepEqual(await values(),[11,2,2,0,0,0,2]);
+   await turn.click();
+   assert.deepEqual(await values(),[5,1,1,0,0,0,0]);
+   await g1.evaluate(()=>{const D=SW,c=D.cur();D.netApplyTimedPower(c,'speed',8,'');D.netApplyTimedPower(c,'quickness',8,'');D.touch(c);D.render(true);});
+   await g1.locator('[data-a="atks"][data-n="1"]:visible').first().click();
+   assert.deepEqual(await values(),[11,3,3,-2,0,0,0]);
+   await run.click();
+   assert.deepEqual(await values(),[11,3,3,-2,0,2,0]);
+   assert.match(await g1.locator('[data-layout-id="combat-speed-run"]').innerText(),/без штрафа/);
+   await g1.evaluate(()=>{const c=SW.cur();c.states.push('prone');SW.touch(c);SW.render(true);});
+   assert.equal((await values())[0],2);
+   assert.deepEqual(errors,[]);
+   console.log('PASS b266 solo Speed and Quickness: legacy, wounds, prone, exact action budgets, run, F5, expiration and 3 actions at −2');
+   return;
+ }
  if(process.env.SHOCK260==='solo'){
    await g1.evaluate(()=>{const D=SW,c=D.norm(D.mk());c.id='shock-solo';c.name='Одиночный герой';c.locked=true;c.at.spirit=8;c.res.ben=3;D.S.chars=[c];D.act.sheet(c.id);});
    g1.setDefaultTimeout(10000);
@@ -70,7 +116,7 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  if(process.env.SHOCK260)await g1.evaluate(()=>{const c=SW.get('hero-one');c.res.sh=true;c.states=['shaken'];c.at.spirit=8;c.res.wo=1;c.res.fa=1;c.ed.push({id:'combatReflexes',count:1});c.res.ben=3;SW.touch(c);});
  const peers=[[g1,'one'],[g2,'two']],drain=p=>p.evaluate(()=>SW.wire248.drain()),deliver=(p,packets)=>p.evaluate(x=>x.forEach(m=>SW.wire248.receive(m)),packets),state=p=>p.evaluate(()=>SW.wire248.state());
  const duplicateShock=[],protectionPackets=[];let holdShock260=false;
- async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length){await deliver(h,holdShock260?packets.filter(m=>m.t!=='battleCmd'||JSON.parse(m.text).type!=='shake260'):packets);if(process.env.PROTECTION266){protectionPackets.push(...packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='attackBatch'));}if(process.env.SHOCK260){const commands=packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='shake260');if(commands.length){duplicateShock.push(...commands);if(!holdShock260)await deliver(h,commands);}}}}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
+ async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length){await deliver(h,holdShock260?packets.filter(m=>m.t!=='battleCmd'||JSON.parse(m.text).type!=='shake260'):packets);if(process.env.PROTECTION266||process.env.SPEED266==='network'){protectionPackets.push(...packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='attackBatch'));}if(process.env.SHOCK260){const commands=packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='shake260');if(commands.length){duplicateShock.push(...commands);if(!holdShock260)await deliver(h,commands);}}}}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
  const update=()=>pump(580),request=p=>p.evaluate(()=>SW.wire248.request()),hostOrder=()=>h.locator('[data-a="go"][data-v="gm"]:visible').first().click(),guestOrder=p=>p.locator('[data-a="go"][data-v="gm"]:visible').first().click();
  const close=async p=>{let b=p.locator('#md button[data-a="netnoticereturn"]:visible');if(await b.count())await b.last().click();if(await p.locator('#md:not([hidden]) .mbox').count())await p.evaluate(()=>SW.mc());};
  const shot=async(p,name)=>{if(process.env.UI_SHOTS)await p.screenshot({path:process.env.UI_SHOTS+'/'+name+'.jpg',type:'jpeg',quality:75});};
@@ -114,6 +160,104 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
 
 
 
+ if(process.env.SPEED266==='network'){
+   h.setDefaultTimeout(15000);g1.setDefaultTimeout(15000);
+   await h.evaluate(({ally,ownSummon})=>{
+     const D=SW;
+     for(const id of [ally,ownSummon]){
+       const e=D.S.gm.combat.find(x=>x.id===id);
+       e.protectionEffects266=[{id:'raise-'+id,powerId:'quickness',raises:1,remain:1}];
+       if(id===ally)e.protectionEffects266.push({id:'run-'+id,powerId:'speed',raises:1,remain:3});
+     }
+     D.save();D.render(true);
+   },{ally,ownSummon});
+   await g1.evaluate(()=>{
+     const D=SW,c=D.get('hero-one');
+     c.cmb.atks=1;D.netApplyTimedPower(c,'quickness',8,'');D.netApplyTimedPower(c,'speed',8,'');
+     D.touch(c);D.wire248.presence();
+   });
+   await update();
+   await h.locator('.gm-more summary').click();
+   await h.locator('[data-a="netdeckvirtual"]:visible').click();
+   await h.evaluate(()=>{
+     const D=SW,r=D.S.rooms[0],deck=r.initiative,tail=[43,30,27,48,0];
+     deck.pool=deck.pool.filter(x=>!tail.includes(x)).concat(tail);
+     D.save();
+   });
+   await h.locator('[data-a="gmdeal"]:visible').click();
+   const hands=()=>h.evaluate(ids=>{
+     const D=SW,r=D.S.rooms[0];
+     return ids.map(id=>{const e=D.S.gm.combat.find(x=>x.id===id),key=D.gmGroupKey(e),hand=D.initHand(r.initiative,key);
+       return {key,card:e.card?.r,drawn:hand?.drawn,solo:D.mobilityOwnCard266(e)};
+     });
+   },['fighter-one',ally,ownSummon,npc,foe,guestSummon]);
+   const before=await hands();
+   assert.equal(new Set(before.slice(0,3).map(x=>x.key)).size,3);
+   assert.equal(before[0].solo,false);
+   for(const i of [1,2]){assert.equal(before[i].solo,true);assert.ok(before[i].drawn.some(x=>x>=24));}
+   assert.ok(before.slice(0,3).some(x=>x.drawn.length>1&&x.drawn.includes(0)));
+   await next();await update();
+   const ownRow=()=>state(g1).then(x=>x.view.data.order.find(e=>e.id==='fighter-one'));
+   assert.deepEqual((await ownRow()).mobility266,{speed:2,quickness:2,run:0,canRun:false,wait:false});
+   assert.equal((await state(g2)).view.data.order.find(e=>e.id==='fighter-one').mobility266,undefined);
+   assert.equal((await ownRow()).active,true);
+   const count=()=>g1.evaluate(()=>{const c=SW.get('hero-one');return [c.combat.actions,c.res.pp];});
+   for(const expected of [[1,19],[2,18]]){
+     await readyPC(g1);
+     await attack(guestCard(g1,'fighter-one')).click();
+     await bolt(g1,'Противник',0);
+     await update();
+     assert.deepEqual(await count(),expected);
+   }
+   await button(guestCard(g1,'fighter-one'),false);
+   assert.equal(await h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.filter(x=>x.powerId==='bolt').length),2);
+   const allyRow=()=>state(g1).then(x=>x.view.data.order.find(e=>e.id===ally));
+   for(let i=0;i<9&&!(await allyRow()).active;i++)await next();
+   assert.equal((await allyRow()).active,true);
+   const run=guestCard(g1,ally).locator('[data-a="statblockRun266"]');
+   await run.click();await update();
+   assert.equal((await allyRow()).mobility266.run,2);
+   assert.equal(await run.count(),0);
+   await h.reload();await h.waitForFunction(()=>window.SW?.wire248);
+   await h.evaluate(()=>SW.wire248.setup('host','master',SW.S.rooms[0]));
+   await hostOrder();await request(g1);await update();
+   assert.equal((await allyRow()).mobility266.run,2);
+   assert.deepEqual(await hands(),before);
+   await h.evaluate(()=>{SW.S.rooms[0].battleDamageMode='approval';SW.save();SW.render(true);});
+   await update();
+   async function allyStrike(value){
+     await readyPC(g1);
+     await attack(guestCard(g1,ally)).click();
+     await g1.locator('.quick-choice250').filter({hasText:'Удар'}).click();
+     await g1.locator('#ally-target').selectOption(foe);
+     await g1.locator('#ally-hit').fill(String(value));await g1.locator('#ally-damage').fill('0');
+     await g1.locator('#ally-final').check();
+     await g1.locator('[data-a="netallyattackok"]').click();await update();
+   }
+   await allyStrike(12);
+   assert.equal((await allyRow()).mobility266.wait,true);
+   await button(guestCard(g1,ally),false);
+   await h.locator('.gm-more summary').click();
+   await h.locator('.gm-more [data-a="netrequests244"][data-role="host"]').click();
+   await h.locator('#battle-requests244 [data-a="netdamageaccept"]').first().click();
+   await close(h);await update();
+   assert.equal((await allyRow()).mobility266.wait,false);
+   await button(guestCard(g1,ally),true);
+   await allyStrike(1);
+   await button(guestCard(g1,ally),false);
+   const allyReceipts=()=>h.evaluate(id=>SW.S.rooms[0].battleDamageRequests.filter(x=>x.sourceFighter266===id).map(x=>x.status),ally);
+   assert.deepEqual(await allyReceipts(),['applied','applied']);
+   assert.equal(protectionPackets.length,2);
+   await deliver(h,protectionPackets);await update();
+   assert.deepEqual(await allyReceipts(),['applied','applied']);
+   for(let i=0;i<10&&await h.evaluate(()=>SW.S.rooms[0].battleRound.phase==='active');i++)await next();
+   assert.equal(await h.evaluate(()=>SW.S.rooms[0].battleRound.phase),'finished');
+   await next();
+   assert.deepEqual((await hands()).slice(1,3).map(x=>x.solo),[false,false]);
+   assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+   console.log('PASS b266 controlled network: actor-specific 8+ deck, own ally and summon cards, private snapshots, repeat cast, owned ally free run, sequential attacks, replay, F5 and return to shared initiative after expiry');
+   return;
+ }
  if(process.env.PROTECTION266){
    const hp=()=>h.evaluate(()=>{const D=SW,r=D.S.rooms[0];return D.S.gm.combat.map(e=>({id:e.id,active:D.netRoundActive(e),stats:e.netRef&&D.netBattleInfo(e)?.stats,local:D.get(e.fromChar||'')?.res.effects}));});
    const known=p=>state(p).then(s=>s.view.data.order.find(e=>e.id==='fighter-one').directTargets266);

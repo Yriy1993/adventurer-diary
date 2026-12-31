@@ -23,6 +23,7 @@ const burst = process.argv.includes('--burst');
 const shock260 = process.argv.includes('--shock260');
 const release265 = process.argv.includes('--release265');
 const protection266 = process.argv.includes('--protection266');
+const mobility266 = process.argv.includes('--mobility266');
 const guestGrenade = process.argv.includes('--guest-grenade');
 const interruptAttack = process.argv.includes('--interrupt-attack');
 const npcSummon = process.argv.includes('--npc-summon');
@@ -50,7 +51,7 @@ async function run() {
       await page.waitForFunction(() => window.SW?.net?.online && SW.netBattleSnapshot);
       return { context, page };
     }
-    const [host, first, second] = await Promise.all([client(), client(!release265&&!protection266), client()]);
+    const [host, first, second] = await Promise.all([client(), client(!release265&&!protection266&&!mobility266), client()]);
     phase = 'connect real guests and receive rules';
     const code = await host.page.evaluate(() => {
       const D = SW, api = D.net.online, code = api.newCode();
@@ -66,7 +67,7 @@ async function run() {
     async function join(page, id) {
       await page.evaluate(code => SW.net.online.guestJoin(code), code);
       await page.waitForFunction(() => SW.net.online.campaigns().some(r => r.rulesData && r.rulesHave === r.rulesRev), null, { timeout });
-      return page.evaluate(({id,guestGrenade,guestSummon,shock260,release265,protection266}) => {
+      return page.evaluate(({id,guestGrenade,guestSummon,shock260,release265,protection266,mobility266}) => {
         const D = SW, api = D.net.online, room = api.campaigns()[0];
         const c = D.norm(D.mk());
         c.id = c.name = id; c.locked = true; c.rulesSig = room.rulesData.sig;
@@ -74,6 +75,11 @@ async function run() {
           c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'bolt'}];c.sk.spellcasting=8;c.res.pp=10;c.cmb.atks=2;
           c.ge=[{uid:'live-laser265',id:'laserPistol',slot:'hand1',qty:1,mag:20,magMax:24},
             {uid:'live-stock265',id:'battery',slot:'belt',qty:1,left:2}];
+        }
+        if(mobility266&&id==='Первый боец'){
+          c.ed=[{id:'ab_magic',count:1}];c.pw=[{id:'bolt'}];c.sk.spellcasting=8;c.res.pp=10;
+          c.ge=[{uid:'live-mobility-laser',id:'laserPistol',slot:'hand1',qty:1,mag:24,magMax:24}];
+          D.netApplyTimedPower(c,'quickness',8,'');D.netApplyTimedPower(c,'speed',8,'');
         }
         if(protection266){
           if(id==='Первый боец'){c.cmb.atks=2;c.sk.shooting=8;c.ge=[{uid:'live-laser266',id:'laserPistol',slot:'hand1',qty:1,mag:24,magMax:24}];}
@@ -88,7 +94,7 @@ async function run() {
         D.S.chars.push(c); D.bindCampaignHero(c, room); D.touch(c); D.act.open(c.id);
         api.heroChanged();
         return api.selfDid();
-      }, {id,guestGrenade,guestSummon,shock260,release265,protection266});
+      }, {id,guestGrenade,guestSummon,shock260,release265,protection266,mobility266});
     }
     const ids = await Promise.all([join(first.page, 'Первый боец'), join(second.page, 'Второй боец')]);
     await host.page.waitForFunction(ids => ids.every(did => SW.S.rooms[0].players.some(p => p.did === did && p.heroId && p.heroStats)), ids, { timeout });
@@ -96,7 +102,7 @@ async function run() {
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266}) => {
+    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266,mobility266}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
@@ -107,7 +113,7 @@ async function run() {
       }
       if(npcSummon)npc.summoned=[{id:'live-npc-summon',name:'Союзник ведущего',mid:'bodyguard',remain:1,wounds:0,wmax:1}];
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
-      npc.res.card = { r: guestGrenade||guestSummon||shock260||release265||protection266?'2':'Т', s: 3 };
+      npc.res.card = { r: guestGrenade||guestSummon||shock260||release265||protection266||mobility266?'2':'Т', s: 3 };
       D.S.chars.push(npc); D.touch(npc);
       const fighter = D.gmMake(npc.name, '', '', true, npc.id);
       fighter.side = 'foe';
@@ -116,17 +122,76 @@ async function run() {
       ids.forEach((did, i) => {
         if (!D.netBattleAddParticipant(room, did)) throw Error('Could not prepare participant');
         const row = D.S.gm.combat.find(x => x.netRef?.did === did);
-        row.card = { r: shock260||release265||protection266?(i===0?'Т':'К'):(guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
+        row.card = { r: shock260||release265||protection266||mobility266?(i===0?'Т':'К'):(guestGrenade||guestSummon)&&i===0?'Т':String(2 + i), s: 0 };
       });
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, {ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266});
+    }, {ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266,mobility266});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
 
 
 
+    if(mobility266){
+      phase='mobility live MQTT b266';
+      const [master,one,two]=[host.page,first.page,second.page];
+      for(const p of [master,one,two])assert.equal(await p.evaluate(()=>String(SW_BUILD)),'266');
+      const hero='Первый боец', target=await master.evaluate(()=>SW.S.gm.combat.find(x=>x.npcRef?.npcId==='npc-record').id);
+      const ready=()=>one.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0];return !!(r&&api.battleView(r.code)?.data.round?.phase==='active'&&api.battleAttackReady(r.code));},null,{timeout});
+      const own=one.locator('#gm-guest-order .gcard').filter({has:one.locator('.gname').getByText(hero,{exact:true})});
+      const ledger=()=>one.evaluate(hero=>{const c=SW.get(hero);return [c.combat.actions,c.ge[0].mag,c.res.pp,c.cmb.running266||0];},hero);
+      await ready();
+      await one.evaluate(hero=>SW.act.open(hero),hero);
+      await one.locator('[data-a="tab"][data-t="cmb"]:visible').first().click();
+      const run=one.locator('[data-a="speedRun266"]');
+      const notices=[];
+      one.on('console',m=>{if(m.type()==='warning'||m.type()==='error')notices.push(m.text());});
+      await ready();
+      await run.click();
+      await one.waitForFunction(hero=>SW.get(hero)?.cmb.running266===2,hero,{timeout:6000}).catch(async error=>{
+        console.error('Mobility run',await one.evaluate(hero=>{const c=SW.get(hero);return {current:SW.cur()?.id,
+          actions:c.combat.actions,active:c.combat.active,turn:SW.mobilitySheetTurn266(c),run:c.cmb.running266,
+          powers:SW.mobilityEffects266(c.res.effects),message:document.querySelector('.toast')?.textContent};},hero),notices);
+        throw error;
+      });
+      assert.deepEqual(await ledger(),[0,24,10,2]);
+      await master.waitForFunction(()=>SW.S.rooms[0].players.some(p=>SW.netHeroStats(p.heroStats)?.mobility266?.running===2),null,{timeout});
+      await one.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+      await ready();
+      await one.evaluate(()=>{window.mobilityToasts266=[];const toast=SW.toast;SW.toast=function(t,...rest){window.mobilityToasts266.push(String(t));return toast.call(this,t,...rest);};});
+      const shots=one.locator('[data-net-shot="0"]');
+      for(let attempt=0;attempt<3;attempt++){
+        await ready();await one.evaluate(()=>{window.mobilityToasts266.length=0;});
+        await own.locator('[data-a="quickAttack250"]').click();
+        await one.locator('#md .quick-choice250').filter({hasText:/лазерный пистолет/iu}).click();
+        await one.waitForFunction(()=>document.querySelector('[data-net-shot="0"]')||
+          window.mobilityToasts266.some(t=>t.includes('Ход или доступная атака изменились')),null,{timeout:6000});
+        if(await shots.isVisible())break;
+        assert.deepEqual(await ledger(),[0,24,10,2]);
+        await one.locator('#md .mf [data-a="mclose"]').click();
+      }
+      assert.ok(await shots.isVisible());
+      await shots.selectOption(target);
+      await one.locator('#net-roll-0').fill('1');await one.locator('#net-final-0').check();
+      await one.locator('[data-a="nettargetapply"]').click();
+      await master.waitForFunction(id=>SW.S.rooms[0].battleDamageRequests?.some(x=>x.target===id&&x.attackOutcome==='miss'),target,{timeout});
+      await one.waitForFunction(()=>SW.S.netAttackOutbox.length===0,null,{timeout});
+      assert.deepEqual(await ledger(),[1,23,10,2]);
+      await one.reload();await one.waitForFunction(()=>window.SW?.net?.online);
+      await one.evaluate(code=>SW.net.online.guestJoin(code),code);
+      await ready();
+      await one.evaluate(hero=>SW.act.open(hero),hero);
+      await one.locator('[data-a="tab"][data-t="cmb"]:visible').first().click();
+      await one.locator('[data-a="shoot"][data-id="live-mobility-laser"]:visible').first().waitFor();
+      assert.equal(await one.locator('[data-a="shoot"][data-id="live-mobility-laser"]:visible').first().isDisabled(),true);
+      assert.deepEqual(await ledger(),[1,23,10,2]);
+      await two.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0];return api.battleView(r.code)?.data.order.some(x=>x.name==='Первый боец');},null,{timeout});
+      assert.equal(await two.evaluate(()=>{const api=SW.net.online,r=api.campaigns()[0];return api.battleView(r.code).data.order.find(e=>e.name==='Первый боец').mobility266;}),undefined);
+      assert.equal(await master.evaluate(()=>SW.S.rooms[0].battleDamageRequests.length),1);
+      console.log('PASS b266 MQTT mobility: raised Speed free run, private Quickness, one RoF-1 shot and no second after F5');
+      return;
+    }
     if(protection266){
       phase='protection live MQTT b266';
       const [master,one,two]=[host.page,first.page,second.page];

@@ -47,8 +47,9 @@ async function run() {
           D.act.netnpcadd('npc-' + id, { dataset: { room: room.id } });
         }
         if(protection==='manual')room.battleAutomation={hits:false};
+        if(protection==='speedManual')room.battleAutomation={effects:false};
         if(protection&&protection!=='effect')D.netApplyTimedPower(D.get('first'),'deflection',8,'');
-        if(protection==='effect'){
+        if(['effect','speedEffect','speedManual','quickEffect'].includes(protection)){
           const fighter=D.gmMake('Синтетический союзник','','',false,'');fighter.side='hero';fighter.card={r:'4',s:0};
           room.npcs.push({id:'plain',fighter});D.act.netnpcadd('plain',{dataset:{room:room.id}});
           D.S.gm.combat.find(e=>e.npcRef?.npcId==='plain').card={r:'4',s:0};D.save();
@@ -67,7 +68,7 @@ async function run() {
         await summary.first().click({ timeout: 5000 });
       }
       await ability.first().click({ timeout: 5000 });
-      if(power!=='bolt'){await page.locator('#cp-roll').fill(process.env.PROTECTION_AREA266&&process.env.PROTECTION_AREA266!=='effect'?'7':'8');await page.locator('#cp-final').check();}
+      if(power!=='bolt'){await page.locator('#cp-roll').fill(['blast','burst','manual'].includes(process.env.PROTECTION_AREA266)?'7':'8');await page.locator('#cp-final').check();}
       if (power === 'armor') await page.locator('#cp-self').uncheck();
       await page.locator('[data-a="castapply"][data-id="' + power + '"]').click();
       return page;
@@ -81,7 +82,7 @@ async function run() {
 
     if(process.env.PROTECTION_AREA266){
       const mode=process.env.PROTECTION_AREA266;
-      const power=mode==='effect'?'deflection':mode==='burst'?'burst':mode.startsWith('grenade')?'grenade':'blast';
+      const power=mode==='effect'?'deflection':mode==='burst'?'burst':mode.startsWith('grenade')?'grenade':mode.startsWith('speed')?'speed':mode==='quickEffect'?'quickness':'blast';
       const page=await setup(power);
       if(power==='grenade'){
         const scatter=mode==='grenadeScatter';
@@ -102,6 +103,29 @@ async function run() {
           scatter?['Первая цель',10,'','pending','approval']:['Первая цель',0,'miss','applied','auto'],
           ['Вторая цель',10,'','applied','auto']]});
         console.log('PASS Shield and hand grenade '+(scatter?'scatter requires GM approval':'target-specific miss with exact spend'));
+        return;
+      }
+      if(['speedEffect','speedManual','quickEffect'].includes(mode)){
+        const card=page.locator('#md .target-card252').filter({hasText:'Синтетический союзник'});
+        await card.locator('[data-net-target]').check();
+        await page.locator('[data-a="netpowerapply"]').click();
+        const result=await page.evaluate(()=>{
+          const D=SW,r=D.S.rooms[0], e=D.S.gm.combat.find(x=>x.npcRef?.npcId==='plain');
+          return {pace:D.statblockPace266(e),remain:e.protectionEffects266?.[0]?.remain||0,
+            mobility:D.mobilityOrder266(e)||null,kind:r.battleDamageRequests.at(-1).powerKind,
+            pp:D.get('caster').res.pp,actions:D.get('caster').combat.actions};
+        });
+        if(mode==='speedManual')assert.deepEqual(result,{pace:6,remain:0,mobility:null,kind:'manual',pp:9,actions:1});
+        else{
+          const speed=mode==='speedEffect';
+          assert.deepEqual(result,{pace:speed?12:6,remain:3,mobility:{speed:speed?2:0,quickness:speed?0:2,run:0,canRun:false,wait:false},kind:'effect',pp:speed?9:6,actions:1});
+          await page.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+          const ally=page.locator('.gcard').filter({has:page.locator('.gname').getByText('Синтетический союзник',{exact:true})});
+          await ally.locator('[data-a="protectionOrder266"]').click();
+          await page.locator('#md [data-a="protectionRemove266"]').click();
+          assert.equal(await page.evaluate(()=>SW.S.gm.combat.find(e=>e.npcRef?.npcId==='plain').protectionEffects266.length),0);
+        }
+        console.log('PASS '+mode+' directed cast, exact PP and action, explicit removal or manual handling');
         return;
       }
       if(mode==='effect'){

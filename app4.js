@@ -1081,7 +1081,7 @@
       if(c.res.card&&!c.combat.initiative){D.toast('Виртуальную колоду включают до назначения карты','i');return;}
       var before=D.cp(D.S);if(!c.combat.initiative)c.combat.initiative=D.initDeck();
       var h=D.initHand(c.combat.initiative,c.id);if(h&&h.confirmed){D.toast('Карта уже назначена','i');return;}
-      h=D.initDraw(c.combat.initiative,c.id,D.initEdges(c),!!h);if(!h){D.S=before;D.toast('Колода исчерпана или повреждена','i');return;}
+      h=D.initDraw(c.combat.initiative,c.id,D.initEdges(c),!!h,D.mobilityEffects266(c.res.effects).quickness===2?8:0);if(!h){D.S=before;D.toast('Колода исчерпана или повреждена','i');return;}
       c.res.card=D.initCard(h.best);
       if(h.confirmed&&c.res.card.j&&D.setOn('jokerGift')&&c.combat.jokerGiftRound!==c.combat.round){c.combat.jokerGiftRound=c.combat.round;D.S.chars.forEach(function(x){x.res.ben++;});}
       c.ut=Date.now();if(D.save()===false){D.S=before;D.toast('Карта не сохранена, расход отменён','err');D.render(true);return;}

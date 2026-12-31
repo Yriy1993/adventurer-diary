@@ -299,6 +299,9 @@
     });
     if (cb.handMode === 'one' || cb.handMode === 'both') b.handMode = cb.handMode;
     if (cb.handUsed === 'hand1' || cb.handUsed === 'hand2' || cb.handUsed === null) b.handUsed = cb.handUsed;
+    if ([1,2].includes(cb.running266)) b.running266=cb.running266;
+    if (Array.isArray(cb.shots266)) b.shots266=cb.shots266.filter(x=>x&&typeof x.uid==='string'&&
+      x.uid.length<=80&&Number.isSafeInteger(x.count)&&x.count>0).slice(0,100).map(x=>({uid:x.uid,count:x.count}));
     if (Array.isArray(cb.quickPowers)) b.quickPowers = stringList(cb.quickPowers);
     else {
       // Legacy R58 mirror is a fallback only; the main save is authoritative.
@@ -1290,7 +1293,8 @@
     var fpen = Math.min(fa, 2);
     var pen = wpen + fpen;
     /* «Хромота» (lame) в данных без fx — штраф добавляется здесь, минимум 1 сохраняется */
-    var pace = Math.max(1, 6 + (R.pace ? R.pace - 6 : 0) + D.fxSum(c, 'pace') + D.flawMod(c, 'pace') - wpen);
+    var paceBase = 6 + (R.pace ? R.pace - 6 : 0) + D.fxSum(c, 'pace') + D.flawMod(c, 'pace');
+    var pace = Math.max(1, paceBase - wpen);
     var run = R.run || 6, runFix = 0;
     c.ed.forEach(function (e) {
       var d = D.ed(e.id);
@@ -1362,7 +1366,7 @@
       lim: Math.round(lim * 10) / 10, pockets: pockets,
       arm: arm, armB: armB, sld: sld, covA: covA, rig: rig, sz: sz,
       pen: pen, wpen: wpen, fpen: fpen,
-      pace: pace, run: run, size: size, parry: parry, tough: tough, cha: cha, ben: ben,
+      pace: pace, paceBase: paceBase, run: run, size: size, parry: parry, tough: tough, cha: cha, ben: ben,
       free: free, bo: bo, w: w, rk: rk, avail: avail, advLeft: avail - c.advSpent,
       ready: !!String(c.name || '').trim() && !bad && asp === abud && ssp === sbud && spent <= earn
     };

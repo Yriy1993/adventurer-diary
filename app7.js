@@ -1370,13 +1370,26 @@
     var m = /\((\d+)\s*\/\s*раунд\)/.exec(String(du || ''));
     return m ? +m[1] : 0;
   }
+  D.mobilityEffects266=function(records){
+    let speed=0,quickness=0;
+    for(const effect of Array.isArray(records)?records:[]){
+      if(effect?.powerId==='speed')speed=Math.max(speed,effect.raises>0?2:1);
+      if(effect?.powerId==='quickness')quickness=Math.max(quickness,effect.raises>0?2:1);
+    }
+    return {speed,quickness};
+  };
   /* единая точка потребления эффектов сил: аддитивные поля + множитель Шага paceMul (по умолчанию 1) */
   function effectBonuses(c) {
     var b = { ar: 0, parry: 0, tough: 0, pace: 0, atk: 0, dmg: 0, paceMul: 1, actFree: 0, actCap: 0 };
-    effects(c).forEach(function (e) {
+    const records=effects(c),{speed,quickness}=D.mobilityEffects266(records);
+    b.speed=speed;
+    if(speed)b.paceMul=2;
+    if(quickness)b.actFree=1;
+    records.forEach(function (e) {
+      // Old saves may retain +6 Pace or an extra action per duplicate record.
       if (!e.bonuses || e.powerId==='warriorGift'||e.powerId==='boostLower') return;
-      for (var k in b) if (k !== 'paceMul' && k !== 'actCap' && !(k==='parry'&&e.powerId==='deflection') && e.bonuses[k]) b[k] += e.bonuses[k];
-      if (e.bonuses.paceMul) b.paceMul *= e.bonuses.paceMul;
+      for (var k in b) if (k !== 'speed' && k !== 'paceMul' && k !== 'actCap' && !(k==='parry'&&e.powerId==='deflection') && !(k==='pace'&&e.powerId==='speed') && !(k==='actFree'&&e.powerId==='quickness') && e.bonuses[k]) b[k] += e.bonuses[k];
+      if (e.powerId!=='speed'&&e.bonuses.paceMul) b.paceMul *= e.bonuses.paceMul;
       if (e.bonuses.actCap && (!b.actCap || e.bonuses.actCap < b.actCap)) b.actCap = e.bonuses.actCap;
     });
     return b;
@@ -1582,7 +1595,7 @@
   function powerBonuses(pid, raises) {
     var b = {};
     if (pid === 'armor') b.ar = raises ? 4 : 2;
-    if (pid === 'speed') b.pace = 6;
+    if (pid === 'speed') b.paceMul = 2;
     return b;
   }
 
@@ -1600,7 +1613,7 @@
       var fs = form.stats;
       if (fs.par != null) d.parry = fs.par;
       if (fs.tgh != null) d.tough = fs.tgh;
-      if (fs.pace != null) d.pace = fs.pace;
+      if (fs.pace != null) {d.pace=fs.pace;d.paceBase=fs.pace;}
       if (fs.arm != null) d.arm = fs.arm;
       if (fs.size != null) d.size = fs.size;
       /* R56c: штраф к проверкам в облике считается от РАН ЗВЕРА (form.wounds), а не героя:
@@ -1622,11 +1635,12 @@
     d.arm += b.ar;
     d.parry += b.parry + sm.parry;
     d.tough += b.tough;
+    if(b.speed)d.pace=Math.max(1,d.paceBase*2-d.wpen);
     d.pace += b.pace;
     if (sm.paceSet != null) d.pace = sm.paceSet;
     if (sm.paceAdd) d.pace = Math.max(0, d.pace + sm.paceAdd);
-    /* Ускорение: множитель Шага применяется ПОСЛЕ всех аддитивных бонусов Шага */
-    d.pace = d.pace * b.paceMul;
+    /* Ускорение удваивает базу до поправок ран и состояний. */
+    d.pace *= b.speed?b.paceMul/2:b.paceMul;
     /* Пригнувшись: ½ Шага (округление вниз), после множителя Ускорения */
     if (sm.crouch) d.pace = Math.floor(d.pace / 2);
     /* T2: «встал» в бою до своего «Конец хода» — −2 Шага до конца хода, после всех множителей */
@@ -3166,19 +3180,20 @@
   D.canAct = function (c) {
     if (D.stateNoActs(c)) return false;
     if (!c || !c.combat || !c.combat.active) return true;
+    if (D.quicknessSheetPending266?.(c)) return false;
     var p=D.syncActionBudget?D.syncActionBudget(c):c.cmb&&c.cmb.plan;
     return !(p&&(p.blocked||p.left<=0));
   };
   D.actGate = function (c) {
     var ih=c.combat&&c.combat.initiative&&D.initHand&&D.initHand(c.combat.initiative,c.id);if(ih&&!ih.confirmed){D.toast('Подтвердите карту раунда','i');return false;}
-    if (!D.canAct(c)) { D.SND.play('err'); D.toast(D.shockNoActs260?.(c)?'Шок или простой успех · только свободные действия и обычный Шаг':D.blockMsg, 'err'); return false; }
+    if (!D.canAct(c)) { D.SND.play('err'); D.toast(D.shockNoActs260?.(c)?'Шок или простой успех · только свободные действия и обычный Шаг':D.quicknessSheetPending266?.(c)?'Дождитесь результата первого действия':D.blockMsg, 'err'); return false; }
     /* TASK 2: заморозка манёвра («Оборона» / «Глухая оборона») блокирует любое действие */
     if (typeof D.freezeGate === 'function' && !D.freezeGate(c)) return false;
     return true;
   };
   D.blockMsg = 'Действия хода исчерпаны · «Конец хода»';
   D.combatBegin = function (c,quiet) {
-    if(!c)return; delete c.combat.shock260;delete c.combat.initiative;delete c.combat.jokerGiftRound; c.combat.active = true; c.combat.round = 1; c.combat.seconds263=0; c.combat.actions = 0; c.combat.log = [];
+    if(!c)return; delete c.cmb.running266;delete c.cmb.shots266; delete c.combat.shock260;delete c.combat.initiative;delete c.combat.jokerGiftRound; c.combat.active = true; c.combat.round = 1; c.combat.seconds263=0; c.combat.actions = 0; c.combat.log = [];
     /* TASK 7: журнал боя начинается заново на «К бою!» */
     c.cmb.battleLog = [];
     c.cmb.lastDefense = null;
@@ -3252,6 +3267,7 @@
     var mnWas = c.cmb.mn;
     c.res.card=null; // Local next round; network snapshot restores its authoritative card.
     if(D.ui&&D.ui.handRes){delete D.ui.handRes[c.id+':hand1'];delete D.ui.handRes[c.id+':hand2'];}
+    delete c.cmb.running266;delete c.cmb.shots266;
     c.combat.actions = 0; c.cmb.mn = ''; c.cmb.sw = false; c.combat.round++;
     /* манёвр снят → заморозка «Обороны» больше не действует */
     if (typeof D.syncFreeze === 'function') D.syncFreeze(c);
@@ -3291,7 +3307,7 @@
   A.combatend = function () {
     var c = D.cur();
     c.ge.forEach(function (g) { if (['hand1', 'hand2', 'hands'].indexOf(g.slot) >= 0) { var it = D.gd(g.id); var t = freeSlot(c, it); g.slot = t; g.instance = !!t; if (!t) D.mergeInto(c, g); } });
-    delete c.combat.initiative;delete c.combat.seconds263;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
+    delete c.cmb.running266;delete c.cmb.shots266;delete c.combat.initiative;delete c.combat.seconds263;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
     c.res.effects = []; c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none'; c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode = 'one'; c.cmb.handUsed = null;
     c.cmb.plan = { attacks: 0, left: 0, frozen: false, frozenVal: null, blocked: false };
     c.cmb.arm1 = { type: '', mods: {}, gang: 0, frozenVal: null };
@@ -3643,10 +3659,28 @@
     });
     if (ends) D.smiteEndHand(c, slot);
   };
+  D.weaponRate266=function(w){return Math.max(1,Math.min(12,Math.trunc(Number(w?.rof)||1)));};
+  D.weaponChecks266=function(w,mode,count){
+    const rate=D.weaponRate266(w);
+    return mode==='suppress'?rate:Math.min(rate,Math.max(1,Number(count)||(['rapid','auto'].includes(mode)?rate:1)));
+  };
+  D.quicknessShotsLeft266=function(c,uid,w){
+    if(!c.combat.active||!D.mobilityEffects266(c.res.effects).quickness||w.sk==='throwing')return Infinity;
+    const used=(c.cmb.shots266||[]).find(x=>x.uid===uid)?.count||0;
+    return Math.max(0,D.weaponRate266(w)-used);
+  };
+  function recordShots266(c,uid,w,count){
+    if(!c.combat.active||w.sk==='throwing')return;
+    c.cmb.shots266=c.cmb.shots266||[];
+    const entry=c.cmb.shots266.find(x=>x.uid===uid);
+    if(entry)entry.count+=count;
+    else c.cmb.shots266.push({uid,count});
+  }
   D.isThrownWeapon=function(w){return !!(w&&w.c==='ranged'&&w.sk==='throwing'&&!w.sh&&!w.ammo);};
   A.shoot = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
     if (!w) return;
+    if(D.quicknessShotsLeft266(c,uid,w)<=0){D.toast('Скорострельность этого оружия исчерпана на раунд','i');return false;}
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(count){return A.shoot(uid,{dataset:{n:slot,netResolved:true,netShots:count}});},slot||g.slot,uid))return;}
     if(D.isThrownWeapon(w)&&!(el&&el.dataset&&el.dataset.netResolved)){
       var hero=c.id,slotName=el&&el.dataset&&el.dataset.n;
@@ -3662,7 +3696,8 @@
     var hand = (g.slot === 'hand2' && c.cmb.arm2) ? c.cmb.arm2 : c.cmb.arm1;
     var calc=D.attackModel(c,hand,undefined,undefined,D.itemOf(c,g)||w),dmgBonus=D.attackDamageBonus(c,hand,D.itemOf(c,g)||w);
     var mode=(hand&&hand.man)||c.cmb.mn,count=el&&el.dataset&&Number(el.dataset.netShots),cost=(count&&D.netAttackShotCost?D.netAttackShotCost(w,mode,count):D.shotCost(w,mode))||1;
-    var thrown=D.isThrownWeapon(w);
+    var thrown=D.isThrownWeapon(w),checks=D.weaponChecks266(w,mode,count);
+    if(checks>D.quicknessShotsLeft266(c,uid,w)){D.toast('Скорострельность этого оружия исчерпана на раунд','i');return false;}
     if(thrown){
       if(g.qty<1||!['hand1','hand2','hands'].includes(g.slot))return;
       cost=1;
@@ -3692,6 +3727,7 @@
     var txtSh = (thrown?'Метание':'Выстрел')+' · '+D.rollParamLabel(c,D.weaponSkill(w))+' · поправки '+D.sgn(calc.total)+' · урон '+D.rollFormula(c,w.dmg||w.d||D.gst(w,c))+' '+D.sgn(dmgBonus)+(c.combat.active?' · расход 1 действие':' · вне боя');
     var label=(thrown?'Метание ':'Выстрел ')+w.n;
     function spend(){
+      recordShots266(c,uid,w,checks);
       act(c,label);D.hmLogAttack(c,slot,label,w);
       if(thrown){g.qty--;if(g.qty===0)D.oGeDel(c,g.uid);}
       c.ut=Date.now();return true;
@@ -3997,7 +4033,9 @@
     var ranks = [[0, '2'], [1, '3'], [2, '4'], [3, '5'], [4, '6'], [5, '7'], [6, '8'], [7, '9'], [8, '10'], [9, 'Валет'], [10, 'Дама'], [11, 'Король'], [12, 'Туз']];
     var suits = [[1, 'Червы'], [2, 'Бубны'], [3, 'Трефы'], [0, 'Пики']];
     var cur = (c && c.res && c.res.card && !c.res.card.j) ? c.res.card : null;
+    const raised=c&&D.mobilityEffects266(c.res.effects).quickness===2;
     D.modal(D.mh('Выбор карты',
+      (raised?'<p class="sub">Проворство позволяет перетянуть физическую карту до 8 или старше.</p>':'')+
       '<p style="font-size:12px;color:var(--dim)">Карта действия вручную: выберите достоинство и масть или сразу возьмите джокера.</p>' +
       '<button class="btn bo" data-a="cardjoker" style="display:block;width:100%;margin:0 0 10px;border:2px solid #a5834a;color:#7a4a16;font-size:15px;font-weight:700;padding:9px 12px;letter-spacing:.6px">🃏 Джокер (+2)</button>' +
       '<div class="fg">' +
@@ -4085,7 +4123,8 @@
     } else if (self) {
       var dur = parseDur(p.du);
       var lng = durLong(p.du); /* RUN 54: долгая длительность — без тика, текст в dtxt */
-      if (dur > 0 || lng) { var effect=pushBuff(c,pid,r,bind,choice);if(effect){effect.hand=hand||effect.hand;out=(D.netCampaignPowerSheet249(c)&&!D.netTimedPower(pid)&&pid!=='smite'?'Запись срока · эффект учитывается вручную · ':'Наложено на себя · ')+(lng?durText(p.du):dur+' рнд');} }
+      if (['speed','quickness'].includes(pid)&&D.mobilityManual266?.(c))out='Успех · эффект учитывается ведущим вручную';
+      else if (dur > 0 || lng) { var effect=pushBuff(c,pid,r,bind,choice);if(effect){effect.hand=hand||effect.hand;out=(D.netCampaignPowerSheet249(c)&&!D.netTimedPower(pid)&&pid!=='smite'?'Запись срока · эффект учитывается вручную · ':'Наложено на себя · ')+(lng?durText(p.du):dur+' рнд');} }
       else if (pid === 'healing' || pid === 'greaterHealing') { var healed=r?2:1;if(D.magicHealApply)healed=D.magicHealApply(c,pid,healed);else c.res.wo=Math.max(0,c.res.wo-healed);out='Исцелено '+healed+' ран'; }
       else if (pid === 'succor') { c.res.fa = Math.max(0, c.res.fa - (r ? 2 : 1)); c.res.sh = false; c.states = c.states.filter(function (s) { return s !== 'shaken'; }); out = 'Усталость и шок сняты'; }
       else out = 'Эффект применён';
@@ -5247,7 +5286,7 @@ if (!g && slot === 'hand2') {
       }
       g.homeSlot = '';
     });
-    delete c.combat.initiative;delete c.combat.seconds263;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
+    delete c.cmb.running266;delete c.cmb.shots266;delete c.combat.initiative;delete c.combat.seconds263;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
     if(D.sceneCombatEnded)D.sceneCombatEnded(c);c.res.effects=c.res.effects.filter(function(e){return e.powerId==='darksight'&&e.gameTime&&D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e)!==null;}); c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none';
     c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode='one'; c.cmb.handUsed=null;
     var at = Math.max(1, c.cmb.atks || 1); c.cmb.plan = { attacks: at, left: at, frozen: false, frozenVal: null, blocked: false };
@@ -5431,6 +5470,40 @@ if (!g && slot === 'hand2') {
     return -2*Math.max(0,p.capacity-p.grant-1);
   }
   D.actionPenalty=planPen;
+  function speedRunLevel266(c){
+    return c?.combat.active?D.mobilityEffects266(c.res.effects).speed:0;
+  }
+  function canDeclareSpeedRun266(c,level){
+    const hand=c.combat.initiative&&D.initHand(c.combat.initiative,c.id);
+    return level>0&&!c.cmb.running266&&!c.combat.actions&&hand?.confirmed!==false&&
+      !D.stateNoActs(c)&&D.dv(c).pace>0&&!c.states.includes('prone')&&
+      !['aim','fulldefend'].includes(c.cmb.mn)&&D.mobilitySheetTurn266?.(c)!==false&&
+      (level===2||!D.manFrozen(c));
+  }
+  A.speedRun266=function(){
+    const c=D.cur(),level=speedRunLevel266(c);
+    if(!c||!level)return;
+    if(!canDeclareSpeedRun266(c,level)){D.toast('Бег сейчас недоступен','i');return;}
+    if(level===1&&!D.actGate(c))return;
+    if(!D.inventoryCommit(()=>{
+      c.cmb.running266=level;
+      if(level===1)D.addAction(c,'Бег');
+      else D.combatLog(c,'Бег · свободное действие');
+      c.ut=Date.now();
+      return true;
+    }))return;
+    D.render(true);
+    D.campaignHeroChanged?.();
+  };
+  D.speedRunHtml266=function(c){
+    const level=speedRunLevel266(c),run=c.cmb.running266;
+    if(!level&&!run)return '';
+    const button='<button class="btn bo sm" data-a="speedRun266"'+(canDeclareSpeedRun266(c,level)?'':' disabled')+'>Объявить бег</button>';
+    return '<div class="fr" data-layout-id="combat-speed-run"><span class="sub">'+
+      (run?(run===2?'Бег объявлен · без штрафа':'Бег объявлен · учтён в плане'):
+        level===2?'Ускорение · бег свободный, без −2':'Ускорение · бег занимает действие')+
+      '</span>'+(run?'':button)+'</div>';
+  };
   D.attackPersonalMods=function(c,slot,sk,melee,d){
     d=d||D.dv(c);var parts=[];
     if(d.pen)parts.push({n:'раны/усталость',v:-d.pen});
@@ -5783,7 +5856,7 @@ if (!g && slot === 'hand2') {
         (smBound ? '<div class="hrow"><span>Сокрушение</span><b>осталось ' + (20 - smBound.shots) + ' снарядов</b></div>' : '') +
         (mirror ? '<p class="sub" style="margin:6px 0 0;font-size:11px">' + (itWpn ? 'Занята двуручным оружием основной руки.' : 'Занята вещью основной руки.') + '</p>' :
         '<div class="fr" style="margin:6px 0 0;gap:4px">' +
-        (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>'+(D.isThrownWeapon(base)?'Метнуть −1':'Выстрел −'+cost+(variableCost?' / бросок':'')) + '</button>' : '') +
+        (base.c === 'ranged' ? '<button class="btn bp sm" data-a="shoot" data-id="' + g.uid + '" data-n="' + slot + '"' + (D.quicknessShotsLeft266(c,g.uid,it)<=0?' disabled title="Скорострельность исчерпана на раунд"':atkS) + '>'+(D.isThrownWeapon(base)?'Метнуть −1':'Выстрел −'+cost+(variableCost?' / бросок':'')) + '</button>' : '') +
         ((base.c === 'melee' || (base.c === 'shield' && it.dmg)) ? '<button class="btn bp sm" data-a="strike" data-id="' + g.uid + '" data-n="' + slot + '"' + atkS + '>Удар −1</button>' : '') +
         ((base.c==='ranged'||base.c==='melee'||base.c==='shield'&&it.dmg)&&D.netTargetButton?D.netTargetButton(c,slot):'') +
         (canLoad(base) ? '<button class="btn bo sm" data-a="reload" data-id="' + g.uid + '"' + hb + '>Перезарядка</button>' : '') +
@@ -5928,7 +6001,11 @@ if (!g && slot === 'hand2') {
   }
 
   function effectBonusText266(e){
-    return fxBonusTxt(e.powerId==='deflection'?{...e.bonuses,parry:0}:e.bonuses);
+    if(e.powerId==='deflection')return fxBonusTxt({...e.bonuses,parry:0});
+    if(e.powerId==='speed')return fxBonusTxt({...e.bonuses,pace:0,paceMul:2})+(e.raises>0?' · свободный бег без −2':'');
+    if(e.powerId==='quickness')return fxBonusTxt({...e.bonuses,actFree:1})+
+      ' · действия по очереди'+(e.raises>0?' · карта 8+':'');
+    return fxBonusTxt(e.bonuses);
   }
   function effectTime265(c,e){
     const clock=e.gameTime&&D.gameClockEffectLabel?.(c,e);
@@ -6083,7 +6160,7 @@ if (!g && slot === 'hand2') {
       '<span class="b">План <b>' + plan.attacks + '</b> · осталось <b>' + plan.left + '</b>' + (plan.frozen ? ' · <span class="frz">заморожено</span>' : '') + (frozenOn ? ' · <span class="frz">заморожено: ' + esc(D.frozenBy(c) || 'оборона') + '</span>' : '') + '</span></div>';
 
     var layout215=D.handLayout215();
-    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" aria-label="Руки друг под другом" title="Друг под другом"><span class="layout-glyph215 stack"></span></button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" aria-label="Руки рядом" title="Рядом"><span class="layout-glyph215 side"></span></button></span></div>'+actions215+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
+    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" aria-label="Руки друг под другом" title="Друг под другом"><span class="layout-glyph215 stack"></span></button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" aria-label="Руки рядом" title="Рядом"><span class="layout-glyph215 side"></span></button></span></div>'+actions215+(netControls===null?D.speedRunHtml266(c):'')+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
       handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div>'+handFooter215+'</div>';
 
     /* patch7: сегменты per-руки */
@@ -6371,6 +6448,7 @@ A.mn = function (id) {
     var c = D.cur(); if (!c) return;
     var mm = D.find(D.MAN, id);
     if (!mm) return;
+    if(c.combat?.active&&c.cmb.running266&&['aim','fulldefend'].includes(id)){D.toast('После объявления бега этот манёвр недоступен','i');return;}
     if(c.combat&&c.combat.active&&c.cmb.attackCommitted){D.toast('Манёвр закреплён первой атакой до конца хода','err');return;}
     var why = manRule(c, D.armW(c), D.armType(c), mm);
     if (why) { D.SND.play('err'); D.toast(why, 'err'); return; }
@@ -6387,6 +6465,7 @@ A.mn = function (id) {
   };
   A.atks = function (id, t) {
     var c = D.cur(); if (!c) return;
+    if(c.combat.active&&c.combat.actions&&D.mobilityEffects266(c.res.effects).quickness){D.toast('План закреплён первым действием до конца хода','i');return;}
     var p = c.cmb.plan || (c.cmb.plan = { attacks: 1, left: 1, frozen: false, frozenVal: null, blocked: false });
     if (c.combat && c.combat.active && p.frozen) { D.SND.play('err'); D.toast('Ход заморожен · план менять нельзя до конца хода', 'err'); return; }
     c.cmb.atks = Math.max(1, Math.min(5, (c.cmb.atks || 1) + (+t.dataset.n || 0)));
