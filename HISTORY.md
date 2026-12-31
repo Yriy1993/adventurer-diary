@@ -1,5 +1,9 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-04A (31.12.2026, без bump b266): изолированные compact scoped rows, parameterized YQL/native SDK recording, локальный serializable join/retry/revoke/stop, synthetic increment/receipt/event/fencing, read-only projection и отдельный budget. 32 новых + 268 регрессий PASS, 60 equal comparison calls; write payload 39.1× меньше, реальные YDB/RU/GBh SKIP, R39c прежний FAIL. CLOUD_04A_REPORT.md; runtime/main неизменны.
+
+- CLOUD-03C (31.12.2026, без bump b266): локальная RS256/JWKS выдача bootstrap и game JWT, scope/binding, доверенный профиль и full envelope, refresh/rotation, retry после рестарта и private emergency revoke/stop. 36 новых + 232 регрессии PASS; R39c прежний FAIL. Native YDB/provisioning/real Gateway и UI не подключены. CLOUD_03C_REPORT.md.
+
 - CLOUD-03B (31.12.2026, без bump b266): изолированный SQLite issuer/join/verify/revoke, хэш кода и proof, HMAC recovery того же bearer, server-side scope/lease, транзакции и ограничения; 35/35 новых и 197/197 регрессионных PASS, прежний R39c FAIL. Native YDB и JWT bootstrap только проект, не развёрнуты; UI demo/main неизменны. CLOUD_03B_REPORT.md.
 
 - CLOUD-03A / b266: вход мастера и игрока в существующей вкладке «Облако», Yandex Cloud setup guide, Cloudflare future, изолированное локальное демо QR/ручного приглашения, одноразовость/срок/отзыв/отмена/повтор, старые режимы и локальные сейвы сохранены. BUILD 266 / CACHE swdeluxe266. 197 локальных PASS, browser SKIP, исторический R39c FAIL без регрессии. CLOUD_03A_REPORT.md.
