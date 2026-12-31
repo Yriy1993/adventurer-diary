@@ -1,9 +1,9 @@
 # Очередь Дота
 STATUS: READY
-TASK_ID: dot-cloud-04a-compact-ydb-v1
-TASK_FILE: tasks/dot/TASK_dot-cloud-04a-compact-ydb-v1.md
-BASE_SHA: d7a16560348650ac46e7f1559eb41875ab64f0eb
-TARGET_BUILD: 266 (изолированный серверный пакет)
+TASK_ID: dot-cloud-04b-native-ydb-v1
+TASK_FILE: tasks/dot/TASK_dot-cloud-04b-native-ydb-v1.md
+BASE_SHA: 6933d4d00cea852d71add5d59724282423d6358b
+TARGET_BUILD: 267 (без bump)
 APPROVED_BY: Юра (31.12.2026)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт. Только CLOUD-04A, компактное YDB хранение, без облака и расходов. Codex параллельно локально без push. После отчёта остановиться.
+Ручной старт. Закрытый короткий native YDB proof, временные ресурсы и cleanup, без public Gateway. Codex параллельно локально.
