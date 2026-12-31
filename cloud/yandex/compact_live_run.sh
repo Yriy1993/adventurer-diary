@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# CLOUD-04B, manual owner-authorized single invocation only; no public Gateway.
+# CLOUD-04C, manual owner-authorized single invocation only; no public Gateway.
 # Execute in authenticated Cloud Shell after checking current billing/quotas.
 set -Eeuo pipefail
 umask 077
-[[ $# == 2 && "$2" == confirmed-cloud04b-test ]] || exit 2
+[[ $# == 2 && "$2" == confirmed-cloud04c-test ]] || exit 2
 F="$1"; [[ "$F" =~ ^[a-z0-9]{20}$ ]] || exit 2
 S="$(cd "$(dirname "$0")" && pwd)"
 W="$(mktemp -d)"
 cd "$W"
-PREFIX="cloud04b-$(openssl rand -hex 5)"
+PREFIX="cloud04c-$(openssl rand -hex 5)"
 DB="$PREFIX-db"; FN="$PREFIX-fn"; SA="$PREFIX-sa"
 ycq(){ timeout -k 5s "${YC_TIMEOUT:-35}s" yc --folder-id "$F" --no-pager --format json "$@"; }
 getid(){ jq -er .id; }
@@ -66,7 +66,9 @@ chmod 700 cleanup.sh
 cleanup(){
   code=$?
   trap - EXIT INT TERM HUP
-  if bash "$W/cleanup.sh" "$W" "$F" "$DB" "$FN" "$SA"; then
+  # IAM deletion may be eventually consistent. One bounded recheck, never
+  # treat first stale list as success; only disarm after exact baseline match.
+  if bash "$W/cleanup.sh" "$W" "$F" "$DB" "$FN" "$SA" || { sleep 8; bash "$W/cleanup.sh" "$W" "$F" "$DB" "$FN" "$SA"; }; then
     uncertain=0
     for part in db sa fn; do
       if [[ -f "$part.attempt" && ! -f "$part.created" ]]; then uncertain=1; fi
@@ -76,7 +78,11 @@ cleanup(){
       echo "UNCERTAIN create acknowledgment; watchdog remains armed for delayed recheck"
       code=9
     else
-      [[ -z "${WATCHDOG:-}" ]] || kill "$WATCHDOG" 2>/dev/null || true
+      if [[ -n "${WATCHDOG:-}" ]]; then
+        group="$(ps -p "$WATCHDOG" -o pgid= | tr -d ' ' || true)"
+        if [[ "$group" == "$WATCHDOG" ]]; then kill -- "-$WATCHDOG" 2>/dev/null || true
+        else kill "$WATCHDOG" 2>/dev/null || true; fi
+      fi
     fi
     echo "WINDOW seconds $(( $(date +%s)-START ))"
   else
@@ -88,7 +94,8 @@ cleanup(){
 START=$(date +%s); echo "START_UTC=$(date -u +%FT%TZ)"
 # Detached operator watchdog stops the shell script, then runs cleanup with fresh lock.
 # Main trap remains primary. Watchdog never deletes unmarked objects.
-nohup setsid bash -c 'sleep 600; kill -TERM "$1" 2>/dev/null || true; sleep 5; for n in 1 2; do bash "$2/cleanup.sh" "$2" "$3" "$4" "$5" "$6" && exit 0; done' _ "$$" "$W" "$F" "$DB" "$FN" "$SA" >watchdog.log 2>&1 </dev/null &
+PARENT_STARTED="$(ps -p "$$" -o lstart=)"
+nohup setsid bash -c 'sleep 600; [[ ! -f "$2/cleaned.ok" ]] || exit 0; if [[ -n "$7" && "$(ps -p "$1" -o lstart=)" == "$7" ]]; then kill -TERM "$1" 2>/dev/null || true; fi; sleep 5; for n in 1 2; do bash "$2/cleanup.sh" "$2" "$3" "$4" "$5" "$6" && exit 0; done' _ "$$" "$W" "$F" "$DB" "$FN" "$SA" "$PARENT_STARTED" >watchdog.log 2>&1 </dev/null &
 WATCHDOG=$!
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
@@ -131,6 +138,9 @@ cat scale.json
 # Read back required limits (fields may be string or number); missing field is failure.
 jq -e 'any(.[];(.zone_instances_limit|tonumber)==1 and (.zone_requests_limit|tonumber)==1 and ((.provisioned_instances_count//0)|tonumber)==0)' scale.json >/dev/null
 echo "Private Function verified; FID=$FID DBID=$DBID"
+# Allow native DB endpoint / narrow IAM binding to settle before first invocation.
+checktime 60
+sleep 8
 for action in prepare checks compare readback; do
   checktime 15
   t=$(remaining); ((t<=155)) || t=155
@@ -142,7 +152,7 @@ for action in prepare checks compare readback; do
   case "$action" in
     prepare) jq -e '.schema_count==13 and .compact_pk_match==12' "$action.json" >/dev/null;;
     checks) jq -e '(.passed|length)==21 and .persisted.counter==3 and .persisted.stopped==1' "$action.json" >/dev/null;;
-    compare) jq -e '.same_responses==60 and .compact_calls_including_setup <=120' "$action.json" >/dev/null;;
+    compare) jq -e '.same_responses==60 and .compact_calls_including_setup <=120 and .compact_sdk_executes==340' "$action.json" >/dev/null;;
     readback) jq -e '.checks.counter==3 and .checks.receipts==5 and .checks.stopped==1 and .compare.counter==10 and .compare.receipts==10' "$action.json" >/dev/null;;
   esac
 done

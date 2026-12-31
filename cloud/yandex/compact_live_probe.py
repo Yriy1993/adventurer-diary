@@ -37,6 +37,7 @@ class ObservedStore:
     def __init__(self, base, guard):
         self.base, self.guard = base, guard
         self.metrics = []
+        self.executions = 0
         self.lock = threading.Lock()
         self.rollback_tag = self.lost_tag = None
 
@@ -47,10 +48,11 @@ class ObservedStore:
             if self.rollback_tag == tag:
                 self.rollback_tag = None
                 raise RuntimeError("intentional rollback after writes")
-            return result, list(tx.metrics)
-        out, metrics = self.base.transact(work, readonly=readonly, tag=tag)
+            return result, list(tx.metrics), tx.executions
+        out, metrics, executions = self.base.transact(work, readonly=readonly, tag=tag)
         with self.lock:
             self.metrics.extend(metrics)
+            self.executions += executions
         if self.lost_tag == tag:
             self.lost_tag = None
             raise UnknownCommit()
@@ -213,6 +215,7 @@ def compare(base, legacy, guard):
     old["lease"]={"holder":digest(m["token"]),"expires":m["expiresAt"]}
     legacy.insert(old)
     f.store.metrics.clear()
+    f.store.executions=0
     timings={"old":[],"compact":[]}
     windows={}
     work=[]
@@ -251,6 +254,7 @@ def compare(base, legacy, guard):
             "latency":{k:latency(v) for k,v in timings.items()},
             "measurement_windows_epoch_seconds":windows,
             "compact_successful_statements":len(f.store.metrics),
+            "compact_sdk_executes":f.store.executions,
             "native_ru":None,"native_function_gbh":None}
 
 
@@ -264,20 +268,46 @@ def schema_statements():
     return statements+["CREATE TABLE cloud02_campaigns (k Utf8 NOT NULL, document Utf8 NOT NULL, PRIMARY KEY (k));"]
 
 
+def summarize_plan(plan):
+    """Report only structured operator/access kinds and known table suffixes,
+    not raw plans, literal query parameters, private paths or credentials.
+    """
+    parsed=json.loads(plan)
+    types=set(); accesses=[]
+    known={"TableFullScan","TableRangeScan","TablePointLookup","TableLookup","Lookup","Scan","RangeScan","FullScan","PointLookup","MultiLookup"}
+    def walk(v):
+        if isinstance(v,list):
+            for x in v:walk(x)
+        elif isinstance(v,dict):
+            for k,x in v.items():
+                if k in ("Node Type","Name","type","Type") and isinstance(x,str) and x in known:
+                    types.add(x)
+                walk(x)
+            if isinstance(v.get("name"),str) and isinstance(v.get("reads"),list):
+                name=v["name"].rsplit("/",1)[-1]
+                if name in {"cloud04a_"+x for x in TABLES}:
+                    for r in v["reads"]:
+                        typ=r.get("type") if isinstance(r,dict) else None
+                        if isinstance(typ,str) and typ in known:
+                            accesses.append({"table":name,"type":typ})
+    walk(parsed)
+    return {"returned":bool(plan),"operator_types":sorted(types),"table_accesses":accesses}
+
+
 def explain_plan_probes(session,settings,guard):
     queries=[]
-    tx=Transaction(lambda q,p:queries.append(q) or [],native=True,readonly=True)
+    tx=Transaction(lambda q,p:queries.append(q) or [],native=True,readonly=True,
+                   execute_many=lambda q,p:queries.append(q) or [[],[]])
     tx.get("projection",(ACCOUNT,CAMPAIGN))
     tx.event_range(ACCOUNT,CAMPAIGN,0,1)
+    tx.get_many((("control",(ACCOUNT,)),("budget",(ACCOUNT,))))
+    tx.get_many((("authority",(ACCOUNT,CAMPAIGN)),("session",(ACCOUNT,CAMPAIGN,"synthetic"))))
     result={}
-    for label,q in zip(("projection_point","event_range"),queries):
+    for label,q in zip(("projection_point","event_range","admission_batch","auth_batch"),queries):
         guard()
         try:
             plan=session.explain(q,settings=settings).query_plan
-            # Indicators only; actual plan must still be reviewed to prove no scan.
-            normalized=plan.lower()
-            result[label]={"returned":bool(plan),"lookup_marker":"lookup" in normalized,
-                           "range_marker":"range" in normalized,"scan_marker":"scan" in normalized}
+            result[label]=summarize_plan(plan)
         except Exception as exc:
             result[label]={"error_type":type(exc).__name__}
     return result
@@ -302,8 +332,8 @@ def handler(event, context):
         if time.time()>=until:raise RuntimeError("wall-clock deadline")
     store=None
     try:
-        store=YDBStore(endpoint,db)
-        native=NativeCompactStore(store.pool)
+        store=YDBStore(endpoint,db,connect_timeout=10,fail_fast=False)
+        native=NativeCompactStore(store.pool,batch=True)
         if event["action"]=="prepare":
             settings=store.ydb.BaseRequestSettings().with_timeout(5).with_operation_timeout(4)
             schemas=schema_statements()
@@ -338,12 +368,12 @@ def rehearse():
     with tempfile.TemporaryDirectory() as tmp:
         path=str(Path(tmp)/"compact.sqlite")
         guard=lambda:None
-        results=checks(NativeCompactStore(Recorder(path)),guard)
-        comparison=compare(NativeCompactStore(Recorder(path)),SQLiteStore(str(Path(tmp)/"old.sqlite")),guard)
-        separate=NativeCompactStore(Recorder(path))
+        results=checks(NativeCompactStore(Recorder(path),batch=True),guard)
+        comparison=compare(NativeCompactStore(Recorder(path),batch=True),SQLiteStore(str(Path(tmp)/"old.sqlite")),guard)
+        separate=NativeCompactStore(Recorder(path),batch=True)
         reread={"checks":readback(separate,ACCOUNT),"compare":readback(separate,COMPARE)}
         assert "failed_type" not in results and len(results["passed"])==21,results
-        assert comparison["same_responses"]==60
+        assert comparison["same_responses"]==60 and comparison["compact_sdk_executes"]==340,comparison
         assert reread["checks"]==results["persisted"] and reread["compare"]["counter"]==10
         assert len(schema_statements())==13
         assert handler({"action":"prepare"},None)=={"error":"disabled or isolated DB not matched"}

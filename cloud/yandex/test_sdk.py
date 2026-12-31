@@ -3,6 +3,7 @@ No YDB endpoint, no credentials, no query execution against YDB."""
 import inspect
 import json
 import unittest
+from unittest.mock import patch, Mock
 from types import SimpleNamespace
 import ydb
 import ydb.table
@@ -42,6 +43,21 @@ class Tests(unittest.TestCase):
             (ydb.Driver.wait,"fail_fast")]:
             self.assertIn(argument,inspect.signature(f).parameters)
         self.assertTrue(callable(ydb.iam.MetadataUrlCredentials))
+    def test_private_bounded_discovery_opt_in(self):
+        driver=Mock();pool=Mock()
+        with patch.object(ydb,"Driver",return_value=driver),patch.object(ydb,"SessionPool",return_value=pool):
+            store=YDBStore("grpcs://synthetic.invalid","/synthetic",credentials=object(),connect_timeout=10,fail_fast=False)
+        driver.wait.assert_called_once_with(fail_fast=False,timeout=10)
+        self.assertIs(store.pool,pool)
+
+    def test_discovery_failure_stops_driver_no_pool(self):
+        driver=Mock();driver.wait.side_effect=RuntimeError("discovery")
+        with patch.object(ydb,"Driver",return_value=driver),patch.object(ydb,"SessionPool") as pool:
+            with self.assertRaises(RuntimeError): YDBStore("grpcs://synthetic.invalid","/synthetic",credentials=object())
+        driver.wait.assert_called_once_with(fail_fast=True,timeout=5)
+        driver.stop.assert_called_once_with()
+        pool.assert_not_called()
+
     def test_serializable_sequence(self):
         store,session=self.setup_store()
         def work(d):d["counter"]=1;return {"ok":True}
