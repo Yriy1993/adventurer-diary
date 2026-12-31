@@ -69,8 +69,8 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  await guest(g1,'one',false);await guest(g2,'two',false);
  if(process.env.SHOCK260)await g1.evaluate(()=>{const c=SW.get('hero-one');c.res.sh=true;c.states=['shaken'];c.at.spirit=8;c.res.wo=1;c.res.fa=1;c.ed.push({id:'combatReflexes',count:1});c.res.ben=3;SW.touch(c);});
  const peers=[[g1,'one'],[g2,'two']],drain=p=>p.evaluate(()=>SW.wire248.drain()),deliver=(p,packets)=>p.evaluate(x=>x.forEach(m=>SW.wire248.receive(m)),packets),state=p=>p.evaluate(()=>SW.wire248.state());
- const duplicateShock=[];let holdShock260=false;
- async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length){await deliver(h,holdShock260?packets.filter(m=>m.t!=='battleCmd'||JSON.parse(m.text).type!=='shake260'):packets);if(process.env.SHOCK260){const commands=packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='shake260');if(commands.length){duplicateShock.push(...commands);if(!holdShock260)await deliver(h,commands);}}}}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
+ const duplicateShock=[],protectionPackets=[];let holdShock260=false;
+ async function pump(wait=0){if(wait)await h.waitForTimeout(wait);let idle=0;for(let i=0;i<24;i++){let count=0;for(const [p] of peers){const packets=await drain(p);count+=packets.length;if(packets.length){await deliver(h,holdShock260?packets.filter(m=>m.t!=='battleCmd'||JSON.parse(m.text).type!=='shake260'):packets);if(process.env.PROTECTION266){protectionPackets.push(...packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='attackBatch'));}if(process.env.SHOCK260){const commands=packets.filter(m=>m.t==='battleCmd'&&JSON.parse(m.text).type==='shake260');if(commands.length){duplicateShock.push(...commands);if(!holdShock260)await deliver(h,commands);}}}}await h.waitForTimeout(95);const replies=await drain(h);count+=replies.length;for(const [p,did] of peers){const packets=replies.filter(m=>m.to===did);if(packets.length)await deliver(p,packets);}idle=count?0:idle+1;if(idle>=7)break;}}
  const update=()=>pump(580),request=p=>p.evaluate(()=>SW.wire248.request()),hostOrder=()=>h.locator('[data-a="go"][data-v="gm"]:visible').first().click(),guestOrder=p=>p.locator('[data-a="go"][data-v="gm"]:visible').first().click();
  const close=async p=>{let b=p.locator('#md button[data-a="netnoticereturn"]:visible');if(await b.count())await b.last().click();if(await p.locator('#md:not([hidden]) .mbox').count())await p.evaluate(()=>SW.mc());};
  const shot=async(p,name)=>{if(process.env.UI_SHOTS)await p.screenshot({path:process.env.UI_SHOTS+'/'+name+'.jpg',type:'jpeg',quality:75});};
@@ -113,6 +113,72 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  const next=async()=>{await h.locator('[data-a="gnext"]:visible').click();await update();};
 
 
+
+ if(process.env.PROTECTION266){
+   const hp=()=>h.evaluate(()=>{const D=SW,r=D.S.rooms[0];return D.S.gm.combat.map(e=>({id:e.id,active:D.netRoundActive(e),stats:e.netRef&&D.netBattleInfo(e)?.stats,local:D.get(e.fromChar||'')?.res.effects}));});
+   const known=p=>state(p).then(s=>s.view.data.order.find(e=>e.id==='fighter-one').directTargets266);
+   const privateId='invisible-fixture266';
+   const old=await h.evaluate(()=>{
+     const c=SW.get('npc-caster'),d=SW.dv(c),id=SW.uid();
+     c.res.effects.push({id,powerId:'deflection',remain:3,bonuses:{parry:2}});
+     const next=SW.dv(c);
+     return {parry:d.parry,after:next.parry,armor:d.arm,afterArmor:next.arm,shield:SW.defensePowerInfo266(c.res.effects).shield};
+   });
+   assert.deepEqual(old,{parry:old.parry,after:old.parry,armor:old.armor,afterArmor:old.armor,shield:2});
+   await h.evaluate(()=>SW.touch(SW.get('npc-caster')));
+   await g2.evaluate(id=>{const c=SW.get('hero-two');c.res.effects.push({id,powerId:'invisibility',name:'Невидимость',remain:3,raises:0});SW.touch(c);},privateId);
+   await g2.evaluate(()=>SW.wire248.presence());await update();
+   await card('fighter-one','Т');await card(foe,'К');await card(npc,'Д');await card('fighter-two','3');await card(none,'2');await next();await readyPC(g1);
+   assert.ok(!(await known(g1)).includes('fighter-two'));
+   assert.doesNotMatch(JSON.stringify((await state(g1)).view.data),/invisible-fixture266|defense266/);
+   assert.ok((await hp()).find(x=>x.id==='fighter-two').stats.defense266.invisible);
+   const selectProtection=()=>masterCard('fighter-two').locator('[data-a="protectionOrder266"]').click();
+   async function notice(value){await selectProtection();await h.locator('#protection-attacker266').selectOption('fighter-one');await h.locator('#protection-roll266').fill(String(value));await h.locator('[data-a="protectionSight266"][data-state="roll"]').click();await close(h);await update();}
+   await notice(7);assert.ok(!(await known(g1)).includes('fighter-two'));
+   await notice(8);assert.ok(!(await known(g1))|| (await known(g1)).includes('fighter-two'));
+   const stateFor=source=>h.evaluate(source=>{const r=SW.S.rooms[0],sourceRow=SW.S.gm.combat.find(e=>e.id===source),target=SW.S.gm.combat.find(e=>e.id==='fighter-two');return SW.attackProtection266(r,sourceRow,target,false);},source);
+   assert.deepEqual(await stateFor('fighter-one'),{allowed:true,penalty:4});
+   const otherActors=[ally,localAlly,foe,npc,ownSummon,guestSummon];
+   for(const id of otherActors)assert.deepEqual(await stateFor(id),{allowed:false,penalty:0});
+   await notice(7);assert.deepEqual(await stateFor('fighter-one'),{allowed:true,penalty:4});
+   await h.reload();await h.waitForFunction(()=>window.SW?.wire248);
+   await h.evaluate(()=>{SW.wire248.setup('host','master',SW.S.rooms[0]);});
+   await hostOrder();await request(g1);await update();
+   assert.deepEqual(await stateFor('fighter-one'),{allowed:true,penalty:4});
+   assert.deepEqual(await stateFor(ally),{allowed:false,penalty:0});
+   async function shoot(label,id,roll){
+     await readyPC(g1);
+     await attack(guestCard(g1,'fighter-one')).click();
+     await g1.locator('.quick-choice250').filter({hasText:label}).click();
+     await g1.locator('[data-net-shot="0"]').selectOption(id);
+     await g1.locator('#net-roll-0').fill(String(roll));await g1.locator('#net-hit-0').fill('9');
+     await g1.locator('#net-final-0').check();await geometry(g1,'protection shot');
+     await g1.locator('[data-a="nettargetapply"]').click();await update();
+   }
+   await g1.setViewportSize({width:320,height:844});
+   await shoot(/лазерный пистолет/i,npc,7);
+   const receipts=()=>h.evaluate(()=>SW.S.rooms[0].battleDamageRequests.map(x=>({target:x.target,outcome:x.attackOutcome,noDamage:x.noDamage})));
+   assert.deepEqual((await receipts()).at(-1),{target:npc,outcome:'miss',noDamage:true});
+   await shoot(/лазерный пистолет/i,'fighter-two',9);
+   assert.deepEqual((await receipts()).at(-1),{target:'fighter-two',outcome:'miss',noDamage:true});
+   assert.equal(await g2.evaluate(()=>SW.isShaken(SW.get('hero-two'))),false);
+   const beforeReplay=await receipts();assert.equal(protectionPackets.length,2);
+   await deliver(h,protectionPackets);await update();assert.deepEqual(await receipts(),beforeReplay);
+   await g2.evaluate(()=>{const c=SW.get('hero-two');c.res.effects[0]={id:'raised-fixture266',powerId:'invisibility',name:'Невидимость',remain:3,raises:1};SW.touch(c);SW.wire248.presence();});await update();
+   assert.deepEqual(await stateFor('fighter-one'),{allowed:false,penalty:0});
+   await notice(9);assert.deepEqual(await stateFor('fighter-one'),{allowed:false,penalty:0});
+   await notice(10);assert.deepEqual(await stateFor('fighter-one'),{allowed:true,penalty:0});
+   await selectProtection();assert.match(await h.locator('#md').innerText(),/Внимание −6/);await geometry(h,'GM notice desktop');
+   await h.locator('#protection-attacker266').selectOption('fighter-one');
+   await h.locator('[data-a="protectionSight266"][data-state="clear"]').click();await close(h);await update();
+   assert.deepEqual(await stateFor('fighter-one'),{allowed:true,penalty:0});
+   assert.deepEqual(await stateFor(ally),{allowed:false,penalty:0});
+   await g2.evaluate(()=>{const c=SW.get('hero-two');c.res.effects=[];SW.touch(c);SW.wire248.presence();});await update();
+   for(const id of otherActors)assert.deepEqual(await stateFor(id),{allowed:true,penalty:0});
+   assert.deepEqual(errors,[]);assert.deepEqual(warnings,[]);
+   console.log('PASS b266: legacy migration, GM private Notice, per-actor sight+F5, protected miss vs NPC and remote PC, replacement, special sense, removal and mobile UI');
+   return;
+ }
  if(process.env.RELEASE265){
    const memo=card=>card.locator('[data-a="orderMemo265"]');
    const reload=p=>p.locator('#md .quick-reload265');

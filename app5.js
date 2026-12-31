@@ -334,7 +334,7 @@
       '<div class="ghead" data-a="gfold" data-id="'+id+'" aria-expanded="'+(!fold)+'"><span class="grip" data-gdrag="'+id+'">'+ic('grip')+'</span>'+
       '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">★ Сетевой герой</span>'+(D.orderMemoButton265?.(e)||'')+'<span class="gcar">'+ic('chev')+'</span></div>'+
       '<div class="gstatus">'+(active?'<span class="b g">ХОДИТ</span>':D.netRoundDone&&D.netRoundDone(e)?'<span class="b">Ход завершён</span>':'')+'<span class="b">'+esc(e.player||'Игрок')+'</span>'+
-      (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'')+'<span class="gtools">'+miniCard(e.card,id)+(D.netBattleHideButton?D.netBattleHideButton(e):'')+(D.netBattleRevealButton?D.netBattleRevealButton(e):'')+'<button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
+      (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'')+'<span class="gtools">'+miniCard(e.card,id)+(D.netBattleHideButton?D.netBattleHideButton(e):'')+(D.netBattleRevealButton?D.netBattleRevealButton(e):'')+'<span class="battle-protection266">'+(D.protectionOrderButton266?.(e)||'')+'</span><button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
       '<button class="ib" data-a="gdel" data-id="'+id+'" title="Убрать из боя">'+ic('x')+'</button></span></div>'+
       '<div class="gcollapsed-stats net-battle-mini">'+D.netBattleMini(e,true)+'</div><div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
   }
@@ -441,7 +441,7 @@
       /* R30: кнопка «Состояния» перенесена из .gtools влево — сразу после «ХОДИТ»;
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */
       '<button class="ib gstbtn" data-a="gststate" data-id="' + e.id + '" title="Состояния">' + ic('warn') + '</button>' +
-      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') + (D.netAllyAssignButton?D.netAllyAssignButton(e):'') +
+      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') + (D.netAllyAssignButton?D.netAllyAssignButton(e):'') +(D.protectionOrderButton266?.(e)||'')+
       (e.initGroup?'<button class="btn bo sm" data-a="gdetach" data-id="'+e.id+'">Отделить</button>':'') +
       '<button class="ib" data-a="gpick" data-id="' + e.id + '" title="Карта вручную">' + ic('cards') + '</button>' +
       '<button class="ib" data-a="gwild" data-id="' + e.id + '" title="Дикий / статист"' + (e.fromChar ? ' disabled' : '') + '>' + ic('star') + '</button>' +

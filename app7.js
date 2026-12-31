@@ -1375,7 +1375,7 @@
     var b = { ar: 0, parry: 0, tough: 0, pace: 0, atk: 0, dmg: 0, paceMul: 1, actFree: 0, actCap: 0 };
     effects(c).forEach(function (e) {
       if (!e.bonuses || e.powerId==='warriorGift'||e.powerId==='boostLower') return;
-      for (var k in b) if (k !== 'paceMul' && k !== 'actCap' && e.bonuses[k]) b[k] += e.bonuses[k];
+      for (var k in b) if (k !== 'paceMul' && k !== 'actCap' && !(k==='parry'&&e.powerId==='deflection') && e.bonuses[k]) b[k] += e.bonuses[k];
       if (e.bonuses.paceMul) b.paceMul *= e.bonuses.paceMul;
       if (e.bonuses.actCap && (!b.actCap || e.bonuses.actCap < b.actCap)) b.actCap = e.bonuses.actCap;
     });
@@ -1582,7 +1582,6 @@
   function powerBonuses(pid, raises) {
     var b = {};
     if (pid === 'armor') b.ar = raises ? 4 : 2;
-    if (pid === 'deflection') b.parry = raises ? 4 : 2;
     if (pid === 'speed') b.pace = 6;
     return b;
   }
@@ -5928,6 +5927,9 @@ if (!g && slot === 'hand2') {
     return out.join(' · ');
   }
 
+  function effectBonusText266(e){
+    return fxBonusTxt(e.powerId==='deflection'?{...e.bonuses,parry:0}:e.bonuses);
+  }
   function effectTime265(c,e){
     const clock=e.gameTime&&D.gameClockEffectLabel?.(c,e);
     return {value:clock||e.dtxt||(e.remain>0?e.remain:null),last:!clock&&e.remain===1};
@@ -5935,7 +5937,7 @@ if (!g && slot === 'hand2') {
   D.sheetMemo265=function(c){
     const rows=(c.res.effects||[]).map(e=>{
       const time=effectTime265(c,e),rounds=typeof time.value==='number';
-      const text=[fxBonusTxt(e.bonuses),e.desc,
+      const text=[effectBonusText266(e),e.desc,
         e.powerId==='smite'&&e.shots!=null?'Снарядов: '+Math.max(0,20-e.shots):''].filter(Boolean).join(' · ');
       return {name:e.name,detail:text||'Описание неизвестно',
         duration:rounds?time.value+' рнд':time.value||(!e.gameTime&&e.remain===0?'Без таймера':'Срок неизвестен'),last:time.last};
@@ -5951,7 +5953,7 @@ if (!g && slot === 'hand2') {
     if (e) {
       var p = e.powerId ? D.pwr(e.powerId) : null;
       /* RUN 46: подъёмы живут в самом эффекте (e.raises); у старых эффектов поля нет — суффикса не будет */
-      var bt = fxBonusTxt(e.bonuses);
+      var bt = effectBonusText266(e);
       if (e.raises > 0) bt = bt ? bt + ' · подъёмов: ' + e.raises : 'подъёмов: ' + e.raises;
       return {
         n: e.name, d: e.desc || (p && (p.full || p.d)) || '',
@@ -6234,7 +6236,7 @@ if (!g && slot === 'hand2') {
       if (e.powerId === 'invisibility') tgtPen.inv = Math.max(tgtPen.inv || 0, e.raises > 0 ? 6 : 4);
       if (e.powerId === 'deflection') tgtPen.def = Math.max(tgtPen.def || 0, e.raises > 0 ? 4 : 2);
     });
-    var tgtLine = (tgtPen.inv ? '<br>Атаки по цели: <b style="color:var(--r2)">−' + tgtPen.inv + '</b> · невидимость' : '') +
+    var tgtLine = (tgtPen.inv ? '<br>Внимание: <b style="color:var(--r2)">−' + tgtPen.inv + '</b> · Невидимость'+(tgtPen.inv===4?' · атака после обнаружения −4':'') : '') +
       (tgtPen.def ? '<br>Атаки по цели: <b style="color:var(--r2)">−' + tgtPen.def + '</b> · щит' : '');
     /* RUN 58: Замедление — одна строка на силу (max-per-power): если есть подъём — текст перетягивания карты, иначе база */
     var slowEffs = (c.res.effects || []).filter(function (e) { return e.powerId === 'slow'; });
