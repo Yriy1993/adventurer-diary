@@ -12,7 +12,7 @@ export class CloudSession {
     this.lastError=code;
     this.state=code==='unauthorized'||code==='forbidden'?'auth_required':
       code==='conflict'||code==='id_collision'?'conflict':code==='quota'?'paused':'degraded';
-    if(code==='quota')this.paused=true;
+    if(code==='quota'){this.paused=true;this.provider.pauseTransport?.();}
   }
   async exclusive(f) {
     if(this.busy) throw new CloudError('conflict','session operation already running');
@@ -38,6 +38,7 @@ export class CloudSession {
     if(typeof pause!=='boolean')throw new CloudError('invalid','pause');
     if(!pause&&this.busy)throw new CloudError('conflict','wait for in-flight operation');
     this.paused=pause;
+    if(pause)this.provider.pauseTransport?.();
     // Unpause requires explicit connect/resume, not immediate retry.
     this.state=pause?'paused':'offline';
   }

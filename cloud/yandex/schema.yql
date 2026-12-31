@@ -1,0 +1,6 @@
+-- Separate test DB/table, never use diagnostic diag_ops or real campaign data.
+CREATE TABLE cloud02_campaigns (
+    k Utf8 NOT NULL,
+    document Utf8 NOT NULL,
+    PRIMARY KEY (k)
+);

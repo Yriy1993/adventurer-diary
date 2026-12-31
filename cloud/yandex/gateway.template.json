@@ -1,0 +1,68 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "adventurer-cloud02-isolated-test",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/rpc": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Synthetic test response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_ISOLATED_CLOUD02_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_CLOUD02_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      },
+      "options": {
+        "responses": {
+          "200": {
+            "description": "Synthetic test response"
+          }
+        },
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_ISOLATED_CLOUD02_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_CLOUD02_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    },
+    "/v1/ws": {
+      "x-yc-apigateway-websocket-connect": {
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_ISOLATED_CLOUD02_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_CLOUD02_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      },
+      "x-yc-apigateway-websocket-message": {
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_ISOLATED_CLOUD02_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_CLOUD02_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      },
+      "x-yc-apigateway-websocket-disconnect": {
+        "x-yc-apigateway-integration": {
+          "type": "cloud_functions",
+          "function_id": "REPLACE_WITH_ISOLATED_CLOUD02_FUNCTION_ID",
+          "tag": "$latest",
+          "service_account_id": "REPLACE_WITH_CLOUD02_INVOKER_SA_ID",
+          "payload_format_version": "1.0"
+        }
+      }
+    }
+  }
+}
