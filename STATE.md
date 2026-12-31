@@ -2,7 +2,7 @@
 
 **b267** (BUILD 267, CACHE swdeluxe267): объединены Щит, Невидимость, Ускорение и Проворство с изолированной облачной разработкой CLOUD-03C/04A. В приложении доступно локальное облачное демо. Основная ветка остаётся на b265 до отдельной приёмки. Проверка объединения: [боевой браузерный стенд](tools/browser-b259-quick-attack.js), [живой MQTT](tools/mqtt-b226-reactions.js), [обновление PWA с b266](tools/upgrade-b243-assets.js).
 
-CLOUD-04B / **b267 без bump** (31.12.2026): BLOCKED на авторизации/недоступности удалённого браузера после ручной проверки. Локальный private runner, 21 логическая проверка + 161 целевая регрессия PASS, 60 одинаковых ответов; реальная YDB/DDL/RU/GBh/IAM/billing SKIP. Ресурсы не создавались, расход испытания 0 ₽. План короткого proof и оценки расходов — CLOUD_04B_REPORT.md.
+CLOUD-04B / **b267 без bump** (31.12.2026): DONE после ручного возобновления. Реальная private Function/YDB: 13 DDL, 12 PK, 21/21 live, 60 одинаковых вызовов, независимый readback PASS, 161 cloud regression PASS. Compact median 185.21 мс vs JSON 52.70 мс; sampled ~1709 RU aggregate, точные per-model RU/GBh и отсутствие scan не установлены. Все временные ресурсы удалены за 160 с, к оплате 0 ₽ на момент проверки. CLOUD_04B_REPORT.md. Production не подключён.
 
 CLOUD-04A / **b266 без bump** (31.12.2026): 12 компактных scoped YDB таблиц, native SDK adapter (recording), рабочая SQLite-модель authority/invite/session/receipt/projection/counters, signed 03C и atomic join/submit/revoke/stop, reads без projection rewrite. 32 новых + 268 регрессий PASS; R39c прежний FAIL. 60 одинаковых локальных вызовов, write payload в 39.1 раза меньше, statements больше; реальные RU/GBh/native YDB SKIP. CLOUD_04A_REPORT.md, main b265; нет расходов.
 

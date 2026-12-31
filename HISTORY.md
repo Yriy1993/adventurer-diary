@@ -1,6 +1,6 @@
 # HISTORY.md — полная история волн
 
-- CLOUD-04B (31.12.2026, без bump b267): BLOCKED. Подготовлен private synthetic runner, 21 логическая проверка + 161 cloud regression PASS, 60 equal comparison calls; native YDB и фактический billing не проверены (удалённый браузер недоступен). Ресурсы не создавались. CLOUD_04B_REPORT.md.
+- CLOUD-04B (31.12.2026, без bump b267): завершён после промежуточного BLOCKED и восстановления доступа по решению Юры. Реальная private YDB/Function: 13 DDL, 12 PK, 21/21 correctness, 60 одинаковых результатов, отдельный readback, 161 cloud regression PASS; median compact 185.21 vs old 52.70 мс; ~1709 sampled RU агрегат, точные per-model RU/GBh неизвестны. Cleanup 160 с, к оплате 0 ₽ на снимке. CLOUD_04B_REPORT.md; runtime/main неизменны.
 
 - b267 (31.12.2026): сведены две истории разработки. В бою учтены Щит, индивидуальное обнаружение Невидимости, Ускорение и Проворство. В репозитории сохранены локальные серверные модули CLOUD-03C/04A, облачная вкладка продолжает работать в деморежиме. BUILD 267 / CACHE swdeluxe267.
 

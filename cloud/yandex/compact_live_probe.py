@@ -213,26 +213,45 @@ def compare(base, legacy, guard):
     old["lease"]={"holder":digest(m["token"]),"expires":m["expiresAt"]}
     legacy.insert(old)
     f.store.metrics.clear()
-    result={"old":[],"compact":[]}
-    count=0
+    timings={"old":[],"compact":[]}
+    windows={}
+    work=[]
     for n in range(10):
         f.advance()
         op=f.op("operation-"+str(n),n)
         for action,c,payload in (("submit",m,op),("receipt",m,op),("state",m,None),("state",p,None),("events",m,n),("events",p,n)):
+            work.append((f.now,action,c,payload))
+    # Separate measurement windows: same logical timestamps and same requests;
+    # no extra business calls during the 20-second gap on live Function.
+    old_results=[]
+    windows["old"]={"from":time.time()}
+    for logical,action,c,payload in work:
+        guard()
+        t=time.monotonic()
+        old_results.append(legacy.transact(key(c["scope"]),lambda d:call(d,c["scope"],digest(c["token"]),action,payload,logical)))
+        timings["old"].append((time.monotonic()-t)*1000)
+    windows["old"]["to"]=time.time()
+    if isinstance(legacy,YDBStore):
+        for _ in range(20):
             guard()
-            t=time.monotonic()
-            a=legacy.transact(key(c["scope"]),lambda d:call(d,c["scope"],digest(c["token"]),action,payload,f.now))
-            result["old"].append((time.monotonic()-t)*1000)
-            t=time.monotonic()
-            b=f.game(action,c,payload=payload)
-            result["compact"].append((time.monotonic()-t)*1000)
-            if a!=b or a[0]!=200:raise RuntimeError("comparison mismatch")
-            count+=1
+            time.sleep(1)
+    windows["compact"]={"from":time.time()}
+    count=0
+    f.now=10000
+    for (logical,action,c,payload),a in zip(work,old_results):
+        guard()
+        f.now=logical
+        t=time.monotonic()
+        b=f.game(action,c,payload=payload)
+        timings["compact"].append((time.monotonic()-t)*1000)
+        if a!=b or a[0]!=200:raise RuntimeError("comparison mismatch")
+        count+=1
+    windows["compact"]["to"]=time.time()
     return {"same_responses":count,"old_calls":count,"compact_calls_including_setup":f.calls,
-            "latency":{k:latency(v) for k,v in result.items()},
+            "latency":{k:latency(v) for k,v in timings.items()},
+            "measurement_windows_epoch_seconds":windows,
             "compact_successful_statements":len(f.store.metrics),
             "native_ru":None,"native_function_gbh":None}
-
 
 
 def schema_statements():
