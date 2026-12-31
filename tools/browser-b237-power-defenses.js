@@ -92,10 +92,21 @@ async function run() {
     const blind=await setup('blind');await select(blind,'Первая цель');await select(blind,'Вторая цель');await blind.locator('#net-power-variant236').selectOption('medium');
     await blind.locator('[data-a="netpowerapply"]').click();await blind.locator('#area-master-roll225').waitFor({timeout:5000});
     assert.match(await blind.locator('#md h3').textContent(),/Ловкость −4/);
-    await defend(blind,'Первая цель',12,true);await defend(blind,'Вторая цель',8);
+    for(let i=0;i<2;i++){
+      await blind.locator('#area-master-roll225').waitFor({timeout:5000});
+      const first=(await blind.locator('#md h3').innerText()).includes('Первая цель');
+      await defend(blind,first?'Первая цель':'Вторая цель',first?12:8,first);
+    }
     state=await blind.evaluate(()=>({checks:SW.S.rooms[0].battleAreaChecks225,rows:SW.S.rooms[0].battleDamageRequests,first:SW.get('first').res.wo}));
     assert.equal(state.first,0);assert.equal(state.rows.length,1);assert.match(state.rows[0].note,/Единица/);assert.equal(state.rows[0].powerKind,'manual');assert.equal(state.checks.find(x=>x.targetName==='Первая цель').naturalOne237,true);
-    console.log('PASS DEF-02 Blind natural trait die one overrides successful total, manual consequence, no fabricated damage');
+    assert.match(state.rows[0].note,/Защита −2.*зрения, −6.*до выхода из Шока/);
+    assert.deepEqual(state.checks.map(x=>x.blindOutcome267).sort(),['averted','full']);
+    console.log('PASS DEF-02 Blind natural trait die one overrides successful total, exact manual consequences, no fabricated damage');
+    const flash=await setup('blind');await select(flash,'Первая цель');await flash.locator('[data-a="netpowerapply"]').click();
+    await defend(flash,'Первая цель',7);
+    const flashResult=await flash.evaluate(()=>({outcome:SW.S.rooms[0].battleAreaChecks225[0].blindOutcome267,request:SW.S.rooms[0].battleDamageRequests[0]}));
+    assert.equal(flashResult.outcome,'flash');
+    assert.match(flashResult.request.note,/Шок и Защита −2 до следующего хода цели/);
     const wave=await setup('wave');await select(wave,'Первая цель');await select(wave,'Вторая цель');await wave.locator('[data-a="netpowerapply"]').click();await wave.locator('#area-master-roll225').waitFor({timeout:5000});
     assert.match(await wave.locator('#md h3').textContent(),/Сила −2/);
     await defend(wave,'Первая цель',2);await defend(wave,'Вторая цель',6);

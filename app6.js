@@ -3328,7 +3328,16 @@
     if(rows.some(function(row){return !row;}))return false;
     storeReactionQueue(r,checks,pending.concat(rows));return true;
   }
-  function reactionEffect237(r,row,e,roll,check,naturalOne){
+  function blindOutcome267(roll,check,naturalOne){
+    if(naturalOne)return 'full';
+    return roll+check.modifier<check.difficulty?'flash':'averted';
+  }
+  function blindManualNote267(outcome){
+    return outcome==='full'
+      ?'Единица на кубике Ловкости. Шок, Защита −2 и проверки, требующие зрения, −6 до выхода из Шока.'
+      :'Шок и Защита −2 до следующего хода цели.';
+  }
+  function reactionEffect237(r,row,e,roll,check,blindOutcome){
     if(damageRows(r).filter(function(x){return x.status==='pending';}).length>=100)return false;
     var owner=e.netRef&&battleOwner(r,e),recipient=localPowerRecipient(r,e),opposedTimed=row.powerId==='slow'||row.powerId==='boostLower'&&typeof row.choice==='string'&&row.choice.startsWith('lower:'),
       automatic=automation(r).effects&&!(recipient&&D.formOf&&D.formOf(recipient))&&(check.shock&&(!owner||Number(owner.build)>=237)||opposedTimed&&(owner?Number(owner.build)>=242:!!recipient));
@@ -3337,7 +3346,7 @@
     var damage={id:D.uid(),requestId:row.id,did:row.sourceDid||'master',heroId:row.sourceId,sender:row.source,target:e.id,name:e.name,
       mode:automatic?damageMode(r):'manual',epoch:row.epoch,status:'pending',at:Date.now(),attackId:row.attack,damage:0,ap:0,
       powerId:row.powerId,powerKind:automatic?'effect':'manual',roll:automatic?resultRoll:row.castRoll,note:automatic?(check.shock?'defenseShaken237':row.powerId==='slow'?'opposedSlow242':row.choice):
-        ((naturalOne?'Единица на кубике Ловкости: полная слепота и шок. ':'Защита '+(roll+check.modifier)+' < '+check.difficulty+' · уточнить эффект за столом. ')+(row.note||row.choice||'')).slice(0,160)};
+        ((blindOutcome?blindManualNote267(blindOutcome)+' ':'Защита '+(roll+check.modifier)+' < '+check.difficulty+' · уточнить эффект за столом. ')+(row.note||row.choice||'')).slice(0,160)};
     if(!automatic)damage.manualRecord=true;
     if(damage.mode==='auto'&&!damageDeliver(r,damage,e))return false;
     appendDamage(r,damageRows(r),damage);return true;
@@ -3430,8 +3439,11 @@
   };
   function resolveReaction(r,row,roll,actor,naturalOne){
     if(row.status!=='pending'||!currentReaction(r,row)||!Number.isInteger(roll)||Math.abs(roll)>10000)return false;
-    var target=damageTarget(r,row.target),check=reactionCheck(row),evaded=!(row.rule==='powerDefense237'&&row.powerId==='blind'&&naturalOne===true)&&roll+check.modifier>=check.difficulty;
-    if(!target||!evaded&&!(row.rule==='powerDefense237'?reactionEffect237(r,row,target,roll,check,naturalOne===true):areaDamage225(r,row,target)))return false;
+    var target=damageTarget(r,row.target),check=reactionCheck(row);
+    const blindOutcome=row.rule==='powerDefense237'&&row.powerId==='blind'?blindOutcome267(roll,check,naturalOne===true):null;
+    const evaded=blindOutcome?blindOutcome==='averted':roll+check.modifier>=check.difficulty;
+    if(!target||!evaded&&!(row.rule==='powerDefense237'?reactionEffect237(r,row,target,roll,check,blindOutcome):areaDamage225(r,row,target)))return false;
+    if(blindOutcome)row.blindOutcome267=blindOutcome;
     closeReaction(row,'resolved',actor,actor==='master'?'Ведущий внёс физический результат за цель':'');
     row.roll=roll;
     if(row.rule==='powerDefense237'&&row.powerId==='blind')row.naturalOne237=naturalOne===true;
