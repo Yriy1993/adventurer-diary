@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS join_meta (
     key_id TEXT NOT NULL, requests INTEGER NOT NULL, window INTEGER NOT NULL,
     window_count INTEGER NOT NULL, last_now INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS join_control (
+    id INTEGER PRIMARY KEY CHECK(id=1), stopped INTEGER NOT NULL CHECK(stopped IN (0,1))
+);
+INSERT OR IGNORE INTO join_control VALUES (1,0);
 CREATE TABLE IF NOT EXISTS join_campaigns (
     account TEXT NOT NULL, campaign TEXT NOT NULL, public_label TEXT NOT NULL,
     expires INTEGER NOT NULL, epoch TEXT NOT NULL, lease_holder TEXT NOT NULL,
@@ -176,6 +180,7 @@ class InviteService:
         with self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             now = self._now()
+            self._check_stop(con)
             if con.execute("SELECT count(*) FROM join_campaigns").fetchone()[0] >= MAX_CAMPAIGNS:
                 reject(429, "quota")
             expires = min(now+lifetime, self.deadline)
@@ -202,18 +207,47 @@ class InviteService:
         con.execute("UPDATE join_meta SET requests=requests+1,window=?,window_count=?,last_now=? WHERE id=1",
                     (window, used+1, now))
 
-    def invoke(self, action, raw, bearer=None):
+    @staticmethod
+    def _check_stop(con):
+        if con.execute("SELECT stopped FROM join_control WHERE id=1").fetchone()[0]:
+            reject(503, "unavailable")
+
+    def emergency_stop(self):
+        """Private operator only, no client action, irrevocable for this fixture.
+        Bypasses public counters/deadline; atomic with all session/invite revokes."""
+        with self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("UPDATE join_control SET stopped=1 WHERE id=1")
+            con.execute("UPDATE join_sessions SET revoked=1")
+            con.execute("UPDATE join_invites SET revoked=1")
+
+    def emergency_revoke(self, account, campaign, session_id):
+        """Private operator only, independent of public quota and deadline."""
+        for value in (account, campaign, session_id):
+            valid_id(value)
+        with self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            changed = con.execute("UPDATE join_sessions SET revoked=1 WHERE account=? AND campaign=? AND session_id=?",
+                                  (account,campaign,session_id)).rowcount
+            return changed == 1
+
+    def invoke(self, action, raw, bearer=None, *, authorize=None):
         """(status, JSON object) after commit; malformed/denied attempts count too.
         No raw input, code, or credential is printed or stored in receipts.
+        authorize is an optional TRUSTED Python hook from local bootstrap only,
+        never client data; runs in the same charged transaction before action.
         """
         try:
             with self._connect() as con:
                 con.execute("BEGIN IMMEDIATE")
                 now = self._now()
+                self._check_stop(con)
                 self._charge(con, now)
                 con.execute("SAVEPOINT business")
                 try:
                     body = parse(raw)
+                    if authorize is not None:
+                        authorize(con, action, body, bearer, now)
                     result = self._action(con, action, body, bearer, now)
                     con.execute("RELEASE business")
                     return 200, result  # context commits before return

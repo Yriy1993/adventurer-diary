@@ -1,0 +1,3 @@
+# Local CLOUD-03C tests only; not a deployed service dependency.
+PyJWT==2.13.0
+cryptography==50.0.0
