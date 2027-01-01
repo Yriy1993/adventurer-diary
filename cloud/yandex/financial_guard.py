@@ -202,6 +202,8 @@ class FinancialCompactService(CompactService):
     """
     def __init__(self,store,account,server_key,deadline,operator_campaign,policy=Policy(),clock=None):
         if type(store) is not SQLiteCompactStore: raise ValueError("SQLite only")
+        if type(self) is FinancialCompactService and getattr(policy,"fixture_only",False):
+            raise ValueError("candidate policy requires isolated candidate service")
         super().__init__(store,account,server_key,deadline,clock)
         self.operator_campaign=valid_id(operator_campaign)
         self.policy=policy
@@ -236,6 +238,13 @@ class FinancialCompactService(CompactService):
     def _metrics(self,r,now):
         try:return usage_snapshot(json.loads(r["snapshot"]),self.account,now,self.policy.freshness)
         except (ValueError,TypeError,KeyError,OverflowError):return None,"metrics_unavailable"
+
+    def _metrics_for_tx(self,tx,r,now,pending_charge=0):
+        """05A default unchanged; optional isolated reconciliation hook."""
+        return self._metrics(r,now)
+
+    def _account_month_extra(self,rows,now,snap):
+        return max(money(snap["charges"]["value"]),money(snap["payable"]["value"]))
 
     def _attempts(self,tx):
         # Bounded by MAX_REQUESTS normal and MAX_RECOVERY recovery; never evict.
@@ -272,13 +281,13 @@ class FinancialCompactService(CompactService):
             monthly=sum(r["cost"] for r in cost_group if r["ts"]>=start or r["state"] in ("reserved","unknown"))+p.reserve
             if not i:
                 # Conservative: provider aggregate may overlap ledger; do not subtract without attributed proof.
-                monthly+=max(money(snap["charges"]["value"]),money(snap["payable"]["value"]))
+                monthly+=self._account_month_extra(rows,now,snap)
             cap=min(p.month-p.recovery_budget,p.monthly[i])
             if monthly>cap:return "monthly_limit"
         return None
 
     def _record(self,tx,id,keys,now,size,mode,hold,state,fence,op=None):
-        sql(tx,"INSERT INTO fg_attempt VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        sql(tx,"INSERT INTO fg_attempt(account,attempt,campaign,actor,session,ts,bytes,mode,reserved,cost,state,fence,op_id,op_fp,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (self.account,id,*keys,now,size,mode,hold,hold,state,fence,
              op["id"] if op else "",fingerprint(op) if op else "",None))
 
@@ -299,7 +308,7 @@ class FinancialCompactService(CompactService):
         if any(x["attempt"]==id for x in rows):return (409,"id_collision")
         # No unbounded decoding/retention. Oversized strings rejected by existing parse.
         size=min(len(raw.encode("utf-8",errors="replace")) if isinstance(raw,str) and len(raw)<=MAX_BODY else MAX_BODY+1,MAX_BODY+1)
-        snap,problem=self._metrics(r,now)
+        snap,problem=self._metrics_for_tx(tx,r,now,pending_charge=int(mode=="normal"))
         if mode=="normal" and (r["paused"] or problem):
             if problem:self._latch(tx,r,problem)
             self._record(tx,id,("","",""),now,size,mode,0,"denied",r["fence"])
@@ -342,6 +351,10 @@ class FinancialCompactService(CompactService):
         sql(tx,"UPDATE fg_attempt SET state=? WHERE account=? AND attempt=? AND state='reserved'",
             (state,self.account,id))
 
+    def _confirm_receipt(self,tx,op):
+        sql(tx,"UPDATE fg_attempt SET state='done' WHERE account=? AND campaign=? AND actor=? AND op_id=? AND op_fp=? AND state='unknown'",
+            (self.account,op["scope"]["campaignId"],op["scope"]["actorId"],op["id"],fingerprint(op)))
+
     def _call(self,action,raw,bearer,authorize,mode,attempt_id):
         id=valid_id(attempt_id or secrets.token_hex(16))
         try:
@@ -358,7 +371,7 @@ class FinancialCompactService(CompactService):
             def work(tx):
                 now=self._now(); r=self._guard(tx)
                 self._control(tx)
-                if now<r["last_now"] or (mode=="normal" and (r["paused"] or r["fence"]!=gate or self._metrics(r,now)[1])):
+                if now<r["last_now"] or (mode=="normal" and (r["paused"] or r["fence"]!=gate or self._metrics_for_tx(tx,r,now)[1])):
                     reject(429,"quota")
                 b=parse(raw)
                 authorize(tx,action,b,bearer,now)
@@ -368,10 +381,7 @@ class FinancialCompactService(CompactService):
             if mode=="recovery" and action=="receipt" and result.get("receipt") is not None:
                 # Existing _game checks exact op fingerprint and authenticated scope.
                 b=parse(raw); op=validate_op(b["payload"])
-                def receipt_confirm(tx):
-                    sql(tx,"UPDATE fg_attempt SET state='done' WHERE account=? AND campaign=? AND actor=? AND op_id=? AND op_fp=? AND state='unknown'",
-                        (self.account,op["scope"]["campaignId"],op["scope"]["actorId"],op["id"],fingerprint(op)))
-                self.store.transact(receipt_confirm,tag="receipt-confirm")
+                self.store.transact(lambda tx:self._confirm_receipt(tx,op),tag="receipt-confirm")
             response=(200,result)
         except UnknownCommit:state="unknown"; response=(503,{"error":"unknown_commit"})
         except Fault as e:response=(e.status,{"error":e.code})
@@ -439,7 +449,7 @@ class FinancialCompactService(CompactService):
             if want==bool(r["paused"]):return {"paused":want,"fence":r["fence"]}
             if not want:
                 self._control(tx)
-                snap,problem=self._metrics(r,now)
+                snap,problem=self._metrics_for_tx(tx,r,now)
                 rows=self._attempts(tx)
                 if (problem or any(x["state"] in ("reserved","unknown") for x in rows) or
                         self._limits(rows,("","",""),now,0,snap,"normal") or
@@ -461,7 +471,7 @@ class FinancialCompactService(CompactService):
         except Exception:return 503,{"error":"storage"}
 
     def _status(self,tx,r,now):
-        snap,problem=self._metrics(r,now); rows=self._attempts(tx); month,_,day=calendar(now)
+        snap,problem=self._metrics_for_tx(tx,r,now); rows=self._attempts(tx); month,_,day=calendar(now)
         def totals(s,mode):
             return sum(x["cost"] for x in rows if (x["ts"]>=s or x["state"] in ("reserved","unknown")) and x["mode"]==mode)
         month_cost=totals(month,"normal"); day_cost=totals(day,"normal")

@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05E — 2 января 2027, b276 без bump
+
+Локальный lag-aware candidate PASS (311 checks), delay сам по себе допускается только при synthetic authoritative proof с finite external/attempt envelope и fresh local counters. Provisional billing/watermark и actual observations раздельно, coverage-only release, unresolved rollover carry, GM-only/explicit resume. Предложенный тестовый cap 2 ₽ uncovered/external, 0.50 ₽ external ceiling, не production policy; действующие 50 ₽ target/1 ₽ recovery/300s остаются. Реальные cutoff/period/metrics/атрибуция, pre-admission physical stop, multi-instance native ledger и calibration — отдельное согласованное ТЗ без live costs; production fail closed. [CLOUD_05E_REPORT.md](CLOUD_05E_REPORT.md).
+
 ## CLOUD-05D — 2 января 2027, b276 без bump
 
 Read-only billing API подтверждён: 5 отчётных RPC, итоговая account/SKU пара PASS, rounded console match. Реальный DAY grouping UTC+03 на UTC selection, 4 SKU подтверждены, RU row отсутствовала, watermark unavailable. 05A 300s и defaults без изменений, guard fail closed. Следующая отдельно согласованная работа — явная lag-aware policy с границей периодов и conservative ledger, фактическое наблюдение отдельно от billed/estimate, идентичность/least privilege native guard и physical stop. 50 ₽ — ориентир, не hard cap; Monium и внешние расходы учитывать. [CLOUD_05D_REPORT.md](CLOUD_05D_REPORT.md).

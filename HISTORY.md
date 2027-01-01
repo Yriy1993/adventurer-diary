@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-05E (02.01.2027, b276 без bump): synthetic opt-in SQLite lag-aware reconciliation поверх 05A; exact coverage/cutoff, external risk, durable withheld/recovery/restart/rollover, no double count, GM-only. 311 PASS (42 новых); 05A defaults, runtime, main и реальные ресурсы неизменны. [CLOUD_05E_REPORT.md](CLOUD_05E_REPORT.md).
+
 - CLOUD-05D (02.01.2027, b276 без bump): 5 ограниченных read-only Billing RPC SUCCESS, старый strict parser DAY anchor выявил UTC+03 при UTC dates; корректировка parser/partial verified SKU catalog, финальная пара PASS, кабинет rounded match, unknown RU/watermark и 05A paused. 269 local PASS (55 новых), отдельная privacy check PASS; никаких ресурсных изменений, main b275. [CLOUD_05D_REPORT.md](CLOUD_05D_REPORT.md).
 
 - CLOUD-05C (02.01.2027, b276 без bump): серверный read-only account/SKU parser, official gRPC SDK, exact Decimal, scope/privacy, provisional UTC, no invented watermark, shared durable rate, 264 PASS (50 новых). 05A admission остаётся закрытым; 05D отдельно после checkpoint. [CLOUD_05C_REPORT.md](CLOUD_05C_REPORT.md).
