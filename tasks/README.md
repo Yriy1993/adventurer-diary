@@ -133,3 +133,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — b274 (01.01.2027)
 Только dot-b274-test-inventory-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от 4d390030be249219dc406425e1b8fe259de19f8d, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — аудит Безумной науки (01.01.2027)
+Только dot-weird-science-technical-audit-v1, READY/IN_PROGRESS, ручной старт Юры: AUDIT_ONLY, единственный исполнитель. Разрешены только ROADMAP.md в develop одним проверенным fast-forward от 8e5c22dee92f70c893e362b2504d342e9885c282, новый отчёт reports и собственный журнал tasks. Runtime, тесты, BUILD/CACHE, main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
