@@ -1,0 +1,8 @@
+STATUS: IN_PROGRESS
+TASK_ID: dot-cloud-05fg-financial-integration-v1
+TASK_SHA: a93573b2d6cfc05f92e308fd4fd5d01e290f583d
+TASK_BLOB: 522ed7054ef6f387c37f3f370596d8c0bb0d1bab
+BASE_SHA: 59454b241d8f2c1ac47c348a61f1c5219832959b
+RUN_ID: dot-05fg-20270102
+START_UTC: 2027-01-01T22:35:13.772Z
+05F local prototype first; 05G not started.
