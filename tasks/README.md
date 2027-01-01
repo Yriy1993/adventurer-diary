@@ -121,3 +121,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — b271 (01.01.2027)
 Только dot-b271-darksight-smite-warrior-gift-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от 849850b1da27debb7d3bb3d02d750fc1aa69a5ba, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — b272 (01.01.2027)
+Только dot-b272-remaining-powers-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от 3f5c3f5ecb0264196c90fbd2796df861d987bd35, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
