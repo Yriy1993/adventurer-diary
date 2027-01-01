@@ -137,3 +137,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — аудит Безумной науки (01.01.2027)
 Только dot-weird-science-technical-audit-v1, READY/IN_PROGRESS, ручной старт Юры: AUDIT_ONLY, единственный исполнитель. Разрешены только ROADMAP.md в develop одним проверенным fast-forward от 8e5c22dee92f70c893e362b2504d342e9885c282, новый отчёт reports и собственный журнал tasks. Runtime, тесты, BUILD/CACHE, main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — b275 (01.01.2027)
+Только dot-b275-release-fixes-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от cf60d6cf8c70dbfcb5c9d3374c867b7f79e9a6a4, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
