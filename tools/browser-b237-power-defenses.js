@@ -89,24 +89,61 @@ async function run() {
     let state=await stun.evaluate(()=>({first:[SW.get('first').res.sh,SW.get('first').res.wo],second:[SW.get('second').res.sh,SW.get('second').res.wo],rows:SW.S.rooms[0].battleDamageRequests}));
     assert.deepEqual(state.first,[true,1]);assert.deepEqual(state.second,[false,0]);assert.equal(state.rows.length,1);assert.equal(state.rows[0].powerId,'stun');
     console.log('PASS DEF-01 Stun uses Vigor -2 on raise; failed already-shaken target gains no wound and tied defense passes');
-    const blind=await setup('blind');await select(blind,'Первая цель');await select(blind,'Вторая цель');await blind.locator('#net-power-variant236').selectOption('medium');
-    await blind.locator('[data-a="netpowerapply"]').click();await blind.locator('#area-master-roll225').waitFor({timeout:5000});
+    const blind=await setup('blind');
+    const before=await blind.evaluate(()=>SW.dv(SW.get('first')).parry);
+    await blind.locator('#net-power-variant236').selectOption('medium');
+    await select(blind,'Первая цель');await select(blind,'Вторая цель');
+    assert.equal(await blind.locator('#md [data-net-target]:checked').count(),2);
+    await blind.locator('[data-a="netpowerapply"]').click();
+    assert.equal(await blind.evaluate(()=>SW.S.rooms[0].battleAreaChecks225.length),2);
+    await blind.locator('#area-master-roll225').waitFor({timeout:5000});
     assert.match(await blind.locator('#md h3').textContent(),/Ловкость −4/);
+    const answered=new Set();
     for(let i=0;i<2;i++){
-      await blind.locator('#area-master-roll225').waitFor({timeout:5000});
-      const first=(await blind.locator('#md h3').innerText()).includes('Первая цель');
-      await defend(blind,first?'Первая цель':'Вторая цель',first?12:8,first);
+      const roll=blind.locator('#area-master-roll225');
+      if(!await roll.isVisible()){
+        await blind.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+        await blind.locator('.gm-more summary').click();
+        await blind.locator('.gm-more [data-a="netareamaster225"]').first().click();
+      }
+      await roll.waitFor({timeout:5000});
+      const name=(await blind.locator('#md h3').innerText()).includes('Первая цель')?'Первая цель':'Вторая цель';
+      assert.ok(!answered.has(name));answered.add(name);
+      await defend(blind,name,name==='Первая цель'?12:8,name==='Первая цель');
     }
-    state=await blind.evaluate(()=>({checks:SW.S.rooms[0].battleAreaChecks225,rows:SW.S.rooms[0].battleDamageRequests,first:SW.get('first').res.wo}));
-    assert.equal(state.first,0);assert.equal(state.rows.length,1);assert.match(state.rows[0].note,/Единица/);assert.equal(state.rows[0].powerKind,'manual');assert.equal(state.checks.find(x=>x.targetName==='Первая цель').naturalOne237,true);
-    assert.match(state.rows[0].note,/Защита −2.*зрения, −6.*до выхода из Шока/);
-    assert.deepEqual(state.checks.map(x=>x.blindOutcome267).sort(),['averted','full']);
-    console.log('PASS DEF-02 Blind natural trait die one overrides successful total, exact manual consequences, no fabricated damage');
-    const flash=await setup('blind');await select(flash,'Первая цель');await flash.locator('[data-a="netpowerapply"]').click();
+    const fullState=()=>blind.evaluate(()=>{
+      const D=SW,c=D.get('first'),r=D.S.rooms[0];
+      return {parry:D.dv(c).parry,vision:D.blindVisionPenalty267(c,true),nonvisual:D.blindVisionPenalty267(c,false),
+        wounds:c.res.wo,shaken:D.isShaken(c),outcomes:r.battleAreaChecks225.map(x=>x.blindOutcome267).sort(),
+        applied:r.battleDamageRequests.map(x=>[x.powerKind,x.note,x.status])};
+    });
+    assert.deepEqual(await fullState(),{parry:before-2,vision:-6,nonvisual:0,wounds:0,shaken:true,
+      outcomes:['averted','full'],applied:[['effect','blindFull267','applied']]});
+    await blind.reload();await blind.waitForFunction(()=>window.SW?.blindVisionPenalty267);
+    assert.equal((await fullState()).vision,-6);
+    await blind.evaluate(()=>{const D=SW,c=D.get('first');c.res.sh=false;c.states=c.states.filter(id=>id!=='shaken');D.touch(c);});
+    assert.equal((await fullState()).parry,before);
+    assert.equal((await fullState()).vision,0);
+    console.log('PASS DEF-02 natural Agility one, no wounds, two numeric modifiers only where applicable, F5 and Shaken recovery');
+
+    const flash=await setup('blind');
+    await flash.setViewportSize({width:1280,height:844});
+    const flashBefore=await flash.evaluate(()=>SW.dv(SW.get('first')).parry);
+    await select(flash,'Первая цель');await flash.locator('[data-a="netpowerapply"]').click();
     await defend(flash,'Первая цель',7);
-    const flashResult=await flash.evaluate(()=>({outcome:SW.S.rooms[0].battleAreaChecks225[0].blindOutcome267,request:SW.S.rooms[0].battleDamageRequests[0]}));
-    assert.equal(flashResult.outcome,'flash');
-    assert.match(flashResult.request.note,/Шок и Защита −2 до следующего хода цели/);
+    const flashState=()=>flash.evaluate(()=>{
+      const D=SW,c=D.get('first'),r=D.S.rooms[0];
+      return {parry:D.dv(c).parry,shaken:D.isShaken(c),vision:D.blindVisionPenalty267(c,true),
+        outcome:r.battleAreaChecks225[0].blindOutcome267,note:r.battleDamageRequests[0].note};
+    });
+    assert.deepEqual(await flashState(),{parry:flashBefore-2,shaken:true,vision:0,outcome:'flash',note:'blindFlash267'});
+    await flash.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+    for(let i=0;i<3&&(await flashState()).parry!==flashBefore;i++)await flash.locator('[data-a="gnext"]:visible').first().click();
+    assert.equal((await flashState()).parry,flashBefore);
+    assert.equal((await flashState()).shaken,true);
+    console.log('PASS DEF-02 flash expires at the target turn and retains Shaken');
+
+    if(process.env.BLIND267)return;
     const wave=await setup('wave');await select(wave,'Первая цель');await select(wave,'Вторая цель');await wave.locator('[data-a="netpowerapply"]').click();await wave.locator('#area-master-roll225').waitFor({timeout:5000});
     assert.match(await wave.locator('#md h3').textContent(),/Сила −2/);
     await defend(wave,'Первая цель',2);await defend(wave,'Вторая цель',6);

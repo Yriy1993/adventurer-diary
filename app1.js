@@ -685,8 +685,12 @@
   D.get = function (id) { return D.find(D.S.chars, id); };
   D.cur = function () { return D.get(D.ui.id); };
   D.touch = function (c) { if (c) c.ut = Date.now(); D.save(); };
+  const powerStates267={
+    blindFlash267:{n:'Ослеплён вспышкой',d:'Защита −2 до начала следующего хода.'},
+    blindFull267:{n:'Полностью ослеплён',d:'Защита −2 и проверки, требующие зрения, −6 до выхода из Шока.'}
+  };
   D.stateDef = function (id) {
-    var d = D.find(D.STATES, id);
+    var d = powerStates267[id] || D.find(D.STATES, id);
     var states = D.statesFor();
     return { n: d ? d.n : id, d: states[id] != null ? states[id] : (d ? d.d : '') };
   };

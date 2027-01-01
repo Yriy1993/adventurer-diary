@@ -1450,6 +1450,7 @@
     /* T6: Опутан — Шаг −2 (после SET, до множителей) и Защита −2 */
     if (s.indexOf('bound') >= 0) { m.paceAdd -= 2; m.parry -= 2; }
     if (s.indexOf('stunned') >= 0) m.parry -= 2;
+    if(s.includes('blindFlash267')||s.includes('blindFull267')&&s.includes('shaken'))m.parry-=2;
     if (s.indexOf('crouch') >= 0) m.crouch = true;
     return m;
   };
@@ -1542,12 +1543,17 @@
   D.adrenAct = function (c) { return !!(c && c.cmb && c.cmb.adren); };
   /* T4: штрафы бросков атаки от состояний: список {n, v}; «Лежит» — только ближний бой, «Оглушён» — все атаки.
      Адреналин — бонус +2 ко всем атакам, помечен a:1 и в текстах выводится отдельной меткой «(+2 Адреналин)» */
+  D.blindVisionPenalty267=function(actor,requiresSight){
+    return requiresSight&&actor?.states?.includes('blindFull267')&&D.isShaken(actor)?-6:0;
+  };
   D.stateAtkMods = function (c, melee) {
     var out = [], s = (c && c.states) || [];
     if (melee && s.indexOf('prone') >= 0) out.push({ n: 'Лежит', v: -2 });
     if (s.indexOf('stunned') >= 0) out.push({ n: 'Оглушён', v: -2 });
     if (s.indexOf('grappled') >= 0) out.push({ n: 'Захвачен', v: -4 });
     if (s.indexOf('bound') >= 0) out.push({ n: 'Опутан', v: -2 });
+    const blind=D.blindVisionPenalty267(c,true);
+    if(blind)out.push({n:'Ослепление',v:blind});
     if (D.adrenAct(c)) out.push({ n: 'Адреналин', v: 2, a: 1 });
     return out;
   };
@@ -3949,11 +3955,11 @@
     if (A.transform) { A.transform(p.id, ro); return true; }
     return false;
   };
-  D.powerCheckBonus=function(c,k){var d=D.dv(c),attr=D.powerAttrId(k)||D.skAttr(c,k);
-    return (D.powerParamBonus?D.powerParamBonus(c,k):0)-(d.pen||0)-(['agility','strength'].indexOf(attr)>=0?(d.loadPen||0):0)+(c.combat.active?D.actionPenalty(c):0)+(c.res.card&&c.res.card.j?2:0);
+  D.powerCheckBonus=function(c,k,vision=false){var d=D.dv(c),attr=D.powerAttrId(k)||D.skAttr(c,k);
+    return (D.powerParamBonus?D.powerParamBonus(c,k):0)-(d.pen||0)-(['agility','strength'].indexOf(attr)>=0?(d.loadPen||0):0)+(c.combat.active?D.actionPenalty(c):0)+(c.res.card&&c.res.card.j?2:0)+D.blindVisionPenalty267(c,vision);
   };
   function castRoll(c){var source=D.powerSource(c),final=document.getElementById('cp-final');
-    return D.numv('cp-roll')+(final&&!final.checked&&source&&source.sk?D.powerCheckBonus(c,source.sk):0);
+    return D.numv('cp-roll')+(final&&!final.checked&&source&&source.sk?D.powerCheckBonus(c,source.sk,D.chk('cp-vision267')):0);
   }
   function castDamage(c){var final=document.getElementById('cp-dmg-final');return D.numv('cp-dmg')+(final&&!final.checked&&c.res.card&&c.res.card.j?2:0);}
   function peaceFreeFields253(pw,individual){
@@ -4018,7 +4024,7 @@
       '<p>' + esc(p.full || p.d || '') + '</p>'+(peace&&!D.pwRouteable(p)?D.fld('Режим вне боя',D.sel('cp-mode253',peaceTarget?[['target','Выбрать цель'],['free','Свободное применение']]:[['free','Свободное применение']],peaceTarget?'target':'free')):peace?'<p class="sub">Вне боя · особый штатный путь силы, без инициативы.</p>':'')+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+(individualBolts?'':'<div class="fg">' +
       D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
       (p.cat === 'attack' && !chooseAttackTargets && !peace ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
-      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p><label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>')+(chooseAttackTargets?'<p class="sub" id="cp-target-hint253">На следующем шаге выберите цели и внесите отдельные результаты. ОС'+(peace?'':' и действие')+' спишутся при подтверждении.</p>':'')+(p.cat==='attack'&&!network&&!peace?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + (manualSelf249?D.fld('Результат по решению ведущего (вручную)',D.inp('cp-manual249','','text')):'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network && !peace ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable&&!peace ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self"'+(network?'':' checked')+(!network&&D.quickSelfPower264?.(p)?' disabled':'')+'> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>')+(peace&&!D.pwRouteable(p)?peaceFreeFields253(p,individualBolts):''),
+      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p>'+(D.blindVisionPenalty267(c,true)?'<label class="tg"><input type="checkbox" id="cp-vision267"'+(p.cat==='attack'?' checked':'')+'> Проверка требует зрения (−6)</label>':'')+'<label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>')+(chooseAttackTargets?'<p class="sub" id="cp-target-hint253">На следующем шаге выберите цели и внесите отдельные результаты. ОС'+(peace?'':' и действие')+' спишутся при подтверждении.</p>':'')+(p.cat==='attack'&&!network&&!peace?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + (manualSelf249?D.fld('Результат по решению ведущего (вручную)',D.inp('cp-manual249','','text')):'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network && !peace ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable&&!peace ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self"'+(network?'':' checked')+(!network&&D.quickSelfPower264?.(p)?' disabled':'')+'> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>')+(peace&&!D.pwRouteable(p)?peaceFreeFields253(p,individualBolts):''),
       '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network && !peace ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + (network?' К выбору целей':' Применить')+'</button>'));if(peace)refreshPeaceCast253();
   };
   document.addEventListener('change',function(ev){
@@ -5287,6 +5293,7 @@ if (!g && slot === 'hand2') {
       g.homeSlot = '';
     });
     delete c.cmb.running266;delete c.cmb.shots266;delete c.combat.initiative;delete c.combat.seconds263;c.combat.active = false; c.combat.round = 0; c.combat.actions = 0; c.combat.log = [];
+    c.states=c.states.filter(id=>id!=='blindFlash267');
     if(D.sceneCombatEnded)D.sceneCombatEnded(c);c.res.effects=c.res.effects.filter(function(e){return e.powerId==='darksight'&&e.gameTime&&D.gameClockEffectLabel&&D.gameClockEffectLabel(c,e)!==null;}); c.cmb.mn = ''; c.cmb.sw = false; c.cmb.wpn = 'none';
     c.cmb.handPower = { hand1: null, hand2: null }; c.cmb.handMode='one'; c.cmb.handUsed=null;
     var at = Math.max(1, c.cmb.atks || 1); c.cmb.plan = { attacks: at, left: at, frozen: false, frozenVal: null, blocked: false };
@@ -6057,9 +6064,9 @@ if (!g && slot === 'hand2') {
      чтобы статус читался, не открывая памятку раунда. Раны и усталость берём числами
      res.wo/res.fa — стейтов 'wounds'/'fatigued' в D.STATES нет. Незнакомое состояние
      выводится плашкой с именем (не длиннее 10 знаков). Пустой ряд не выводится вовсе. */
-  var RI_ICO = { shaken: 'bolt', dying: 'skull', stunned: 'stars', grappled: 'chains', bound: 'chains', immobil: 'chains', prone: 'down' };
-  var RI_COL = { shaken: 'var(--gold)', dying: 'var(--r2)', stunned: 'var(--gold)', grappled: 'var(--fa)', bound: 'var(--fa)', immobil: 'var(--fa)', prone: 'var(--dim)' };
-  var RI_SKIP = { shaken: 1, dying: 1, stunned: 1, grappled: 1, bound: 1, immobil: 1, immobilized: 1, prone: 1, fatigued: 1, wounds: 1 };
+  var RI_ICO = { blindFlash267:'eyeoff215',blindFull267:'eyeoff215',shaken: 'bolt', dying: 'skull', stunned: 'stars', grappled: 'chains', bound: 'chains', immobil: 'chains', prone: 'down' };
+  var RI_COL = { blindFlash267:'var(--gold)',blindFull267:'var(--gold)',shaken: 'var(--gold)', dying: 'var(--r2)', stunned: 'var(--gold)', grappled: 'var(--fa)', bound: 'var(--fa)', immobil: 'var(--fa)', prone: 'var(--dim)' };
+  var RI_SKIP = { blindFlash267:1,blindFull267:1,shaken: 1, dying: 1, stunned: 1, grappled: 1, bound: 1, immobil: 1, immobilized: 1, prone: 1, fatigued: 1, wounds: 1 };
   D.statusIcons = function (c) {
     if (!c) return '';
     var st = c.states || [], res = c.res || {}, out = [];
@@ -6074,7 +6081,7 @@ if (!g && slot === 'hand2') {
     out.push(fixed('bolt','Шок: '+(res.sh||has('shaken')?'да':'нет'),RI_COL.shaken,!!(res.sh||has('shaken'))));
     out.push(fixed('drop','Ран: '+wo,'var(--r2)',wo>0,wo));
     out.push(fixed('spiral','Усталость: '+fa,'var(--fa)',has('fatigued')||fa>0,fa));
-    ['dying', 'stunned', 'grappled', 'bound', 'immobil', 'prone'].forEach(function (id) {
+    ['dying', 'stunned', 'grappled', 'bound', 'immobil', 'prone', 'blindFlash267', 'blindFull267'].forEach(function (id) {
       if (!has(id) && !(id === 'immobil' && has('immobilized'))) return;
       out.push(sv(RI_ICO[id], D.stateDef(id).n, RI_COL[id]));
     });
