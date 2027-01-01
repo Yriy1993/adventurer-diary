@@ -212,3 +212,9 @@ t.push('rules: ' + ruCode.length + ' (' + ruCode.charAt(0) + ') ' + same({ rules
 out.push('acceptance:');
 t.forEach((x) => out.push('  ' + x));
 console.log(out.join('\n'));
+
+// The historical probe printed FAIL but exited 0; make acceptance failures
+// machine-readable, without treating the measured QR length itself as failure.
+const failures=(rt==='OK'?0:1)+(legacy.includes('z:OK')?0:1)+(legacy.includes('plain:OK')?0:1)+t.filter(x=>x.includes('FAIL')).length;
+console.log((7-failures)+' PASS / '+failures+' FAIL codec acceptance checks');
+if(failures)process.exitCode=1;

@@ -27,7 +27,7 @@ check('all actor save controls persist', (markup.match(/data-a="sceneExceptionSa
 check('field is not represented as a paid lodging plan',!camp.campInfo({id:'field',night:0,food:0}).includes('$0'));
 check('inn preserves lodging and food costs',camp.campInfo({id:'inn1',type:'inn',night:50,food:10}).includes('$50')&&camp.campInfo({id:'inn1',type:'inn',night:50,food:10}).includes('$10'));
 check('treasury icon has bounded explicit height and width',css.includes('[data-layout-id="inventory-party-treasury"] h3>svg.ic{width:18px;height:18px;max-width:18px;max-height:18px'));
-let snapshot={room:{masterBuild:'215'},e:{},b:{fresh:true}};
+let snapshot={room:{masterBuild:'215'},e:{},q:{number:1,phase:'active'},b:{fresh:true}};
 const net=vm.createContext({D:{},personalBattle:()=>snapshot});vm.runInContext(a6.slice(a6.indexOf('  D.netCombatLeaveHtml='),a6.indexOf('  D.netCombatEndTurn=')),net);
 check('same leave permission action present on fresh network battle',net.D.netCombatLeaveHtml({}).includes('data-a="netbattleleave"'));
 snapshot.b.fresh=false;check('stale network snapshot cannot display leave action',net.D.netCombatLeaveHtml({})==='');

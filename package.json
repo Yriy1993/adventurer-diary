@@ -4,7 +4,8 @@
   "description": "",
   "main": "app1.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "python tools/run_tests.py --group quick",
+    "test:full": "python tools/run_tests.py --group full"
   },
   "keywords": [],
   "author": "",

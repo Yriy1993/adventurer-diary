@@ -332,7 +332,9 @@
   }
   function pkUnIx(o) {
     var r, k;
-    if (typeof o === 'string') { ixBuild(); return ixGet(IXR, o); }
+    // Receiver may never have shared a payload in this session.
+    ixBuild();
+    if (typeof o === 'string') return ixGet(IXR, o);
     if (!o || typeof o !== 'object') return o;
     if (Array.isArray(o)) {
       r = [];
@@ -373,22 +375,22 @@
       } else pkUids(v, map);
     }
   }
-  function pkSlim(o, map, base) {
+  function pkSlim(o, map, base, keepScalars) {
     var r, k, v;
     if (typeof o === 'string') return map[o] || o;
     if (!o || typeof o !== 'object') return o;
     if (Array.isArray(o)) {
       r = [];
-      for (k = 0; k < o.length; k++) r.push(pkSlim(o[k], map, null));
+      for (k = 0; k < o.length; k++) r.push(pkSlim(o[k], map, null, keepScalars));
       return r;
     }
     r = {};
     for (k in o) {
       v = o[k];
-      if (v === null || v === undefined || v === false || v === '') continue;
+      if (v === undefined || !keepScalars && (v === null || v === false || v === '')) continue;
       if (PKDROP && typeof v === 'object' && !Object.keys(v).length) continue; /* {} и [] — шаблон */
       if (base && base[k] !== undefined && pkEq(v, base[k])) continue;  /* равно D.mk() */
-      r[PK[k] || k] = pkSlim(v, map, null);
+      r[PK[k] || k] = pkSlim(v, map, null, keepScalars);
     }
     return r;
   }
@@ -418,7 +420,7 @@
     PKDROP = (t === 'char');   /* пустые контейнеры выбрасываем только там, где приём идёт через D.norm */
     pkUids(d, map);
     if (ix) d = pkIx(d);       /* R39c: имена каталога → ссылки '#g3' (uid ссылки '~1' это не трогает) */
-    return [PKTX[t] || '', pkSlim(d, map, t === 'char' ? pkBase() : null)];
+    return [PKTX[t] || '', pkSlim(d, map, t === 'char' ? pkBase() : null, t === 'rules')];
   }
   function pkOpen(s, ix) {
     var o = JSON.parse(s), d;
@@ -2505,7 +2507,7 @@
     });c.ut=Date.now();}catch(e){Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);result='rejected';}
     var record={id:id,masterDid:r.masterDid,roomId:r.roomId,result:result,penetrated:result==='applied'&&penetrated,at:Date.now(),concentration270:result==='applied'?concentrationDamage270:undefined,maintenance270:!!(x.maintenance270||concentrationDamage270||x.powerId==='smite'),smiteUid271:x.powerId==='smite'&&result==='applied'?weaponChoice271:undefined};
     if(result==='rejected'&&x.powerKind==='heal')record.healReason251=healReason||'technical';if(result==='applied'&&Number.isInteger(healedWounds257))record.healedWounds257=healedWounds257;
-    if(result==='applied'&&message)record.notice={id:id,roomId:r.roomId,masterDid:r.masterDid,text:message,kind:x.powerKind==='effect'?'normal':'combat',at:record.at};
+    if(result==='applied'&&message)record.notice={id:id,roomId:r.roomId,masterDid:r.masterDid,text:message,kind:x.powerKind==='heal'?'good':x.powerKind==='effect'?'normal':'combat',at:record.at};
     D.S.netReceipts=D.retainNetReceipts270?D.retainNetReceipts270(rows.concat([record])):rows.concat([record]).slice(-2000);try{localStorage.setItem(D.KEY,JSON.stringify(D.S));}catch(e){D.S.netReceipts=rows;Object.keys(c).forEach(function(k){delete c[k];});Object.assign(c,before);return null;}
     if(result==='rejected'&&privateReject&&D.toast)D.toast(privateReject,'i');
     if(result==='applied'){

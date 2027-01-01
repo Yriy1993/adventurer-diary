@@ -28,7 +28,7 @@ const w=h.ctx.sent.find(m=>m.t==='welcome');assert(w);assert.equal(JSON.parse(w.
 g.ctx.test.guest({...w,from:'host1'});assert.equal(count(g),1);assert.equal(g.api.campaigns()[0].name,room.name);assert.equal(g.api.campaigns()[0].roomId,room.id);
 g.ctx.test.guest({...w,from:'host1'});assert.equal(count(g),1);
 g.A.netcampaignlist();assert(g.ctx.html.includes('Путь &lt;севера&gt;'));assert(g.ctx.html.includes('data-a="campaignGuestOpen"'));assert.equal(g.api.state.active,true);
-g.A.nettab('tr:cloud');assert(g.ctx.html.includes('Путь &lt;севера&gt;'));assert(!g.ctx.html.includes('data-a="netcampaignjoin"'));assert.equal(g.api.state.active,true);
+g.A.nettab('tr:cloud');assert(g.ctx.html.includes('cloud266-panel')&&!g.ctx.html.includes('Путь &lt;севера&gt;'));assert(!g.ctx.html.includes('data-a="netcampaignjoin"'));assert.equal(count(g),1);assert.equal(g.api.state.active,true);
 g.A.nettab('tr:local');assert(g.ctx.html.includes('Путь &lt;севера&gt;'));
 g.A.nettab('tr:online');g.A.netcampaignjoin(room.code);assert.equal(g.api.state.active,true);
 room.name='Новое имя';h.ctx.test.presence('pr',h.api.state.sid);

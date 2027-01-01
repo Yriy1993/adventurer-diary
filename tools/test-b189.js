@@ -6,15 +6,8 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const json=x=>JSON.parse(JSON.stringify(x));let count=0;
 function check(msg,v){assert.ok(v,msg);console.log('PASS '+msg);count++;}
 const store=new Map(),fields={};let html='',rendered=0;
-const document={getElementById:id=>fields[id]||null,addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[]};
-function boot(){
-  const ctx=vm.createContext({window:{},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},console,setTimeout:()=>1,clearTimeout(){},TextEncoder,TextDecoder,btoa,atob});
-  for(let n=1;n<=5;n++)vm.runInContext(read('data'+n+'.js'),ctx);
-  vm.runInContext(read('app1.js'),ctx);const D=ctx.window.SW;
-  Object.assign(D,{ic:()=>'',fld:(n,h)=>'<label>'+n+'</label>'+h,SND:{play(){}},toast(){},mc(){},render(){rendered++;},modal(s){html=s;},mh:(t,b,f)=>'<h1>'+D.esc(t)+'</h1>'+b+f,net:{state:{room:'r',tab:'rooms'},online:{state:{active:false},battleChanged(){},campaignChanged(){}}}});
-  vm.runInContext(read('app6.js'),ctx);
-  return D;
-}
+const {boot:bootRuntime,BUILD}=require('./historical-test-harness');
+function boot(){const {D}=bootRuntime({store,fields});D.modal=s=>html=s;D.render=()=>{rendered++;};return D;}
 const src=read('app7.js');function slice(a,b){const i=src.indexOf(a),j=src.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return src.slice(i,j);}
 // b188 fingerprints were generated from the same real catalogue + app1 at 07c2ea2.
 let D=boot();check('empty local rules preserve b188 fingerprint',D.rulesSig()==='24xpth6jso7');
@@ -41,15 +34,21 @@ D.act.netcampaignrules('r');
 check('master campaign panel explains snapshot scope and retains automation',html.includes('Снимок правил этой кампании')&&html.includes('Обновить из локальных правил')&&html.includes('id="net-auto-effects"')&&html.includes('id="net-damage-mode"'));
 const netSrc=read('app6.js'), guestRules=new Function('D','esc',netSrc.slice(netSrc.indexOf('  function netRulesSummary(data)'),netSrc.indexOf('  function netCampaignRow(code)'))+netSrc.slice(netSrc.indexOf('  function netGuestRulesHtml(r)'),netSrc.indexOf('  function netGuestParty(r)'))+'return netGuestRulesHtml;')(D,D.esc);
 check('guest receives only a labeled campaign snapshot',guestRules(r).includes('Снимок от мастера для этой кампании')&&guestRules(r).includes(sig)&&!guestRules(r).includes('data-a="netrulescapture"'));
-// Load the exact live helper, calculation, and handler, not dead overrides.
-D.effectBonuses=()=>({});D.hmMods=()=>[];D.stateAtkMods=()=>[]; // neutral fixture; full combat tested in browser-b203
-const support=new Function('D','ic','var A=D.act;'+slice('  function armOf(c)', '  /* ---------- заморозка действий')+slice('  function armSum(arm)', '  D.freezeSnap =')+src.slice(src.lastIndexOf('  function manRule(c, w, type, mm)'),src.lastIndexOf('  function manVal(mm, c)'))+slice('  A.gang = function (id, t)', '  A.cmbx =')+'return supportAlliesHtml;')(D,D.ic);
-// manRule occurs twice in the source; only the last definition is active.
+// Manual support renderer stays separate from the modern combat header and inline ally cards.
+const support=new Function('ic',slice('  function supportAlliesHtml(c, act)', '  D.freezeSnap =')+'return supportAlliesHtml;')(D.ic);
 D.ui.v='editor';hero.cmb.actHand=0;hero.cmb.mn='gang';hero.cmb.manPhase='active';
 const arm1=hero.cmb.arm1,arm2=hero.cmb.arm2;let localHtml=support({...hero,campaign:null},arm1);
 check('local hero without powers sees both support buttons',localHtml.includes('Ручная поддержка')&&(localHtml.match(/data-a="gang"/g)||[]).length===2&&!localHtml.includes('netallyopen'));
 check('support section retains layout ID and hides obsolete selector/action',localHtml.includes('data-layout-id="combat-allies"')&&!localHtml.includes('gangpw')&&D.gangPowers===undefined&&D.act.gangpw===undefined);
-html=support(hero,arm1);check('bound hero sees separate modern ally and initiative controls',html.includes('Кампания:')&&html.includes('data-a="netallyopen"')&&html.includes('data-a="netbattleopen"')&&html.includes('Ручная поддержка'));
+r.code='TEST1234';r.masterBuild=BUILD;
+const own={id:'fighter',kind:'pc',owned:true,active:true,name:'QA',turnSerial:1,targetable:true,cardValue:{r:'Т',s:0},state:{wo:0,fa:0,sh:false,incap:false,labels:[]}};
+const ally={id:'ally',heroId:hero.id,token:'token',name:'Уникальный союзник QA',live:false,dead:false,state:{wo:0,fa:0,sh:false},at:[],skills:[],attacks:[],states:[]};
+const view={fresh:true,data:{battleEpoch:'epoch',round:{number:2,phase:'active',rev:1},order:[own],allies:[ally],canDamage:true,published:true,automation:{damage:true,hits:true,effects:true}}};
+D.net.online={...D.net.online,state:{active:true,role:'guest',code:r.code,masterDid:r.masterDid},campaigns:()=>[r],battleView:()=>view,battleReactionView:()=>view,partyConnected:()=>true};
+const controls=D.netCombatControlHtml(hero,true),modernAllies=D.netSheetAllies250(hero);
+html=support(hero,arm1);
+check('bound hero sees separate modern ally and initiative controls',html.includes('Ручная поддержка')&&!html.includes('netallyopen')&&controls.includes('data-a="netbattlequick"')&&modernAllies.includes('Уникальный союзник QA')&&modernAllies.includes('data-a="netallyjoin"'));
+
 D.armOf(hero).type='melee';const tn=D.tnArm(hero,arm1),pp=hero.res.pp,actions=hero.combat.actions,plan=hero.cmb.plan.left;
 for(let i=0;i<6;i++)D.act.gang('',{dataset:{n:'1'}});
 check('manual support is capped at four and applies to melee difficulty',arm1.gang===4&&hero.cmb.gang===4&&D.tnArm(hero,arm1)===tn-4);

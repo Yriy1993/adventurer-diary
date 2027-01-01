@@ -19,7 +19,11 @@ PWA-приложение для создания и ведения персон�
 
 ## Сборка
 
-Текущая разрабатываемая сборка develop: b273 (стабильная main: b265; b273 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+Текущая разрабатываемая сборка develop: b274 (стабильная main: b265; b274 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+
+b274 — реестр и автоматические проверки, точечные исправления QR и уведомлений; [реестр](TEST_REGISTRY.md), [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b274_test_inventory_v1.md).
+
+Автономные проверки: `python tools/run_tests.py --group quick` или `--group full` (внешние сервисы не запускаются).
 
 b273 — исторические тесты и надёжность фрагментов боевого снимка; [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b273_historical_tests_v1.md).
 

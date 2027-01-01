@@ -17,7 +17,7 @@ check('helmet/boots/body armor/medicine/food/water differ',new Set(['helm','boot
 check('stock definitions remain unchanged',!D.GE.some(x=>x.icon&&x.icon.includes('i-')));
 check('instance override remains intact',D.gearGlyph215({...D.find(D.GE,'dagger'),icon:'★'})==='★');
 const net=vm.createContext({esc,ic:D.ic,netFold:(key,title,body,open,cls)=>'<details class="'+cls+'"'+(open?' open':'')+'><summary>'+title+'</summary>'+body+'</details>',D:{}});
-vm.runInContext(a6.slice(a6.indexOf('  function orderLink(r)'),a6.indexOf('  D.netMemoCardState=')),net);
+vm.runInContext(a6.slice(a6.indexOf('  function battleIdle248(data)'),a6.indexOf('  D.netCombatSnapshot=function'))+a6.slice(a6.indexOf('  function orderLink(r)'),a6.indexOf('  D.netMemoCardState=')),net);
 const quick=(data,fresh=true)=>net.quickOrder215({code:'ROOM'},{fresh,data:{order:data}});
 let list=[{name:'Я',active:true},{name:'<Друг>',completed:true},{name:'Выбыл',dead:true}];
 let q=quick(list);
@@ -32,7 +32,7 @@ check('learned power uses real personal aspect and existing casting handler',pow
 check('external effects retain no-own-PP manual mode and default collapsed in network',powers.includes("nsRows(c),!(c.campaign&&c.campaign.key)")&&powers.includes('без своих ПС'));
 check('main sheet uses existing aspect editor and quick picker',read('app3.js').includes('power-main215')&&read('app3.js').includes('data-a="powerAspectOpen"')&&read('app3.js').includes('data-a="quickpick"'));
 check('three presets still use existing independently editable handlers',src.includes('data-a="presetedit"')&&src.includes('data-layout-id="combat-kit-'));
-check('hand actions remain in header, layout selector and both cards exist',src.includes("'+actions215+'</div>'+D.hmSwitchHtml(c)")&&src.includes('hand-layout-')&&src.includes("handCard(c, d, 'hand1'")&&src.includes("handCard(c, d, 'hand2'"));
+check('hand actions remain in header, layout selector and both cards exist',(function(){const h=src.slice(src.indexOf('    var handsFrame ='),src.indexOf('    var handsFrame =')+2600);return h.includes('data-layout-id="combat-hands"')&&h.indexOf('actions215')>=0&&h.indexOf('actions215')<h.indexOf('D.hmSwitchHtml(c)')&&h.includes('hand-layout-')&&h.includes("handCard(c, d, 'hand1'")&&h.includes("handCard(c, d, 'hand2'");})());
 check('master add fold retains the three original add actions', ['gcadd','netbattlepick','netnpcpick'].every(x=>read('app5.js').includes('data-a="'+x+'"'))&&read('app5.js').includes("D.foldBlock('gm-add215'"));
 check('all original dock controls remain in app', ['Счётчики','Манёвры','Доступ','Боезапас','Силы','Памятка','Призывы'].every(x=>src.includes(x)));
 check('direct network battle navigation is captured for return', read('app2.js').includes('[data-a="netbattlequick"],[data-a="netbattleopen"]'));

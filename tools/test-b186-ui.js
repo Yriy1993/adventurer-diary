@@ -4,31 +4,15 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('node:vm'),path=require('path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 let count=0;function check(msg,v){assert.ok(v,msg);console.log('PASS '+msg);count++;}
-const fields={},document={addEventListener(){},getElementById:id=>fields[id]||null,querySelector:()=>null,querySelectorAll:()=>[]};
-let html='',saved=0,snapshotPush=0,seq=0,toasts=[],stored='';
-const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const edge={id:'block',n:'Блок',c:'Боевые',r:1,fx:{parry:1}};
-const powers={
- warriorGift:{id:'warriorGift',n:'Дар воина',cat:'support',ppN:4,du:'3 (1/раунд)',d:'Дар'},
- boostLower:{id:'boostLower',n:'Усилить параметр',cat:'support',ppN:2,du:'3 (1/раунд)',d:'Усиление'},
- armor:{id:'armor',n:'Доспех',cat:'support',ppN:2,du:'3 (1/раунд)',d:'Броня'},
- summonAlly:{id:'summonAlly',n:'Призыв',cat:'summon',ppN:3,du:'3 (1/раунд)',d:'Призыв'}
-};
-const hero={id:'h',locked:true,xp:40,ed:[],pw:Object.keys(powers).map(id=>({id})),at:{strength:6},atB:{},sk:{fighting:6},res:{pp:20,effects:[]},combat:{active:false,log:[],actions:0},cmb:{},states:[],ge:[],summoned:[]};
-const room={id:'r',name:'Тестовая кампания',online:false,code:'TEST1234',players:[],npcs:[],rulesData:{rules:{attrPts:5,skillPts:15,funds:500,maxHind:4,setting:{}},sig:'test'},rulesRev:1};
-const D={act:{},tabs:{cmb:{}},views:{},ui:{v:'home'},S:{chars:[],rooms:[room],gm:{combat:[]}},ZONES:[],esc,ic:()=>'',cl:()=>'',cp:x=>JSON.parse(JSON.stringify(x)),
-  ed:id=>id==='block'?edge:null,EDGES:()=>[edge],ec:()=>0,fxSum:()=>0,sv:(c,id)=>c.sk[id]||0,atEff:(c,id)=>c.at[id],invSk:()=>0,nd:v=>v+2,pd:v=>v-2,AT:[{id:'strength',n:'Сила'}],allSkillIds:()=>['fighting'],skName:(_,id)=>id,rankOf:()=>2,pwr:id=>powers[id],
-  cur:()=>hero,powerSource:()=>({sk:'fighting'}),arcane:()=>({sk:'fighting'}),rollParamLabel:()=> 'Драка (d6)',rollFormula:(_,s)=>s,uid:()=>String(++seq),setOn:()=>false,injHealCheck(){},touch(){},render(){},toast:m=>toasts.push(m),SND:{play(){}},
-  mh:(title,body,foot)=>'<h1>'+esc(title)+'</h1>'+body+foot,modal(s){html=s;},mc(){html='';},fld:(label,content)=>'<label>'+esc(label)+'</label>'+content,
-  inp:(id,value)=>'<input id="'+id+'" value="'+esc(value)+'">',sel:(id,opts)=>'<select id="'+id+'">'+opts.map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select>',
-  val:id=>fields[id]?.value??'',numv:id=>Number(fields[id]?.value||0),save(){saved++;stored=JSON.stringify(D.S);},load(){},profileName:()=> 'Мастер',SETTING:[],net:{state:{room:'r',tab:'rooms'},online:{state:{active:false},battleChanged(){snapshotPush++;},fmt:s=>s,newCode:()=>"ABCDEF12",norm:s=>s}},get:()=>null};
-const sandbox={window:{SW:D},document,localStorage:{getItem:()=>null,setItem(){}},console,setTimeout:fn=>{fn();return 0;},clearTimeout,TextEncoder,TextDecoder};
-vm.createContext(sandbox);
-const source=read('app7.js');
-function moduleBetween(start,end){const i=source.indexOf(start),j=source.indexOf(end,i+start.length);assert(i>=0&&j>i);vm.runInContext(source.slice(i,j),sandbox,{filename:'app7.js'});}
-moduleBetween('/* patch2:', '/* patch3:'); // real first closure with helper definitions
-moduleBetween('/* patch5:', '/* patch6:'); // real later closure containing both UI actions
-D.dv=()=>({pen:0,loadPen:0});D.powerAttrId=()=>'';D.skAttr=()=> 'agility';D.sgn=n=>n>=0?'+'+n:String(n); // neutral derived stats for isolated modal fixture
+const {boot}=require('./historical-test-harness');
+const fields={},store=new Map();let html='',saved=0,snapshotPush=0,toasts=[],stored='';
+const {D}=boot({fields,store,write(k,v){saved++;stored=v;store.set(k,v);}});
+D.modal=x=>html=x;D.mc=()=>{html='';};D.toast=m=>toasts.push(m);
+const hero=D.norm(D.mk());hero.id='h';hero.locked=true;hero.xp=40;hero.at.strength=6;hero.sk.fighting=6;hero.sk.spellcasting=6;hero.ed=[{id:'ab_magic',count:1}];
+hero.pw=['warriorGift','boostLower','armor','summonAlly'].map(id=>({id}));hero.res.pp=20;
+D.S.chars=[hero];D.ui.id=hero.id;D.ui.v='editor';
+const room={id:'r',name:'Тестовая кампания',online:false,code:'TEST1234',players:[],npcs:[],rulesData:{rules:D.cp(D.S.rules),states:{},sig:'test'},rulesRev:1};
+D.S.rooms=[room];D.net.state.room='r';D.net.state.tab='rooms';D.net.online.battleChanged=()=>{snapshotPush++;};fields['cp-final']={checked:true};
 D.castModal('warriorGift','');
 check('normal cast modal opens across IIFE boundaries',html.includes('id="cp-choice"')&&html.includes('Блок'));
 fields['cp-choice']={value:''};fields['cp-roll']={value:'4'};fields['cp-self']={checked:true};
@@ -50,10 +34,8 @@ check('ordinary power still applies',hero.res.pp===12&&hero.res.effects.some(x=>
 D.castModal('summonAlly','');check('summoning power still opens',html.includes('Призыв')&&!html.includes('cp-choice'));
 let routed=false;D.act.summon=()=>{routed=true;};D.act.castapply('summonAlly',{dataset:{}});
 check('successful summon still uses its existing route',routed&&hero.res.pp===12);
-// b187: read the actual immutable game database; no fixed-rank or single-edge fixture.
-const realContext={window:{}};vm.createContext(realContext);
-vm.runInContext(read('data1.js'),realContext,{filename:'data1.js'});
-const real=realContext.window.SW;D.RK=real.RK;D.rankOf=real.rankOf;D.EDGES=()=>real.EG;D.ed=id=>real.EG.find(e=>e.id===id);
+// Actual catalogue already loaded, no fixed-rank fixture.
+const real=D;
 const rankCounts=[0,8,18,20,20],xpByRank=[0,20,40,60,80],combatEdges=real.EG.filter(e=>e.c==='Боевые');
 function optionState(markup,id){const option=markup.match(new RegExp('<option value="'+id+'"([^>]*)>'));return option?option[1].includes('disabled')?'locked':'allowed':'absent';}
 for(const [rank,xp] of xpByRank.entries()){
@@ -70,14 +52,14 @@ check('Seasoned can pick novice edge but not seasoned edge',optionState(html,'fi
 fields['cp-choice'].value='block';D.act.castapply('warriorGift',{dataset:{}});
 check('forged higher-rank selection rejected without PP spending',hero.res.pp===20&&hero.res.effects.length===0);
 fields['cp-choice'].value='firstStrike';D.act.castapply('warriorGift',{dataset:{}});
-check('real available combat edge applies despite unfulfilled ordinary prerequisites',hero.res.pp===16&&D.ec(hero,'firstStrike')===1&&hero.ed.length===0);
+check('real available combat edge applies despite unfulfilled ordinary prerequisites',hero.res.pp===16&&D.ec(hero,'firstStrike')===1&&hero.ed.length===1&&hero.ed[0].id==='ab_magic');
 hero.xp=0;D.buffModal('warriorGift');
 check('manual received gift is unrestricted by recipient rank',combatEdges.every(e=>optionState(html,e.id)==='allowed')&&html.includes('ранг проверяется у заклинателя'));
 fields['bf-choice'].value='block';D.act.buffapply('warriorGift');
 check('Novice recipient can receive higher-rank edge from eligible caster',hero.res.pp===16&&D.ec(hero,'block')===1);
-hero.res.effects=[];check('expiry preserves base sheet',D.ec(hero,'block')===0&&hero.ed.length===0);
+hero.res.effects=[];check('expiry preserves base sheet',D.ec(hero,'block')===0&&hero.ed.length===1&&hero.ed[0].id==='ab_magic');
 // Full app6 module, not extracted settings functions.
-vm.runInContext(read('app6.js'),sandbox,{filename:'app6.js'});
+D.ui.v='home';
 D.netModal();
 check('main campaign panel offers rules before any combat',html.includes('data-section="rules"'));
 D.act.netcampaignrules('r');
