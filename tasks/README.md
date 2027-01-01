@@ -161,3 +161,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — CLOUD-04G (01.01.2027)
 Только dot-cloud-04g-native-benchmark-v1, READY/IN_PROGRESS, ручной старт Юры: AUDIT_ONLY, Дот единственный исполнитель. Разрешены один ограниченный приватный временный стенд Function/YDB/узкая SA, native benchmark и обязательный cleanup по ТЗ, новый отчёт reports и собственный журнал tasks. Develop/main/runtime, существующие облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — CLOUD-05A (02.01.2027)
+Только dot-cloud-05a-financial-guard-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, разрешены cloud/ prototype/tests и указанная документация одним проверенным fast-forward develop от a4ded830f9a9ddfc506c150838df660a1cd1e670, новый отчёт reports и собственный журнал tasks. Main, игровой runtime, BUILD/CACHE, data1–5, реальные облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
