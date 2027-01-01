@@ -6,3 +6,6 @@ STATUS: IN_PROGRESS
 RUN_ID: dot-cloud04f-20270101T200909787Z
 UTC_STARTED: 2027-01-01T20:09:09.787Z
 Ручной старт Юры: один полноценный async package, private IAM-only Function/isolated YDB/SA, минимальный smoke; без benchmark. До create preflight, local package проверки, watchdog, exact cleanup, бюджет ≤1 ₽. Develop/main не менять.
+LIVE_PREFIX: cloud04f-1fc7dcb85d
+WATCHDOG_ARMED: 2027-01-01T20:15:57Z; deadline 20:25:57Z
+PRECREATE: exact baseline, dry cleanup and manifest PASS; one attempt, no resubmit.
