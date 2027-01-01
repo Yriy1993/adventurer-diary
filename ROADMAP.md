@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-06B — 2 января 2027, b277 без bump
+
+Local design+mock PASS (425 targeted tests, 54 новых). 06A/B checkpoints; real provisioning/production по-прежнему BLOCKED. Следующий ограниченный пакет CLOUD-06C: явный recovery/cleanup contract, exact ownership/readback и безопасный partial/full lifecycle отдельно; реальные операции только при отдельном утверждённом ТЗ и proof prerequisites. 06D wizard later; no auto transition. Main b275. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).
+
 ## CLOUD-06A — 2 января 2027, b277 без bump
 
 Документирован безопасный local provisioning: официальный browser/yc init, отдельный folder/SA, bounded plan/confirmation, no real calls. Gateway HTTP JWT only; native isolation/physical stop/issuer/actual costs still need proof. 06B mock после checkpoint, 06C recovery/cleanup и 06D wizard только отдельным ТЗ. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).
