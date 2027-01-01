@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-06C — 2 января 2027, b277 без bump
+
+Local lifecycle PASS: диагностика, readback-only, pause/stop/resume, separately confirmed full cleanup. 06D wizard только на fixture contract v1 после checkpoint; actual deployment/physical/native gates remain blocked. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).
+
 ## CLOUD-06B — 2 января 2027, b277 без bump
 
 Local design+mock PASS (425 targeted tests, 54 новых). 06A/B checkpoints; real provisioning/production по-прежнему BLOCKED. Следующий ограниченный пакет CLOUD-06C: явный recovery/cleanup contract, exact ownership/readback и безопасный partial/full lifecycle отдельно; реальные операции только при отдельном утверждённом ТЗ и proof prerequisites. 06D wizard later; no auto transition. Main b275. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).

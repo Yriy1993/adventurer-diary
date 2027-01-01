@@ -30,6 +30,7 @@ class MockProvider:
               proof TEXT NOT NULL, request_id TEXT NOT NULL, intent TEXT NOT NULL,
               UNIQUE(scope,name))""")
             c.execute("CREATE TABLE IF NOT EXISTS claims (scope TEXT NOT NULL, installation TEXT NOT NULL, authority TEXT NOT NULL, PRIMARY KEY(scope,installation))")
+            c.execute("CREATE TABLE IF NOT EXISTS demo_ingress (id TEXT PRIMARY KEY, state TEXT NOT NULL)")
             c.execute("""CREATE TABLE IF NOT EXISTS operations (
               request_id TEXT PRIMARY KEY, kind TEXT NOT NULL, proof TEXT NOT NULL, resource_id TEXT NOT NULL)""")
             pf = Preflight(scope, 1, 0, True, PERMISSIONS, tuple((k, n+2) for k,n in QUOTAS),
@@ -106,7 +107,7 @@ class MockProvider:
         return installation,authority, None if row is None else row["authority"]
 
     def inject(self, event: str, *faults: str):
-        if not (event == "preflight" or event.startswith(("create:", "observe:", "delete:", "inspect:", "delete-observe:"))):
+        if not (event == "preflight" or event.startswith(("create:", "observe:", "delete:", "inspect:", "delete-observe:", "ingress:", "ingress-observe:"))):
             fail("fixture_invalid")
         if any(f not in {"unknown", "before", "after", "reject", "conflict", "secret-error", "ok"} for f in faults):
             fail("fixture_invalid")
@@ -176,6 +177,8 @@ class MockProvider:
                           (rid,self.scope_key,intent.step.name,intent.proof,intent.request_id,canonical(asdict(intent))))
                 c.execute("INSERT INTO operations VALUES (?,?,?,?)",
                           (intent.request_id,"create",intent.proof,rid))
+                if intent.step.key=="gateway":
+                    c.execute("INSERT INTO demo_ingress VALUES (?,?)",(rid,"ready-demo"))
         if f == "after":
             fail("response_unknown")
 
@@ -202,6 +205,46 @@ class MockProvider:
             return obs
         return obs if obs.resource.resource_id == resource_id else Observation("conflict")
 
+    def ingress(self, rid, intent):
+        """Independent read of a *synthetic* ingress marker; no endpoint exists."""
+        self._intent(intent)
+        self.calls.append(("ingress-read",intent.step.key))
+        if intent.step.key!="gateway" or self._fault("ingress-observe:gateway")!="ok":
+            return "unknown"
+        with self.tx() as c:
+            o=self._create_evidence(c,intent)
+            if o.status!="found" or o.resource.resource_id!=rid:
+                return "conflict"
+            row=c.execute("SELECT state FROM demo_ingress WHERE id=?",(rid,)).fetchone()
+            return row[0] if row and row[0] in ("closed","ready-demo") else "unknown"
+
+    def set_ingress(self,rid,intent,desired):
+        self._intent(intent)
+        if intent.step.key!="gateway" or desired not in ("closed","ready-demo"):
+            fail("intent_invalid")
+        self.calls.append(("ingress-"+desired,intent.step.key))
+        f=self._fault("ingress:gateway")
+        if f in ("unknown","before"):
+            fail("response_unknown")
+        if f=="reject":
+            fail("permission_missing")
+        with self.tx() as c:
+            o=self._create_evidence(c,intent)
+            if o.status!="found" or o.resource.resource_id!=rid:
+                fail("ownership_conflict")
+            if c.execute("UPDATE demo_ingress SET state=? WHERE id=?",(desired,rid)).rowcount!=1:
+                fail("observation_unknown")
+        if f=="after":
+            fail("response_unknown")
+
+    def foreign_dependencies(self, owned_ids):
+        """Bounded fixture check, no real provider list."""
+        with self.tx() as c:
+            rows=c.execute("SELECT id,intent FROM resources WHERE scope=? LIMIT 513",(self.scope_key,)).fetchall()
+            if len(rows)>512:
+                fail("observation_unknown")
+            return any(row["id"] not in owned_ids and any(d[1] in owned_ids for d in json.loads(row["intent"]).get("dependencies",[])) for row in rows)
+
     @staticmethod
     def delete_id(resource_id, intent):
         return digest(["rollback",intent.plan_digest,intent.step.key,resource_id,intent.proof])
@@ -223,6 +266,10 @@ class MockProvider:
             if obs.status == "found":
                 if "owned.rollback" not in self._pf(c).permissions:
                     fail("permission_missing")
+                if intent.step.key=="gateway":
+                    ingress=c.execute("SELECT state FROM demo_ingress WHERE id=?",(resource_id,)).fetchone()
+                    if not ingress or ingress[0]!="closed":
+                        fail("ingress_open")
                 # Never remove a resource still referred to by any other resource.
                 rows = c.execute("SELECT intent FROM resources WHERE id<>?", (resource_id,))
                 for row in rows:
@@ -231,6 +278,8 @@ class MockProvider:
                 c.execute("DELETE FROM resources WHERE id=? AND scope=? AND proof=?",
                           (resource_id,self.scope_key,intent.proof))
                 c.execute("INSERT INTO operations VALUES (?,?,?,?)", (request_id,"delete",intent.proof,resource_id))
+                if intent.step.key=="gateway":
+                    c.execute("DELETE FROM demo_ingress WHERE id=?",(resource_id,))
         if f == "after":
             fail("response_unknown")
 

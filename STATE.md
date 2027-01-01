@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-06C / b277 без bump** (02.01.2027): mock lifecycle, readback-only recovery, synthetic pause/resume, immutable full cleanup plan/consent/closure/receipts. 77 PASS (23 новых). Sanitized fixture contract v1 для 06D, no real calls. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).
+
 **CLOUD-06B / b277 без bump** (02.01.2027): isolated mock provisioning PASS: typed bounded DAG, preflight/digest approval, durable journal/independent provider claim, readback-first retries, cancellation and scoped rollback. 425 targeted PASS (54 новых, включая реальный отдельный процесс/локальный crash); actual provider/production/UI excluded. Main b275, финансовые модули и runtime неизменны. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).
 
 **CLOUD-06A / b277 без bump** (02.01.2027): documented local provisioning design PASS; official browser/yc auth, bounded manifest/permissions/cost/approval, IAM separation and physical stop/native proof blockers. Никаких account calls; production disabled. 06B only after checkpoint. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).

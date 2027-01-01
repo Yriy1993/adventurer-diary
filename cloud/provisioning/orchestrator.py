@@ -22,7 +22,7 @@ _CODES = frozenset({"scope_invalid","scope_mismatch","preflight_invalid","prefli
                     "observation_unknown","provider_rejected","response_unknown","attempt_limit","deadline",
                     "dependency_missing","dependency_in_use","dependency_invalid","journal_invalid",
                     "provider_mismatch","provider_error","storage","cancelled","busy","not_found",
-                    "rollback_invalid","rollback_confirmation","completed","intent_invalid","rollback_required"})
+                    "rollback_invalid","rollback_confirmation","completed","intent_invalid","rollback_required","paused","ingress_open","cleanup_changed","cleanup_confirmation","cleanup_reapproval","cleanup_required"})
 _RETRYABLE = frozenset({"observation_unknown", "response_unknown", "deadline", "provider_error"})
 
 
@@ -87,6 +87,8 @@ class Orchestrator:
               rollback_approval TEXT UNIQUE, rollback_at INTEGER, rollback_expires INTEGER,
               UNIQUE(scope,installation))""")
             c.execute("CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, plan TEXT NOT NULL, kind TEXT NOT NULL)")
+            c.execute("CREATE TABLE IF NOT EXISTS lifecycle (plan TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0, fence INTEGER NOT NULL DEFAULT 0, cleanup TEXT, full_started INTEGER NOT NULL DEFAULT 0)")
+            c.execute("INSERT OR IGNORE INTO lifecycle(plan) SELECT digest FROM runs")
             c.execute("""CREATE TABLE IF NOT EXISTS steps (
               plan TEXT NOT NULL, position INTEGER NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL,
               intent TEXT, id TEXT, attempts INTEGER NOT NULL DEFAULT 0, delete_attempts INTEGER NOT NULL DEFAULT 0,
@@ -246,6 +248,7 @@ class Orchestrator:
                               (expected_digest,canonical(p.scope.__dict__),p.installation,p.body,self.provider.identity,approval_id,
                                n,min(n+APPROVAL_TTL,p.preflight.observed+FRESH),n))
                     c.execute("INSERT INTO approvals VALUES (?,?,?)",(approval_id,expected_digest,"forward"))
+                    c.execute("INSERT INTO lifecycle(plan) VALUES (?)",(expected_digest,))
                     c.executemany("INSERT INTO steps(plan,position,key,state) VALUES (?,?,?,'pending')",
                                   [(expected_digest,i,s.key) for i,s in enumerate(p.steps)])
                     self._audit(c,expected_digest,"approved")
@@ -362,6 +365,9 @@ class Orchestrator:
             else:
                 if r["cancel"]:
                     fail("cancelled")
+                control=c.execute("SELECT paused,full_started FROM lifecycle WHERE plan=?",(k,)).fetchone()
+                if not control or control["paused"] or control["full_started"]:
+                    fail("paused")
                 if n>=r["expires"]:
                     fail("approval_expired")
             c.execute("UPDATE runs SET last_seen=? WHERE digest=?",(n,k))
@@ -380,6 +386,9 @@ class Orchestrator:
         start=self._time()
         with self.tx() as c:
             r=self._row(c,k);p=self._plan(r)
+            control=c.execute("SELECT paused,full_started FROM lifecycle WHERE plan=?",(k,)).fetchone()
+            if control is None or control["paused"] or control["full_started"]:
+                return self._result(c,k)
             if r["status"] in {"COMPLETED","ROLLED_BACK","CANCELLED","ROLLING_BACK"} or r["rollback_approval"] is not None:
                 return self._result(c,k)
             if r["status"]=="BLOCKED" and r["reason"] not in _RETRYABLE and not r["cancel"]:
@@ -471,6 +480,9 @@ class Orchestrator:
             start=self._time()
             with self.tx() as c:
                 r=self._row(c,k);p=self._plan(r)
+                control=c.execute("SELECT full_started FROM lifecycle WHERE plan=?",(k,)).fetchone()
+                if not control or control["full_started"]:
+                    fail("cleanup_required")
                 if r["status"]=="ROLLED_BACK":
                     return self._result(c,k)
                 if r["status"] not in {"BLOCKED","CANCELLED","ROLLING_BACK"}:
@@ -538,6 +550,12 @@ class Orchestrator:
                         if not self._found(obs,i,rid):
                             fail("observation_unknown" if obs.status=="unknown" else "ownership_conflict")
                     self._before(k,p,start,rollback=True)
+                    if i.step.key=="gateway":
+                        state=self.provider.ingress(rid,i)
+                        if state=="ready-demo":
+                            self.provider.set_ingress(rid,i,"closed")
+                        if self.provider.ingress(rid,i)!="closed":
+                            fail("observation_unknown")
                     with self.tx() as c:
                         current=c.execute("SELECT * FROM steps WHERE plan=? AND key=?",(k,row["key"])).fetchone()
                         if current["delete_attempts"]>=MAX_ATTEMPTS:
