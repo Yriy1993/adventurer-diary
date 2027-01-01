@@ -59,3 +59,35 @@ Cleanup второй пробы: автоматический EXIT удалил 
 - Баланс 0 ₽, видимый грант 4000 ₽, совокупное 30-дневное потребление 0.00022 ₽. Это агрегат (не стоимость данной попытки, учёт может запаздывать). Фактические RU/GBh данного запуска не измерены.
 
 **Решение:** локальный кандидат и 169/169 проверок от 31.12 остаются без изменений, batch выключен по умолчанию. Четвёртую попытку не запускаем автоматически. По следующей команде владельца сначала отдельно диагностировать доступность развёртывания/private runner, затем выполнить минимальный SELECT до схемы; сравнивать JSON, compact sequential и compact batched при одинаковых данных и условиях, отдельно измеряя p50/p95 и RU. Не считать −32% локальных SDK вызовов доказанным снижением стоимости или задержки. Main, BUILD, игровой runtime и другие задания не изменены.
+
+
+## Дополнение 01.01.2027 — native recheck b275
+
+Полный отчёт, включая диагностику и финансовую модель: [DOT_cloud_04c_native_recheck_v1.md](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_cloud_04c_native_recheck_v1.md).
+
+## Native: фактический результат 01.01.2027, BLOCKED частично
+
+| Этап (UTC) | Статус | Evidence |
+|---|---|---|
+| Контрольная плоскость / deployment | PASS | Function ACTIVE, DB RUNNING, readback лимитов, IAM-only, без Gateway |
+| prepare 19:21:54–19:21:59 | PASS | discovery=850.16 мс; SELECT 1=16.53 мс; 13 DDL, 12/12 точных PK |
+| explain | PASS структуры | projection: Lookup/TablePointLookup; event_range: Scan/TableRangeScan (ограничение по account/campaign/cursor в исходной YQL; это не подтверждение point lookup для диапазона); admission batch: Lookup budget/control; auth batch: Lookup authority/session. Не утверждаем полную статистику прочитанных строк, CPU или absence full scan для любого произвольного YQL. |
+| checks 19:21:59–19:22:11 | PASS 21/21 | 40 вызовов fixture, реальные транзакции с batching; counter=3, revision=3, cursor=3, receipts=5, stopped=1 |
+| compare 19:22:11–19:22:14 | FAIL | `{"error_type":"ConnectionLost","stage":"compare","elapsed_ms":1799.12}`. Driver создан до входа в compare, ошибка в его начале; подстадия/точная причина не установлены, не объявляем баг YDB или batching. |
+| JSON/sequential/batched 60 равных ответов, p50/p95/mean/max, sample counts, warm/cold и native bytes | SKIP | Native сравнение не вернуло измерений; локальные 60/60 и 500→340 recorder не заменяют их. SELECT 1 latency не бизнес latency. |
+| Независимый четвёртый вызов readback | SKIP | Остановлено после compare failure; внутренние проверки через отдельную transaction в checks подтверждены, чтение из нового Function вызова не запускалось. |
+| Cleanup (19:22:57) | PASS | `CLEANUP verified: all baseline lists exactly equal`, window 134s, status=1. Повторный `cmp before.json after.json` 19:23:16 UTC подтвердил точные ID/имена; quota UI 1/10 DB, 1/10 FN, 2/100 SA; исходный Gateway ACTIVE. Префикс f1d2d02ced полностью удалён. Watchdog до create, снят после подтверждения. |
+
+21 native checks: distinct/same claimant; независимые сессии, invalid JWT, foreign scope; повторное атомарное применение, collision denied, receipt equals original, concurrent revision conflict; rollback и отсутствие частичных строк; **симулированная** потеря известного commit reply и восстановление original receipt; idempotent counter; privacy; receipts/events; только admission writes при чтении; revoked invite/session, private revoke; fencing; persistent private emergency stop. Не путать симулированный lost commit с реальной потерей сети в compare.
+
+Точная граница: три живых вызова Function, 2 успешных этапа и один прикладной error object; четвёртый отсутствует. Это впервые после трёх прежних технических отказов подтвердило native batch функциональность/PK-планы. **Экономическую/скоростную выгоду batching не подтвердило. Default OFF.** Повтор в этой задаче запрещён и не предпринимался.
+
+### Фактическое и расчётное потребление
+Read-only Monium [Metrics read API](https://yandex.cloud/ru/docs/monium/operations/metric/get) по точному ID удалённой Function d4e2hfsscrpuae3phmef и DB etncgb9lbftfh9qfbokd. 19:20:30–19:23 UTC: functions_finished и functions_inits по одной серии, ненулевые DGAUGE points 1,1,2; не суммировать повторяющиеся точки, точное число вызовов — CLI 3. functions_sum_duration сырые значения 3.618639309, 3.618639309, 13.200566997, единицы/нормализация не доказаны (документация указывает ms, величины не соответствуют wall-time); не выводим billed GiB·ч и cold/warm latency из них. `api.units.consumed_per_second` и `api.units.consumed_by_method_per_second` — оба 0 серий, то есть **SKIP**, не 0 RU; database_size серия с нулевыми sampled points, не доказательство отсутствия начислений/хранения. Per-model native RU/GBh, overhead и billing exact SKIP; ранее 04B aggregate sample ~1709 RU не переносим на этот запуск.
+
+Сумма wall CLI invocations 5+12+3=20s с overhead; ориентировочно 0.25 GiB ×20/3600=0.00139 GiB·ч ≈0.009 ₽ сверх free; 3 ×18.97/1M ≈0.000057 ₽. Консервативная proxy YDB 10×(134+300)=4340 RU ≈0.107 ₽; даже если все три вызова заняли бы полный 150s каждый, time charge ≈0.203 ₽, всего с малыми storage/metrics ≈0.31 ₽. Это оценка, не hard cap и не фактический счёт. До старта ориентир полного исходного окна 10×(720+300)=10200 RU ≈0.251 ₽, 4×150s при 256 MiB ≈0.27 ₽; с хранением <1 ₽ ориентировочно. Новых шлюзов нет.
+
+Фактическая Console после cleanup: 0.00 ₽ баланс, грант 4000/4000 ₽, суммарное 30-дневное потребление 0.00022 ₽ (Monium), к оплате 0.00 ₽; новое временное имя/ID пока не отражено в таблице billing resources. Агрегаты по Cloud Functions time 0.01 GiB·ч, вызовы/RU/storage округлены UI, нельзя отнести к стенду; биллинг может запаздывать. Точные итоговые начисления per stand unavailable. CLI `yc serverless api-gateway stop --help` подтвердил независимую команду, не применялась к существующему Gateway (ACTIVE).
+
+## Вердикт и следующий согласуемый этап
+**BLOCKED — native comparison не завершено.** Целевой функциональный proof теперь прошёл 21/21 на реальной DB и доказана компиляция point/batch/range запросов. Это существенный прогресс, но не закрывает критерии 60/60 всех трёх моделей, fresh-process readback и точные latency/RU/GBh. Не публиковать production и не включать batch по умолчанию. Сначала отдельное решение Юры, затем узко диагностировать ConnectionLost между Function invocations: разметить внутри compare phase (fixture setup / old / sequential / batch), измерять отдельные короткие окна с явным single-attempt SDK, не повторять неизвестную операцию; при необходимости обратиться в поддержку с прошлым request ID и временем/ID нынешнего stand. Мониторинг и финансовые предупреждения/IAM stop требуют отдельной живой проверки в приватно ограниченном контуре. Публичный Gateway, MQTT, реальные данные и игровой runtime не задействованы, принятая b275 остаётся неизменной.

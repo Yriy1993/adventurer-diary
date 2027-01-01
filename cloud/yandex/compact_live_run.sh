@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# CLOUD-04C, manual owner-authorized single invocation only; no public Gateway.
+# CLOUD-04C recheck, manual owner-authorized single stand only; no public Gateway.
 # Execute in authenticated Cloud Shell after checking current billing/quotas.
 set -Eeuo pipefail
 umask 077
-[[ $# == 2 && "$2" == confirmed-cloud04c-test ]] || exit 2
+[[ $# == 2 && "$2" == confirmed-cloud04c-recheck ]] || exit 2
 F="$1"; [[ "$F" =~ ^[a-z0-9]{20}$ ]] || exit 2
 S="$(cd "$(dirname "$0")" && pwd)"
 W="$(mktemp -d)"
@@ -30,6 +30,8 @@ snapshot(){
 }
 snapshot > before.json
 cat before.json
+# A fresh baseline must agree with the observed diagnostic deployment exactly.
+jq -se 'map(.items|map(.name)) == [["adventurer-diag-function"],["adventurer-diag-gateway"],["adventurer-diag-ydb"],["adventurer-diag-invoker","adventurer-diag-runtime"]]' before.json >/dev/null
 if grep -Fq "$PREFIX" before.json; then echo "BLOCKED prefix collision"; exit 3; fi
 # Cleanup script is separate from application, armed before creation. Mark each attempt;
 # unique names, not any broad prefix search/deletion. A lock avoids concurrent cleanup.
@@ -100,6 +102,11 @@ WATCHDOG=$!
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 kill -0 "$WATCHDOG" || exit 3
+[[ "$(ps -p "$WATCHDOG" -o sid= | tr -d ' ')" == "$WATCHDOG" ]] || { sleep 1; [[ "$(ps -p "$WATCHDOG" -o sid= | tr -d ' ')" == "$WATCHDOG" ]]; }
+echo "WATCHDOG armed independent session; deadline=$((START+600))"
+# Verify the cleanup path and exact baseline before any create; do not disarm.
+bash "$W/cleanup.sh" "$W" "$F" "$DB" "$FN" "$SA"
+rm -f cleaned.ok after.json
 remaining(){ echo $((START+600-$(date +%s))); }
 checktime(){ (( $(remaining) > "$1" )); }
 mkdir package
@@ -131,7 +138,10 @@ grep -Eq 'allUsers|allAuthenticatedUsers' fn-access.json && exit 5
 checktime 300
 UNTIL=$((START+600))
 YC_TIMEOUT=135 ycq serverless function version create --function-id "$FID" --runtime python312 --entrypoint compact_live_probe.handler --memory 256MB --execution-timeout 150s --source-path package --service-account-id "$SID" --no-logging --concurrency 1 --environment "CLOUD04B_ENABLED=1,CLOUD04B_UNTIL=$UNTIL,CLOUD04B_DATABASE=$DBPATH,CLOUD04B_ENDPOINT=$ENDPOINT,CLOUD04B_TEMP_DB_ID=$DBID" > version.json
-jq '{status,resources,execution_timeout,concurrency,log_options}' version.json
+VID=$(getid < version.json)
+ycq serverless function version get "$VID" > version.json
+jq '{status,runtime,resources,execution_timeout,concurrency,log_options}' version.json
+jq -e --arg sid "$SID" '.status=="ACTIVE" and .runtime=="python312" and (.resources.memory|tonumber)==268435456 and .execution_timeout=="150s" and (.concurrency|tonumber)==1 and .log_options.disabled==true and .service_account_id==$sid' version.json >/dev/null
 ycq serverless function set-scaling-policy "$FID" --tag '$latest' --zone-instances-limit 1 --zone-requests-limit 1 --provisioned-instances-count 0 >/dev/null
 ycq serverless function list-scaling-policies "$FID" > scale.json
 cat scale.json
@@ -150,10 +160,10 @@ for action in prepare checks compare readback; do
   jq -c . "$action.json"
   echo "$action END $(date -u +%FT%TZ)"
   case "$action" in
-    prepare) jq -e '.schema_count==13 and .compact_pk_match==12' "$action.json" >/dev/null;;
+    prepare) jq -e '.select1==1 and .schema_count==13 and .compact_pk_match==12' "$action.json" >/dev/null;;
     checks) jq -e '(.passed|length)==21 and .persisted.counter==3 and .persisted.stopped==1' "$action.json" >/dev/null;;
-    compare) jq -e '.same_responses==60 and .compact_calls_including_setup <=120 and .compact_sdk_executes==340' "$action.json" >/dev/null;;
-    readback) jq -e '.checks.counter==3 and .checks.receipts==5 and .checks.stopped==1 and .compare.counter==10 and .compare.receipts==10' "$action.json" >/dev/null;;
+    compare) jq -e '.same_responses==60 and .compact_calls_including_setup <=120 and .compact_sdk_executes==340 and .models.sequential.sdk_executes==500 and .models.old.sdk_executes==120 and .batch_calls_including_setup <=120' "$action.json" >/dev/null;;
+    readback) jq -e '.checks.counter==3 and .checks.receipts==5 and .checks.stopped==1 and .compare.counter==10 and .compare.receipts==10 and .batch==.compare and .old==(.compare|del(.stopped))' "$action.json" >/dev/null;;
   esac
 done
 echo 'LIVE LOGICAL CHECKS COMPLETE'

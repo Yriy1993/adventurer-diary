@@ -3,6 +3,7 @@ No HTTP routes, no auto-provisioning, no user-supplied scope/data. Local rehears
 uses the existing recording adapter; only explicit handler invocation uses YDB.
 """
 import json
+import math
 import os
 import secrets
 import statistics
@@ -12,19 +13,24 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from bootstrap import BootstrapService, Profile, SigningKeys, TrustedProfiles, GAME_AUD, GAME_SCOPE
+from bootstrap import BootstrapService, Profile, SigningKeys, TrustedProfiles, PublicVerifier, GAME_AUD, GAME_SCOPE
 from compact_service import CompactService
 from compact_store import NativeCompactStore, TABLES, UnknownCommit, Transaction, name
 from server import YDBStore, SQLiteStore, call, digest, encode, key, seed
 
 ACCOUNT = "cloud04b-check"
 COMPARE = "cloud04b-compare"
+COMPARE_BATCH = "cloud04c-compare"
 CAMPAIGN = "synthetic"
 
 
 def latency(values):
     return {"count": len(values), "min_ms": round(min(values), 2),
             "median_ms": round(statistics.median(values), 2),
+            "p50_ms": round(statistics.median(values), 2),
+            "p95_ms": round(sorted(values)[math.ceil(.95*len(values))-1], 2),
+            "first_ms": round(values[0], 2),
+            "remaining_mean_ms": round(statistics.mean(values[1:]), 2) if len(values)>1 else None,
             "mean_ms": round(statistics.mean(values), 2),
             "max_ms": round(max(values), 2)}
 
@@ -141,6 +147,23 @@ def readback(store, account):
     return store.transact(work, readonly=True, tag="independent_readback")
 
 
+def old_readback(store):
+    k=encode([COMPARE,CAMPAIGN])
+    if not isinstance(store,YDBStore):
+        import sqlite3
+        with sqlite3.connect(store.path) as con:
+            row=con.execute("SELECT document FROM cloud02_campaigns WHERE k=?",(k,)).fetchone()
+            d=json.loads(row[0])
+    else:
+        def work(session):
+            settings=store.ydb.BaseRequestSettings().with_timeout(3).with_operation_timeout(2)
+            query=session.prepare("DECLARE $k AS Utf8; SELECT document FROM cloud02_campaigns WHERE k=$k;",settings=settings)
+            rows=session.transaction(store.ydb.SerializableReadWrite()).execute(query,{"$k":k},commit_tx=True,settings=settings)[0].rows
+            return json.loads(rows[0].document)
+        d=store.pool.retry_operation_sync(work,retry_settings=store.ydb.RetrySettings(max_retries=0))
+    return {"counter":d["counter"],"revision":d["revision"],"cursor":d["cursor"],"receipts":len(d["receipts"])}
+
+
 def checks(base, guard):
     f = Fixture(base, ACCOUNT, guard)
     passed = []
@@ -203,58 +226,120 @@ def checks(base, guard):
         return {"passed":passed,"calls":f.calls,"failed_type":type(exc).__name__}
 
 
-def compare(base, legacy, guard):
-    f=Fixture(base, COMPARE, guard)
-    _, route=f.invite()
-    status,p=f.join(route,f.preview(route))
-    if status!=200:raise RuntimeError("comparison join")
-    m=f.master
+def metrics_summary(metrics, executions):
+    reads=[m for m in metrics if m[1]=="read"]
+    writes=[m for m in metrics if m[1]!="read"]
+    return {"read_statements":len(reads),"write_statements":len(writes),
+            "logical_statements":len(metrics),"sdk_executes":executions,
+            "read_value_bytes":sum(m[3] for m in reads),
+            "write_value_bytes":sum(m[3] for m in writes)}
+
+
+def align(result, fixture, cred, scope, epoch):
+    """Normalize only independently validated generated scope and epoch.
+    All other fields, including privacy markers and revisions, compare literally."""
+    def walk(v):
+        if isinstance(v,list):return [walk(x) for x in v]
+        if not isinstance(v,dict):return v
+        out={}
+        for k,x in v.items():
+            if k=="scope":
+                if x!=cred["scope"]:raise RuntimeError("comparison response scope")
+                out[k]=scope
+            elif k in ("epoch","operationEpoch"):
+                if x!=fixture.master["epoch"]:raise RuntimeError("comparison response epoch")
+                out[k]=epoch
+            else:out[k]=walk(x)
+        return out
+    return result[0],walk(result[1])
+
+
+class ObservedLegacy(YDBStore):
+    """Private proof instrumentation, matching legacy SQL, not production change.
+    One attempt; count tx.execute calls, not prepares or commit/rollback RPCs."""
+    def transact(self,k,fn):
+        from server import MAX_DOC, reject
+        def work(session):
+            tx=session.transaction(self.ydb.SerializableReadWrite())
+            settings=self.ydb.BaseRequestSettings().with_timeout(3).with_operation_timeout(2)
+            sel=session.prepare("DECLARE $k AS Utf8; SELECT document FROM cloud02_campaigns WHERE k=$k;",settings=settings)
+            put=session.prepare("DECLARE $k AS Utf8; DECLARE $d AS Utf8; UPDATE cloud02_campaigns SET document=$d WHERE k=$k;",settings=settings)
+            try:
+                self.executions+=1
+                rows=tx.execute(sel,{"$k":k},commit_tx=False,settings=settings)[0].rows
+                d=json.loads(rows[0].document) if rows else None
+                result=fn(d)
+                if d is not None:
+                    raw=encode(d)
+                    if len(raw.encode())>MAX_DOC:reject(429,"quota")
+                    self.executions+=1
+                    tx.execute(put,{"$k":k,"$d":raw},commit_tx=True,settings=settings)
+                else:tx.commit(settings=settings)
+                return result
+            except BaseException:
+                try:tx.rollback(settings=settings)
+                except Exception:pass
+                raise
+        return self.pool.retry_operation_sync(work,retry_settings=self.ydb.RetrySettings(max_retries=0))
+
+
+def compare(sequential, batched, legacy, guard):
+    f=Fixture(sequential, COMPARE, guard)
+    b=Fixture(batched, COMPARE_BATCH, guard)
+    def join(f):
+        _,route=f.invite()
+        status,p=f.join(route,f.preview(route))
+        if status!=200:raise RuntimeError("comparison join")
+        return {"master":f.master,"player":p}
+    fc=join(f); bc=join(b)
+    m=f.master; p=fc["player"]
     old,_=seed(COMPARE,CAMPAIGN,f.now)
     old["epoch"]=m["epoch"]
     old["sessions"]={digest(c["token"]):{"id":c["sessionId"],"actor":c["scope"]["actorId"],"role":c["role"],"expires":c["expiresAt"],"revoked":False} for c in (m,p)}
     old["lease"]={"holder":digest(m["token"]),"expires":m["expiresAt"]}
     legacy.insert(old)
-    f.store.metrics.clear()
-    f.store.executions=0
-    timings={"old":[],"compact":[]}
-    windows={}
-    work=[]
-    for n in range(10):
-        f.advance()
-        op=f.op("operation-"+str(n),n)
-        for action,c,payload in (("submit",m,op),("receipt",m,op),("state",m,None),("state",p,None),("events",m,n),("events",p,n)):
-            work.append((f.now,action,c,payload))
-    # Separate measurement windows: same logical timestamps and same requests;
-    # no extra business calls during the 20-second gap on live Function.
-    old_results=[]
-    windows["old"]={"from":time.time()}
-    for logical,action,c,payload in work:
-        guard()
-        t=time.monotonic()
-        old_results.append(legacy.transact(key(c["scope"]),lambda d:call(d,c["scope"],digest(c["token"]),action,payload,logical)))
-        timings["old"].append((time.monotonic()-t)*1000)
-    windows["old"]["to"]=time.time()
-    if isinstance(legacy,YDBStore):
-        for _ in range(20):
-            guard()
-            time.sleep(1)
-    windows["compact"]={"from":time.time()}
-    count=0
-    f.now=10000
-    for (logical,action,c,payload),a in zip(work,old_results):
-        guard()
-        f.now=logical
-        t=time.monotonic()
-        b=f.game(action,c,payload=payload)
-        timings["compact"].append((time.monotonic()-t)*1000)
-        if a!=b or a[0]!=200:raise RuntimeError("comparison mismatch")
-        count+=1
-    windows["compact"]["to"]=time.time()
+    for fixture in (f,b):
+        fixture.store.metrics.clear();fixture.store.executions=0
+    if isinstance(legacy,ObservedLegacy):legacy.executions=0
+    timings={k:[] for k in ("old","sequential","batched")}
+    windows={}; old_metrics=[]; old_results=[]
+    for mode in timings:
+        if mode!="old" and isinstance(legacy,YDBStore):
+            for _ in range(10):guard();time.sleep(1)
+        windows[mode]={"from":time.time()}
+        fixture=f if mode!="batched" else b
+        credentials=fc if mode!="batched" else bc
+        fixture.now=10000; count=0
+        for n in range(10):
+            fixture.advance()
+            op=fixture.op("operation-"+str(n),n)
+            for action,role,payload in (("submit","master",op),("receipt","master",op),("state","master",None),("state","player",None),("events","master",n),("events","player",n)):
+                guard()
+                c=credentials[role]; t=time.monotonic()
+                if mode=="old":
+                    jwt=f.keys.sign(f.profile,GAME_AUD,GAME_SCOPE,digest(c["token"]),f.now,f.now+30)
+                    PublicVerifier(f.profile,f.keys.jwks(f.now)).verify(jwt,GAME_AUD,GAME_SCOPE,digest(c["token"]),f.now)
+                    k=key(c["scope"])
+                    def legacy_call(d):
+                        old_metrics.append(("document","read",1,len(k.encode())+len(encode(d).encode())))
+                        result=call(d,c["scope"],digest(c["token"]),action,payload,f.now)
+                        old_metrics.append(("document","write",1,len(k.encode())+len(encode(d).encode())))
+                        return result
+                    r=legacy.transact(k,legacy_call)
+                    old_results.append(r)
+                else:r=fixture.game(action,c,payload=payload)
+                timings[mode].append((time.monotonic()-t)*1000)
+                canonical=align(r,fixture,c,fc[role]["scope"],f.master["epoch"])
+                if canonical!=old_results[count] or r[0]!=200:raise RuntimeError("comparison mismatch "+mode)
+                count+=1
+        windows[mode]["to"]=time.time()
+    stats={"old":metrics_summary(old_metrics,legacy.executions if isinstance(legacy,ObservedLegacy) else None),
+           "sequential":metrics_summary(f.store.metrics,f.store.executions),
+           "batched":metrics_summary(b.store.metrics,b.store.executions)}
     return {"same_responses":count,"old_calls":count,"compact_calls_including_setup":f.calls,
-            "latency":{k:latency(v) for k,v in timings.items()},
-            "measurement_windows_epoch_seconds":windows,
-            "compact_successful_statements":len(f.store.metrics),
-            "compact_sdk_executes":f.store.executions,
+            "batch_calls_including_setup":b.calls,"latency":{k:latency(v) for k,v in timings.items()},
+            "measurement_windows_epoch_seconds":windows,"models":stats,
+            "compact_successful_statements":len(b.store.metrics),"compact_sdk_executes":b.store.executions,
             "native_ru":None,"native_function_gbh":None}
 
 
@@ -331,29 +416,44 @@ def handler(event, context):
     def guard():
         if time.time()>=until:raise RuntimeError("wall-clock deadline")
     store=None
+    stage="driver_discovery"
+    started=time.monotonic()
     try:
-        store=YDBStore(endpoint,db,connect_timeout=10,fail_fast=False)
+        store=ObservedLegacy(endpoint,db,connect_timeout=10,fail_fast=False)
         native=NativeCompactStore(store.pool,batch=True)
+        sequential=NativeCompactStore(store.pool,batch=False)
+        discovery_ms=round((time.monotonic()-started)*1000,2)
         if event["action"]=="prepare":
             settings=store.ydb.BaseRequestSettings().with_timeout(5).with_operation_timeout(4)
             schemas=schema_statements()
             def prepare(session):
+                nonlocal stage
+                stage="select1"
+                t=time.monotonic()
+                rows=session.transaction(store.ydb.SerializableReadWrite()).execute("SELECT 1 AS ready;",commit_tx=True,settings=settings)[0].rows
+                if len(rows)!=1 or rows[0].ready!=1:raise RuntimeError("SELECT 1 mismatch")
+                select_ms=round((time.monotonic()-t)*1000,2)
+                stage="ddl"
                 for stmt in schemas:
                     guard()
                     session.execute_scheme(stmt,settings=settings)
+                stage="describe"
                 keys_ok=[]
                 for table,spec in TABLES.items():
                     guard()
                     d=session.describe_table(db+"/"+name(table),settings=settings)
                     keys_ok.append(list(d.primary_key)==list(spec.keys))
-                return {"schema_count":len(schemas),"compact_pk_match":sum(keys_ok),"expected":len(TABLES),
+                stage="explain"
+                return {"select1":1,"discovery_ms":discovery_ms,"select1_ms":select_ms,"schema_count":len(schemas),"compact_pk_match":sum(keys_ok),"expected":len(TABLES),
                         "explain_indicators":explain_plan_probes(session,settings,guard)}
+            stage="session_acquisition"
             return store.pool.retry_operation_sync(prepare,retry_settings=store.ydb.RetrySettings(max_retries=0))
-        if event["action"]=="checks":return checks(native,guard)
-        if event["action"]=="compare":return compare(native,store,guard)
-        return {"checks":readback(native,ACCOUNT),"compare":readback(native,COMPARE)}
+        stage=event["action"]
+        if stage=="checks":return checks(native,guard)
+        if stage=="compare":return compare(sequential,native,store,guard)
+        return {"checks":readback(native,ACCOUNT),"compare":readback(sequential,COMPARE),"batch":readback(native,COMPARE_BATCH),"old":old_readback(store)}
     except Exception as exc:
-        return {"error_type":type(exc).__name__}
+        return {"error_type":type(exc).__name__,"stage":stage,"elapsed_ms":round((time.monotonic()-started)*1000,2)}
     finally:
         if store:
             try: store.pool.stop()
@@ -369,12 +469,14 @@ def rehearse():
         path=str(Path(tmp)/"compact.sqlite")
         guard=lambda:None
         results=checks(NativeCompactStore(Recorder(path),batch=True),guard)
-        comparison=compare(NativeCompactStore(Recorder(path),batch=True),SQLiteStore(str(Path(tmp)/"old.sqlite")),guard)
+        legacy=SQLiteStore(str(Path(tmp)/"old.sqlite"))
+        comparison=compare(NativeCompactStore(Recorder(path),batch=False),NativeCompactStore(Recorder(path),batch=True),legacy,guard)
         separate=NativeCompactStore(Recorder(path),batch=True)
-        reread={"checks":readback(separate,ACCOUNT),"compare":readback(separate,COMPARE)}
+        reread={"checks":readback(separate,ACCOUNT),"compare":readback(separate,COMPARE),"batch":readback(separate,COMPARE_BATCH),"old":old_readback(legacy)}
         assert "failed_type" not in results and len(results["passed"])==21,results
-        assert comparison["same_responses"]==60 and comparison["compact_sdk_executes"]==340,comparison
-        assert reread["checks"]==results["persisted"] and reread["compare"]["counter"]==10
+        assert comparison["same_responses"]==60 and comparison["compact_sdk_executes"]==340 and comparison["models"]["sequential"]["sdk_executes"]==500,comparison
+        assert reread["checks"]==results["persisted"] and reread["compare"]==reread["batch"] and reread["compare"]["counter"]==10
+        assert reread["old"]=={k:v for k,v in reread["compare"].items() if k!="stopped"}
         assert len(schema_statements())==13
         assert handler({"action":"prepare"},None)=={"error":"disabled or isolated DB not matched"}
         return {"mode":"local recording (NOT native YDB)","checks":results,"comparison":comparison,"readback":reread}

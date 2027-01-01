@@ -19,6 +19,7 @@
 - b268 (01.01.2027). В локальной develop объединены обе истории b267, включая Ослепление и Путы, четыре предыдущие боевые силы и облачные этапы 04B/04C. BUILD 268 / CACHE swdeluxe268. По умолчанию действует последовательный путь 04B. Batch 04C доступен только при явном включении, живой повтор остаётся BLOCKED. Ручная приёмка и main отдельно.
 
 - CLOUD-04C (31.12.2026, без bump b267, по прямой просьбе Юры): packetized exact-PK reads и независимые atomic writes в одной YQL, 500→340 SDK executes в recorder, 169 локальных PASS, 21 checks, 60 equal comparison. Native оптимизация BLOCKED двумя connection failures до DDL; cleanup обоих стендов подтверждён, к оплате 0 ₽. Batch opt-in, default 04B. CLOUD_04C_REPORT.md.
+- CLOUD-04C native recheck (01.01.2027, b275 без bump): одна закрытая проба, deployment/SELECT1/DDL/PK/EXPLAIN и 21/21 native checks PASS; compare ConnectionLost, readback/latency/RU/GBh SKIP, cleanup baseline PASS, 169 local regressions и 60/60 recorder PASS. Batch default OFF, main b275 не изменена. CLOUD_04C_REPORT.md.
 
 - CLOUD-04B (31.12.2026, без bump b267): завершён после промежуточного BLOCKED и восстановления доступа по решению Юры. Реальная private YDB/Function: 13 DDL, 12 PK, 21/21 correctness, 60 одинаковых результатов, отдельный readback, 161 cloud regression PASS; median compact 185.21 vs old 52.70 мс; ~1709 sampled RU агрегат, точные per-model RU/GBh неизвестны. Cleanup 160 с, к оплате 0 ₽ на снимке. CLOUD_04B_REPORT.md; runtime/main неизменны.
 
