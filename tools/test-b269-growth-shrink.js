@@ -144,9 +144,10 @@ const relativeAttack=attack('small-to-huge',2);relativeAttack.targets[0].delta=4
 check('small attacker vs huge target gets +6 on raw host attack, offsets four points of other penalty',BD.netBattleAttackBatch(br,'sender',relativeAttack)==='applied'&&br.battleDamageRequests.find(x=>x.attackId==='small-to-huge').attackOutcome==='hit');
 const maintH=boot(),maint=hero(maintH,'maint');
 cast(maintH,maint,'grow',1,4);const paid=maint.res.pp;maint.combat.active=true;maint.res.effects[0].remain=1;
+maintH.D.maintenancePolicy270(maint,maint.res.effects[0],true,0,maint.res.effects[0].maintenance270.rev);
 maintH.D.combatTick(maint,true);
 check('automatic self upkeep at expiration pays 2 exactly once',maint.res.pp===paid-2&&maint.res.effects[0].remain===1&&maintH.D.dv(maint).size===1);
-check('application BUILD/CACHE/selftest and cloud module are aligned',fs.readFileSync(path.join(root,'index.html'),'utf8').includes("var BUILD = '269'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("var CACHE = 'swdeluxe269'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("'./cloud-connect.js'")&&fs.readFileSync(path.join(root,'tools/selftest.js'),'utf8').includes("SELFTEST_BUILD || '269'"));
+check('application BUILD/CACHE/selftest and cloud module are aligned',fs.readFileSync(path.join(root,'index.html'),'utf8').includes("var BUILD = '270'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("var CACHE = 'swdeluxe270'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("'./cloud-connect.js'")&&fs.readFileSync(path.join(root,'tools/selftest.js'),'utf8').includes("SELFTEST_BUILD || '270'"));
 
 const U=boot(),uc=hero(U,'ui');
 U.D.castModal('growthShrink','');

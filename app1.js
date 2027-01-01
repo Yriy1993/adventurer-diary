@@ -528,6 +528,7 @@
       }).filter(function (e) { return !!e; }),
       log: arr(r.log).slice(0, 6)
     };
+    if(Array.isArray(r.concentration270))m.res.concentration270=cp(r.concentration270.filter(obj));if(obj(r.concentrationSoaks270))m.res.concentrationSoaks270=cp(r.concentrationSoaks270);
     var cb = obj(c.cmb) || {};
     for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];
     if (!m.cmb.wpn) m.cmb.wpn = 'none';
@@ -545,6 +546,10 @@
     return m;
   };
 
+  D.retainNetReceipts270=function(rows){
+    const keep=(Array.isArray(rows)?rows:[]),permanent=x=>!!(x&&x.maintenance270===true);
+    return keep.filter(permanent).concat(keep.filter(x=>!permanent(x)).slice(-2000));
+  };
   D.load = function () {
     try {
       var raw = localStorage.getItem(D.KEY) || localStorage.getItem('swdeluxe.v6') ||
@@ -573,7 +578,7 @@
       }
       if (obj(d.states)) D.S.states = d.states;
       if (Array.isArray(d.rooms)){D.S.rooms=d.rooms;D.S.rooms.forEach(function(r){var w=r?.party?.clock;if(obj(w)){if(w.seconds===undefined)w.seconds=0;if(w.offsetSecond===undefined)w.offsetSecond=0;}});}
-      if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
+      if (Array.isArray(d.netReceipts)) D.S.netReceipts=D.retainNetReceipts270(d.netReceipts);
       if (Array.isArray(d.netAttackOutbox)) D.S.netAttackOutbox=d.netAttackOutbox.filter(function(x){return x&&typeof x.roomId==='string'&&typeof x.masterDid==='string'&&x.payload&&x.payload.roomId===x.roomId&&x.payload.calc==='raw204'&&['attackBatch','powerBatch'].indexOf(x.payload.type)>=0&&typeof x.payload.id==='string'&&Number.isFinite(x.payload.at);});
       if(Array.isArray(d.netReactionOutbox)){
         D.S.netReactionOutbox=d.netReactionOutbox.filter(function(x){

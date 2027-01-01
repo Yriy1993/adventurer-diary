@@ -24,7 +24,7 @@
         (wounds ? ' и ' + wounds + ' ' + D.plu(wounds, 'рана', 'раны', 'ран') : '') +
         (raises ? ' · подъёмов: ' + raises : '') + '.';
     }
-    return { hit: hit, wounds: wounds, raises: raises, effT: effT, pierce: pierce, text: text };
+    return { hit: hit, wounds: wounds, raises: raises, effT: effT, pierce: pierce, text: text, finalDamage270:dmg };
   };
   /* R45: «цель уже в шоке» — единый источник для счётчика урона.
      Флаг res.sh/sh держат не все пути (чипы состояний, окна, копия бойца у мастера),
@@ -41,6 +41,7 @@
        героя в форме заморожены: D.formHit ниже не трогает c.res.wo/c.res.fa/c.res.sh. */
     var fm = (typeof D.formOf === 'function') ? D.formOf(c) : null;
     if (fm && typeof D.formHit === 'function') return D.formHit(c, fm, res,quiet);
+    var beforeWo270=c.res.wo;
     if(D.woundBefore)D.woundBefore(c);
     if (!res.hit) { c.res.log.unshift({ t: Date.now(), txt: 'Урон не пробил Стойкость' }); }
     else {
@@ -51,7 +52,8 @@
       c.res.log.unshift({ t: Date.now(), txt: 'Шок' + (res.wounds ? ' + ' + res.wounds + ' ран' : '') });
     }
     c.res.log = c.res.log.slice(0, 4);
-    if(!quiet)D.touch(c);
+    if(res.hit&&res.wounds>0&&D.maintenanceLocal270?.(c))D.maintenanceConcentration270(c,'wound',res.finalDamage270,Math.max(0,c.res.wo-beforeWo270));
+    if(!quiet){D.maintenanceNetworkSheetDamage270?.(c,res);D.touch(c);D.maintenanceCheckModal270?.(c);}
     return res;
   };
   D.dmgBlock = function (c, d) {
@@ -1137,9 +1139,8 @@
     if (D.setOn('grittyDamage') && res.wounds > 0) D.injuryModal(c);
   };
   A.soak = function () { D.soakModal(); };
-  A.soakok = function () {
-    var c = D.cur(), w = D.numv('sk-w'), roll = D.numv('sk-r');
-    if (c.res.ben <= 0) { D.SND.play('err'); D.toast('Нет монет вдохновения', 'err'); return; }
+  D.soakApply270=function(c,w,roll){
+    if(!c||!Number.isSafeInteger(w)||w<1||!Number.isSafeInteger(roll)||Math.abs(roll)>10000||c.res.ben<=0)return null;
     var succ = roll >= 8 ? 2 : roll >= 4 ? 1 : 0;
     var removed = Math.min(w, succ);
     c.res.ben--;
@@ -1149,8 +1150,12 @@
       c.res.sh = false;
       c.states = c.states.filter(function (s) { return s !== 'shaken' && s !== 'dying'; });
     }
-    D.touch(c); D.mc(); D.SND.play('ok'); D.render(true);
-    D.toast('Снято ран: ' + removed + (removed >= w ? ' · шок снят' : ''), 'ok');
+    return {removed,all:removed>=w};
+  };
+  A.soakok = function () {
+    var c=D.cur(),w=D.numv('sk-w'),roll=D.numv('sk-r'),result=D.soakApply270(c,w,roll);
+    if(!result){D.toast('Нет монет или некорректный результат','err');return;}
+    D.touch(c);D.mc();D.SND.play('ok');D.render(true);D.toast('Снято ран: '+result.removed+(result.all?' · шок снят':''),'ok');
   };
   A.unshaken = function () {
     var c = D.cur();
@@ -1284,6 +1289,7 @@
   /* R52: запись призыва в состоянии героя: {id, mid, name, stats, remain, maxRemain, durationType} */
   A.summonDo = function (id, mid, ro, corpseId) {
     var c = D.cur(), p = D.pwr(id);
+    const prior270=D.netCampaignPowerSheet249?.(c)?D.cp(D.S):null,beforePP270=c.res.pp;
     if (!p) return;
     /* R59: исход броска из окна каста (из закрытого окна выбора его добираем из резерва) */
     ro = ro || D.pwRollTake(id);
@@ -1330,6 +1336,8 @@
         atk: (m.atk || []).slice(), sp: m.sp || ''
       }
     });
+    if(id==='summonAlly'&&D.maintenanceRegisterOwned270?.(c,c.summoned[c.summoned.length-1],'summon',cost,beforePP270,prior270)===false){D.toast('Призыв не зарегистрирован; расход отменён','err');return;}
+    D.maintenanceSummonInit270?.(c,c.summoned[c.summoned.length-1]);
     D.touch(c);
     D.SND.play('ok'); D.render(true);
     var srec = c.summoned[c.summoned.length - 1];
@@ -1399,6 +1407,7 @@
   };
   A.summonDoppel = function (id, ro) {
     var c = D.cur(), p = D.pwr(id || 'summonAlly');
+    const prior270=c&&D.netCampaignPowerSheet249?.(c)?D.cp(D.S):null,beforePP270=c?.res.pp;
     if (!c || !p) return;
     ro = ro || D.pwRollTake(id || 'summonAlly');
     if (ro && ro.outcome === 'fail') return;
@@ -1437,6 +1446,8 @@
         sp: 'Копия призвавшего: атрибуты на шаг ниже, ОС вдвое меньше, магии нет.'
       }
     });
+    if(D.maintenanceRegisterOwned270?.(c,c.summoned[c.summoned.length-1],'summon',cost,beforePP270,prior270)===false){D.toast('Призыв не зарегистрирован; расход отменён','err');return;}
+    D.maintenanceSummonInit270?.(c,c.summoned[c.summoned.length-1]);
     D.touch(c); D.SND.play('ok'); D.render(true);
     D.toast('Призван: Двойник · ' + (lng ? 'длительность особая' : (du || rnd + ' рнд')), 'ok');
   };
@@ -1444,6 +1455,7 @@
   A.summondel = function (uid) {
     var c = D.cur();
     if (!c || !c.summoned || !c.summoned.length) return;
+    const linked=c.summoned.find(s=>s.id===uid&&s.maintenanceLink270);if(linked){D.maintenanceNetworkAction270?.(c,uid,'stop');return;}
     var gone = null;
     c.summoned = c.summoned.filter(function (s) { if (s.id === uid) { gone = s; return false; } return true; });
     if (!gone) return;
@@ -1573,6 +1585,7 @@
   /* R55: запись формы: те же поля, что у призыва, плюс isTransform:true и du:'10 мин' */
   A.transformDo = function (id, mid, ro) {
     var c = D.cur(), p = D.pwr(id || 'shapeChange');
+    const prior270=D.netCampaignPowerSheet249?.(c)?D.cp(D.S):null,beforePP270=c.res.pp;
     if (!p) return;
     /* R59: исход броска из окна каста (из закрытого окна выбора его добираем из резерва) */
     ro = ro || D.pwRollTake(p.id);
@@ -1616,7 +1629,14 @@
     /* R60: входя в облик, герой теряет СВОИ ранее наложенные силы — записи «Наложено на себя»
        с меткой by:'self'. Эффекты, наложенные извне, остаются; старые записи без метки
        считаются внешними и не снимаются. */
-    if (c.res && c.res.effects) {
+    const registered270=D.maintenanceRegisterOwned270?.(c,c.summoned[c.summoned.length-1],'form',cost,beforePP270,prior270);
+    if(registered270===false){D.toast('Форма не зарегистрирована; расход отменён','err');return;}
+    if(D.maintenanceLocal270?.(c)||registered270===true){
+      // Deluxe p.117 and owner's explicit decision: previously activated
+      // powers may be maintained in a shape although new casts are forbidden.
+      D.maintenanceSummonInit270(c,c.summoned[c.summoned.length-1]);
+    }else if (c.res && c.res.effects) {
+      // Unchanged b269 campaign path pending authoritative migration.
       c.res.effects = c.res.effects.filter(function (e) { return !(e && e.by === 'self'); });
     }
     D.touch(c);

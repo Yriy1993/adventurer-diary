@@ -19,7 +19,9 @@ PWA-приложение для создания и ведения персон�
 
 ## Сборка
 
-Текущая разрабатываемая сборка develop: b269 (стабильная main: b265; b269 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+Текущая разрабатываемая сборка develop: b270 (стабильная main: b265; b270 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+
+b270 — единое поддержание сил и концентрация; [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b270_power_maintenance_v1.md).
 
 b269 — Увеличение и Уменьшение; [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b269_growth_shrink_v1.md).
 
