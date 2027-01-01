@@ -19,21 +19,29 @@ PWA-приложение для создания и ведения персон�
 
 ## Сборка
 
-Текущая сборка develop: b264 (история и статус — [STATE.md](STATE.md)).
+Текущая разрабатываемая сборка develop: b268 (стабильная main: b265; b268 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
 
-b264 — панель действий PC и полноценных NPC из порядка хода. [Проверки](TEST_b264.md).
+b268 — интегрированная сборка, ручная приёмка отдельно. [Отчёт Codex](https://github.com/Yriy1993/adventurer-diary/blob/fa2a4984392fa1ae030aa8bbc01a60d29cbcb1c3/reports/CODEX_b268_29ba810.md).
 
-b258 — компактные пиктограммы выбора стрел. [Проверки](TEST_b258.md).
+b265 — штатная перезарядка из карточки руки и памятка бойца в «Действиях». [Проверки](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b265.md).
 
-b253 — фактические эффекты и мирное применение. [Проверки](TEST_b253.md).
+b264 — панель действий PC и полноценных NPC из порядка хода. [Проверки](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b264.md).
 
-b250 — компактный бой, союзники и гараж. [Проверки](TEST_b250.md).
+b258 — компактные пиктограммы выбора стрел. [Проверки](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b258.md).
 
-b249 — единый адресный каст сил через руку PC/NPC, безопасные мирные заявки. [Проверки и матрица](TEST_b249.md).
+b253 — фактические эффекты и мирное применение. [Проверки](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b253.md).
 
-b248 — восстановление авторитетного состояния боя после обычного и принудительного завершения, F5 и повторного начала. [Проверки](TEST_b248.md). Main не изменён; ручная приёмка отдельно.
+b250 — компактный бой, союзники и гараж. [Проверки](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b250.md).
+
+b249 — единый адресный каст сил через руку PC/NPC, безопасные мирные заявки. [Проверки и матрица](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b249.md).
+
+b248 — восстановление авторитетного состояния боя после обычного и принудительного завершения, F5 и повторного начала. [Проверки](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b248.md).
+
+Исторические файлы TEST_b159–265 (включая варианты) сохранены побайтно в [архиве reports](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/MANIFEST.md). По старым именам в истории, брифах и инструкциях используйте этот указатель.
 
 Ранее проект назывался «Дневник Авантюриста». Репозиторий и адрес GitHub Pages не менялись; старые сохранения совместимы.
+
+Перед будущим переносом в main обязательно выполнить [проверку дерева кандидата](RELEASE_CHECK.md).
 
 ## Примечание
 

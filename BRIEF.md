@@ -1,5 +1,5 @@
 # Дневник Авантюриста — передача проекта b192
-Дата: 26 декабря 2026. Автор и владелец продукта — Юра (ведущий, не программист). Проект Savage Worlds Deluxe, разговоры на русском. Этот бриф заменяет оперативные указания брифов b131/b159; их история сохраняется отдельно. Прочитай также STATE.md, HISTORY.md, ROADMAP.md, PROJECT_INSTRUCTIONS.md, START_HERE.md, TEST_b192.md и POWER_AUDIT.md.
+Дата: 26 декабря 2026. Автор и владелец продукта — Юра (ведущий, не программист). Проект Savage Worlds Deluxe, разговоры на русском. Этот бриф заменяет оперативные указания брифов b131/b159; их история сохраняется отдельно. Прочитай также STATE.md, HISTORY.md, ROADMAP.md, PROJECT_INSTRUCTIONS.md, START_HERE.md, [TEST_b192.md](https://github.com/Yriy1993/adventurer-diary/blob/8b9aa5757efa551cbe77270211c86c48bdf9b268/historical-tests/TEST_b192.md) и POWER_AUDIT.md.
 
 ## 1. Контрольная точка
 - Репозиторий: https://github.com/Yriy1993/adventurer-diary
