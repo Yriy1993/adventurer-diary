@@ -33,7 +33,7 @@ function guest(did,id,store){const g=make('guest',did,store),D=g.D;
  D.campaignHero=()=>D.get(id);return g;
 }
 function request(g){g.w.request(false);return g.out.at(-1);}
-function encoded(g,data){const b=Buffer.from(JSON.stringify(data)).toString('base64'),n=Math.ceil(b.length/1800),id=g.w.req().id;return Array.from({length:n},(_,i)=>({from:master,to:g.did,t:'battlePart',text:JSON.stringify({roomId,id,i,n,part:b.slice(i*1800,(i+1)*1800)})}));}
+function encoded(g,data){const b=Buffer.from(JSON.stringify(data)).toString('base64'),n=Math.ceil(b.length/1800),id=g.w.req().id;return Array.from({length:n},(_,i)=>({from:master,to:g.did,t:'battlePart',text:JSON.stringify({roomId,id,i,n,snapshot275:Number(BUILD)>=275?'a'.repeat(32):undefined,part:b.slice(i*1800,(i+1)*1800)})}));}
 async function hostParts(g,req=request(g)){const start=host.out.length;host.w.send({did:g.did,status:'open'},req);for(let i=0;i<3;i++)await new Promise(r=>setImmediate(r));return host.out.slice(start).filter(x=>x.t==='battlePart'&&x.to===g.did);}
 function receiptState(g){const c=g.D.get(g.did===phone?'h':'o');return [c.res.wo,c.res.sh,g.D.S.netReceipts.length];}
 (async()=>{

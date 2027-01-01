@@ -1909,6 +1909,10 @@
   // One snapshot response per authenticated request within the replay window.
   // Retries use a fresh request ID; no stale snapshot bytes are stored or resent.
   var battleSent273=new Map();
+  // b275: bind every authenticated fragment to one immutable response, even
+  // if another host process answers a replay of the same request ID. The
+  // request ID itself is also unguessable across guest reloads.
+  function battleNonce275(){return onlHex(window.crypto.getRandomValues(new Uint8Array(16)));}
   function battleRoom(){return onlCampaignList().find(function(r){return r.code===onl.code&&r.masterDid===onl.masterDid;});}
   function battleRequest(force){
     var r=battleRoom();if(!onl.active||onl.role!=='guest'||!r||!r.roomId||!(Number(r.masterBuild)>=164)||!onl.key)return;
@@ -1916,7 +1920,7 @@
       if(force)battleReq.dirty=true;return;
     }
     clearTimeout(battleTimer);var sid=onl.sid;
-    battleReq={sid:sid,id:uid(),at:Date.now(),dirty:false};battleRx=null;
+    battleReq={sid:sid,id:Number(window.SW_BUILD)>=275?'b'+battleNonce275():uid(),at:Date.now(),dirty:false};battleRx=null;
     var req=battleReq;
     battleTimer=setTimeout(function(){if(onl.sid===sid&&battleReq===req&&onlConnected())battleRequest(false);},12100);
     onlSendOne('battleGet',onl.masterDid,{text:JSON.stringify({roomId:r.roomId,id:req.id})},1,sid,true);
@@ -1948,22 +1952,24 @@
     if(!(Number(player&&player.build)>=180))(data.order||[]).forEach(function(x){if(Array.isArray(x.stats)&&x.stats.length===10)x.stats=x.stats.filter(function(z){return z.name!=='Размер';}).slice(0,9);});
     var wire=onlB64(onlU8(JSON.stringify(data))),n=Math.ceil(wire.length/1800),sid=onl.sid;
     if(n<1||n>64)return;
+    var snapshot275=Number(window.SW_BUILD)>=275?battleNonce275():undefined;
     battleSent273.set(key,now);
     var job=Promise.resolve(true);for(var i=0;i<n;i++)(function(j){job=job.then(function(ok){if(!ok||sid!==onl.sid||p.kicked||!(r.players||[]).some(function(x){return x.did===p.did;}))return false;
-      return onlSendOne('battlePart',p.did,{text:JSON.stringify({roomId:r.id,id:v.id,i:j,n:n,part:wire.slice(j*1800,(j+1)*1800)})},1,sid,true);});})(i);
+      return onlSendOne('battlePart',p.did,{text:JSON.stringify({roomId:r.id,id:v.id,i:j,n:n,snapshot275:snapshot275,part:wire.slice(j*1800,(j+1)*1800)})},1,sid,true);});})(i);
   }
   function battleReceive(m){
     var r=battleRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||m.to!==deviceId()||m.from!==r.masterDid||!v||v.roomId!==r.roomId||!battleReq||battleReq.sid!==onl.sid||v.id!==battleReq.id||
-      !Number.isInteger(v.n)||v.n<1||v.n>64||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||v.part.length>1800||!/^[A-Za-z0-9+/=]+$/.test(v.part))return;
+      !Number.isInteger(v.n)||v.n<1||v.n>64||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||v.part.length>1800||!/^[A-Za-z0-9+/=]+$/.test(v.part)||
+      (Number(r.masterBuild)>=275||v.snapshot275!==undefined)&&(typeof v.snapshot275!=='string'||!/^[0-9a-f]{32}$/.test(v.snapshot275)))return;
     // Late, conflicting or inconsistent fragments cannot be merged with a
     // different response under the same request ID. Preserve last accepted
     // view as stale, abandon the ambiguous request and fetch a new one.
-    if(Date.now()-battleReq.at>=12000||battleRx&&(battleRx.id!==v.id||battleRx.n!==v.n||battleRx.parts[v.i]!==undefined&&battleRx.parts[v.i]!==v.part)){
+    if(Date.now()-battleReq.at>=12000||battleRx&&(battleRx.id!==v.id||battleRx.n!==v.n||battleRx.snapshot275!==v.snapshot275||battleRx.parts[v.i]!==undefined&&battleRx.parts[v.i]!==v.part)){
       if(battleViews[r.code])battleViews[r.code].stale=true;
       clearTimeout(battleTimer);battleReq=null;battleRx=null;battleRequest(false);onlNotify();return;
     }
-    if(!battleRx)battleRx={id:v.id,n:v.n,parts:new Array(v.n),count:0};
+    if(!battleRx)battleRx={id:v.id,n:v.n,snapshot275:v.snapshot275,parts:new Array(v.n),count:0};
     if(battleRx.parts[v.i]!==undefined)return;
     battleRx.count++;battleRx.parts[v.i]=v.part;if(battleRx.count!==v.n)return;
     var receivedReq=battleReq;

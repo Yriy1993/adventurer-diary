@@ -4559,7 +4559,7 @@
      R58: призыв и формы (beastFriend, summonAlly, zombie, shapeChange) из списка убраны —
      у них своя механика (D.pwRoute → A.summon / A.transform), она идёт до проверки пустой силы.
      Свои силы (D.isCust) не помечаются никогда: они заведомо ведутся за столом. */
-  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'banish', 'puppet', 'disguise', 'intangibility', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'detectArcana', 'fear', 'elemental', 'mindReading'];
+  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'banish', 'puppet', 'disguise', 'intangibility', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'detectArcana', 'fear', 'elemental', 'mindReading'];
   D.isEmptyPower = function (p) {
     return !!p && !D.isCust(p.id) && EMPTY_POWERS.indexOf(p.id) >= 0;
   };
@@ -4575,6 +4575,8 @@
   };
   /* Наложенная сила — без затрат ОС, эффект как от силы, действует на персонажа */
   A.buffcast = function (pid) {
+    // b275: the self-applied field is a paid cast, not a free external effect.
+    if(pid==='damageField'){D.toast('Разрушительное поле: примените свою изученную силу','i');return;}
     var c = D.cur(); if (!c || !c.res) return;if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Сначала актуальное игровое время','i');return;}
     if(D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast('Нет допустимой раны для этой силы','i');return;}}
     var p = D.pwr(pid);
@@ -4593,6 +4595,7 @@
   };
   /* RUN 46: подтверждение из D.buffModal — подъёмы 0-3 (вне диапазона → 0), затем pushBuff */
   A.buffapply = function (pid) {
+    if(pid==='damageField')return;
     var c = D.cur(); if (!c || !c.res) return;if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c))return;
     if(D.isHealingPower&&D.isHealingPower(pid)&&!D.racialHealGuard(c,'heal'))return;
     var p = D.pwr(pid);
@@ -6665,7 +6668,7 @@ if (!g && slot === 'hand2') {
     function nsRows(c) {
       var q = (D.ui.cq || '').trim().toLowerCase();
       var st = (c.cmb && Array.isArray(c.cmb.starred)) ? c.cmb.starred : [];
-      var eff = D.POWERS();
+      var eff = D.POWERS().filter(p=>p.id!=='damageField');
       var rows;
       if (!q) {
         rows = st.map(function (id) { return eff.filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);

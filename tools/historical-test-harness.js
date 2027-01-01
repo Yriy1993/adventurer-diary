@@ -9,7 +9,7 @@ function boot({store=new Map(),fields={},warn=console.warn,write,clock,expose}={
  const document={getElementById:id=>fields[id]||null,addEventListener(){},querySelector:s=>s==='#file'?{addEventListener(){}}:null,querySelectorAll:()=>[],body:{classList:{add(){},remove(){},toggle(){}}},documentElement:{style:{setProperty(){}}}};
  const localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(write)write(k,v);else store.set(k,v);},removeItem:k=>store.delete(k)};
  const ctx=vm.createContext({window,document,localStorage,console:{warn,log:console.log},setTimeout:clock?.setTimeout||(()=>1),clearTimeout:clock?.clearTimeout||(()=>{}),setInterval:()=>1,clearInterval(){},TextEncoder,TextDecoder,atob,btoa,URL,URLSearchParams,location:window.location,navigator:{onLine:false},crypto:require('node:crypto').webcrypto});
- window.window=window;window.document=document;
+ window.window=window;window.document=document;window.crypto=require('node:crypto').webcrypto;
  for(const f of [...Array.from({length:5},(_,i)=>'data'+(i+1)+'.js'),'app1.js','app2.js','app3.js','app4.js','app5.js','cloud-connect.js','app6.js','app7.js','net.js','party.js']){
    let src=read(f);
    // Test-only seam for lexical functions, not a production API or a mock.
