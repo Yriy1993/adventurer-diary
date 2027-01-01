@@ -20,7 +20,8 @@ const server=http.createServer((req,res)=>{const f=path.resolve(root,'.'+new URL
 async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch();try{
  const origin='http://127.0.0.1:'+server.address().port,errors=[],warnings=[];
  async function page(width){const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'});await p.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='warning'&&m.text().includes('Battle snapshot'))warnings.push(m.text());});await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW?.wire248&&SW.partyInit);return p;}
- const h=await page(1280),g1=await page(390),g2=await page(320);
+ const swap=process.env.SELF_TARGET_ONLY==='1'&&process.env.POWER_SWAP_WIDTHS==='1';
+ const h=await page(swap?390:1280),g1=await page(swap?1280:390),g2=await page(320);
  await h.evaluate(()=>{const D=SW,r={id:'recovery248',code:'RECV0248',name:'Recovery',players:[],npcs:[],battleVisible:true,battleDamageMode:'approval'};D.S.rooms=[r];D.partyInit(r);r.party.clock=D.clockTest.newClock(1,'12:00');
  r.party.presence=[];r.party.locations=[{id:'camp248',name:'Лагерь проверки',type:'camp',status:'active',permanent:true,night:0,food:0,supplies:'own',sleep:'',healing:'',services:'',creator243:{master:true}}];
  for(const did of ['one','two']){r.players.push({did,heroId:'hero-'+did,heroName:did,name:did,build:Number(SW_BUILD),heroRights:{wo:true,sh:true,fa:true,gear:did==='one'}});r.party.presence.push({did,hero:'hero-'+did,site:'camp248'});const e=D.gmMake(did,'','',true,'');e.id='fighter-'+did;e.netRef={roomId:r.id,did,heroId:'hero-'+did};e.side='hero';D.S.gm.combat.push(e);}
@@ -66,6 +67,108 @@ async function run(){await new Promise(r=>server.listen(0,'127.0.0.1',r));const 
  async function weapon(p,id,target,free){await p.evaluate(id=>{let c=SW.get(id);SW.act.open(id);c.cmb.handMode='one';let g=c.ge.find(g=>g.uid==='weapon-'+id);g.slot='hand1';if(c.cmb.handPower)c.cmb.handPower.hand1=null;SW.save();SW.render(true);},id);await p.locator('[data-a="shoot"][data-id="weapon-'+id+'"]:visible').first().click();if(free){await p.locator('[data-a="netweaponfree253"]').click();await p.locator('#free-weapon-result253').fill('Проверка 8, физический урон 10');await p.locator('[data-a="netweaponfreeapply253"]').click();}else{await p.locator('[data-net-shot="0"]').selectOption(target);await p.locator('#net-roll-0').fill('12');await p.locator('#net-hit-0').fill('12');await p.locator('#net-final-0').check();if(p!==h)await ready(p);await p.locator('[data-a="nettargetapply"]').click();}await update();}
  async function peaceful(){await hostOrder();await finish(false);await update();for(const [p] of peers){await p.evaluate(()=>SW.partyTick(true));await request(p);}await update();await openSheet(h,npc);await openSheet(g1,pc);assert.equal((await stats(h,npc)).active,false);assert.equal((await stats(g1,pc)).active,false);}
  console.log('fixture ready');
+ if(process.env.SELF_TARGET_ONLY==='1'){
+   const button=(p,id)=>p.locator('#md [data-a="castapply"][data-id="'+id+'"]');
+   const roll=async(p,value='8')=>{await p.locator('#cp-roll').fill(value);await p.locator('#cp-final').check();};
+   const fits=async(p)=>{
+     const width=p.viewportSize().width, box=await p.locator('.mbox').boundingBox();
+     assert.ok(box&&box.x>=-1&&box.x+box.width<=width+1);
+     assert.ok(await p.locator('.mbox').evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+   };
+   await h.evaluate(()=>{SW.S.rooms[0].battleDamageMode='auto';SW.save();});
+   for(const [p] of peers){await p.evaluate(()=>SW.partyTick(true));await request(p);}
+   await update();
+   await openSheet(g1,pc);
+   const clock=await h.evaluate(()=>SW.roomWoundClock257(SW.S.rooms[0]));
+   await g1.evaluate(clock=>{SW.woundSet257(SW.cur(),'res',1,clock);SW.touch(SW.cur());},clock);
+   await ready(g1);
+   await cast(g1,'healing');await roll(g1);
+   const modes=g1.locator('#cp-mode253');
+   assert.equal(await modes.inputValue(),'target');
+   await modes.selectOption('self');
+   assert.match(await button(g1,'healing').innerText(),/Применить на себя/);
+   await fits(g1);await shot(g1,'peace-self-healing-'+g1.viewportSize().width);
+   await ready(g1);let before=await stats(g1,pc);assert.equal(before.wo,1);
+   await button(g1,'healing').click();
+   assert.equal(await g1.locator('#power-targets252').count(),0);
+   assert.equal(await pp(g1),before.pp-3,await g1.locator('#ts').innerText());
+   await update();
+   let after=await stats(g1,pc);
+   assert.equal(after.pp,before.pp-3);assert.equal(after.act,before.act);assert.equal(after.wo,0,JSON.stringify({before,after,ledger:await ledger(),toast:await g1.locator('#ts').innerText()}));
+   let ownHeal=(await ledger()).filter(x=>x.did==='one'&&x.powerId==='healing');
+   assert.equal(ownHeal.length,1);assert.equal(ownHeal[0].target,'peace-p:one:hero-one');
+
+   await ready(g1);await cast(g1,'healing');await roll(g1);
+   await modes.selectOption('self');await button(g1,'healing').click();
+   assert.equal(await pp(g1),after.pp);await close(g1);
+   await ready(g1);await freePower(g1,'armor');
+   assert.equal(await pp(g1),after.pp-2);
+   await ready(g1);await targeted(g1,'armor','peace-n:npc-drake');
+   assert.equal((await ledger()).filter(x=>x.did==='one'&&x.powerId==='armor'&&x.target==='peace-n:npc-drake').length,1);
+   console.log('PASS peaceful own healing and refusal, free and other target remain available');
+
+   await ready(g1);await cast(g1,'deflection');await roll(g1);
+   await modes.selectOption('self');before=await stats(g1,pc);
+   await hostOrder();await start();
+   if(await button(g1,'deflection').isVisible())await button(g1,'deflection').click();
+   assert.equal(await pp(g1),before.pp);
+   assert.equal((await ledger()).filter(x=>x.did==='one'&&x.powerId==='deflection').length,0);
+   if(await g1.locator('#md button[data-a="mclose"]:visible').count())await close(g1);
+
+   await openSheet(h,npc);
+   await h.locator('[data-a="atks"][data-n="1"]:visible').first().click();
+   await quick(h,'deflection');await roll(h);
+   await h.locator('#cp-self').check();before=await stats(h,npc);
+   await close(h);assert.equal((await stats(h,npc)).pp,before.pp);
+   await quick(h,'deflection');await roll(h);
+   assert.equal(await h.locator('#cp-self').isChecked(),false);
+   await h.locator('#cp-self').focus();await h.keyboard.press('Space');
+   assert.equal(await h.locator('#cp-self').isChecked(),true);
+   await fits(h);await shot(h,'combat-self-shield-'+h.viewportSize().width);
+   before=await stats(h,npc);
+   await button(h,'deflection').click();
+   await h.evaluate(()=>SW.act.castapply('deflection',{dataset:{n:''}}));
+   assert.equal(await h.locator('#power-targets252').count(),0);
+   after=await stats(h,npc);assert.equal(after.pp,before.pp-2);assert.equal(after.act,before.act+1);
+   assert.ok(after.effects.includes('deflection'));
+   const shield=(await ledger()).filter(x=>x.did==='master'&&x.powerId==='deflection');
+   assert.equal(shield.length,1);assert.equal(shield[0].maintenance270.phase,'active');
+
+   await quick(h,'invisibility');await roll(h);before=await stats(h,npc);
+   await button(h,'invisibility').click();
+   for(const id of [shield[0].target,'fighter-two'])await h.locator('[data-target-id252="'+id+'"]').check();
+   await h.locator('#md [data-a="netpowerapply"]').click();await update();
+   after=await stats(h,npc);
+   assert.equal(after.pp,before.pp-10);assert.equal(after.act,before.act+1);
+   const multi=(await ledger()).filter(x=>x.did==='master'&&x.powerId==='invisibility');
+   assert.deepEqual(multi.map(x=>x.target).sort(),[shield[0].target,'fighter-two'].sort());
+
+   await hostOrder();
+   for(let i=0;i<7&&!(await h.evaluate(()=>SW.S.gm.combat.some(e=>e.id==='fighter-one'&&SW.netRoundActive(e))));i++){
+     await h.locator('[data-a="gnext"]:visible').click();await update();
+   }
+   await openSheet(g1,pc);await ready(g1);
+   await cast(g1,'invisibility');await roll(g1);await g1.locator('#cp-self').check();
+   await fits(g1);await shot(g1,'combat-self-invisibility-'+g1.viewportSize().width);
+   await ready(g1);before=await stats(g1,pc);
+   await button(g1,'invisibility').click();
+   assert.equal(await g1.locator('#power-targets252').count(),0);
+   await update();
+   after=await stats(g1,pc);
+   assert.equal(after.pp,before.pp-5);assert.equal(after.act,before.act+1);
+   assert.ok(after.effects.includes('invisibility'));
+   const invisible=(await ledger()).filter(x=>x.did==='one'&&x.powerId==='invisibility');
+   assert.equal(invisible.length,1);assert.equal(invisible[0].target,'fighter-one');
+   assert.equal(invisible[0].maintenance270.phase,'active');
+   await g1.reload();await guest(g1,'one',true);await update();
+   assert.equal((await stats(g1,pc)).pp,after.pp);
+   assert.ok((await stats(g1,pc)).effects.includes('invisibility'));
+   assert.equal((await ledger()).filter(x=>x.did==='one'&&x.powerId==='invisibility').length,1);
+   assert.deepEqual(errors,[]);
+   assert.deepEqual(warnings,[]);
+   console.log('PASS cancel and stale form, keyboard self choice, one cast/receipt on host and guest, multi-target, maintenance, F5');
+   return;
+ }
  if(process.env.SUMMON_ONLY==='1'){
    await h.evaluate(()=>{let c=SW.get('npc-caster');c.summoned=[{id:'summon-target253',name:'Призванный телохранитель',mid:'bodyguard',powerId:'summonAlly',remain:3,wounds:0,wmax:1}];SW.S.rooms[0].battleDamageMode='auto';SW.save();SW.render(true);});await update();await request(g1);await update();let target=await h.evaluate(()=>{let n=SW.S.rooms[0].npcs.find(x=>x.summon?.id==='summon-target253'),e=n&&SW.S.gm.combat.find(x=>x.npcRef?.npcId===n.id);return e&&{name:e.name,tgh:e.tgh,arm:e.arm,id:e.id};});assert.ok(target);
    await openSheet(g1,pc);await ready(g1);let before=await stats(g1,pc);await bolt(g1,target.name,[8],[target.tgh+target.arm+4]);assert.equal((await stats(g1,pc)).pp,before.pp-1);let actual=await h.evaluate(id=>({e:SW.S.gm.combat.find(x=>x.id===id),s:SW.get('npc-caster').summoned[0]}),target.id);assert.equal(actual.e.wo,1);assert.equal(actual.s.wounds,1);assert.equal(actual.s.remain,3);assert.equal((await hostState()).round,null);console.log('PASS guest addressed peaceful bolt on actual summon, wound reconciles to owning NPC without initiative');assert.deepEqual(errors,[]);return;

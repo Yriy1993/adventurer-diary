@@ -4326,9 +4326,16 @@
        (pw.cat==='attack'?D.fld('Итог физического урона (если применим)',D.inp('cp-free-damage253','','number')):''))+
       D.fld('Итог / уточнение за столом',D.inp('cp-free-note253','','text'))+'<p class="sub" id="cp-free-cost253"></p></div>';
   }
+  function castOnlyOnSelf(pw){return pw.id==='shapeChange'||pw.id==='divination';}
   function refreshPeaceCast253(){
     var mode=document.getElementById('cp-mode253'),block=document.getElementById('cp-free253'),c=D.cur(),t=D.ui.castTicket249,pw=c&&t&&D.heroPower(c,t.pid);if(!mode||!block||!pw)return;
-    block.hidden=mode.value!=='free';var hint=document.getElementById('cp-target-hint253');if(hint)hint.hidden=mode.value==='free';var b=document.querySelector('#md [data-a="castapply"]');if(b)b.textContent=mode.value==='free'?'Применить свободно':pw.id==='smite'&&D.val('cp-wpn')?'Применить к своему оружию':'К выбору целей';
+    var own=mode.querySelector('option[value="self"]');
+    if(own){
+      own.disabled=!D.netPeacePowerSelf(c,pw,D.chosenTimed(c,pw.id,false),D.powerSpecialRead239(pw));
+      own.hidden=own.disabled;
+      if(own.disabled&&mode.value==='self')mode.value='target';
+    }
+    block.hidden=mode.value!=='free';var hint=document.getElementById('cp-target-hint253');if(hint)hint.hidden=mode.value!=='target';var b=document.querySelector('#md [data-a="castapply"]');if(b)b.textContent=mode.value==='free'?'Применить свободно':mode.value==='self'?'Применить на себя':pw.id==='smite'&&D.val('cp-wpn')?'Применить к своему оружию':'К выбору целей';
     var variant=D.val('cp-free-variant253'),num=document.getElementById('cp-free-count253');if(num&&variant==='boost')num.value='1';if(num)num.disabled=variant==='boost';
     var count=num?Number(num.value):1;block.querySelectorAll('[data-free-bolt253]').forEach(x=>x.hidden=Number(x.dataset.freeBolt253)>count);
     var special=D.powerSpecialRead239?.(pw),plan=D.peaceFreePowerPlan253(pw,variant,count,special||null),cost=document.getElementById('cp-free-cost253');if(cost)cost.textContent=plan&&special!==false?'Расход '+(plan.cost+(D.aspectCastExtra?.(pw).pp||0))+' ОС · без боевого действия':'Уточните вариант';
@@ -4361,7 +4368,8 @@
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
     /* R59: окно каста открывается и для призыва/формы — исход броска решает, что делать дальше
        (ранний выход FIX-72 снят). У призыва цели «на себя» нет — чекбокс не показываем. */
-    var selfable = pid!=='light'&&p.cat !== 'attack' && !D.pwRouteable(p) && !(D.netPowerRequiresTarget&&D.netPowerRequiresTarget(c,p)), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
+    var fixedSelf=castOnlyOnSelf(p);
+    var selfable = !fixedSelf&&pid!=='light'&&p.cat !== 'attack' && !D.pwRouteable(p) && !(D.netPowerRequiresTarget&&D.netPowerRequiresTarget(c,p)), network=D.netPowerAvailable&&D.netPowerAvailable(c,p);
     var campaign=D.netCampaignPowerSheet249&&D.netCampaignPowerSheet249(c),ticket=D.netPowerTicket249&&D.netPowerTicket249(c),peace=campaign&&D.peaceContext253?.(c),peaceTarget=peace&&D.peaceCanTarget253(c,p);
     // Keep an explicit scope even for self casts. A campaign attack must never
     // silently fall through to the local damage calculator.
@@ -4375,19 +4383,30 @@
       if(!D.netCastTurnAllowed(c,p))return;
       if(!network){D.toast('Выбор цели ждёт актуальных данных боя. ОС не списаны','i');return;}
     }
+    var peaceModes=peaceTarget?[['target','Выбрать цель']]:[];
+    if(peaceTarget&&D.netPeacePowerSelf(c,p,'',null))peaceModes.push(['self','На себя']);
+    peaceModes.push(['free','Свободное применение']);
     var wpnBox = (pid === 'smite' ? (peace?'<p class="sub">Выберите своё оружие для непосредственного эффекта или оставьте поле пустым для выбора чужой цели.</p>':'')+smiteWpnField(c) : '')+D.timedChoiceField(c,pid,false),giftBlocked=pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length;
     D.modal(D.mh('Применить: ' + p.n,
-      '<p>' + esc(p.full || p.d || '') + '</p>'+(peace&&pid!=='light'&&!D.pwRouteable(p)?D.fld('Режим вне боя',D.sel('cp-mode253',peaceTarget?[['target','Выбрать цель'],['free','Свободное применение']]:[['free','Свободное применение']],peaceTarget?'target':'free')):peace?'<p class="sub">Вне боя · особый штатный путь силы, без инициативы.</p>':'')+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+(individualBolts?'':'<div class="fg">' +
+      '<p>' + esc(p.full || p.d || '') + '</p>'+(peace&&pid!=='light'&&!D.pwRouteable(p)?D.fld('Режим вне боя',D.sel('cp-mode253',peaceModes,peaceTarget?'target':'free')):peace?'<p class="sub">Вне боя · особый штатный путь силы, без инициативы.</p>':'')+(p.cat==='attack'&&D.powerImpact?'<p class="sub">Воздействие: '+esc(D.IMPACT_TYPES[D.powerImpact(p)])+(p.aspectEffect?' · '+esc(p.aspectEffect)+(D.aspectCastExtra&&D.aspectCastExtra(p).pp?' (ББ2, +1 ПС)':' (вручную)'):'')+' · уточнить за столом</p>':'')+(p.aspect&&p.cat==='attack'?'<label class="tg"><input type="checkbox" id="cp-aspect-manual"> Аспект/эффект этой атаки уточняется за столом (без автоматического типа/ББ)</label>':'')+(individualBolts?'':'<div class="fg">' +
       D.fld('Исходная проверка ' + D.rollParamLabel(c,arc.sk), D.inp('cp-roll', 4, 'number')) +
+      (fixedSelf?'<p class="sub">Только на себя</p>':'')+
+      (selfable&&!peace?'<label class="tg"><input type="checkbox" id="cp-self"'+(network?'':' checked')+(!network&&D.quickSelfPower264?.(p)?' disabled':'')+'> На себя</label>':'<input type="checkbox" id="cp-self" hidden>')+
       (p.cat === 'attack' && !chooseAttackTargets && !peace ? D.fld('Урон · '+D.rollFormula(c,p.d||'2d6'), D.inp('cp-dmg', D.dmgMax(p.d || '2d6', 8), 'number')) + D.fld('Стойкость цели', D.inp('cp-tgh', 6, 'number')) : '') +
-      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p>'+(D.blindVisionPenalty267(c,true)||D.sceneVision271?.(c)?.value?'<label class="tg"><input type="checkbox" id="cp-vision267"'+(p.cat==='attack'?' checked':'')+'> Проверка требует зрения ('+D.sgn(D.blindVisionPenalty267(c,true)+(D.sceneVision271?.(c)?.value||0))+')</label>':'')+'<label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>')+(chooseAttackTargets?'<p class="sub" id="cp-target-hint253">На следующем шаге выберите цели и внесите отдельные результаты. ОС'+(peace?'':' и действие')+' спишутся при подтверждении.</p>':'')+(p.cat==='attack'&&!network&&!peace?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + (manualSelf249?D.fld('Результат по решению ведущего (вручную)',D.inp('cp-manual249','','text')):'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network && !peace ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '') + (selfable&&!peace ? '<label class="tg" style="margin-top:8px"><input type="checkbox" id="cp-self"'+(network?'':' checked')+(!network&&D.quickSelfPower264?.(p)?' disabled':'')+'> На себя</label>' : '<input type="checkbox" id="cp-self" hidden>')+(peace&&pid!=='light'&&!D.pwRouteable(p)?peaceFreeFields253(p,individualBolts):''),
+      '</div><p class="sub">Автопоправка к проверке '+D.sgn(D.powerCheckBonus(c,arc.sk))+'</p>'+(D.blindVisionPenalty267(c,true)||D.sceneVision271?.(c)?.value?'<label class="tg"><input type="checkbox" id="cp-vision267"'+(p.cat==='attack'?' checked':'')+'> Проверка требует зрения ('+D.sgn(D.blindVisionPenalty267(c,true)+(D.sceneVision271?.(c)?.value||0))+')</label>':'')+'<label class="tg"><input type="checkbox" id="cp-final"> Проверка уже итоговая</label>')+(chooseAttackTargets?'<p class="sub" id="cp-target-hint253">На следующем шаге выберите цели и внесите отдельные результаты. ОС'+(peace?'':' и действие')+' спишутся при подтверждении.</p>':'')+(p.cat==='attack'&&!network&&!peace?'<label class="tg"><input type="checkbox" id="cp-dmg-final"> Урон уже итоговый (иначе Джокер автоматически)</label>':'') + (manualSelf249?D.fld('Результат по решению ведущего (вручную)',D.inp('cp-manual249','','text')):'') + wpnBox + (D.powerSpecialFields239?D.powerSpecialFields239(p):'') + (p.cat === 'attack' && !network && !peace ? '<div class="out" id="cp-calc">Введите урон и Стойкость цели и нажмите «Рассчитать».</div>' : '')+(peace&&pid!=='light'&&!D.pwRouteable(p)?peaceFreeFields253(p,individualBolts):''),
       '<button class="btn bh" data-a="mclose">Отмена</button>' + (p.cat === 'attack' && !network && !peace ? '<button class="btn bo" data-a="castcalc">' + ic('cards') + ' Рассчитать</button>' : '') + '<button class="btn bv" data-a="castapply" data-id="' + pid + '" data-n="' + (hand || '') + '"'+(giftBlocked?' disabled':'')+'>' + ic('spark') + (network?' К выбору целей':' Применить')+'</button>'));if(peace)refreshPeaceCast253();
   };
   document.addEventListener('change',function(ev){
-    if(ev.target?.id!=='cp-self')return;
+    if(!['cp-self','cp-choice'].includes(ev.target?.id))return;
+    var own=document.getElementById('cp-self');
+    if(!own||own.hidden)return;
+    if(ev.target.id==='cp-choice'&&document.querySelector('#md [data-a="castapply"][data-id="boostLower"]')){
+      own.disabled=ev.target.value.startsWith('lower:');
+      if(own.disabled)own.checked=false;
+    }
     var apply=document.querySelector('#md [data-a="castapply"]');
     if(apply)D.quickModalRun259(ev,()=>{var c=D.cur();if(c&&D.netPowerAvailable?.(c,D.heroPower(c,apply.dataset.id)))
-      apply.textContent=ev.target.checked?'Применить на себя':'К выбору целей';});
+      apply.textContent=own.checked?'Применить на себя':'К выбору целей';});
   });
   /* STAGE 10.1b: ручной выбор карты — достоинство, масть или джокер */
   D.modal.cardSelect = function (c, callback) {
@@ -4433,7 +4452,7 @@
     var special=D.powerSpecialRead239?D.powerSpecialRead239(p):null;if(special===false){D.toast('Проверьте вариант и условия силы; расхода нет','i');return;}
     function actualRoll(){return castRoll(c)+(special&&!D.chk('cp-final')?(special.penalty||0):0);}
     if(pid==='light'){if(D.val('cp-roll')===''){D.toast('Введите физический результат','i');return;}const held=D.chk('cp-light-held272'),raw=D.val('cp-light-resist272');if(held&&raw===''){D.toast('Введите итог Ловкости держателя предмета','i');return;}D.lightCast272(c,p,special,actualRoll(),held,Number(raw),hand);return;}
-    var peace=D.peaceContext253?.(c),free=peace&&D.val('cp-mode253')==='free';if(free){peaceFreeApply253(c,p,hand,special,actualRoll());return;}
+    var peace=D.peaceContext253?.(c),peaceMode=D.val('cp-mode253'),peaceOwn=peace&&peaceMode==='self';if(peace&&peaceMode==='free'){peaceFreeApply253(c,p,hand,special,actualRoll());return;}
     var individualBolts=pid==='bolt'&&D.netPowerAvailable?.(c,p)&&D.netDetailedPowerTargets?.(c);
     if(!individualBolts&&(D.val('cp-roll')===''||!Number.isInteger(actualRoll())||Math.abs(actualRoll())>10000)){D.toast('Введите корректный физический результат; расхода нет','i');return;}
     /* R59: призыв/форма — исход броска из окна каста решает, что дальше.
@@ -4457,14 +4476,16 @@
     var choice=D.chosenTimed(c,pid,false);if(pid==='growthShrink'&&(!special||!D.growthChoice269(choice)||special.variant!==choice)){D.toast('Проверьте ступени размера; расхода нет','i');return;}if(actualRoll()>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     // Opposed lowering is always an addressed action, never an unchecked self-buff.
     if(pid==='boostLower'&&typeof choice==='string'&&choice.startsWith('lower:')){var selfChoice=document.getElementById('cp-self');if(selfChoice)selfChoice.checked=false;}
-    var netRoll=actualRoll(),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
+    var netRoll=actualRoll(),netSelf=peaceOwn||D.chk('cp-self'),netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
     if(pid==='growthShrink'&&netSelf&&D.growthChoice269(choice).sizeSteps269<0&&D.heroSize269(c).size+D.growthChoice269(choice).sizeSteps269<-2){D.toast('Размер нельзя уменьшить ниже −2; выберите меньше ступеней, ОС не списаны','i');return;}
     if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(!special?.manual&&D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast(D.healReasonText251?.(D.magicHealReason251?.(c,pid))||'Нет допустимой раны для этой силы','i');return;}}
-    if(netAvailable&&(!netSelf||D.maintenanceSelfNetwork270?.(c,p,choice))&&(netRoll>=4||individualBolts||pid==='blast'&&D.netBlastScatter237&&D.netBlastScatter237(c))&&D.netPowerTarget(c,p,netRoll,function(cost){
+    if(peaceOwn&&!D.netPeacePowerSelf(c,p,choice,special)){D.toast('Цель недоступна; ОС не списаны','i');return;}
+    var self270=netSelf&&!peaceOwn&&D.maintenanceSelfNetwork270?.(c,p,choice);
+    if(netAvailable&&(!netSelf||self270||peaceOwn)&&(netRoll>=4||individualBolts||pid==='blast'&&D.netBlastScatter237&&D.netBlastScatter237(c))&&D.netPowerTarget(c,p,netRoll,function(cost){
       var live=D.get(c.id);if(!live||D.cur()!==live||!D.powerSource(live)||!live.pw.some(x=>x.id===pid)||D.formOf&&D.formOf(live)||hand&&D.handInj(live,hand))return false;if(!D.setOn('noPP')&&live.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(peace&&!D.peaceGate253(live)||!D.actGate(live))return false;
       if(!D.setOn('noPP'))live.res.pp-=cost;D.addAction(live,'Сила: '+p.n);if(live.combat.active&&p.cat==='attack')live.cmb.attackCommitted=true;log(live,p.n+': заявка на сетевые цели'+(special?' · '+special.label:''));D.touch(live);if(hand)D.setHandRes(live,hand,'Сетевая заявка');D.render(true);return true;
-    },choice,special,netSelf))return;
-    if(peace&&!netSelf&&netRoll<4){var failureCost=(special?.cost??(p.ppN||1))+(D.aspectCastExtra?.(p).pp||0);if(!D.setOn('noPP')&&c.res.pp<failureCost){D.toast('Не хватает ОС','err');return;}var old=D.cp(D.S);if(!D.setOn('noPP'))c.res.pp-=failureCost;log(c,p.n+': Провал · эффекта нет');c.ut=Date.now();if(D.save()===false){D.S=old;D.toast('Расход не сохранён','err');return;}if(D.netCommandBarrier)D.netCommandBarrier();if(D.campaignHeroChanged)D.campaignHeroChanged();D.mc();D.render(true);D.toast('Провал · эффекта нет','i');return;}
+    },choice,special,self270,peaceOwn))return;
+    if(peace&&(!netSelf||peaceOwn)&&netRoll<4){var failureCost=(special?.cost??(p.ppN||1))+(D.aspectCastExtra?.(p).pp||0);if(!D.setOn('noPP')&&c.res.pp<failureCost){D.toast('Не хватает ОС','err');return;}var old=D.cp(D.S);if(!D.setOn('noPP'))c.res.pp-=failureCost;log(c,p.n+': Провал · эффекта нет');c.ut=Date.now();if(D.save()===false){D.S=old;D.toast('Расход не сохранён','err');return;}if(D.netCommandBarrier)D.netCommandBarrier();if(D.campaignHeroChanged)D.campaignHeroChanged();D.mc();D.render(true);D.toast('Провал · эффекта нет','i');return;}
     if(D.netCampaignPowerSheet249&&D.netCampaignPowerSheet249(c)&&!netAvailable&&!netSelf&&p.cat==='attack'){D.toast('Нет актуальных целей кампании; расхода нет','i');return;}
     var ownBefore253=(peace&&netSelf||!D.netCampaignPowerSheet249?.(c)&&['smite','darksight','warriorGift'].includes(pid))?D.cp(D.S):null,smiteBefore270=pid==='smite'&&D.netCampaignPowerSheet249?.(c)?(ownBefore253||D.cp(D.S)):null,smitePP270=c.res.pp;var aspectExtra=D.aspectCastExtra?D.aspectCastExtra(p):{pp:0,ap:0};if(!D.setOn('noPP')&&c.res.pp<(special?.cost??(p.ppN||1))+aspectExtra.pp){D.toast('Не хватает ОС','err');return;}
     if(special?.movement){
@@ -4478,7 +4499,7 @@
     }
     if(c.combat.active&&p.cat==='attack')c.cmb.attackCommitted=true;
     var roll = actualRoll(), r = roll >= 8 ? 1 : 0, ok = roll >= 4;
-    var self = document.getElementById('cp-self') && document.getElementById('cp-self').checked;
+    var self = castOnlyOnSelf(p)||D.chk('cp-self');
     if (pid === 'smite') self = true; /* RUN 57: Сокрушение всегда на себя (на оружие персонажа) */
     var cost=(special?.cost??(p.ppN||1))+aspectExtra.pp,out='';
     if (!D.setOn('noPP')) { if (c.res.pp < cost) { D.SND.play('err'); D.toast('Не хватает ОС', 'err'); return; } c.res.pp -= cost; }
