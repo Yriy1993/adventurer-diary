@@ -36,7 +36,7 @@
   });
   function write(fn,barrier){
     var before=cp(D.S),out,pocketChanged=0;
-    try{out=fn();if(out===false){D.S=before;return false;}reconcileWounds();if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))pocketChanged=D.pocketReconcileAll();localStorage.setItem(D.KEY,JSON.stringify(D.S));}
+    try{out=fn();if(out===false){D.S=before;return false;}reconcileWounds();if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))pocketChanged=D.pocketReconcileAll();D.smiteReconcileAll271?.();localStorage.setItem(D.KEY,JSON.stringify(D.S));}
     catch(e){D.S=before;console.warn('Party storage:',e);return false;}
     if(pocketChanged&&D.toast)D.toast('Карманы распределены; излишки в разделе восстановления','i');if(barrier!==false&&D.netCommandBarrier)D.netCommandBarrier();return out===undefined?true:out;
   }
@@ -947,6 +947,7 @@
   function applyHost(p,r,did,cmd){
     var m=member(r,did),master=did===MASTER,kind=cmd.kind;
     if(!master&&!m)return result(false,'Участник не входит в кампанию');
+    if(cmd.type==='maintenance270')return D.maintenanceCommandHost270?.(r,did===MASTER?'master':did,cmd)||result(false,'Поддержание недоступно');
     if(cmd.type!=='deliveryAck'&&cmd.site&&p.holds.some(function(h){return h.action==='campCargo238'&&h.site===cmd.site||h.action==='wreckDestroy240'&&arr(p.wrecks240).some(w=>w.id===h.wreck&&w.site===cmd.site);}))return result(false,'Ожидает автоматическая квитанция личного груза; лагерь временно заблокирован');
     if(cmd.type==='deliveryAck'){
       var h=p.holds.find(function(x){return x.id===cmd.hold&&x.did===did&&x.hero===cmd.hero;});
@@ -1252,7 +1253,7 @@
     // Never evict receipts: a old retry must remain idempotent. Local quota
     // failure stops the mutation rather than accepting an unrecorded command.
     var ret=write(function(){var live=hostRoom(id);if(!live)return false;var s=ensure(live),res=applyHost(s,live,did,cmd);if(res.ok)reconcileStarter(live,s);s.receipts.push({did:did,id:cmd.id,result:res,at:now()});s.rev++;return res;});
-    if(ret===false)return null;if(ret.ok&&['campMake','campEdit','campClose','campAbandon','campNpcEnter','siteEnter','campKnowledge220','campRetire225','campRemoteCargo238','wreckDestroy240','wreckEnter240','wreckExit240','wreckTake240','wreckMaster240','campVehicle','campStockMove218','campStoreMove221','campLeaveBatch243','campRename243','battlePlaceSelect243','siteLeave','campCollect','storeLocate','storeEscort223','addVehicle','purchaseVehicle','addStore','purchaseStore','loanStore','withdraw','deposit','purchase','move','deliveryAck'].includes(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&['sceneSet','sceneRules','sceneException','sceneJoinOrder'].includes(cmd.type)&&api()&&api().battleChanged)api().battleChanged();if(ret.ok&&ret.status==='pending'&&did!==MASTER){var live=hostRoom(id),q=party(live).requests.find(function(x){return x.op===cmd.id&&x.did===did&&x.status==='pending';});if(q&&D.requestToastOnce)notifyPartyRequest(live,q,true);else if(!party(live).steward||cmd.type==='returnStore'||cmd.type==='purchaseVehicle')say('Новый запрос имущества: '+actorName(r,did));}
+    if(ret===false)return null;if(ret.ok&&['maintenance270','clockAdvance','clockCommit','clockCancel','campMake','campEdit','campClose','campAbandon','campNpcEnter','siteEnter','campKnowledge220','campRetire225','campRemoteCargo238','wreckDestroy240','wreckEnter240','wreckExit240','wreckTake240','wreckMaster240','campVehicle','campStockMove218','campStoreMove221','campLeaveBatch243','campRename243','battlePlaceSelect243','siteLeave','campCollect','storeLocate','storeEscort223','addVehicle','purchaseVehicle','addStore','purchaseStore','loanStore','withdraw','deposit','purchase','move','deliveryAck'].includes(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&['maintenance270','sceneSet','sceneRules','sceneException','sceneJoinOrder'].includes(cmd.type)&&api()&&api().battleChanged)api().battleChanged();if(ret.ok&&ret.status==='pending'&&did!==MASTER&&cmd.type!=='maintenance270'){var live=hostRoom(id),q=party(live).requests.find(function(x){return x.op===cmd.id&&x.did===did&&x.status==='pending';});if(q&&D.requestToastOnce)notifyPartyRequest(live,q,true);else if(!party(live).steward||cmd.type==='returnStore'||cmd.type==='purchaseVehicle')say('Новый запрос имущества: '+actorName(r,did));}
     return ret;
   }
   function receiveNpcStock(r,p,c,req){
@@ -1312,7 +1313,7 @@
   D.partyTest.npcRoom=npcRoom;D.partyTest.npcTransfer=npcTransfer;
   function view(r,did,ids,offset){
     var p=party(r),members=arr(r.players).map(function(m){return {did:m.did,hero:m.heroId||'',name:actorName(r,m.did)};}),visibleLogs=p.log.filter(function(l){return logVisible(l,did)&&(did===MASTER||!arr(p.locations).some(function(z){return z.hidden&&!knownCamp220(p,z.id,did,member(r,did)?.heroId)&&l.kind==='site'&&l.name===z.name;}));}),start=Math.max(0,visibleLogs.length-Math.max(0,Number(offset)||0)),logs=visibleLogs.slice(Math.max(0,start-80),start);
-    return {type:'view',wrecks240:wreckView240(p,r,did),rev:p.rev,mode:p.mode,steward:p.steward,money:p.money,reservedMoney:heldCash(p),expanded:isExpanded(r),members:members,starter:starter(p),defaults:{containerKg:defaultStoreKg(r,p,'carrier'),gravKg:defaultStoreKg(r,p,'grav')},
+    return {type:'view',lightAreas272:did===MASTER||Number(member(r,did)?.build)>=272?D.lightAreasHost272?.(r):undefined,maintenance270:did===MASTER||Number(member(r,did)?.build)>=270?D.maintenanceHostView270?.(r,did===MASTER?'master':did):undefined,wrecks240:wreckView240(p,r,did),rev:p.rev,mode:p.mode,steward:p.steward,money:p.money,reservedMoney:heldCash(p),expanded:isExpanded(r),members:members,starter:starter(p),defaults:{containerKg:defaultStoreKg(r,p,'carrier'),gravKg:defaultStoreKg(r,p,'grav')},
       clock:clockPublic(p.clock,did),battlePlace243:battlePlace243(r),battlePlaceEpoch243:r.battleEpoch||'',battlePlaceRev243:p.rev,scene:scenePublic(p),sceneRevision:p.sceneRevision||0,sceneRules:sceneConfig(p.sceneRules),sceneException:did===MASTER?null:sceneException(p,did,member(r,did)?.heroId),restRules:restConfig(p.restRules),restPlans:restPlans(p).filter(function(z){return did===MASTER||z.did===did;}),restBindings:arr(p.restBindings).filter(function(z){return did===MASTER||z.did===did;}),restShares:arr(p.restShares).filter(function(z){return did===MASTER||z.from===did||z.to===did;}),locations:locations(p).filter(function(z){return did===MASTER||knownCamp220(p,z.id,did,member(r,did)?.heroId)||z.status==='packed'&&!z.hidden;}).map(function(z){if(did===MASTER)return z;var copy=cp(z);delete copy.knownHeroes220;return copy;}),vehicleSites:did===MASTER?arr(p.vehicleSites):arr(p.vehicleSites).filter(function(x){return x.did===did;}),presence:did===MASTER?arr(p.presence):arr(p.presence).filter(function(x){return x.did===did||Number(member(r,did)?.build)>=220&&x.site!=='field'&&knownCamp220(p,x.site,did,member(r,did)?.heroId);}).map(function(x){return Object.assign({},x,{name:member(r,x.did)?.heroId===x.hero?actorName(r,x.did):x.did==='npc:'+x.hero&&placeRoom(D.get(x.hero))===r?(D.get(x.hero)||{}).name||'NPC':'Участник'});}),storages:p.storages.filter(function(s){var z=siteRecord(p,storeSite(p,r,s)||'field');if(did!==MASTER&&(s.access==='private'&&!ownsStore(s,did,member(r,did)?.heroId)||z&&z.hidden&&!knownCamp220(p,z.id,did,member(r,did)?.heroId)))return false;return s.kind!=='site'||did===MASTER||s.sharedSite218&&Number(member(r,did)?.build)>=218||s.owner&&s.owner.did===did&&member(r,did)?.heroId===s.owner.hero;}).map(function(s){var user=member(r,did),access=storeAccess(p,r,s,did,user&&user.heroId);return {site:s.site,resolvedSite218:storeSite(p,r,s)||'field',campParked221:!!s.campParked221,campTravel221:!!(s.campTravel221||s.carrier),wholeMove221:!s.owner||did===MASTER||s.owner.did===did&&s.owner.hero===user?.heroId,siteName:s.id==='chest'?'Общее хранилище':s.awaitingEscort223?'Ожидает назначения':siteLabel(p,storeSite(p,r,s)||'field'),escortName223:escortName223(r,storeEscort223(s)),purchaseOwner223:escortName223(r,s.campOwner223),ownership:s.ownership,access:s.access,awaitingEscort223:!!s.awaitingEscort223,carrier:s.carrier,accessible:access,id:s.id,name:s.name,kg:s.kg,caps:s.caps,items:access?s.items:[],used:usage(r,p,s),kind:s.kind,sharedSite218:!!s.sharedSite218,slots:s.slots,shell:s.shell,vehicle:s.vehicle,returning:!!s.returning,owner:!s.ownerHidden||did===MASTER||s.owner&&s.owner.did===did||manager(p,did)?s.owner:null};}),
       requests:p.requests.filter(function(q){return requestVisible(q,p,did)&&(q.status==='pending'||q.status==='delivery');}).concat(p.requests.filter(function(q){return requestVisible(q,p,did)&&(q.status==='applied'||q.status==='rejected');}).slice(-80)),
       holds:p.holds.filter(function(h){return h.did===did;}),reserved:p.holds.filter(function(h){return h.masterPrivate?did===MASTER||did===h.did:!h.hidden||h.did===did||manager(p,did);}).map(function(h){return {id:h.id,kind:h.kind,storage:h.storage,qty:h.qty,name:h.kind==='item'||h.kind==='container'?itemName(h.bundle):['shop','garage','campCollect'].includes(h.kind)?h.label:'Казна',did:h.did};}),
@@ -1347,12 +1348,138 @@
   function localHero(id,r){var h=D.get(id);return h&&h.campaign&&h.campaign.key===key(r)?h:null;}
   function moneyAdd(h,n){if(!h||!Number.isFinite(h.money)||Math.abs(h.money+n)>Number.MAX_SAFE_INTEGER||h.money+n<0)return false;h.money+=n;h.ut=now();return true;}
   function refund(r,o){var c=D.get(o.command.hero);if(!c)return false;
+    if(o.command.type==='maintenance270'){const cap=D.withHeroRules(c,()=>D.dv(c).ppM);if(!Number.isSafeInteger(o.cost)||o.cost<0||!Number.isFinite(c.res.pp)||!Number.isFinite(cap)||c.res.pp<0)return false;const ceiling=Math.max(cap,Number(o.command.ppBefore)||0);if(c.res.pp+o.cost>ceiling)return false;c.res.pp+=o.cost;c.ut=now();return true;}
     if(o.command.type==='campLeaveBatch243'){var before=cp(c),gear=cp(D.S.custom.gear);for(var row of o.command.rows){if(row.type==='siteLeave'&&!place(c,row.bundle,true)){restoreLocal(c,before,gear);return false;}}return true;}
     if(['purchase','purchaseStore','purchaseVehicle','restPurchase'].includes(o.command.type))return o.cost===0||Number.isFinite(o.cost)&&o.cost>=0&&moneyAdd(c,o.cost);
     if(o.restore&&o.command.bundle){var g=D.netGearRows(c).find(function(x){return x.g.uid===o.restore.uid;}),x=g&&g.g,b=o.command.bundle.root,prev=o.restore;
       if(x&&x.id===prev.id&&(x.slot||'')===(prev.slot||'')&&(x.car||'')===(prev.car||'')&&x.qty===prev.qty&&(x.left??null)===(prev.left??null)&&(x.cap||0)===(prev.cap||0)&&JSON.stringify(x.ov||null)===JSON.stringify(prev.ov||null)&&JSON.stringify(x.ench||null)===JSON.stringify(prev.ench||null)){
         x.qty+=b.qty;if(x.left!=null)x.left+=b.left||0;if(x.cap!=null)x.cap+=b.cap||0;c.ut=now();return true;}}
     return o.command.kind==='money'?moneyAdd(c,o.command.qty):place(c,o.command.bundle,o.command.type==='siteLeave');
+  }
+  /* b270 uses the existing durable party outbox, host receipts and refund
+     transaction. A target request never reserves or spends PP. */
+  function maintenanceViewValid270(rows,room){
+    return Array.isArray(rows)&&rows.length<=250&&new Set(rows.map(x=>x?.id)).size===rows.length&&rows.every(x=>obj(x)&&validId(x.id)&&x.room===room&&validId(x.cast)&&validId(x.power)&&
+      typeof x.name==='string'&&x.name.length<=80&&typeof x.source==='string'&&x.source.length<=80&&typeof x.caster==='boolean'&&typeof x.affected==='boolean'&&(x.caster||x.affected)&&x.host===false&&
+      ['active','delivering'].includes(x.phase)&&nonnegative(x.rev)&&nonnegative(x.remain)&&positive(x.cost)&&positive(x.period)&&typeof x.canRequest==='boolean'&&['','pending','declined'].includes(x.request)&&
+      (!x.caster||validId(x.sourceHero)&&typeof x.auto==='boolean'&&nonnegative(x.reserve))&&(!x.affected||validId(x.hero))&&(!x.clockId||validId(x.clockId)&&nonnegative(x.end)));
+  }
+  D.maintenancePartyContext270=function(c){
+    if(!c||!c.res)return null;
+    const host=npcRoom(c)||placeRoom(c);
+    if(host){const rows=D.maintenanceHostView270?.(host,'master')||[];return {r:host,host:true,clock:host.party?.clock,rows:rows.filter(x=>x.sourceHero===c.id||x.targetHero===c.id)};}
+    const r=heroRoom(c),l=r&&local(r,false);
+    if(!r||Number(r.masterBuild)<270||!l?.view||!maintenanceViewValid270(l.view.maintenance270,r.roomId))return null;
+    return {r,host:false,clock:l.view.clock,rows:l.view.maintenance270.filter(x=>x.sourceHero===c.id||x.hero===c.id),fresh:localReady(r,c)};
+  };
+  D.maintenanceNetworkTime270=function(c,row){if(!row.clockId)return row.remain+' рнд';const w=D.maintenancePartyContext270(c)?.clock;return w?.id===row.clockId?duration263(Math.max(0,row.end-moment263(w))):'Срок неизвестен';};
+  D.maintenanceNetworkRows270=function(c){
+    const x=D.maintenancePartyContext270(c);if(!x)return [];
+    if(!x.host){const b=api()?.battleReactionView?.(x.r.code);if(b?.fresh&&maintenanceViewValid270(b.data?.maintenance270,x.r.roomId))return b.data.maintenance270.filter(z=>z.sourceHero===c.id||z.hero===c.id);}
+    return x.rows||[];
+  };
+  A.maintenanceGMStop270=function(id,el){
+    if(!canHost())return;
+    const r=hostRoom(el.dataset.room),row=r&&D.maintenanceHostView270?.(r,'master').find(x=>x.id===id);
+    if(!row)return;
+    const res=hostCommand(r,MASTER,{type:'maintenance270',action:'stop',effect:id,expected:Number(el.dataset.rev),hero:row.sourceHero,id:uid()});
+    if(res?.ok){campPublish220(r,MASTER);if(api()?.battleChanged)api().battleChanged();D.render(true);}
+  };
+  D.maintenanceNetworkAction270=function(c,id,action,options){
+    const x=D.maintenancePartyContext270(c),row=x?.rows.find(e=>e.id===id);
+    if(!row||row.phase!=='active')return false;
+    const cmd={type:'maintenance270',effect:id,expected:row.rev,action,...(options||{})};
+    if(x.host){
+      const res=hostCommand(x.r,MASTER,{...cmd,hero:c.id,id:uid()});
+      if(res){say(res.ok?'Поддержание: изменение сохранено':res.why,res.ok?'ok':'i');campPublish220(x.r,MASTER);if(api()?.battleChanged)api().battleChanged();D.render(true);}
+      return !!res?.ok;
+    }
+    return queue(x.r,c,cmd);
+  };
+  D.maintenanceRegistrationPending270=function(c){const x=D.maintenancePartyContext270(c),l=x&&!x.host&&local(x.r,false);return !!l?.out?.some(o=>o.command.type==='maintenance270'&&o.command.action==='register'&&o.command.hero===c.id&&o.status==='pending');};
+  D.maintenanceRegisterOwned270=function(c,record,kind,activation,beforePP,prior){
+    if(!c||!record||D.setOn('noPP')||D.maintenanceLocal270?.(c))return null;
+    const ctx=D.maintenancePartyContext270(c);
+    // Legacy/mixed build keeps original self mechanic. A new-build offline
+    // actor must not create an unregistered authority record.
+    if(!ctx){if(c.campaign?.key&&Number(heroRoom(c)?.masterBuild)>=270||npcRoom(c)||placeRoom(c)){if(prior)D.S=prior;return false;}return null;}
+    const r=ctx.r,cmd={type:'maintenance270',action:'register',id:uid(),effect:record.id,hero:c.id,recordKind:kind,power:record.trackedPower270||record.powerId,
+      activation,remain:record.remain,...(kind==='smite'&&record.wpn?{smiteUid271:record.wpn}:{}),...(kind==='form'&&record.mid?{formMid272:record.mid}:{}),...(kind==='light272'?{lightRoll272:record.lightRoll272,...(record.lightOpposed272!==undefined?{lightOpposed272:record.lightOpposed272}:{})}:{}),...(record.manualVariant270?{variant:record.manualVariant270}:{}),ppBefore:beforePP,ppAfter:c.res.pp};
+    if(ctx.host){
+      const res=D.maintenanceRegisterHost270(r,'master',cmd);
+      if(!res?.ok){if(prior)D.S=prior;return false;}
+    }else{
+      const l=local(r,false);
+      if(!ctx.fresh||!l||l.out.length>=100||l.out.some(o=>o.command.type==='maintenance270'&&['register','extend'].includes(o.command.action)&&o.status==='pending')){if(prior)D.S=prior;return false;}
+      record.maintenanceLink270={id:record.id,room:r.roomId,rev:0,pending:true};
+      l.out.push({command:cmd,at:now(),status:'pending',cost:activation});
+    }
+    if(D.save()===false){if(prior)D.S=prior;return false;}
+    if(ctx.host){campPublish220(r,MASTER);if(api()?.battleChanged)api().battleChanged();}
+    else{if(api()?.heroChanged)api().heroChanged();D.partyTick(true);}
+    return true;
+  };
+  function maintenancePrepare270(h,l,cmd){
+    const rows=l.view?.maintenance270,row=arr(rows).find(x=>x.id===cmd.effect&&x.rev===cmd.expected&&x.phase==='active');
+    if(!row||l.out.some(o=>o.command.type==='maintenance270'&&o.status==='pending'&&(o.command.effect===cmd.effect||cmd.action==='extend'&&['extend','register'].includes(o.command.action))))return false;
+    const source=row.caster&&row.sourceHero===h.id,target=row.affected&&row.hero===h.id;
+    if(cmd.action==='fieldContact272')return target&&row.power==='damageField'?0:false;
+    if(cmd.action==='request')return target&&!source&&row.canRequest&&!row.request?0:false;
+    if(!source)return false;
+    if(cmd.action==='stop'||cmd.action==='decline'||cmd.action==='policy'||cmd.action==='autoSkip'||cmd.action==='concentrationStart')return 0;
+    if(cmd.action!=='extend'||D.maintenanceNetworkPending270?.(h)||!positive(row.cost)||!Number.isSafeInteger(h.res.pp)||h.res.pp<row.cost||cmd.auto===true&&(!row.auto||h.res.pp-row.cost<row.reserve))return false;
+    cmd.cost=row.cost;cmd.ppBefore=h.res.pp;cmd.ppAfter=h.res.pp-row.cost;
+    h.res.pp=cmd.ppAfter;h.ut=now();return row.cost;
+  }
+  function maintenanceSyncView270(r,h,l,v,notices){
+    if(!h||!maintenanceViewValid270(v.maintenance270,r.roomId))return false;
+    const prev=arr(l.view?.maintenance270),targetRows=v.maintenance270.filter(x=>x.affected&&x.hero===h.id);
+    let changed=false;
+    // Private complete host projection. No client-side extension or duration
+    // decrement; target effect bonuses stay in existing records.
+    const keep=e=>{
+      if(e.maintenanceLink270?.room!==r.roomId)return true;
+      const row=targetRows.find(x=>x.id===e.maintenanceLink270.id);
+      if(!row){if(e.maintenanceLink270.pending&&l.out.some(o=>o.command.type==='maintenance270'&&o.command.action==='register'&&o.command.effect===e.id))return true;changed=true;if(e.isTransform)D.formRestoreWeapons(h,e);return false;}
+      if(row.rev>=e.maintenanceLink270.rev){if(e.maintenanceLink270.rev!==row.rev)changed=true;D.maintenanceProjectRecord270?.(e,row);}
+      return true;
+    };
+    h.res.effects=arr(h.res.effects).filter(keep);
+    h.summoned=arr(h.summoned).filter(keep);
+    for(const row of v.maintenance270){
+      const old=prev.find(x=>x.id===row.id);
+      if(row.caster&&row.sourceHero===h.id&&row.request==='pending'&&old?.request!=='pending')notices.push('Запрос поддержки: '+row.name);
+      if(row.affected&&old?.request==='pending'&&row.request==='declined')notices.push('Запрос поддержки отклонён');
+      if(row.affected&&old?.request==='pending'&&!row.request&&(row.remain>old.remain||row.end>old.end))notices.push('Продление подтверждено: '+row.name);
+      if(old&&old.remain>1&&row.remain===1)notices.push('Последний раунд: '+row.name);
+    }
+    for(const old of prev)if(!v.maintenance270.some(x=>x.id===old.id))notices.push(old.request==='pending'?'Сила завершилась; запрос продления отменён':'Сила завершилась: '+old.name);
+    if(changed)h.ut=now();
+    return changed;
+  }
+  D.maintenanceBattleGuest270=function(r,data){
+    if(!Number.isSafeInteger(data?.maintenanceRevision270)||!maintenanceViewValid270(data.maintenance270,r.roomId))return false;
+    const h=cForLoad(r),l=local(r,false);
+    if(!h||!l||data.maintenanceRevision270<(l.view?.rev||0)||data.maintenanceRevision270<(l.maintenanceBattleRev270||0))return false;
+    let changed=false,notices=[];
+    const ok=write(()=>{changed=maintenanceSyncView270(r,h,l,{maintenance270:data.maintenance270},notices);l.maintenanceBattleRev270=data.maintenanceRevision270;return true;},false);
+    if(ok){if(changed&&api()?.heroChanged)api().heroChanged();D.partyTick(true);}
+    return !!ok;
+  };
+  function maintenanceAuto270(h,l,notices){
+    if(!h||!Array.isArray(l.view?.maintenance270)||l.out.length>=100)return false;
+    const rows=l.view.maintenance270.filter(x=>x.caster&&x.sourceHero===h.id&&x.phase==='active'&&x.auto&&(x.clockId?l.view.clock?.id===x.clockId&&(positive(x.offerThrough)&&x.end<=x.offerThrough||x.end-moment263(l.view.clock)>0&&x.end-moment263(l.view.clock)<=6):x.remain===1)).sort((a,b)=>a.id.localeCompare(b.id));
+    const seen=l.maintenanceAutoSeen270||(l.maintenanceAutoSeen270={});let changed=false;
+    for(const row of rows){if(seen[row.id]===row.rev||l.out.length>=100)continue;
+      if(l.out.some(o=>o.command.type==='maintenance270'&&o.status==='pending'&&(o.command.effect===row.id||['extend','register'].includes(o.command.action))))break;
+      seen[row.id]=row.rev;
+      const cmd={type:'maintenance270',effect:row.id,expected:row.rev,action:'extend',auto:true,id:uid(),hero:h.id},cost=maintenancePrepare270(h,l,cmd);
+      if(cost!==false){l.out.push({command:cmd,at:now(),status:'pending',cost});changed=true;break;}
+      if(notices)notices.push('Автоподдержание пропущено: '+row.name+' · проверьте ОС, резерв и концентрацию');
+      if(row.offerThrough){l.out.push({command:{type:'maintenance270',effect:row.id,expected:row.rev,action:'autoSkip',through:row.offerThrough,id:uid(),hero:h.id},at:now(),status:'pending',cost:0});changed=true;break;}
+    }
+    const ids=new Set(l.view.maintenance270.map(x=>x.id));Object.keys(seen).forEach(id=>{if(!ids.has(id))delete seen[id];});
+    return changed;
   }
   function localReady(r,c){var st=local(r,false),v=st&&st.view,a=api();return connected(r)&&v&&now()-(st.seenAt||0)<65000&&v.members.some(function(m){return m.did===a.selfDid()&&m.hero===c.id;});}
   function cachedFits(r,v,st,bs){if(!v||!st)return false;var u=cp(st.used);if(u.count==null)u.count=st.items.length;
@@ -1364,6 +1491,7 @@
     var why='Операция не сохранена: перепроверьте количество и место';
     var done=write(function(){var h=localHero(c.id,r),l=local(r,true);if(!h||l.out.length>=100)return false;
       cmd=Object.assign({},cmd,{id:uid(),hero:h.id});var cost,restore;
+      if(cmd.type==='maintenance270'){cost=maintenancePrepare270(h,l,cmd);if(cost===false){why='Нет полномочий, ОС или актуального срока';return false;}}
       if(cmd.type==='campLeaveBatch243'){if(cmd.expected!==l.view.rev||!Array.isArray(cmd.rows)||cmd.rows.length>30||!cmd.rows.length)return false;
         for(var row of cmd.rows){if(row.type==='siteLeave'){if(!D.canLeaveAsset(h,row.item))return false;var ext=extract(h,row.item,row.qty,false,true);if(!ext.bundle)return false;row.bundle=ext.bundle;row.kind='item';}}
         if(byteSize(cmd)>60000)return false;
@@ -1405,16 +1533,34 @@
   function validView(v,did){return obj(v)&&(!v.wrecks240||Array.isArray(v.wrecks240)&&v.wrecks240.length<=30&&v.wrecks240.every(w=>obj(w)&&validId(w.id)&&typeof w.name==='string'&&validId(w.site)&&typeof w.permanent==='boolean'&&Array.isArray(w.people)&&w.people.length<=300&&w.people.every(a=>validId(a.did)&&validId(a.hero)&&typeof a.name==='string')&&wreckSourceValid240(w.items)))&&(!v.scene||sceneValid(v.scene))&&(!v.sceneException||sceneExceptionValid(v.sceneException)&&v.sceneException.did===did)&&restViewValid(v,did)&&v.type==='view'&&v.me===did&&(!v.clock||clockValid(v.clock))&&nonnegative(v.rev)&&nonnegative(v.money)&&Array.isArray(v.members)&&v.members.length<=300&&Array.isArray(v.storages)&&v.storages.length<=30&&v.storages.every(function(s){return obj(s)&&validId(s.id)&&obj(s.caps)&&obj(s.used)&&(!s.vehicle||obj(s.vehicle)&&s.vehicle.id===s.id&&typeof s.vehicle.name==='string'&&nonnegative(s.vehicle.rev)&&nonnegative(s.vehicle.speed)&&nonnegative(s.vehicle.wounds)&&Array.isArray(s.vehicle.crits)&&s.vehicle.crits.every(function(c){return typeof c==='string';}))&&Array.isArray(s.items)&&s.items.every(function(e){return obj(e)&&validId(e.id)&&validBundle(e.bundle);});})&&Array.isArray(v.holds)&&v.holds.every(function(h){return obj(h)&&validId(h.id)&&h.did===did&&validId(h.hero)&&positive(h.qty)&&(h.kind==='money'||['item','container'].includes(h.kind)&&validBundle(h.bundle)||['shop','campCollect'].includes(h.kind)&&Array.isArray(h.bundles)&&h.bundles.length<=100&&h.bundles.every(validBundle)||h.kind==='garage'&&(['add','edit','delete'].includes(h.action)||h.action==='wreckDestroy240'&&validId(h.wreck)&&validId(h.vehicle)&&typeof h.expected==='string'&&typeof h.salvageStamp==='string'&&remoteCargoPlanValid238(h.plan)||h.action==='campCargo238'&&validId(h.site)&&validId(h.vehicle)&&typeof h.expected==='string'&&h.expected.length<=40&&typeof h.destroyVehicle==='boolean'&&remoteCargoPlanValid238(h.plan)));})&&['receipts','requests','reserved','log'].every(function(k){return Array.isArray(v[k]);})&&['free','steward'].includes(v.mode);}
   var viewSaveError=Object.create(null);
   D.partyGuestMessage=function(r,v){
-    var a=api();if(!a||!connected(r)||!validView(v,a.selfDid()))return;
+    var a=api();if(!a||!connected(r)||!validView(v,a.selfDid())||v.lightAreas272!==undefined&&!validLightAreas272(v.lightAreas272)||v.maintenance270!==undefined&&!maintenanceViewValid270(v.maintenance270,r.roomId))return;
     var old=local(r,false),past=old&&old.view;
     if(past&&past.rev>v.rev)return;
     var notices=[],pendingNotices=[],personal=false;
     var ok=write(function(){var l=local(r,true),prev=l.view;
       // Receive receipts even on a repeated revision (may cover a different command).
       arr(v.receipts).forEach(function(rc){var o=l.out.find(function(x){return x.command.id===rc.id&&x.status==='pending';});if(!o||!obj(rc.result)||typeof rc.result.ok!=='boolean')return;
+        if(o.command.type==='maintenance270'&&o.command.action==='register'){
+          const h=localHero(o.command.hero,r);
+          if(!rc.result.ok){
+            if(h){D.maintenanceRemove270?.(h,new Set([o.command.effect]));h.ut=now();personal=true;}
+            // A rejected registration is technical (not a GM veto of a paid
+            // successful targeted cast). Return its reserved activation PP.
+            if(refund(r,o)){l.out.splice(l.out.indexOf(o),1);notices.push('Сила не зарегистрирована; технический расход ОС возвращён.');}
+            else{o.status='refund';o.why=rc.result.why;notices.push('Сила не зарегистрирована; ОС сохранены к возврату.');}
+            return;
+          }
+          notices.push('Сила зарегистрирована');l.out.splice(l.out.indexOf(o),1);return;
+        }
+        if(o.command.type==='maintenance270'&&o.command.action==='extend'&&!rc.result.ok){
+          if(refund(r,o)){l.out.splice(l.out.indexOf(o),1);personal=true;notices.push('Продление отклонено; резерв ОС возвращён');}
+          else{o.status='refund';o.why=rc.result.why;notices.push('Продление отклонено; ОС сохранены к возврату');}
+          return;
+        }
         if(['deposit','purchase','loanStore','purchaseStore','purchaseVehicle','siteLeave','restPurchase','campLeaveBatch243'].includes(o.command.type)&&!rc.result.ok){if(refund(r,o)){l.out.splice(l.out.indexOf(o),1);personal=true;notices.push((['purchase','purchaseStore','purchaseVehicle','restPurchase'].includes(o.command.type)?'Покупка отклонена, деньги возвращены: ':'Внесение отклонено, имущество возвращено: ')+rc.result.why);}else{o.status='refund';o.why=rc.result.why;notices.push(['purchase','purchaseStore','purchaseVehicle','restPurchase'].includes(o.command.type)?'Покупка отклонена; деньги сохранены к возврату.':'Внесение отклонено; имущество сохранено к возврату. Освободите место.');}}
         else{l.out.splice(l.out.indexOf(o),1);var t=o.command.type,res=rc.result;
           if(t==='deliveryAck')return;
+          if(t==='maintenance270'){notices.push(res.ok?'Поддержание: изменение подтверждено':res.why||'Запрос отклонён');return;}
           if(!res.ok||res.status==='rejected')notices.push(res.why||'Операция отклонена');
           else if(t==='campLeaveBatch243')notices.push('Все позиции пакета оставлены');
           else if(t==='campClose')notices.push('Лагерь собран');
@@ -1439,10 +1585,11 @@
       else if(v.steward===v.me&&v.mode==='steward')v.requests.filter(function(q){return q.status==='pending'&&!q.masterOnly&&!q.masterPrivate;}).forEach(function(q){pendingNotices.push(q);});
       var hc=cForLoad(r);if(hc&&v.clock&&Number(r.masterBuild)>=210){var sync=clockApplyHero(hc,v.clock,v.restRules,{scene:v.scene,rules:v.sceneRules,exception:v.sceneException});if(Number(r.masterBuild)>=214&&D.sceneRoundContext){var rc=D.sceneRoundContext(hc);if(rc&&rc.active&&waterRound(hc,rc.epoch,rc.round,{scene:v.scene,rules:v.sceneRules,exception:v.sceneException},false)){personal=true;notices.push('Погружение: ожидает проверка Выносливости');}}if(Number(r.masterBuild)>=213){arr(v.restBindings).forEach(function(b){if(b.did!==v.me||b.hero!==hc.id||b.status!=='accepted'||b.clockId!==v.clock.id||!nonnegative(b.at)||b.at>v.clock.elapsed)return;var ss=restState(hc);if(ss.receipts.includes(b.id))return;var row=wounds(hc,null).rows.find(function(z){return z.id===b.wound;});if(!row||woundAge(row,v.clock)!==null)return;row.at=b.at;row.clockId=b.clockId;ss.receipts.push(b.id);restLog(hc,v.clock,'Мастер подтвердил возраст старой раны',b.id);personal=true;notices.push('Возраст старой раны подтверждён мастером');});if(prev){arr(v.restShares).forEach(function(q){var last=arr(prev.restShares).find(function(z){return z.id===q.id;});if(!last&&q.to===v.me&&q.status==='pending')notices.push('Новый запрос поделиться припасами');if(last&&last.status!==q.status&&q.from===v.me)notices.push(q.status==='accepted'?'Участник согласился поделиться':'Участник отказался делиться');});}}if(sync.changed)personal=true;if(sync.notice)notices.push(sync.notice);}
       if(prev&&cForLoad(r)&&carriedShared(r,prev,v.me,cForLoad(r).id)!==carriedShared(r,v,v.me,cForLoad(r).id))personal=true;
-      l.view=cp(v);l.seenAt=now();return true;
+      if(hc&&v.maintenance270!==undefined&&v.rev>=(l.maintenanceBattleRev270||0))personal=maintenanceSyncView270(r,hc,l,v,notices)||personal;
+      l.view=cp(v);l.seenAt=now();if(hc&&v.maintenance270!==undefined&&v.rev>=(l.maintenanceBattleRev270||0))personal=maintenanceAuto270(hc,l,notices)||personal;return true;
     },false);
     if(!ok){if(!viewSaveError[key(r)])say('Не удалось сохранить снимок имущества; повторим при связи','err');viewSaveError[key(r)]=true;return;}delete viewSaveError[key(r)];
-    if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});pendingNotices.forEach(function(q){if(D.requestToastOnce)notifyPartyRequest(r,q,false);else say('Новый запрос имущества: '+q.name);});var shown=D.ui.partyShownReady,cur=D.cur(),ready=!!cur&&(D.ui.tab==='camp'?!!campContext(cur)?.ready:!!(localReady(r,cur)&&(D.ui.tab!=='shop'||Number(r.masterBuild)>=192))),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==ready;if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(prevSceneChanged(past,v)&&D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.cur())D.render(true);if(prevSceneChanged(past,v)&&D.ui.v==='gm')D.render(true);if(personal||notices.length)D.partyTick(true);clockRefreshOverlay215(r);
+    if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});pendingNotices.forEach(function(q){if(D.requestToastOnce)notifyPartyRequest(r,q,false);else say('Новый запрос имущества: '+q.name);});var shown=D.ui.partyShownReady,cur=D.cur(),ready=!!cur&&(D.ui.tab==='camp'?!!campContext(cur)?.ready:!!(localReady(r,cur)&&(D.ui.tab!=='shop'||Number(r.masterBuild)>=192))),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==ready;if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(prevSceneChanged(past,v)&&D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.cur())D.render(true);if(prevSceneChanged(past,v)&&D.ui.v==='gm')D.render(true);if(personal||notices.length)D.partyTick(true);const hc=cForLoad(r),req=hc&&arr(v.maintenance270).find(x=>x.caster&&x.sourceHero===hc.id&&x.request==='pending'&&!arr(past?.maintenance270).some(y=>y.id===x.id&&y.request==='pending'));if(req)D.maintenanceRequestPrompt270?.(hc,req);clockRefreshOverlay215(r);
   };
   var sentAt=0,pollAt=0,inflight=false,lastSid=-1,garageSentAt=0,garageSentSig='';
   D.partyTick=function(force){
@@ -1450,7 +1597,14 @@
     var r=a.campaigns().find(function(x){return x.code===a.state.code&&x.masterDid===a.state.masterDid;});if(!connected(r))return;
     if(lastSid!==a.state.sid){lastSid=a.state.sid;sentAt=pollAt=garageSentAt=0;garageSentSig='';inflight=false;}
     if(inflight)return;var l=local(r,false),pending=l?l.out.filter(function(o){return o.status==='pending';}):[],n=now(),data;
-    if(pending.length&&(force||n-sentAt>=8000)){sentAt=n;data={type:'cmd',command:pending[0].command};}
+    if(pending.length&&(force||n-sentAt>=8000)){
+      let command=pending[0].command;
+      if(command.type==='maintenance270'&&['extend','register'].includes(command.action)){
+        const proof=a.maintenanceDebitProof270?.();if(!proof)return;
+        command={...command,heroRev:proof.rev};
+      }
+      sentAt=n;data={type:'cmd',command};
+    }
     else if(force||n-pollAt>=15000){pollAt=n;data={type:'get',ids:pending.map(function(o){return o.command.id;}).slice(0,100),offset:l&&l.offset||0};if(Number(r.masterBuild)>=210&&l&&l.view&&l.view.clock){var hc=D.campaignHero(r);if(hc)data.clockEffects=clockReport(hc,l.view.clock);}if(Number(r.masterBuild)>=195&&(!r.rights||r.rights.gear!==false)){var h=D.campaignHero(r),g=h&&garageSnapshot(h);if(g){var sig=JSON.stringify([g.hero,g.partial,g.rows]);if(sig!==garageSentSig||n-garageSentAt>=60000){data.garage=g;garageSentSig=sig;garageSentAt=n;}}}}
     if(!data)return;inflight=true;var sid=a.state.sid;Promise.resolve(a.partySend(r.masterDid,data)).catch(function(){return false;}).then(function(ok){if(lastSid===sid){inflight=false;if(!ok&&data.garage)garageSentAt=0;}});
   };
@@ -1953,15 +2107,32 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   function timerValid(t){return obj(t)&&validId(t.clockId)&&nonnegative(t.ends)&&validSeconds263(t)&&nonnegative(timerMoment263(t))&&nonnegative(t.cost)&&nonnegative(t.period);}
   D.gameClockTag=function(c,e,p){var w=clockForHero(c),x=longSpec(p,e.raises||0);if(!clockValid(w)||!clockReady(c)||!x||e.remain!==0||!nonnegative(w.elapsed+x.duration))return false;
     e.gameTime={clockId:w.id,ends:w.elapsed+x.duration,cost:e.by==='remote'?0:x.cost,period:x.period};if(seconds263(w))e.gameTime.seconds=seconds263(w);return true;};
+  D.gameClockTagRound270=function(c,e,summon){
+    const w=clockForHero(c);
+    if(!D.maintenanceLocal270?.(c)||c.combat?.active||!clockValid(w)||!clockReady(c)||!e||e.gameTime||!positive(e.remain)||!positive(e.maintain))return false;
+    const end=moment263(w)+e.remain*6,period=(e.maintenance270?.periodRounds||1)*6;
+    if(!nonnegative(end)||!positive(period))return false;
+    e.gameTime={clockId:w.id,ends:Math.floor(end/60),seconds:end%60,cost:e.maintain,period:0,periodSeconds270:period,round270:true};
+    if(!summon){e.remain=0;e.dtxt='игровой срок';}
+    return true;
+  };
   // Empty/informational powers may be marked manually as already cast at the
   // table. This creates only a countdown marker, no bonuses or activation cost.
   D.gameClockTrack=function(c,pid,raises,mine){if(!c||!c.locked)return false;var ok=write(function(){var h=D.get(c.id),w=clockForHero(h),p=D.pwr(pid),n=Number(raises),x=longSpec(p,n);if(!h||!clockValid(w)||!clockReady(h)||!x||!Number.isInteger(n)||n<0||n>3||timerRows(h,w).some(function(row){return h.res.effects.some(function(e){return e.id===row.id&&e.powerId===pid;});}))return false;
-      var e={id:uid(),powerId:pid,name:p.n,by:mine?'self':'remote',remain:0,maintain:0,bonuses:{},raises:n,dtxt:p.du,desc:'Отмечено за столом; только таймер',manualGameTime:true};h.res.effects.push(e);if(!D.gameClockTag(h,e,p))return false;h.ut=now();return true;});
+      var e={id:uid(),powerId:pid,name:p.n,by:mine?'self':'remote',remain:0,maintain:0,bonuses:{},raises:n,dtxt:p.du,desc:'Отмечено за столом; только таймер',manualGameTime:true};h.res.effects.push(e);if(!D.gameClockTag(h,e,p))return false;if(mine)D.maintenanceLocalInit270?.(h,e);h.ut=now();return true;});
     if(ok&&D.campaignHeroChanged)D.campaignHeroChanged();return !!ok;};
   D.gameClockEffectLabel=function(c,e){var w=clockForHero(c),t=e&&e.gameTime;return clockValid(w)&&timerValid(t)&&t.clockId===w.id?'игровое время: '+duration263(timerMoment263(t)-moment263(w)):null;};
-  D.gameClockExtend=function(c,id){var why='Недостаточно ОС, нет текущего времени или поддержание особое';var ok=write(function(){var h=D.get(c.id),w=clockForHero(h),e=h&&D.find(h.res.effects,id),t=e&&e.gameTime;if(!clockValid(w)||!clockReady(h)||!timerValid(t)||t.clockId!==w.id||e.by==='remote'||timerMoment263(t)<=moment263(w)||!positive(t.cost)||!positive(t.period)||h.res.pp<t.cost||!nonnegative(t.ends+t.period))return false;
-      h.res.pp-=t.cost;t.ends+=t.period;h.gameClockLog=arr(h.gameClockLog).concat([{kind:'extend',clockId:w.id,elapsed:w.elapsed,name:e.name,cost:t.cost,ends:t.ends}]).slice(-100);h.ut=now();return true;});say(ok?'Длительный эффект продлён':why,ok?'ok':'err');if(ok){D.render(true);if(D.campaignHeroChanged)D.campaignHeroChanged();D.partyTick(true);}return !!ok;};
-  function timerRows(c,w){return arr(c&&c.res&&c.res.effects).filter(function(e){return e&&e.remain===0&&timerValid(e.gameTime)&&e.gameTime.clockId===w.id;}).map(function(e){return {id:e.id,name:String(e.name||'Эффект').slice(0,100),ends:e.gameTime.ends,...(seconds263(e.gameTime)?{seconds:seconds263(e.gameTime)}:{})};});}
+  D.gameClockExtend=function(c,id,rev){var why='Недостаточно ОС, нет текущего времени или поддержание особое';var ok=write(function(){var h=D.get(c.id),w=clockForHero(h),e=h&&(D.maintenanceFind270?.(h,id)||D.find(h.res.effects,id)),t=e&&e.gameTime,period=t&&(positive(t.periodSeconds270)?t.periodSeconds270:t.period*60);if(!clockValid(w)||!clockReady(h)||!timerValid(t)||t.clockId!==w.id||e.by==='remote'||timerMoment263(t)<=moment263(w)||!positive(t.cost)||!positive(period)||h.res.pp<t.cost||!nonnegative(timerMoment263(t)+period))return false;
+      if(D.maintenanceLocal270?.(h)&&D.maintenanceOwn270?.(h,e)){if(!D.maintenanceDebit270(h,e,false,rev===undefined?e.maintenance270.rev:rev))return false;}
+      else if(D.maintenanceLocal270?.(h))return false;
+      else h.res.pp-=t.cost;const end=timerMoment263(t)+period;t.ends=Math.floor(end/60);t.seconds=end%60;if(t.round270&&e.isTransform||t.round270&&arr(h.summoned).includes(e))e.remain=Math.ceil((end-moment263(w))/6);h.gameClockLog=arr(h.gameClockLog).concat([{kind:'extend',clockId:w.id,elapsed:w.elapsed,name:e.name,cost:t.cost,ends:t.ends}]).slice(-100);h.ut=now();return true;});say(ok?'Длительный эффект продлён':why,ok?'ok':'err');if(ok){D.render(true);if(D.campaignHeroChanged)D.campaignHeroChanged();D.partyTick(true);}return !!ok;};
+  D.gameClockManualExtend270=function(c,id,ends,seconds,period){
+    const ok=write(()=>{const h=D.get(c.id),w=clockForHero(h),e=D.find(h?.res.effects||[],id),t=e?.gameTime;
+      if(!clockValid(w)||!clockReady(h)||!timerValid(t)||t.clockId!==w.id||t.ends!==ends||seconds263(t)!==seconds||timerMoment263(t)<=moment263(w)||!positive(period)||!nonnegative(t.ends+period))return false;
+      t.ends+=period;h.ut=now();return true;});
+    if(ok){D.render(true);D.campaignHeroChanged?.();D.partyTick(true);}return !!ok;
+  };
+  function timerRows(c,w){return arr(c&&c.res&&c.res.effects).concat(arr(c?.summoned).filter(e=>e.gameTime?.round270)).filter(function(e){return e&&!e.maintenanceLink270&&(e.remain===0||e.gameTime?.round270)&&timerValid(e.gameTime)&&e.gameTime.clockId===w.id;}).map(function(e){return {id:e.id,name:String(e.name||'Эффект').slice(0,100),ends:e.gameTime.ends,...(seconds263(e.gameTime)?{seconds:seconds263(e.gameTime)}:{})};});}
   function clockReport(c,w){var rows=timerRows(c,w);return {hero:c.id,clockId:w.id,elapsed:w.elapsed,seconds:seconds263(w),rev:w.rev,at:now(),rows:rows.slice(0,100),partial:rows.length>100};}
   function reportValid(g,w){return obj(g)&&validId(g.hero)&&g.clockId===w.id&&nonnegative(g.elapsed)&&validSeconds263(g)&&moment263(g)<=moment263(w)&&nonnegative(g.rev)&&g.rev<=w.rev&&Number.isFinite(g.at)&&Array.isArray(g.rows)&&g.rows.length<=100&&new Set(g.rows.map(function(e){return e.id;})).size===g.rows.length&&g.rows.every(function(e){return obj(e)&&validId(e.id)&&typeof e.name==='string'&&e.name.length<=100&&nonnegative(e.ends)&&validSeconds263(e)&&nonnegative(timerMoment263(e));});}
   function clockLocals(r){return arr(D.S.chars).filter(function(c){return placeRoom(c)===r;});}
@@ -1976,7 +2147,22 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     return {end:end,expired:expired,required:required,missing:missing,stamp:stamp,spring:spring};
   }
   function clockApplyHero(c,w,restConfigOverride,sceneOverride){if(!c||!clockValid(w))return {changed:false,notice:''};var prev=c.gameClockSeen;if(prev&&prev.id===w.id&&(moment263(prev)>moment263(w)||prev.rev>w.rev))return {changed:false,notice:''};
-    var waterCount=waterSyncClock(c,w,sceneOverride);var springNotice=springSync(c,w,restConfigOverride?restConfig(restConfigOverride):restRules(c));var before=arr(c.res.effects),expired=timerRows(c,w).filter(function(e){return timerMoment263(e)<=moment263(w);}),ids=new Set(expired.map(function(x){return x.id;}));if(expired.length){c.res.effects=before.filter(function(e){return !ids.has(e.id)||!timerValid(e.gameTime)||e.gameTime.clockId!==w.id||e.remain!==0||timerMoment263(e.gameTime)>moment263(w);});c.ut=now();}
+    var waterCount=waterSyncClock(c,w,sceneOverride);var springNotice=springSync(c,w,restConfigOverride?restConfig(restConfigOverride):restRules(c));var before=arr(c.res.effects);
+    if(D.maintenanceLocal270?.(c)){
+      // Advance the actual existing timer at each paid boundary. Expired
+      // unmaintained rows are ignored, never resurrected.
+      const blocked=new Set();
+      for(;;){
+        const e=(D.maintenanceRows270?.(c)||before).filter(x=>!blocked.has(x.id)&&D.maintenanceOwn270(c,x)&&timerValid(x.gameTime)&&x.gameTime.clockId===w.id&&timerMoment263(x.gameTime)<=moment263(w))
+          .sort((a,b)=>timerMoment263(a.gameTime)-timerMoment263(b.gameTime)||String(a.id).localeCompare(String(b.id)))[0];
+        if(!e)break;
+        const t=e.gameTime,period=positive(t.periodSeconds270)?t.periodSeconds270:t.period*60,end=timerMoment263(t)+period;
+        if(!positive(period)||!nonnegative(end)||!D.maintenanceDebit270(c,e,true,e.maintenance270.rev)){blocked.add(e.id);continue;}
+        t.ends=Math.floor(end/60);t.seconds=end%60;c.ut=now();
+      }
+    }
+    var expired=timerRows(c,w).filter(function(e){return timerMoment263(e)<=moment263(w);}),ids=new Set(expired.map(function(x){return x.id;}));if(expired.length){c.res.effects=before.filter(function(e){return !ids.has(e.id)||!timerValid(e.gameTime)||e.gameTime.clockId!==w.id||e.remain!==0||timerMoment263(e.gameTime)>moment263(w);});if(D.maintenanceRemove270)D.maintenanceRemove270(c,new Set(arr(c.summoned).filter(e=>ids.has(e.id)).map(e=>e.id)));c.ut=now();}
+    arr(c.summoned).filter(e=>e.gameTime?.round270&&e.gameTime.clockId===w.id).forEach(e=>{e.remain=Math.max(0,Math.ceil((timerMoment263(e.gameTime)-moment263(w))/6));});
     c.gameClockSeen={id:w.id,elapsed:w.elapsed,seconds:seconds263(w),rev:w.rev};
     var advance=prev&&prev.id===w.id?w.elapsed-prev.elapsed:0,advanceSec=prev&&prev.id===w.id?moment263(w)-moment263(prev):0,notice=advance>0?'Игровое время: +'+duration263(advanceSec)+' · '+clockDate(w):'';
     if(waterCount)notice+=(notice?' · ':'')+'Погружение: '+waterCount+' ожидающих проверок Выносливости';
@@ -1986,7 +2172,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     return {changed:!!expired.length||!!springNotice||!!waterCount,notice:notice};
   }
   function clockCommit(w,f,p,r,c,op,isRest){var old=w.elapsed;w.elapsed=f.end;w.rev++;w.proposal=null;var x={id:op,from:old,to:w.elapsed,delta:w.elapsed-old,known:f.expired.length,missing:f.missing.length,expired:f.expired};if(isRest){x.rest=true;if(c&&c.restState)c.restState.plans=arr(c.restState.plans).map(function(z){return Object.assign({},z,{completed:z.start+z.minutes<=x.delta});});if(p)p.restPlans=restPlans(p).map(function(z){return z.clockId===w.id&&!z.completed?Object.assign({},z,{completed:z.start+z.minutes<=x.delta,restOp:op}):z;});}w.last=x;w.log=w.log.concat([x]).slice(-100);
-    if(r)clockLocals(r).forEach(function(h){clockApplyHero(h,w);});else if(c)clockApplyHero(c,w);
+    if(r){D.maintenanceClockSync270?.(r,w);clockLocals(r).forEach(function(h){clockApplyHero(h,w);});}else if(c)clockApplyHero(c,w);
     if(D.npcSyncCombat)D.npcSyncCombat();
   }
   function advanceRoundClock263(w,p,r,c,op){
@@ -2000,7 +2186,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     if(w.proposal)w.proposal.invalid=true; // an older manual-time forecast is no longer current
     var x={id:op,from:old,to:w.elapsed,delta:w.elapsed-old,fromSeconds:oldSecond,toSeconds:w.seconds,deltaSeconds:6,known:expired.length,missing:missing,expired:expired};
     w.last=x;w.log=w.log.concat([x]).slice(-100);
-    if(p)p.rev++;locals.forEach(function(h){clockApplyHero(h,w);});
+    if(p)p.rev++;if(r)D.maintenanceClockSync270?.(r,w);locals.forEach(function(h){clockApplyHero(h,w);});
     return true;
   }
   D.clockRound263=function(r,op){
@@ -2017,10 +2203,11 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     if(!master&&(!m||m.kicked||Number(m.build)<210||m.heroId!==cmd.hero||cmd.type!=='clockVote'))return result(false,'Только мастер управляет временем');
     if(cmd.type==='clockDisplay'){if(!master||w.proposal)return result(false,'Сначала отмените предложение');if(!correctDate263(w,cmd.day,cmd.time))return result(false,'Некорректная дата');return result(true);}
     if(cmd.type==='clockPrefs'){if(!master||w.proposal||typeof cmd.confirm!=='boolean'||!positive(cmd.threshold))return result(false,'Некорректный порог или предложение активно');w.confirm=cmd.confirm;w.threshold=cmd.threshold;w.rev++;return result(true);}
-    if(cmd.type==='clockCancel'){if(!master||!w.proposal||w.proposal.id!==cmd.proposal)return result(false,'Предложение не существует');w.proposal=null;w.rev++;return result(true);}
+    if(cmd.type==='clockCancel'){if(!master||!w.proposal||w.proposal.id!==cmd.proposal)return result(false,'Предложение не существует');D.maintenanceCancelClockOffer270?.(r,w);w.proposal=null;w.rev++;return result(true);}
     if(cmd.type==='clockAdvance'){
       if(!master||w.proposal)return result(false,'Сначала завершите/отмените предложение');var f=clockForecast(w,cmd.delta,p,r);if(!f||cmd.stamp!==f.stamp)return result(false,'Прогноз изменился. Откройте его снова');
       if(w.confirm&&cmd.delta>=w.threshold&&f.required.length){w.proposal={id:uid(),delta:cmd.delta,required:f.required,votes:[],stamp:f.stamp,forecast:f.expired,known:f.expired.length,missing:f.missing,invalid:false,rest:cmd.rest===true};w.rev++;return result(true,'','pending');}
+      if(D.maintenancePrepareClock270?.(r,w,cmd.delta,cmd.forceMaintenance270===true))return result(true,'Ожидаются автоматические продления. Повторите промотку после квитанций или подтвердите без ожидания.','pending');
       clockCommit(w,f,p,r,null,cmd.id,cmd.rest===true);return result(true);
     }
     var q=w.proposal;if(!q||cmd.proposal!==q.id||q.invalid)return result(false,'Предложение изменено, отмените и предложите повторно');
@@ -2036,6 +2223,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     }
     if(cmd.type==='clockCommit'){
       if(!master||!q.required.every(function(a){return q.votes.some(function(v){return v.did===a.did&&v.hero===a.hero&&v.yes===true;});}))return result(false,'Не все приглашённые подтвердили');
+      if(D.maintenancePrepareClock270?.(r,w,q.delta,cmd.forceMaintenance270===true))return result(true,'Ожидаются автоматические продления. Повторите промотку после квитанций или подтвердите без ожидания.','pending');
       clockCommit(w,f,p,r,null,cmd.id,q.rest===true);return result(true);
     }
     return result(false,'Неизвестная операция');
@@ -2098,11 +2286,12 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
       out+='</div>';
     }
     if(c){var ps=arr(c.pw).map(function(z){return D.heroPower?D.heroPower(c,z.id):D.pwr(z.id);}).filter(function(p){return !!longSpec(p,0);}),external=D.POWERS().filter(function(p){return !!longSpec(p,0);});if(!overlay){var raises=[['0','Без подъёма'],['1','1 подъём'],['2','2 подъёма'],['3','3 подъёма']];out+='<details><summary>Отметить применённую за столом длительную силу</summary>'+(ps.length?options(ps.map(function(p){return [p.id,p.n+' · '+longSpec(p,0).duration+' мин'];}),'clock-track-power','')+options(raises,'clock-track-raises','0')+'<input type="checkbox" id="clock-track-mine" checked hidden>'+btn('clockTrack','Отметить только таймер','', '',!q.ready):'<p class="sub">Нет изученных сил с подходящей длительностью.</p>')+'</details>';if(external.length)out+='<details><summary>Внешняя сила · резервный таймер</summary><p class="sub">Только отметка времени внешнего эффекта, без активации и расхода ПС.</p>'+options(external.map(function(p){return [p.id,p.n+' · '+longSpec(p,0).duration+' мин'];}),'clock-external-power','')+options(raises,'clock-external-raises','0')+btn('clockTrackExternal215','Отметить только внешний таймер','', '',!q.ready)+'</details>';}var rows=timerRows(c,w);if(rows.length)out+='<details><summary>Длительные эффекты · '+rows.length+'</summary>'+rows.map(function(e){var t=D.find(c.res.effects,e.id).gameTime;return '<div class="row"><span>'+esc(e.name)+' · '+Math.max(0,e.ends-w.elapsed)+' мин</span>'+(t.cost&&!overlay?btn('effextend','Продлить · '+t.cost+' ПС',e.id):'')+'</div>';}).join('')+'</details>';}
+    if(master&&w.maintenanceOffer270){out+='<p class="sub">Автоподдержание: ожидаются квитанции до промотки '+w.maintenanceOffer270.delta+' мин. Уже оплаченные продления сохраняются.</p>'+btn('clockMaintenanceRetry270','Повторить промотку','',config)+btn('clockMaintenanceForce270','Продвинуть без ожидания','',config);}
     if(c&&arr(c.gameClockLog).length)out+='<details><summary>Фактические изменения персонажа · '+c.gameClockLog.length+'</summary>'+c.gameClockLog.slice().reverse().map(function(e){return '<p class="sub">'+esc(e.kind==='extend'?'Поддержание: '+e.name+' · −'+e.cost+' ПС':'Применено времени: +'+duration263(e.deltaSeconds??((e.delta||0)*60))+(arr(e.expired).length?' · истекли: '+e.expired.map(function(x){return x.name;}).join(', '):''))+'</p>';}).join('')+'</details>';
     out+='<details><summary>Журнал игрового времени · '+w.log.length+'</summary>'+w.log.slice().reverse().map(function(e){return '<p class="sub">+'+duration263(e.deltaSeconds??(e.delta*60))+' · истекло известных: '+e.known+(e.missing?' · неизвестных участников: '+e.missing:'')+(e.expired&&e.expired.length?' · '+esc(e.expired.map(function(x){return x.name+': '+x.effect;}).join(', ')):'')+'</p>';}).join('')+'</details></div>';return out;
   }
   function clockRun(q,cmd){if(!q||!q.ready)return false;if(q.w)cmd.expected=q.w.rev;
-    if(q.master){var ret=hostCommand(q.r,MASTER,Object.assign({id:uid()},cmd));say(ret&&ret.ok?(cmd.type==='clockAdvance'||cmd.type==='clockCommit'?'Игровое время / предложение сохранено':'Настройка времени сохранена'):ret&&ret.why||'Операция недоступна',ret&&ret.ok?'ok':'err');if(cmd.rest===true)A.campMasterOpen(q.r.id,{dataset:{back:'1'}});else A.clockMasterOpen(q.r.id,{dataset:{back:'1'}});return !!ret&&ret.ok;}
+    if(q.master){var ret=hostCommand(q.r,MASTER,Object.assign({id:uid()},cmd));say(ret&&ret.ok?(ret.why||(cmd.type==='clockAdvance'||cmd.type==='clockCommit'?'Игровое время / предложение сохранено':'Настройка времени сохранена')):ret&&ret.why||'Операция недоступна',ret&&ret.ok?'ok':'err');if(cmd.rest===true)A.campMasterOpen(q.r.id,{dataset:{back:'1'}});else A.clockMasterOpen(q.r.id,{dataset:{back:'1'}});return !!ret&&ret.ok;}
     if(q.r){if(cmd.type!=='clockVote'||q.npc)return false;cmd.report=clockReport(q.c,q.w);return queue(q.r,q.c,cmd);}
     var ok=D.gameClockLocal(q.c,cmd);if(ok){D.render(true);if(q.prefix==='overlay-clock-')A.clockHeroOpen215(q.c.id);}else say('Проверьте дату или актуальность прогноза','err');return ok;
   }
@@ -2130,6 +2319,9 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   A.clockTrackExternal215=function(){var c=D.cur();if(!c)return;var ok=D.gameClockTrack(c,val('clock-external-power'),Number(val('clock-external-raises')),false);say(ok?'Отмечен внешний таймер; эффект остаётся за столом':'Таймер недоступен или эта сила уже отслеживается','i');D.render(true);};
   A.clockTrack=function(){var c=D.cur();if(!c)return;var ok=D.gameClockTrack(c,val('clock-track-power'),Number(val('clock-track-raises')),D.chk('clock-track-mine'));say(ok?'Отмечен таймер; эффект и стоимость активации остаются за столом':'Таймер недоступен или эта сила уже отслеживается','i');D.render(true);};
   A.clockVote=function(id,el){var q=clockActionContext(el);if(q)clockRun(q,{type:'clockVote',proposal:id,yes:el.dataset.yes==='1'});};
+  function runMaintenanceClock270(q,force){if(!q?.master||!q.w?.maintenanceOffer270)return;const w=q.w,delta=w.maintenanceOffer270.delta;if(w.proposal)return clockRun(q,{type:'clockCommit',proposal:w.proposal.id,forceMaintenance270:force});const f=clockForecast(w,delta,q.p,q.r);if(f)clockRun(q,{type:'clockAdvance',delta,stamp:f.stamp,forceMaintenance270:force});}
+  A.clockMaintenanceRetry270=function(id,el){runMaintenanceClock270(clockActionContext(el),false);};
+  A.clockMaintenanceForce270=function(id,el){const q=clockActionContext(el);if(q?.master)D.conf('Промотать без ожидания?', 'Неоплаченные силы естественно истекут. Уже оплаченные продления сохранятся.', 'Продвинуть',()=>runMaintenanceClock270(q,true));};
   A.clockCommit=function(id,el){var q=clockActionContext(el);if(q&&q.master)clockRun(q,{type:'clockCommit',proposal:id});};
   A.clockCancel=function(id,el){var q=clockActionContext(el);if(q&&q.master)clockRun(q,{type:'clockCancel',proposal:id});};
   /* b213: rest uses the existing game clock and transactional party ledger.
@@ -2342,7 +2534,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   function sceneFor(c){var nr=c&&placeRoom(c),r=nr||c&&heroRoom(c),l=r&&!nr&&local(r,false),p=nr?party(nr):l&&l.view;var info=r?{scene:scenePublic(p),revision:p&&p.sceneRevision||0,rules:sceneConfig(p&&p.sceneRules),exception:nr?sceneException(p,'npc:'+c.id,c.id):p&&p.sceneException||null}: {scene:sceneValid(D.S.tableScene)?D.S.tableScene:null,revision:D.S.tableScene&&D.S.tableScene.rev||0,rules:sceneConfig(D.rulesFor(c)),exception:c&&c.sceneState&&c.sceneState.exception||null};if(r&&!nr&&D.netTargetRows){var b=D.netTargetRows(c),si=b&&b.b&&b.b.data.sceneInfo;if(si&&nonnegative(si.revision)&&si.revision>info.revision&&(!si.scene||sceneValid(si.scene))&&(!si.exception||sceneExceptionValid(si.exception)&&si.exception.hero===c.id))info={scene:si.scene,revision:si.revision,rules:sceneConfig(si.rules),exception:si.exception};}return info;}
   D.pcBattlePlace243=function(c){var r=placeRoom(c)||heroRoom(c);if(!r)return localPlace(c).site==='field'?'В пути':siteLabel(localPlace(c),localPlace(c).site);if(placeRoom(c))return battlePlace243(r);var b=D.netTargetRows&&D.netTargetRows(c),v=local(r,false)?.view;var si=b?.b?.data?.sceneInfo,epoch=b?.b?.data?.battleEpoch;if(v&&v.battlePlaceEpoch243===epoch&&Number(v.rev)>=Number(si?.battlePlaceRev243||0))return v.battlePlace243||'Место уточняет мастер';return si?.battlePlace243||v?.battlePlace243||'Место уточняет мастер';};
   D.sceneFor=sceneFor;D.sceneRevision=function(r){return party(r).sceneRevision||0;};D.scenePublic=scenePublic;D.sceneConfig=sceneConfig;
-  D.sceneCampaignInfo=function(r,did,hero){var p=party(r);return {battlePlace243:battlePlace243(r),battlePlaceRev243:p.rev,deckCount243:r.initiative&&D.initDeckValid(r.initiative)?r.initiative.pool.length:null,scene:scenePublic(p),revision:p.sceneRevision||0,rules:sceneConfig(p.sceneRules),exception:sceneException(p,did,hero)};};
+  D.sceneCampaignInfo=function(r,did,hero){var p=party(r);return {lightAreas272:D.lightAreasHost272?.(r),battlePlace243:battlePlace243(r),battlePlaceRev243:p.rev,deckCount243:r.initiative&&D.initDeckValid(r.initiative)?r.initiative.pool.length:null,scene:scenePublic(p),revision:p.sceneRevision||0,rules:sceneConfig(p.sceneRules),exception:sceneException(p,did,hero)};};
   function sceneExceptionValid(z){return obj(z)&&validId(z.did)&&validId(z.hero)&&(z.light===''||Object.hasOwn(SCENE_LIGHT,String(z.light)))&&typeof z.note==='string'&&z.note.length<=120&&(z.water===''||Object.hasOwn(WATER_STATE,z.water))&&(z.protect===null||typeof z.protect==='boolean');}
   function sceneRuleInput(cmd){var base=cmd.electricBase===''||cmd.electricBase===null?null:cmd.electricBase;return ['distance','deluxe'].includes(cmd.nightMode)&&nonnegative(cmd.nightNear)&&nonnegative(cmd.nightFar)&&cmd.nightFar>=cmd.nightNear&&cmd.nightFar<=1000&&(base===null||nonnegative(base)&&base<=100)&&nonnegative(cmd.wetElectric)&&cmd.wetElectric<=100&&nonnegative(cmd.immersedElectric)&&cmd.immersedElectric<=100&&positive(cmd.waterMinutes)&&cmd.waterMinutes<=1000&&positive(cmd.waterRounds)&&cmd.waterRounds<=1000&&D.aspectChoiceValid(cmd.fixedAspect||'','');}
   function bumpScene(p,r){p.sceneRevision=(p.sceneRevision||0)+1;if(r.battleRound)r.battleRound.rev=(r.battleRound.rev||0)+1;}
@@ -2352,20 +2544,65 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     return result(false,'Неизвестная команда сцены');}
   function lightValue(v){return Object.hasOwn(SCENE_LIGHT,String(v))?Number(v):null;}
   function sceneLight(c,raw,distance,rules,magicOverride){var n=lightValue(raw),cf=sceneConfig(rules),dist=distance!==''&&distance!==null&&Number.isFinite(Number(distance))&&Number(distance)>=0?Number(distance):null;if(n===null)return {value:0,source:'не указано'};var best=n,reason='освещение';
-    if(D.raceTraits(c).nightVision&&n<0&&n>=-2){if(cf.nightMode==='deluxe'||dist!==null&&dist<=cf.nightNear){best=0;reason='расовое ночное зрение';}else if(dist!==null&&dist<=cf.nightFar){best=-Math.floor(Math.abs(n)/2);reason='расовое ночное зрение, половина';}else if(dist===null)reason='расовое зрение: укажите клетки или исключение';}
+    if((D.formOf?.(c)?(D.mon?.(D.formOf(c).mid)?.tr||[]).includes('nightVision'):D.raceTraits(c).nightVision)&&n<0&&n>=-2){if(cf.nightMode==='deluxe'||dist!==null&&dist<=cf.nightNear){best=0;reason='расовое ночное зрение';}else if(dist!==null&&dist<=cf.nightFar){best=-Math.floor(Math.abs(n)/2);reason='расовое ночное зрение, половина';}else if(dist===null)reason='расовое зрение: укажите клетки или исключение';}
     var w=clockForHero(c),magic=magicOverride===undefined?arr(c&&c.res&&c.res.effects).filter(function(e){return e.powerId==='darksight'&&e.gameTime&&clockValid(w)&&e.gameTime.clockId===w.id&&timerMoment263(e.gameTime)>moment263(w);}).reduce(function(m,e){return Math.max(m,Number(e.raises)>0?2:1);},0):magicOverride;
     if(magic&&n<0){var v=magic>=2&&Math.abs(n)<=6?0:-Math.floor(Math.abs(n)/2);if(v>best||v===best&&reason==='освещение'){best=v;reason=magic>=2?'магическое ночное зрение (подъём)':'магическое ночное зрение (половина)';}}
     return {value:best,source:reason};}
   D.sceneMagicReady=function(c){return clockValid(clockForHero(c))&&clockReady(c);};
   D.sceneLight=sceneLight;
+  function validLightAreas272(rows){return Array.isArray(rows)&&rows.length<=60&&rows.every(x=>x&&validId(x.id)&&['light','dark'].includes(x.mode))&&new Set(rows.map(x=>x.id)).size===rows.length;}
+  D.validLightAreas272=validLightAreas272;
+  D.lightAutomation272=function(c){const nr=placeRoom(c),r=nr||heroRoom(c);if(nr)return nr.battleAutomation?.effects!==false;if(r){const b=api()?.battleReactionView?.(r.code);return b?.data?.automation?.effects!==false;}return true;};
+  D.gameEffectActive272=function(c,e){const w=clockForHero(c);return e?.gameTime?clockValid(w)&&timerValid(e.gameTime)&&w.id===e.gameTime.clockId&&timerMoment263(e.gameTime)>moment263(w):e?.remain>0;};
+  function activeLightLocal272(c,e){return e?.powerId==='light'&&['light','dark'].includes(e.lightMode272)&&D.gameEffectActive272(c,e);}
+  D.lightAreasFor272=function(c){
+    if(!c)return [];
+    const nr=placeRoom(c),r=nr||heroRoom(c);if(nr)return D.lightAreasHost272?.(nr)||[];
+    if(r){const b=api()?.battleReactionView?.(r.code),l=local(r,false);
+      if(b?.fresh&&validLightAreas272(b.data?.sceneInfo?.lightAreas272)&&Number(b.data.sceneInfo.revision)>=Number(l?.view?.sceneRevision||0))return b.data.sceneInfo.lightAreas272;
+      return localReady(r,c)&&validLightAreas272(l?.view?.lightAreas272)?l.view.lightAreas272:[];
+    }
+    return arr(c.res.effects).filter(e=>activeLightLocal272(c,e)).map(e=>({id:e.id,mode:e.lightMode272}));
+  };
+  function lightSelection272(rows,ids,base){
+    const list=validLightAreas272(rows)?rows:[],chosen=(ids||[]).map(id=>list.find(x=>x.id===id));
+    const modes=new Set(chosen.filter(Boolean).map(x=>x.mode));
+    if(chosen.some(x=>!x)||modes.size>1)return {value:base,invalid:true,source:'Область изменилась или пересекается — уточните у ведущего'};
+    return {value:modes.has('light')?0:modes.has('dark')?-6:base,source:modes.has('light')?'Свет · область':modes.has('dark')?'Тьма · область':'сцена ведущего'};
+  }
+  D.lightSelection272=lightSelection272;
+  D.sceneAreasValid272=function(r,z){return z?.areas272===undefined||!lightSelection272(D.lightAreasHost272?.(r)||[],z.areas272,0).invalid;};
+  D.lightFields272=function(prefix,rows,selected=[]){
+    return (rows||[]).map((a,i)=>'<label class="tg"><input type="checkbox" name="'+esc(prefix)+'-area272" value="'+esc(a.id)+'"'+(selected.includes(a.id)?' checked':'')+'> В области действия: '+(a.mode==='light'?'Свет':'Тьма')+' '+(i+1)+'</label>').join('');
+  };
+
+  // Only illumination is adjusted. Visual checks are opt-in, not every skill.
+  D.sceneVision271=function(c,distance='',raw,info){
+    info=info||sceneFor(c);
+    const base=raw!==undefined?raw:info.exception&&info.exception.light!==''&&info.exception.light!=null?info.exception.light:info.scene?.light??0;
+    return sceneLight(c,base,distance,info.rules);
+  };
+  D.sceneFallbackLight271=function(c,arm){
+    const info=sceneFor(c),raw=Number(arm?.mods?.light)||0;
+    if(Number(window.SW_BUILD)>=272)return D.sceneVision271(c,'',info.scene?.light??0,info).value;
+    if(!info.scene&&!info.exception&&!raw)return null;
+    return D.sceneVision271(c,'',raw||undefined,info).value;
+  };
+  A.sceneVisionOpen271=function(){
+    const c=D.cur();if(!c)return;
+    const info=sceneFor(c),raw=info.exception?.light!==''&&info.exception?.light!=null?info.exception.light:info.scene?.light??0;
+    D.modal(D.mh('Проверка, требующая зрения','<p class="sub">Только штраф за освещение. Прочие штрафы и физические кубики учитываются отдельно.</p>'+D.fld('Освещение',D.sel('vision-light271',Object.entries(SCENE_LIGHT),String(raw)))+D.fld('Расстояние в клетках (если известно)',D.inp('vision-dist271','','number'))+'<p class="out" id="vision-out271">'+esc(D.sgn(D.sceneVision271(c).value))+'</p>',btn('sceneVisionCalc271','Рассчитать','')+btn('mclose','Закрыть','')));
+  };
+  A.sceneVisionCalc271=function(){const c=D.cur(),out=document.getElementById('vision-out271');if(!c||!out)return;const raw=val('vision-light271'),dist=val('vision-dist271');if(lightValue(raw)===null||dist!==''&&(!Number.isFinite(Number(dist))||Number(dist)<0))return;const x=D.sceneVision271(c,dist,raw);out.textContent='Освещение: '+D.sgn(x.value)+' · '+x.source;};
+
   function sceneRange(w,d,scale){if(d===''||d===null||!Number.isFinite(Number(d))||Number(d)<0)return null;var s=String(w&&w.rg||''),m=/^\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(s);if(!m)return null;var a=m.slice(1).map(n=>Number(n)*(scale||1)),x=Number(d);if(x>a[2])return null;return x<=a[0]?0:x<=a[1]?-2:-4;}
   D.sceneRange=sceneRange;
-  function conditionValid(z){return obj(z)&&(z.distance===''||typeof z.distance==='number'&&Number.isFinite(z.distance)&&z.distance>=0&&z.distance<=100000)&&['auto',0,-2,-4].includes(z.range)&&[0,-1,-2,-4,-6].includes(z.cover)&&(z.light==='auto'||lightValue(z.light)!==null)&&['auto',0,-4,-2,2,4,6,8].includes(z.size);}
+  function conditionValid(z){return obj(z)&&(z.fieldContact272===undefined||typeof z.fieldContact272==='boolean')&&(z.distance===''||typeof z.distance==='number'&&Number.isFinite(z.distance)&&z.distance>=0&&z.distance<=100000)&&['auto',0,-2,-4].includes(z.range)&&[0,-1,-2,-4,-6].includes(z.cover)&&(z.light==='auto'||lightValue(z.light)!==null)&&['auto',0,-8,-6,-4,-2,2,4,6,8].includes(z.size)&&(z.areas272===undefined||Array.isArray(z.areas272)&&z.areas272.length<=60&&z.areas272.every(validId)&&new Set(z.areas272).size===z.areas272.length);}
   D.sceneConditionValid=conditionValid;
   function defaultCondition(arm){var m=arm&&arm.mods||{};return {distance:'',range:'auto',cover:[0,-1,-2,-4,-6].includes(Number(m.cover))?Number(m.cover):0,light:'auto',size:'auto'};}
   D.sceneDefaultCondition=defaultCondition;
-  D.sceneAttackMods=function(c,arm,w,e,z,info){if(!conditionValid(z))return null;info=info||sceneFor(c);var m=Object.assign({},arm.mods||{}),base=info.exception&&info.exception.light!==''&&info.exception.light!=null?Number(info.exception.light):info.scene?Number(info.scene.light):Number(m.light)||0,light=z.light==='auto'?base:z.light,far=w&&w.c==='ranged'&&D.farsight242?D.farsight242(c):0,r=sceneRange(w,z.distance,far===2?2:1),l=sceneLight(c,light,z.distance,info.rules);m.cover=z.cover;m.light=l.value;if(w&&w.c==='ranged')m.range=z.range==='auto'?(far&&D.farsightRange242?D.farsightRange242(c,r===null?Number(m.range)||0:r):r===null?Number(m.range)||0:r):z.range;else m.range=0;
-    var mm=/^\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(String(w&&w.rg||'')),outside=!!(w&&w.c==='ranged'&&mm&&z.distance!==''&&Number(z.distance)>Number(mm[3])*(far===2?2:1)&&z.range==='auto');var size=Number.isFinite(e&&e.targetSize)?e.targetSize:z.size==='auto'?Number(m.size)||0:z.size;return {outOfRange:outside,mods:m,size:size,manualSize:z.size==='auto'?Number(m.size)||0:z.size,light:l,rangeKnown:r!==null,rangeSource:z.range==='auto'?(r===null?'из счётчика; укажите диапазон/клетки':'дальность из каталога, 1 клетка = 1 м')+(far?' · Зоркость: половина штрафов'+(far===2?', диапазоны ×2':''):''):'ручное исключение',lightSource:z.light==='auto'?(info.exception&&info.exception.light!==''?'индивидуальное исключение':info.scene?'сцена':'счётчик'):'ручное исключение'};};
+  D.sceneAttackMods=function(c,arm,w,e,z,info){if(!conditionValid(z))return null;info=info||sceneFor(c);var m=Object.assign({},arm.mods||{}),base=info.exception&&info.exception.light!==''&&info.exception.light!=null?Number(info.exception.light):info.scene?Number(info.scene.light):Number(m.light)||0,area=z.areas272===undefined?null:lightSelection272(D.lightAreasFor272(c),z.areas272,info.scene?.light??0),light=area?area.value:z.light==='auto'?base:z.light,far=w&&w.c==='ranged'&&D.farsight242?D.farsight242(c):0,r=sceneRange(w,z.distance,far===2?2:1),l=sceneLight(c,light,z.distance,info.rules);m.cover=z.cover;m.light=l.value;if(w&&w.c==='ranged')m.range=z.range==='auto'?(far&&D.farsightRange242?D.farsightRange242(c,r===null?Number(m.range)||0:r):r===null?Number(m.range)||0:r):z.range;else m.range=0;
+    var mm=/^\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(String(w&&w.rg||'')),outside=!!(w&&w.c==='ranged'&&mm&&z.distance!==''&&Number(z.distance)>Number(mm[3])*(far===2?2:1)&&z.range==='auto');var size=Number.isFinite(e&&e.targetSize)?(D.relativeSize269?D.relativeSize269(e.targetSize,D.dv(c).size):e.targetSize):z.size==='auto'?Number(m.size)||0:z.size;return {outOfRange:outside,areaInvalid272:!!area?.invalid,areaSource272:area?.source,mods:m,size:size,manualSize:z.size==='auto'?Number(m.size)||0:z.size,light:l,rangeKnown:r!==null,rangeSource:z.range==='auto'?(r===null?'из счётчика; укажите диапазон/клетки':'дальность из каталога, 1 клетка = 1 м')+(far?' · Зоркость: половина штрафов'+(far===2?', диапазоны ×2':''):''):'ручное исключение',lightSource:area?area.source:z.light==='auto'?(info.exception&&info.exception.light!==''?'индивидуальное исключение':info.scene?'сцена':'счётчик'):'ручное исключение'};};
   function waterState(c){var s=c.sceneState;if(!obj(s))s=c.sceneState={};var w=s.water;if(!obj(w)||!Object.hasOwn(WATER_STATE,w.state)||typeof w.protect!=='boolean'||!nonnegative(w.pending))w=s.water={state:'dry',protect:false,pending:0,receipts:[]};if(!Array.isArray(w.receipts))w.receipts=[];return w;}
   function waterEffective(c,info){var w=c&&c.sceneState&&c.sceneState.water||{state:'dry',protect:false},e=(info||sceneFor(c)).exception;return {state:e&&Object.hasOwn(WATER_STATE,e.water)?e.water:Object.hasOwn(WATER_STATE,w.state)?w.state:'dry',protect:e&&typeof e.protect==='boolean'?e.protect:w.protect===true};}
   D.sceneWater=waterEffective;
@@ -2409,7 +2646,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   A.sceneRulesLocal=function(){var v=readSceneRules('scene-local-rules-');if(!sceneRuleInput(v))return say('Проверьте параметры','err');var ok=write(function(){Object.assign(D.S.rules,v,{electricBase:v.electricBase===null?'':String(v.electricBase)});return true;});say(ok?'Правила сохранены':'Не сохранено','i');D.render(true);};
   A.sceneLocalOpen=function(){var c=D.cur();if(c&&!solo(c)||!canHost())return;D.modal(D.mh('Локальная сцена',sceneFields(D.S.tableScene,'scene-local-'),btn('sceneLocalSave','Сохранить','')+btn('mclose','Отмена','')));};
   A.sceneLocalSave=function(){var c=D.cur(),s=Object.assign({rev:(D.S.tableScene&&D.S.tableScene.rev||0)+1},readScene('scene-local-'));if(c&&!solo(c)||!canHost()||!sceneValid(s))return say('Проверьте параметры','err');if(write(function(){D.S.tableScene=s;return true;})){D.mc();D.render(true);}};
-  function scenePanel(c){if(!c||!c.locked)return '';var info=sceneFor(c),e=info.exception,w=waterEffective(c,info),local=solo(c),h='<details class="party-panel"><summary>Сцена · '+esc(info.scene?info.scene.name||'Место':'не задана')+'</summary><p class="sub">'+esc(sceneText(info))+'</p>'+(local?btn('sceneLocalOpen','Настроить локальную сцену','')+btn('sceneLocalTarget','Условия · рука 1','hand1')+btn('sceneLocalTarget','Условия · рука 2','hand2'):placeRoom(c)?btn('sceneMasterOpen','Настроить сцену',placeRoom(c).id):'');if(!local&&!placeRoom(c)){var x=campContext(c),b=D.netTargetRows&&D.netTargetRows(c);if(x&&x.r&&Number(x.r.masterBuild)>=214&&(!b||!b.e))h+=btn('sceneJoinOrder','Вступить в порядок хода','', '',!x.ready);else if(b&&b.e&&b.e.waitingNext)h+='<p class="sub">Вы в порядке, ожидаете следующий раунд.</p>';}if(D.raceTraits(c).nightVision)h+='<p class="sub">Расовое зрение: '+(info.rules.nightMode==='deluxe'?'Deluxe без границы':info.rules.nightNear+' / '+info.rules.nightFar+' клеток')+'; абсолютный мрак не снимается. Магическое зрение — отдельно.</p>';
+  function scenePanel(c){if(!c||!c.locked)return '';var info=sceneFor(c),e=info.exception,w=waterEffective(c,info),local=solo(c),h='<details class="party-panel"><summary>Сцена · '+esc(info.scene?info.scene.name||'Место':'не задана')+'</summary><p class="sub">'+esc(sceneText(info))+'</p>'+(local?btn('sceneLocalOpen','Настроить локальную сцену','')+btn('sceneLocalTarget','Условия · рука 1','hand1')+btn('sceneLocalTarget','Условия · рука 2','hand2'):placeRoom(c)?btn('sceneMasterOpen','Настроить сцену',placeRoom(c).id):'');if(!local&&!placeRoom(c)){var x=campContext(c),b=D.netTargetRows&&D.netTargetRows(c);if(x&&x.r&&Number(x.r.masterBuild)>=214&&(!b||!b.e))h+=btn('sceneJoinOrder','Вступить в порядок хода','', '',!x.ready);else if(b&&b.e&&b.e.waitingNext)h+='<p class="sub">Вы в порядке, ожидаете следующий раунд.</p>';}h+=btn('sceneVisionOpen271','Проверка зрения','');if(D.raceTraits(c).nightVision)h+='<p class="sub">Расовое зрение: '+(info.rules.nightMode==='deluxe'?'Deluxe без границы':info.rules.nightNear+' / '+info.rules.nightFar+' клеток')+'; абсолютный мрак не снимается. Магическое зрение — отдельно.</p>';
     if(D.raceTraits(c).repairNotHealing){var ws=c.sceneState&&c.sceneState.water,pending=ws&&ws.pending||0,b=D.sceneElectrical(c,'electricity',info);h+='<p class="sub">Вода: '+esc(WATER_STATE[w.state])+(w.protect?' · водозащита':'')+' · электричество '+D.sgn(b.bonus)+(b.manual?' + базовая вручную':'')+'</p><div class="fr scene-pills">'+Object.entries(WATER_STATE).map(function(z){return btn('sceneWaterSet',z[1],z[0],'aria-pressed="'+(z[0]===w.state)+'"',!!(e&&e.water));}).join('')+btn('sceneWaterProtect',w.protect?'Водозащита: да':'Водозащита: нет','', '',!!(e&&typeof e.protect==='boolean'))+'</div><p class="sub">Ожидает физических проверок Выносливости: '+pending+'</p>'+btn('sceneWaterChecks','Записать результаты','', '',!pending)+(e&&(e.water||e.protect!==null)?'<p class="sub">Явное исключение мастера имеет приоритет.</p>':'');}return h+'</details>';}
   D.scenePanel=scenePanel;
   A.sceneJoinOrder=function(){var c=D.cur(),x=c&&campContext(c);if(!x||!x.r||x.npc||!x.ready||Number(x.r.masterBuild)<214)return say('Ожидайте актуальный снимок мастера','i');if(queue(x.r,c,{type:'sceneJoinOrder',expected:x.p.rev}))say('Запрос вступления отправлен; карта не выдаётся автоматически','i');};
@@ -2431,12 +2668,12 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   var oldAdvance=A.advapply;if(oldAdvance)A.advapply=function(){var c=D.cur(),before=c?new Set(c.pw.map(function(p){return p.id;})):new Set(),out=oldAdvance.apply(this,arguments);c=D.cur();var p=c&&c.pw.find(function(p){return !before.has(p.id);});if(p){var cf=sceneFor(c).rules;if(cf.fixedAspect)write(function(){D.get(c.id).pw.find(function(z){return z.id===p.id;}).aspect=cf.fixedAspect;return true;});A.powerAspectOpen(p.id);}return out;};
   function scenePills(prefix,kind,values,selected){return '<div class="scene-pills scene-'+kind+'261"><span class="sub">'+({range:'Дистанция',cover:'Укрытие',light:'Свет',size:'Размер'})[kind]+'</span>'+values.map(function(z){return '<label class="scene-pill"><input type="radio" name="'+prefix+'-'+kind+'" value="'+esc(String(z[0]))+'"'+(String(z[0])===String(selected)?' checked':'')+'><span>'+esc(z[1])+'</span></label>';}).join('')+'</div>';}
   function sceneSelect261(prefix,kind,label,values,selected){return '<label class="fld scene-select261">'+esc(label)+'<select name="'+prefix+'-'+kind+'">'+values.map(function(z){return '<option value="'+esc(String(z[0]))+'"'+(String(z[0])===String(selected)?' selected':'')+'>'+esc(z[1])+'</option>';}).join('')+'</select></label>';}
-  D.sceneConditionFields=function(prefix,z,hidden,known,melee){z=conditionValid(z)?z:defaultCondition();return '<div class="scene-target-controls">'+(melee?'<input type="hidden" id="'+prefix+'-distance" value=""><input type="hidden" name="'+prefix+'-range" value="0">':'<label class="fld">Дистанция, м / клетки<input type="number" min="0" max="100000" step="1" id="'+prefix+'-distance" value="'+esc(String(z.distance))+'" placeholder="Неизвестна"></label>'+sceneSelect261(prefix,'range','Диапазон',[['auto','Авто / счётчик'],[0,'Ближняя'],[-2,'Средняя'],[-4,'Дальняя']],z.range))+scenePills(prefix,'cover',[[0,'Нет'],[-1,'−1'],[-2,'−2'],[-4,'−4'],[-6,'−6']],z.cover)+sceneSelect261(prefix,'light','Свет',[['auto','Сцена / счётчик']].concat(Object.entries(SCENE_LIGHT).map(function(z){return [z[0],z[0]==='-4'?'Полн. мрак':z[0]==='-6'?'Мрак −6':z[1]];})),z.light)+(hidden?'<p class="sub scene-size-note261">Размер скрыт — определяет мастер.</p><input type="hidden" name="'+prefix+'-size" value="auto">':Number.isFinite(known)?'<p class="sub scene-size-note261">Размер по данным цели: '+D.sgn(known)+' (авторитет мастера)</p><input type="hidden" name="'+prefix+'-size" value="auto">':scenePills(prefix,'size',[['auto','Авто / счётчик'],[-4,'−4'],[-2,'−2'],[0,'0'],[2,'+2'],[4,'+4'],[6,'+6'],[8,'+8']],z.size))+'</div>';};
-  D.sceneReadCondition=function(prefix){var dist=val(prefix+'-distance');function choice(k){var el=document.querySelector('input[name="'+prefix+'-'+k+'"]:checked')||document.querySelector('select[name="'+prefix+'-'+k+'"]')||document.querySelector('input[type="hidden"][name="'+prefix+'-'+k+'"]');return el&&el.value==='auto'?'auto':el?Number(el.value):null;}var z={distance:dist===''?'':Number(dist),range:choice('range'),cover:choice('cover'),light:choice('light'),size:choice('size')};return conditionValid(z)?z:null;};
-  D.sceneConditionHint=function(m){return m?'Укрытие '+D.sgn(m.mods.cover)+' · свет '+D.sgn(m.mods.light)+' ('+m.light.source+'; '+m.lightSource+') · дистанция '+D.sgn(m.mods.range)+' ('+m.rangeSource+')'+(m.outOfRange?' · вне дальности: выберите ручное исключение':''):'';};
-  D.sceneLocalAttack=function(c,arm,w){if(!solo(c)||!c.sceneState||!obj(c.sceneState.localTargets))return null;var slot=arm===c.cmb.arm2?'hand2':'hand1',z=c.sceneState.localTargets[slot];return conditionValid(z)?D.sceneAttackMods(c,arm,w,null,z,sceneFor(c)):null;};
+  D.sceneConditionFields=function(prefix,z,hidden,known,melee,field){z=conditionValid(z)?z:defaultCondition();return '<div class="scene-target-controls">'+(melee?'<input type="hidden" id="'+prefix+'-distance" value=""><input type="hidden" name="'+prefix+'-range" value="0">':'<label class="fld">Дистанция, м / клетки<input type="number" min="0" max="100000" step="1" id="'+prefix+'-distance" value="'+esc(String(z.distance))+'" placeholder="Неизвестна"></label>'+sceneSelect261(prefix,'range','Диапазон',[['auto','Авто / счётчик'],[0,'Ближняя'],[-2,'Средняя'],[-4,'Дальняя']],z.range))+scenePills(prefix,'cover',[[0,'Нет'],[-1,'−1'],[-2,'−2'],[-4,'−4'],[-6,'−6']],z.cover)+'<input type="hidden" name="'+prefix+'-light" value="auto"><input type="hidden" id="'+prefix+'-mode272" value="1">'+D.lightFields272(prefix,D.lightAreasFor272(D.cur()),z.areas272||[])+(field?'<label class="tg"><input type="checkbox" id="'+prefix+'-field272"'+(z.fieldContact272?' checked':'')+'> Контакт с Разрушительным полем при попадании</label>':'')+(hidden?'<p class="sub scene-size-note261">Размер скрыт — определяет мастер.</p><input type="hidden" name="'+prefix+'-size" value="auto">':Number.isFinite(known)?'<p class="sub scene-size-note261">Категория цели: '+D.sgn(known)+'; поправка относительно атакующего (решает мастер)</p><input type="hidden" name="'+prefix+'-size" value="auto">':scenePills(prefix,'size',[['auto','Авто / счётчик'],[-6,'−6'],[-4,'−4'],[-2,'−2'],[0,'0'],[2,'+2'],[4,'+4'],[6,'+6']].concat(Math.abs(z.size)===8?[[z.size,D.sgn(z.size)+' (старое)']]:[]),z.size))+'</div>';};
+  D.sceneReadCondition=function(prefix){var dist=val(prefix+'-distance');function choice(k){var el=document.querySelector('input[name="'+prefix+'-'+k+'"]:checked')||document.querySelector('select[name="'+prefix+'-'+k+'"]')||document.querySelector('input[type="hidden"][name="'+prefix+'-'+k+'"]');return el&&el.value==='auto'?'auto':el?Number(el.value):null;}var z={distance:dist===''?'':Number(dist),range:choice('range'),cover:choice('cover'),light:choice('light'),size:choice('size')};const f=document.getElementById(prefix+'-field272');if(f)z.fieldContact272=!!f.checked;if(document.getElementById(prefix+'-mode272'))z.areas272=Array.from(document.querySelectorAll('input[name="'+prefix+'-area272"]:checked')).map(x=>x.value);return conditionValid(z)?z:null;};
+  D.sceneConditionHint=function(m){return m?(m.areaInvalid272?'Пересечение или истечение области: уточните у ведущего · ':'')+'Укрытие '+D.sgn(m.mods.cover)+' · свет '+D.sgn(m.mods.light)+' ('+m.light.source+'; '+m.lightSource+') · дистанция '+D.sgn(m.mods.range)+' ('+m.rangeSource+')'+(m.outOfRange?' · вне дальности: выберите ручное исключение':''):'';};
+  D.sceneLocalAttack=function(c,arm,w){if(!solo(c)||!c.sceneState||!obj(c.sceneState.localTargets))return null;var slot=arm===c.cmb.arm2?'hand2':'hand1',z=c.sceneState.localTargets[slot];if(!conditionValid(z))return null;if(Number(window.SW_BUILD)>=272&&!Array.isArray(z.areas272))z={...z,areas272:[]};if(Array.isArray(z.areas272)){const valid=new Set(D.lightAreasFor272(c).map(x=>x.id));z={...z,areas272:z.areas272.filter(id=>valid.has(id))};}return D.sceneAttackMods(c,arm,w,null,z,sceneFor(c));};
   A.sceneLocalTarget=function(slot){var c=D.cur();if(!c||!solo(c)||!['hand1','hand2'].includes(slot))return;var arm=slot==='hand2'?c.cmb.arm2:c.cmb.arm1,z=c.sceneState&&c.sceneState.localTargets&&c.sceneState.localTargets[slot]||defaultCondition(arm);D.modal(D.mh('Условия отдельной атаки · '+(slot==='hand1'?'основная рука':'неосновная рука'),D.sceneConditionFields('scene-local-target',z,false,null)+'<p class="sub">Заменяет только эти четыре поправки выбранной руки, без двойного счёта. Остальные счётчики работают отдельно.</p>',btn('sceneLocalTargetSave','Сохранить',slot)+btn('sceneLocalTargetClear','Сбросить',slot)+btn('mclose','Отмена','')));};
-  A.sceneLocalTargetSave=function(slot){var c=D.cur(),z=D.sceneReadCondition('scene-local-target');if(!c||!solo(c)||!z||!['hand1','hand2'].includes(slot))return say('Проверьте условия','err');if(write(function(){var h=D.get(c.id);if(!obj(h.sceneState))h.sceneState={};if(!obj(h.sceneState.localTargets))h.sceneState.localTargets={};h.sceneState.localTargets[slot]=z;return true;})){D.mc();D.render(true);}};
+  A.sceneLocalTargetSave=function(slot){var c=D.cur(),z=D.sceneReadCondition('scene-local-target');if(!c||!solo(c)||!z||!['hand1','hand2'].includes(slot)||z.areas272&&D.lightSelection272(D.lightAreasFor272(c),z.areas272,0).invalid)return say('Проверьте условия','err');if(write(function(){var h=D.get(c.id);if(!obj(h.sceneState))h.sceneState={};if(!obj(h.sceneState.localTargets))h.sceneState.localTargets={};h.sceneState.localTargets[slot]=z;return true;})){D.mc();D.render(true);}};
   A.sceneLocalTargetClear=function(slot){var c=D.cur();if(!c||!solo(c)||!['hand1','hand2'].includes(slot))return;if(write(function(){var h=D.get(c.id);if(h.sceneState&&h.sceneState.localTargets)delete h.sceneState.localTargets[slot];return true;})){D.mc();D.render(true);}};
   D.sceneCombatEnded=function(c){if(c&&D.raceTraits(c).repairNotHealing){var s=waterState(c),w=clockForHero(c);if(clockValid(w)){s.inCombat=false;s.lastMinute=w.elapsed;s.clockId=w.id;s.minuteRemainder=0;}}};
   D.sceneNetworkRound=function(c,epoch,round,baseline){if(!c||!D.raceTraits(c).repairNotHealing)return 0;waterSyncClock(c,clockForHero(c));return waterRound(c,epoch,round,null,baseline);};

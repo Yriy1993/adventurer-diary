@@ -28,13 +28,14 @@
     return ids.length===54&&new Set(ids).size===54&&ids.every(function(x){return Number.isInteger(x)&&x>=0&&x<54;});
   };
   D.initHand=function(d,k){return D.initDeckValid(d)?d.hands.find(function(h){return h.key===k;}):null;};
-  D.initDraw=function(d,k,edges,confirm){
+  D.initDraw=function(d,k,edges,confirm,minimumRank){
     if(!D.initDeckValid(d)||typeof k!=='string')return null;
     var old=D.initHand(d,k);if(old){if(confirm)old.confirmed=true;return old;}
     var n=edges.includes('improvedLevelHeaded')?3:edges.includes('levelHeaded')?2:1,drawn=[],pool=d.pool.slice(),best=null;
     function take(){if(!pool.length)return false;var x=pool.pop();drawn.push(x);if(best===null||D.cardVal(D.initCard(x))>D.cardVal(D.initCard(best)))best=x;return true;}
     for(var i=0;i<n;i++)if(!take())return null;
-    while(edges.includes('quick')&&best<16){if(!take())return null;}
+    var minimum=Math.max(edges.includes('quick')?16:0,minimumRank===8?24:0);
+    while(best<minimum){if(!take())return null;}
     var hand={key:k,drawn:drawn,best:best,confirmed:!!confirm};
     d.pool=pool;d.hands.push(hand);if(drawn.some(function(x){return x>=52;}))d.joker=true;return hand;
   };
@@ -45,6 +46,17 @@
   };
   D.initDeckRecycle=function(d,rng){if(!D.initDeckValid(d)||!d.discard.length)return false;d.pool=initShuffle(d.pool.concat(d.discard),rng);d.discard=[];return true;};
   D.initHandText=function(h){return h?h.drawn.map(function(x){return D.cardLabel(D.initCard(x));}).join(' / ')+' → '+D.cardLabel(D.initCard(h.best)):'';};
+  D.mobilityOrderHtml266=function(m,id,code,ready=true){
+    if(!m)return '';
+    const notes=[];
+    if(m.quickness)notes.push(m.quickness===2?'Проворство · карта 8+':'Проворство');
+    if(m.run)notes.push(m.run===2?'Бег · без штрафа':'Бег объявлен');
+    else if(m.speed)notes.push(m.speed===2?'Ускорение · бег свободный':'Ускорение');
+    if(m.wait)notes.push('Ожидает результат действия');
+    const button=m.canRun&&ready?'<button class="btn bo xs" data-a="statblockRun266" data-id="'+esc(id)+'"'+
+      (code?' data-code="'+esc(code)+'"':'')+'>Объявить бег</button>':'';
+    return '<span class="sub">'+esc(notes.join(' · '))+'</span>'+button;
+  };
   function miniCard(cd, id) {
     var e=D.find(D.S.gm.combat,id),h=e&&(e.combatRoomId||e.netRef||e.npcRef?D.netRoundChoice&&D.netRoundChoice(e):D.S.gm.initiative&&D.initHand(D.S.gm.initiative,D.gmGroupKey(e)));
     if(h&&!h.confirmed)return '<button class="btn bo sm" data-a="gcard" data-id="'+esc(id)+'">'+esc(D.initHandText(h))+' · Подтвердить</button>';
@@ -90,7 +102,7 @@
       var c = D.get(fromChar);
       if (c) {
         var d = D.dv(c);
-        e.at = cp(c.at);
+        e.at = cp(c.at);if(D.heroSize269?.(c).delta)e.at.strength=D.atBase(c,'strength');
         e.sk = D.allSkillIds(c).filter(function (id) { return D.sv(c, id) > 0; })
           .map(function (id) { return { n: D.skName(c, id), v: D.skTot(c, id) }; });
         e.par = d.parry; e.tgh = d.tough; e.pace = d.pace; e.arm = d.arm; e.size = d.size;
@@ -116,7 +128,7 @@
   };
 
   /* b163: independent combatants, optional common initiative card. */
-  D.gmGroupKey=function(e){var owner=D.netAllyTurnKey&&D.netAllyTurnKey(e);if(owner)return owner;return e&&e.initGroup?'g:'+e.initGroup:'e:'+(e&&e.id);};
+  D.gmGroupKey=function(e){if(D.mobilityOwnCard266?.(e))return 'e:'+e.id;var owner=D.netAllyTurnKey&&D.netAllyTurnKey(e);if(owner)return owner;return e&&e.initGroup?'g:'+e.initGroup:'e:'+(e&&e.id);};
   D.gmSameTurn=function(e,active){return !!(e&&active&&!e.dead&&!active.dead&&D.gmGroupKey(e)===D.gmGroupKey(active));};
   D.gmCluster=function(list){
     var groups=new Map(),dead=[];
@@ -160,7 +172,7 @@
       ((labels||[]).length?'<div class="gstatechips250">'+labels.map(x=>'<span class="b">'+esc(x)+'</span>').join('')+'</div>':'');
   }
   function gmDmgBox(e) {
-    var res = D.calcDamage(e.dmg && e.dmg.u != null ? e.dmg.u : 12, e.tgh || 4,
+    var res = D.calcDamage(e.dmg && e.dmg.u != null ? e.dmg.u : 12, D.gmTough269?D.gmTough269(e):e.tgh || 4,
       (e.dmg && e.dmg.ap) || 0, e.arm || 0, D.isShaken(e));
     var log = (e.log || []).slice(0, 3);
     return damageFold250(e.id,'<div class="dmgbox" style="padding:9px">' +
@@ -169,7 +181,7 @@
       '" value="' + (e.dmg && e.dmg.u != null ? e.dmg.u : 12) + '" style="width:100%;padding:5px 7px"></label>' +
       '<label class="sub" style="flex:1;min-width:70px">ББ<input type="number" data-c="gdap" data-id="' + e.id +
       '" value="' + ((e.dmg && e.dmg.ap) || 0) + '" style="width:100%;padding:5px 7px"></label>' +
-      '<label class="sub" style="flex:1;min-width:70px">Стойк.<input type="number" data-c="gdt" data-id="' + e.id +
+      '<label class="sub" style="flex:1;min-width:70px">Стойк. (база)<input type="number" data-c="gdt" data-id="' + e.id +
       '" value="' + (e.tgh || 4) + '" style="width:100%;padding:5px 7px"></label></div>' +
       '<div class="out" style="font-size:11.5px;margin-top:6px">' +
       '<b style="color:' + (res.hit ? 'var(--r2)' : 'var(--fa)') + '">' + (res.hit ? 'Пробил' : 'Не пробил') + '</b> · ' +
@@ -334,7 +346,7 @@
       '<div class="ghead" data-a="gfold" data-id="'+id+'" aria-expanded="'+(!fold)+'"><span class="grip" data-gdrag="'+id+'">'+ic('grip')+'</span>'+
       '<span class="ord">'+(i+1)+'</span><b class="gname">'+esc(info?info.player.heroName:e.name)+'</b><span class="b g">★ Сетевой герой</span>'+(D.orderMemoButton265?.(e)||'')+'<span class="gcar">'+ic('chev')+'</span></div>'+
       '<div class="gstatus">'+(active?'<span class="b g">ХОДИТ</span>':D.netRoundDone&&D.netRoundDone(e)?'<span class="b">Ход завершён</span>':'')+'<span class="b">'+esc(e.player||'Игрок')+'</span>'+
-      (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'')+'<span class="gtools">'+miniCard(e.card,id)+(D.netBattleHideButton?D.netBattleHideButton(e):'')+(D.netBattleRevealButton?D.netBattleRevealButton(e):'')+'<button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
+      (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'')+'<span class="gtools">'+miniCard(e.card,id)+(D.netBattleHideButton?D.netBattleHideButton(e):'')+(D.netBattleRevealButton?D.netBattleRevealButton(e):'')+'<span class="battle-protection266">'+(D.protectionOrderButton266?.(e)||'')+D.mobilityOrderHtml266(D.mobilityOrder266?.(e),id)+'</span><button class="ib" data-a="gpick" data-id="'+id+'" title="Карта вручную">'+ic('cards')+'</button>'+
       '<button class="ib" data-a="gdel" data-id="'+id+'" title="Убрать из боя">'+ic('x')+'</button></span></div>'+
       '<div class="gcollapsed-stats net-battle-mini">'+D.netBattleMini(e,true)+'</div><div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
   }
@@ -344,7 +356,7 @@
     var border = active ? 'var(--gold)' : hero ? 'rgba(121,207,106,.55)' : 'rgba(224,69,44,.5)';
     var bg = active ? 'rgba(238,176,60,.12)' : hero ? 'rgba(121,207,106,.07)' : 'rgba(224,69,44,.07)';
     /* R29: состояния меняют ПОКАЗЫВАЕМЫЕ Скор/Парир; базовые e.pace/e.par не мутируем */
-    var sm = D.stateModsOf(e.states || []), basePar = e.par || 4, basePace = e.pace || 6;
+    var sm = D.combatDisplayStateMods267?.(e) || D.stateModsOf(e.states || []), basePar = e.par || 4, basePace = D.statblockPace266?.(e) ?? e.pace ?? 6;
     var dispPar = basePar + sm.parry;
     var dispPace = sm.paceSet != null ? sm.paceSet : basePace;
     if (sm.paceAdd) dispPace = Math.max(0, dispPace + sm.paceAdd);
@@ -353,9 +365,9 @@
       return v === base ? '<b>' + v + '</b>' : '<b class="mod" style="color:var(--gold)" title="база ' + base + '">' + base + '→' + v + '</b>';
     };
     var deriv = '<div class="gder">Скор ' + modVal(dispPace, basePace) + ' · Парир ' + modVal(dispPar, basePar) + ' · Стойк <b>' +
-      (e.tgh || 4) + (e.arm ? ' (' + e.arm + ')' : '') + '</b></div>';
+      (D.gmTough269?D.gmTough269(e):e.tgh || 4) + (e.arm ? ' (' + e.arm + ')' : '') + '</b></div>';
     var attrs = D.AT.map(function (a) {
-      return '<span class="gat">' + D.die(D.mAtv(e, a.id), '', 26) + '<i>' + a.n.slice(0, 3) + '</i></span>';
+      return '<span class="gat">' + D.die(a.id==='strength'&&D.gmStrength269?D.gmStrength269(e)??D.mAtv(e,a.id):D.mAtv(e, a.id), '', 26) + '<i>' + a.n.slice(0, 3) + '</i></span>';
     }).join('');
     var attacks = (e.atk||[]).map(function (a,index) {
       var v = 4;
@@ -436,12 +448,12 @@
       (e.player ? '<span class="b">' + esc(e.player) + '</span>' : '') +
       (e.sh ? '<span class="b r">ШОК</span>' : '') +
       ((e.wo || 0) > cap || (e.fa || 0) > 2 ? '<span class="b r">ПРИ СМЕРТИ</span>' : '') +
-      (dead ? '<span class="b r dd">МЁРТВ</span>' : '') + (D.netRoundFateButton?D.netRoundFateButton(e):'') + (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'') + (D.quickMasterAttackButton250?D.quickMasterAttackButton250(e):'') +
+      (dead ? '<span class="b r dd">МЁРТВ</span>' : '') + (D.netRoundFateButton?D.netRoundFateButton(e):'') + (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'') + (D.quickMasterAttackButton250?D.quickMasterAttackButton250(e):'') + (D.entangleMasterButton267?.(e)||'') +
       (active ? '<span class="b g">ХОДИТ</span>' : D.netRoundDone&&D.netRoundDone(e)?'<span class="b">Ход завершён</span>':'') +
       /* R30: кнопка «Состояния» перенесена из .gtools влево — сразу после «ХОДИТ»;
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */
       '<button class="ib gstbtn" data-a="gststate" data-id="' + e.id + '" title="Состояния">' + ic('warn') + '</button>' +
-      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') + (D.netAllyAssignButton?D.netAllyAssignButton(e):'') +
+      '<span class="gtools">' + miniCard(e.card, e.id) + (D.netBattleHideButton?D.netBattleHideButton(e):'') + (D.netBattleRevealButton?D.netBattleRevealButton(e):'') + (D.netAllyAssignButton?D.netAllyAssignButton(e):'') +(D.protectionOrderButton266?.(e)||'')+D.mobilityOrderHtml266(D.mobilityOrder266?.(e),e.id)+
       (e.initGroup?'<button class="btn bo sm" data-a="gdetach" data-id="'+e.id+'">Отделить</button>':'') +
       '<button class="ib" data-a="gpick" data-id="' + e.id + '" title="Карта вручную">' + ic('cards') + '</button>' +
       '<button class="ib" data-a="gwild" data-id="' + e.id + '" title="Дикий / статист"' + (e.fromChar ? ' disabled' : '') + '>' + ic('star') + '</button>' +
@@ -498,7 +510,7 @@
     var compactMini=attrs||deriv?'<div class="gats">'+attrs+'</div><div class="gder">'+deriv+'</div>':'<p class="sub">Характеристики не раскрыты.</p>';
     var mini=attrs||deriv||skills?'<div class="gats">'+attrs+'</div><div class="gder">'+deriv+'</div><div class="gskills">'+skills+'</div>':'<p class="sub">Характеристики не раскрыты.</p>';
     var states=st?compactState250(st.wo,st.fa,st.sh,st.labels,e.wild===true?3:e.wild===false?1:0):'';
-    return '<div class="gcard guest-battle-card combat-'+kind+(e.active?' combat-active':'')+(e.completed?' combat-done':'')+(fold?' collapsed':'')+(e.dead?' dead':'')+'" data-gcard="'+esc(id)+'"><div class="ghead" data-a="gfold" data-id="'+esc(id)+'" aria-expanded="'+(!fold)+'"><span class="ord">'+(i+1)+'</span><b class="gname">'+esc(e.name)+'</b><span class="b">'+label+'</span>'+(e.wild===true?'<span class="b g">★ дикий</span>':e.wild===false?'<span class="b">статист</span>':'')+(D.orderMemoButton265?.(e,r,b)||'')+'<span class="gcar">'+ic('chev')+'</span></div><div class="gstatus">'+(e.completed?'<span class="b">Ход завершён</span>':e.summonerPending?'<span class="b">Ждёт призывателя</span>':e.active?'<span class="b g">ХОДИТ</span>':'')+(st&&st.sh?'<span class="b r">ШОК</span>':'')+(st&&st.incap?'<span class="b r">ПРИ СМЕРТИ</span>':'')+(e.dead?'<span class="b r">ВЫБЫЛ</span>':'')+'<span class="gtools"><span class="minicard'+(red?' red':'')+'"><span class="r">'+esc(card)+'</span></span>'+(b.fresh&&e.owned&&e.kind==='pc'&&!e.dead&&!e.held&&(!b.data.round||b.data.round.phase==='cards')?'<button class="btn bo sm" data-a="netguestcard" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(b.data.initiativeMode==='virtual'?(e.initConfirmed?'Карта назначена':e.initDraw?'Подтвердить':'Тянуть'):'Выбрать карту')+'</button>':'')+(e.owned&&e.initDraw?'<span class="sub">'+esc(e.initDraw)+'</span>':'')+(e.held?'<span class="b">'+(e.cardValue&&e.cardValue.j?'Джокер · ждёт':'Отложен')+'</span>':'')+(b.fresh&&e.owned&&e.held&&!e.summonerPending&&b.data.round&&b.data.round.phase!=='cards'?'<button class="btn bo sm" data-a="netguestturn" data-action="resume" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.cardValue&&e.cardValue.j?'Начать ход (джокер)':e.requested?'Запрос передан':'Вернуться в ход')+'</button>':'')+(b.fresh&&e.owned&&e.active&&!e.summonerPending&&b.data.round?D.combatIcon250('netguestturn',e.id,'clock215','Отложить',' data-action="hold" data-code="'+esc(r.code)+'"')+D.combatIcon250('netguestturn',e.id,'note','Заготовить действие',' data-action="prepare" data-code="'+esc(r.code)+'"'):'')+(b.fresh&&e.owned&&e.active&&!e.summonerPending&&b.data.round&&b.data.round.phase==='active'?'<button class="btn bg sm" data-a="netguestturn" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.last?'Завершить раунд':'Завершить ход')+'</button>':'')+(b.fresh&&e.owned&&!e.dead?D.combatIcon250('netguestvisibility',e.id,e.shared?'eye215':'eyeoff215',e.shared?'Скрыть от других':'Показать всем',' data-code="'+esc(r.code)+'"',!!e.shared):'')+(b.fresh&&b.data.canDamage&&!e.dead&&e.side==='foe'?'<button class="btn bo sm" data-a="netdamageopen" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Нанести урон</button>':'')+(D.quickGuestAttackButton250?D.quickGuestAttackButton250(e,r,b):'')+(b.fresh&&D.guestShockButton260?D.guestShockButton260(e):'')+'</span></div><div class="gcollapsed-stats">'+compactMini+states+(e.owned?combatSummary(e.combat,true):'')+'</div><div class="gbody"><div class="gleft">'+mini+'</div><div class="gright">'+states+(e.owned?combatSummary(e.combat):'')+(extra||'')+'</div></div></div>';
+    return '<div class="gcard guest-battle-card combat-'+kind+(e.active?' combat-active':'')+(e.completed?' combat-done':'')+(fold?' collapsed':'')+(e.dead?' dead':'')+'" data-gcard="'+esc(id)+'"><div class="ghead" data-a="gfold" data-id="'+esc(id)+'" aria-expanded="'+(!fold)+'"><span class="ord">'+(i+1)+'</span><b class="gname">'+esc(e.name)+'</b><span class="b">'+label+'</span>'+(e.wild===true?'<span class="b g">★ дикий</span>':e.wild===false?'<span class="b">статист</span>':'')+(D.orderMemoButton265?.(e,r,b)||'')+'<span class="gcar">'+ic('chev')+'</span></div><div class="gstatus">'+(e.completed?'<span class="b">Ход завершён</span>':e.summonerPending?'<span class="b">Ждёт призывателя</span>':e.active?'<span class="b g">ХОДИТ</span>':'')+(st&&st.sh?'<span class="b r">ШОК</span>':'')+(st&&st.incap?'<span class="b r">ПРИ СМЕРТИ</span>':'')+(e.dead?'<span class="b r">ВЫБЫЛ</span>':'')+'<span class="gtools"><span class="minicard'+(red?' red':'')+'"><span class="r">'+esc(card)+'</span></span>'+(b.fresh&&e.owned&&e.kind==='pc'&&!e.dead&&!e.held&&(!b.data.round||b.data.round.phase==='cards')?'<button class="btn bo sm" data-a="netguestcard" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(b.data.initiativeMode==='virtual'?(e.initConfirmed?'Карта назначена':e.initDraw?'Подтвердить':'Тянуть'):'Выбрать карту')+'</button>':'')+(e.owned&&e.initDraw?'<span class="sub">'+esc(e.initDraw)+'</span>':'')+D.mobilityOrderHtml266(e.mobility266,e.id,r.code,b.fresh)+(e.held?'<span class="b">'+(e.cardValue&&e.cardValue.j?'Джокер · ждёт':'Отложен')+'</span>':'')+(b.fresh&&e.owned&&e.held&&!e.summonerPending&&b.data.round&&b.data.round.phase!=='cards'?'<button class="btn bo sm" data-a="netguestturn" data-action="resume" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.cardValue&&e.cardValue.j?'Начать ход (джокер)':e.requested?'Запрос передан':'Вернуться в ход')+'</button>':'')+(b.fresh&&e.owned&&e.active&&!e.summonerPending&&b.data.round?D.combatIcon250('netguestturn',e.id,'clock215','Отложить',' data-action="hold" data-code="'+esc(r.code)+'"')+D.combatIcon250('netguestturn',e.id,'note','Заготовить действие',' data-action="prepare" data-code="'+esc(r.code)+'"'):'')+(b.fresh&&e.owned&&e.active&&!e.summonerPending&&b.data.round&&b.data.round.phase==='active'?'<button class="btn bg sm" data-a="netguestturn" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">'+(e.last?'Завершить раунд':'Завершить ход')+'</button>':'')+(b.fresh&&e.owned&&!e.dead?D.combatIcon250('netguestvisibility',e.id,e.shared?'eye215':'eyeoff215',e.shared?'Скрыть от других':'Показать всем',' data-code="'+esc(r.code)+'"',!!e.shared):'')+(b.fresh&&b.data.canDamage&&!e.dead&&e.side==='foe'?'<button class="btn bo sm" data-a="netdamageopen" data-code="'+esc(r.code)+'" data-id="'+esc(e.id)+'">Нанести урон</button>':'')+(D.quickGuestAttackButton250?D.quickGuestAttackButton250(e,r,b):'')+(b.fresh&&D.guestShockButton260?D.guestShockButton260(e):'')+'</span></div><div class="gcollapsed-stats">'+compactMini+states+(e.owned?combatSummary(e.combat,true):'')+'</div><div class="gbody"><div class="gleft">'+mini+'</div><div class="gright">'+states+(e.owned?combatSummary(e.combat):'')+(extra||'')+'</div></div></div>';
   };
   function gmCombat() {
     if(D.netIsGuest&&D.netIsGuest())return D.netGuestCombatHtml();
@@ -1007,7 +1019,8 @@
       }).join('') + '</div>', '<button class="btn bg" data-a="mclose">Готово</button>'));
   };
   D.gmPickCard = function (id) {
-    D.modal(D.mh('Карта вручную',
+    const e=D.find(D.S.gm.combat,id), raised=e&&D.mobilityOrder266?.(e)?.quickness===2;
+    D.modal(D.mh('Карта вручную', (raised?'<p class="sub">Проворство позволяет перетянуть физическую карту до 8 или старше.</p>':'')+
       '<div class="fg">' + D.fld('Достоинство', D.sel('pc-r', D.CARDS, D.CARDS[12])) +
       D.fld('Масть', D.sel('pc-s', [[0, '♠ пики'], [1, '♥ червы'], [2, '♦ бубны'], [3, '♣ трефы']], 0)) + '</div>',
       '<button class="btn bo" data-a="pcjoker" data-id="' + id + '">Джокер</button>' +
@@ -1184,7 +1197,7 @@
     /* R45: если «Потрясён» стоит чипом/галочкой, а флаг отстал — подтягиваем флаг,
        иначе счётчик отмечает на одну рану меньше (повторное попадание по потрясённой цели) */
     if (D.isShaken(e) && !e.sh) e.sh = true;
-    var res = D.calcDamage(e.dmg.u || 0, e.tgh || 4, e.dmg.ap || 0, e.arm || 0, D.isShaken(e));
+    var res = D.calcDamage(e.dmg.u || 0, D.gmTough269?D.gmTough269(e):e.tgh || 4, e.dmg.ap || 0, e.arm || 0, D.isShaken(e));
     e.log = e.log || [];
     if (!res.hit) e.log.unshift('Урон не пробил');
     else {

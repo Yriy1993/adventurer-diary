@@ -44,6 +44,7 @@
     // b188: commit before returning; only the visual indicator is delayed.
     clearTimeout(saveTimer);
     var ok = true;
+    if(D.smitePrune271)(D.S.chars||[]).forEach(D.smitePrune271);
     try {
       localStorage.setItem(D.KEY, JSON.stringify(D.S));
       D.ui.saved = Date.now();
@@ -299,6 +300,9 @@
     });
     if (cb.handMode === 'one' || cb.handMode === 'both') b.handMode = cb.handMode;
     if (cb.handUsed === 'hand1' || cb.handUsed === 'hand2' || cb.handUsed === null) b.handUsed = cb.handUsed;
+    if ([1,2].includes(cb.running266)) b.running266=cb.running266;
+    if (Array.isArray(cb.shots266)) b.shots266=cb.shots266.filter(x=>x&&typeof x.uid==='string'&&
+      x.uid.length<=80&&Number.isSafeInteger(x.count)&&x.count>0).slice(0,100).map(x=>({uid:x.uid,count:x.count}));
     if (Array.isArray(cb.quickPowers)) b.quickPowers = stringList(cb.quickPowers);
     else {
       // Legacy R58 mirror is a fallback only; the main save is authoritative.
@@ -525,8 +529,9 @@
       }).filter(function (e) { return !!e; }),
       log: arr(r.log).slice(0, 6)
     };
+    if(Array.isArray(r.smiteEnded271))m.res.smiteEnded271=Array.from(new Set(r.smiteEnded271.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x)))).slice(-250);if(Array.isArray(r.concentration270))m.res.concentration270=cp(r.concentration270.filter(obj));if(obj(r.concentrationSoaks270))m.res.concentrationSoaks270=cp(r.concentrationSoaks270);
     var cb = obj(c.cmb) || {};
-    for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];
+    for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];if(Array.isArray(cb.fieldGrapple272))m.cmb.fieldGrapple272=cb.fieldGrapple272.filter(x=>typeof x==='string'&&x.length<=300).slice(-100);
     if (!m.cmb.wpn) m.cmb.wpn = 'none';
     /* RUN 56: боевые поля — массивы остаются массивами, флаги окна/адреналина булевы, adrenLeft число */
     m.cmb.starred = arr(m.cmb.starred).slice();
@@ -542,6 +547,10 @@
     return m;
   };
 
+  D.retainNetReceipts270=function(rows){
+    const keep=(Array.isArray(rows)?rows:[]),permanent=x=>!!(x&&x.maintenance270===true);
+    return keep.filter(permanent).concat(keep.filter(x=>!permanent(x)).slice(-2000));
+  };
   D.load = function () {
     try {
       var raw = localStorage.getItem(D.KEY) || localStorage.getItem('swdeluxe.v6') ||
@@ -570,7 +579,7 @@
       }
       if (obj(d.states)) D.S.states = d.states;
       if (Array.isArray(d.rooms)){D.S.rooms=d.rooms;D.S.rooms.forEach(function(r){var w=r?.party?.clock;if(obj(w)){if(w.seconds===undefined)w.seconds=0;if(w.offsetSecond===undefined)w.offsetSecond=0;}});}
-      if (Array.isArray(d.netReceipts)) D.S.netReceipts=d.netReceipts.slice(-2000);
+      if (Array.isArray(d.netReceipts)) D.S.netReceipts=D.retainNetReceipts270(d.netReceipts);
       if (Array.isArray(d.netAttackOutbox)) D.S.netAttackOutbox=d.netAttackOutbox.filter(function(x){return x&&typeof x.roomId==='string'&&typeof x.masterDid==='string'&&x.payload&&x.payload.roomId===x.roomId&&x.payload.calc==='raw204'&&['attackBatch','powerBatch'].indexOf(x.payload.type)>=0&&typeof x.payload.id==='string'&&Number.isFinite(x.payload.at);});
       if(Array.isArray(d.netReactionOutbox)){
         D.S.netReactionOutbox=d.netReactionOutbox.filter(function(x){
@@ -682,8 +691,14 @@
   D.get = function (id) { return D.find(D.S.chars, id); };
   D.cur = function () { return D.get(D.ui.id); };
   D.touch = function (c) { if (c) c.ut = Date.now(); D.save(); };
+  const powerStates267={
+    blindFlash267:{n:'Ослеплён вспышкой',d:'Защита −2 до начала следующего хода.'},
+    entanglePartial267:{n:'В путах',d:'Шаг −2 и навыки, связанные с Силой или Ловкостью, −2 до освобождения.'},
+    entangleFull267:{n:'Скован путами',d:'Движение и навыки, связанные с Силой или Ловкостью, недоступны до освобождения.'},
+    blindFull267:{n:'Полностью ослеплён',d:'Защита −2 и проверки, требующие зрения, −6 до выхода из Шока.'}
+  };
   D.stateDef = function (id) {
-    var d = D.find(D.STATES, id);
+    var d = powerStates267[id] || D.find(D.STATES, id);
     var states = D.statesFor();
     return { n: d ? d.n : id, d: states[id] != null ? states[id] : (d ? d.d : '') };
   };
@@ -731,7 +746,7 @@
   // effects. Others require the table's agreement and remain descriptive.
   D.aspectEffectCompatible=function(p,aspect,effect){if(!D.aspectChoiceValid(aspect,effect))return false;if(!effect)return true;if(!p)return false;var key=aspect+'|'+effect,attack=['Звук|Глухота','Звук|Шум в воде','Кислота|Ожог','Некромантия|Осколки','Огонь / Жар|Бронебойность','Свет|Луч','Электричество|Бронебойность','Электричество|Проводник'],nonAttack=['Звук|Поглощение','Огонь / Жар|Аура','Некромантия|Ложная нежить','Темнота|Скрытность','Холод / Лёд|Доспех','Холод / Лёд|Прогулка','Электричество|Встряска','Электричество|Энергетик'];if(key==='Свет|Усиление')return p.id==='light';return (!attack.includes(key)||p.cat==='attack')&&(!nonAttack.includes(key)||p.cat!=='attack');};
   D.aspectCastExtra=function(p){return p&&p.cat==='attack'&&p.aspect==='Огонь / Жар'&&p.aspectEffect==='Бронебойность'?{pp:1,ap:2}:{pp:0,ap:0};};
-  D.heroPower=function(c,pid){var p=D.pwr(pid),row=c&&arr(c.pw).find(function(z){return z.id===pid;});if(!p)return null;var out=cp(p);delete out.aspect;delete out.aspectEffect;if(row&&D.aspectChoiceValid(row.aspect||'',row.aspectEffect||'')&&row.aspect){out.aspect=row.aspect;if(row.aspectEffect&&D.aspectEffectCompatible(p,row.aspect,row.aspectEffect))out.aspectEffect=row.aspectEffect;}return out;};
+  D.heroPower=function(c,pid){var p=D.pwr(pid),row=c&&arr(c.pw).find(function(z){return z.id===pid;});if(!p)return null;var out=cp(p);if(pid==='damageField')out.cat='support';delete out.aspect;delete out.aspectEffect;if(row&&D.aspectChoiceValid(row.aspect||'',row.aspectEffect||'')&&row.aspect){out.aspect=row.aspect;if(row.aspectEffect&&D.aspectEffectCompatible(p,row.aspect,row.aspectEffect))out.aspectEffect=row.aspectEffect;}return out;};
   D.impactLabel=function(it){var x=D.impactOf(it);return 'Физический: '+D.PHYSICAL_TYPES[x.physical]+' · воздействие: '+D.IMPACT_TYPES[x.extra];};
   var instanceStrings=['n','c','era','sz','d','note','useRules','dmg','rg','ammo','tpl','ammoFor','eff','effpw','mountZone','mount','icon','img','full','physicalType','extraImpact'];
   var instanceNumbers=['p','w','rof','sh','ap','ms','par','reach','ar','arBullet','apCancel','covArmor','reload','two','auto','semi','burst3','shotgun','heavy','preload','handable','fantasy','rechargeable','useItem','focus','focusBonus','cons','uses','effv','ammoOnly','weaponOnly','quiverOnly','capacity','armBody','clothing','capM','capL','capO','loadPlus','beltMax','backMax'];
@@ -1290,7 +1305,8 @@
     var fpen = Math.min(fa, 2);
     var pen = wpen + fpen;
     /* «Хромота» (lame) в данных без fx — штраф добавляется здесь, минимум 1 сохраняется */
-    var pace = Math.max(1, 6 + (R.pace ? R.pace - 6 : 0) + D.fxSum(c, 'pace') + D.flawMod(c, 'pace') - wpen);
+    var paceBase = 6 + (R.pace ? R.pace - 6 : 0) + D.fxSum(c, 'pace') + D.flawMod(c, 'pace');
+    var pace = Math.max(1, paceBase - wpen);
     var run = R.run || 6, runFix = 0;
     c.ed.forEach(function (e) {
       var d = D.ed(e.id);
@@ -1300,10 +1316,12 @@
     });
     D.allHindIds(c).forEach(function (id) { var d = D.hd(id); if (d && d.fx && d.fx.run) runFix = Math.max(runFix, d.fx.run); });
     if (runFix) run = Math.min(run, runFix);
-    var size = (R.size || 0) + D.fxSum(c, 'size');
+    var baseSize = (R.size || 0) + D.fxSum(c, 'size');
+    var size = D.heroSize269 ? D.heroSize269(c,baseSize).size : baseSize;
     var parry = Math.max(2, 2 + Math.floor(D.skTot(c, 'fighting') / 2) + sld + wpar + D.fxSum(c, 'parry'));
     /* TASK 1: броня не входит в Стойкость — она идёт отдельно в d.arm */
     var tough = 2 + Math.floor(D.atEff(c, 'vigor') / 2) + size + D.fxSum(c, 'tough');
+    if(size<baseSize)tough=Math.max(2,tough);
     /* «Уродство» (ugly) в данных без fx; c.chaMod — значение игрока, не мутируется */
     var cha = D.fxSum(c, 'cha') + D.flawMod(c, 'cha') + (c.chaMod || 0);
     var ben = Math.max(0, 3 + D.fxSum(c, 'ben'));
@@ -1362,7 +1380,7 @@
       lim: Math.round(lim * 10) / 10, pockets: pockets,
       arm: arm, armB: armB, sld: sld, covA: covA, rig: rig, sz: sz,
       pen: pen, wpen: wpen, fpen: fpen,
-      pace: pace, run: run, size: size, parry: parry, tough: tough, cha: cha, ben: ben,
+      pace: pace, paceBase: paceBase, run: run, size: size, parry: parry, tough: tough, cha: cha, ben: ben,
       free: free, bo: bo, w: w, rk: rk, avail: avail, advLeft: avail - c.advSpent,
       ready: !!String(c.name || '').trim() && !bad && asp === abud && ssp === sbud && spent <= earn
     };

@@ -1,9 +1,9 @@
-var CACHE = 'swdeluxe265';
+var CACHE = 'swdeluxe275';
 var SHELL = [
   './index.html', './reset.html', './manifest.webmanifest',
   './style.css', './style-add.css', './icon.svg', './icon-192.png', './icon-512.png',
   './data1.js','./data2.js','./data3.js','./data4.js','./data5.js',
-  './app1.js','./app2.js','./app3.js','./app4.js','./app5.js','./app6.js','./app7.js',
+  './app1.js','./app2.js','./app3.js','./app4.js','./app5.js','./cloud-connect.js','./app6.js','./app7.js',
   './ui-layout-editor.js', './ui-dock.js', './ui-create.js', './pako.min.js', './jsQR.min.js', './campaign-public.js', './net.js','./party.js'
 ];
 self.addEventListener('install', function (e) {
