@@ -1,9 +1,10 @@
-# Очередь Codex
+# Очередь
 STATUS: READY
-TASK_ID: codex-b275-release-recheck-v1
-TASK_FILE: tasks/codex/TASK_codex-b275-release-recheck-v1.md
-BASE_SHA: 8688a176a3a2978a5f0c97c605520dc1283267de
-TARGET_BUILD: 275
-APPROVED_BY: Юра (01.01.2027)
-ROLE: AUDIT_ONLY
-Ручной старт, Medium. Адресная повторная проверка и оставшиеся live; разрешено продолжение того же запуска после сброса лимита. Код и main не менять.
+TASK_ID: codex-b277-local-finance-audit-v1
+TASK_FILE: tasks/codex/TASK_codex-b277-local-finance-audit-v1.md
+BASE_SHA: 8a06f6ba272cff6808c5b4970f67207d62db7158
+TARGET_BUILD: 277
+APPROVED_BY: Юра (02.01.2027)
+ROLE: AUDIT_AND_DEVELOP
+Ручной старт. Параллельная работа только указанной пары от общего BASE. Main b275 неизменна.
+Medium, локальная проверка и исправления, начальный точный FF разрешен.
