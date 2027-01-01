@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-06E-1 / b278** (02.01.2027): synthetic lifecycle PASS, 498 адресных проверок, 0 FAIL; actual Chromium 320/390/1280 SKIP exit 77 (нет executable); controlled SW and 46-blob release projection PASS. Main b275, production disabled, real cloud/user data unchanged. [CLOUD_06E1_REPORT.md](CLOUD_06E1_REPORT.md).
+
 **CLOUD-06D / b278** (02.01.2027, BUILD 278, CACHE swdeluxe278): GM-only wizard на sanitized 06C fixtures, пять шагов, local consent/recovery/cleanup, отдельный namespace, no real provider. 71 PASS, визуальная проверка отдельно. Main b275. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
 
 **CLOUD-06C / b277 без bump** (02.01.2027): mock lifecycle, readback-only recovery, synthetic pause/resume, immutable full cleanup plan/consent/closure/receipts. 77 PASS (23 новых). Sanitized fixture contract v1 для 06D, no real calls. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).

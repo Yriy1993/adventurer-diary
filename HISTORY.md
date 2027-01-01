@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-06E-1 (02.01.2027, b278 без второго bump): 498 targeted PASS, actual browser SKIP, synthetic mock/UI lifecycle, PWA/release projection and finance/QR regressions; no live provider. [CLOUD_06E1_REPORT.md](CLOUD_06E1_REPORT.md).
+
 - CLOUD-06D (02.01.2027, b278): пятишаговый мастер «Облако», локальные имитации и явное согласие, F5 безопасен, 2 client ESM precache/allowlist; 71 PASS. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
 
 - CLOUD-06C (02.01.2027, b277 без bump): separated mock lifecycle, explicit reapproval for full cleanup, readback/ownership/ingress checks; 77 PASS, sanitized fixtures. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).

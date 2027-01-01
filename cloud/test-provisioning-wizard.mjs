@@ -75,3 +75,5 @@ test('no arbitrary live inputs, secret fields, network or actual authority',()=>
 test('corrupt storage preserved and second writer fails closed',()=>{
   const {w,open,map}=f();const other=open();w.next();assert.throws(()=>other.next());map.set(WIZARD_KEY,'corrupt');assert.throws(open);assert.equal(map.get(WIZARD_KEY),'corrupt');
 });
+
+test('invalid edit invalidates even a previously passing preflight',()=>{const {w}=f();go(w);w.back();assert.equal(w.editBudget('invalid'),false);assert.equal(w.view().preflight,'');assert(!w.next());});

@@ -16,7 +16,7 @@ async function run(browser,origin,width){
   const p=await c.newPage();const fatal=[];p.on('pageerror',e=>fatal.push(String(e)));
   const click=async(action,id)=>p.locator('[data-a="'+action+'"]'+(id?'[data-id="'+id+'"]':'')).first().click();
   const fin=p.locator('#cloud-finance276');const fclick=a=>fin.locator('[data-fin276="'+a+'"]').click();
-  await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW_BUILD==='277'&&window.SW?.views?.list&&document.getElementById('boot')?.style.display==='none');
+  await p.goto(origin+'/index.html');await p.waitForFunction(()=>window.SW_BUILD==='278'&&window.SW?.views?.list&&document.getElementById('boot')?.style.display==='none');
   await click('netopen');await click('nettab','tr:cloud');
   await fin.locator('.fin276').waitFor();
   assert.match(await fin.innerText(),/Демо — не подключено к реальному аккаунту/);
@@ -34,7 +34,7 @@ async function run(browser,origin,width){
   assert.equal(await p.locator('#md .mbox').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);
   if(process.env.FINANCE_SCREENSHOT_DIR){
     fs.mkdirSync(process.env.FINANCE_SCREENSHOT_DIR,{recursive:true});
-    await fin.screenshot({path:path.join(process.env.FINANCE_SCREENSHOT_DIR,'b277-master-'+width+'.png')});
+    await fin.screenshot({path:path.join(process.env.FINANCE_SCREENSHOT_DIR,'b278-master-'+width+'.png')});
   }
   await click('cloudstart266');await click('cloudissue266');
   const code=await p.locator('#cloud-invite266').inputValue();
@@ -43,15 +43,15 @@ async function run(browser,origin,width){
   await p.locator('#cloud-code266').fill(code);await click('cloudpreview266');await p.locator('[data-a="cloudconfirm266"]').waitFor();
   await click('nettab','host');await fin.locator('.fin276').waitFor();
   // Normal app reopen, preserved isolated demo storage. Precache proof/offline startup.
-  await p.waitForFunction(async()=>!!navigator.serviceWorker.controller&&(await Promise.all(['financial-demo','financial-fixtures'].map(async n=>!!(await (await caches.open('swdeluxe277')).match(new URL('cloud/'+n+'.mjs',location.href).href))))).every(Boolean));
-  await p.reload();await p.waitForFunction(()=>window.SW_BUILD==='277'&&window.SW?.views?.list&&document.getElementById('boot')?.style.display==='none');
+  await p.waitForFunction(async()=>!!navigator.serviceWorker.controller&&(await Promise.all(['financial-demo','financial-fixtures'].map(async n=>!!(await (await caches.open('swdeluxe278')).match(new URL('cloud/'+n+'.mjs',location.href).href))))).every(Boolean));
+  await p.reload();await p.waitForFunction(()=>window.SW_BUILD==='278'&&window.SW?.views?.list&&document.getElementById('boot')?.style.display==='none');
   await click('netopen');await click('nettab','tr:cloud');await click('nettab','host');await fin.locator('.fin276').waitFor();
   await fin.locator('summary').click();assert.match(await fin.innerText(),/1 ожидают \/ 1 подтверждено/);
   await c.setOffline(true);
-  await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.SW_BUILD==='277'&&window.SW?.views?.list&&document.getElementById('boot')?.style.display==='none');
+  await p.reload({waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.SW_BUILD==='278'&&window.SW?.views?.list&&document.getElementById('boot')?.style.display==='none');
   await click('netopen');await click('nettab','tr:cloud');await click('nettab','host');await fin.locator('.fin276').waitFor();
   assert.equal(fatal.length,0,JSON.stringify(fatal));
-  console.log('PASS real b277 '+width+'px, GM/player, QR, F5 and offline finance ESM');
+  console.log('PASS real b278 '+width+'px, GM/player, QR, F5 and offline finance ESM');
   await c.close();
 }
 (async()=>{let b;try{

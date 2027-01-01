@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-06E-1 — 2 января 2027, b278
+
+Local end-to-end synthetic PASS (498 checks); Chromium visual SKIP; b278 only develop. Реальный провайдер не активирован. 06E-2 только отдельное ТЗ: реальный least privilege/issuer, native/authoritative billing/physical stop/pre-admission cost proof и отдельное согласие, no automatic transition. [CLOUD_06E1_REPORT.md](CLOUD_06E1_REPORT.md).
+
 ## CLOUD-06D — 2 января 2027, b278
 
 Local GM-only wizard PASS (71 адресная проверка), sanitized 06C fixture adapter, no actual provider auth or deployment. 06E-1 local end-to-end proof после checkpoint, 06E-2 отдельно. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).

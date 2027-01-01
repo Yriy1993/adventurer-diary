@@ -55,7 +55,7 @@ export function createProvisioningWizard(storage,{now=Date.now}={}){
       canCleanup:['ready','resumed','stopped','cleanupRecovered','cancelled','cancelledRecovered'].includes(s.phase)&&s.online};
   }
   function message(t){notice=t;return false;}
-  function editBudget(v){if(!isDraft())return false;const n=parseWizardBudget(v);if(n===null)return message('Введите сумму от 2 до 1 000 ₽, до двух знаков после запятой.');if(s.budget!==n){s.budget=n;changed();}return true;}
+  function editBudget(v){if(!isDraft())return false;const n=parseWizardBudget(v);if(n===null){changed();return message('Введите сумму от 2 до 1 000 ₽, до двух знаков после запятой.');}if(s.budget!==n){s.budget=n;changed();}return true;}
   function editScenario(v){if(!isDraft()||!Object.hasOwn(scenarios,v))return false;if(s.scenario!==v){s.scenario=v;changed();}return true;}
   function back(){if(!isDraft()||s.step===1)return false;s.step--;confirm=null;consent=null;save();return true;}
   function next(){if(!isDraft()||s.step>=4)return false;if(s.step===3&&(s.preflight!=='pass'||!fresh()))return message('Сначала пройдите проверку демо-параметров.');s.step++;save();return true;}
