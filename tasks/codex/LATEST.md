@@ -1,9 +1,9 @@
 # Очередь Codex
 STATUS: READY
-TASK_ID: codex-b267-local-blind-entangle-v1
-TASK_FILE: tasks/codex/TASK_codex-b267-local-blind-entangle-v1.md
-BASE_SHA: 6933d4d00cea852d71add5d59724282423d6358b
-TARGET_BUILD: 267 (без bump)
-APPROVED_BY: Юра (31.12.2026)
+TASK_ID: codex-b268-integrate-local-cloud-v1
+TASK_FILE: tasks/codex/TASK_codex-b268-integrate-local-cloud-v1.md
+BASE_SHA: f9a3a81858806f6e235547997beed4b45f8a6624
+TARGET_BUILD: 268
+APPROVED_BY: Юра (01.01.2027)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт. Medium, 17% лимита, контрольные точки и частичный результат допустимы. Локально без push, Дот параллельно. Особое разрешение README.
+Ручной старт, Medium, 29% остаток. Main не менять.
