@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05D — 2 января 2027, b276 без bump
+
+Read-only billing API подтверждён: 5 отчётных RPC, итоговая account/SKU пара PASS, rounded console match. Реальный DAY grouping UTC+03 на UTC selection, 4 SKU подтверждены, RU row отсутствовала, watermark unavailable. 05A 300s и defaults без изменений, guard fail closed. Следующая отдельно согласованная работа — явная lag-aware policy с границей периодов и conservative ledger, фактическое наблюдение отдельно от billed/estimate, идентичность/least privilege native guard и physical stop. 50 ₽ — ориентир, не hard cap; Monium и внешние расходы учитывать. [CLOUD_05D_REPORT.md](CLOUD_05D_REPORT.md).
+
 ## CLOUD-05C — 2 января 2027, b276 без bump
 
 Локальный read-only адаптер PASS (264 проверки), production SKU ID/coverage и real billing пока неизвестны. UTC daily предварительные агрегаты не удовлетворяют 05A freshness/UTC+03; неизменный guard fail closed. 05D ограниченное чтение существующего аккаунта после проверенного checkpoint. Отдельно согласовать lag-aware policy с подтверждённой границей billing/ledger, точной SKU nomenclature, authoritative watermark, физическим ограничением pre-admission трат и native guard. Не подключать demo к факту, не менять 05A defaults/50 ₽ ориентир. [CLOUD_05C_REPORT.md](CLOUD_05C_REPORT.md).
