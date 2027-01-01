@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05A — 2 января 2027, b275 без bump
+
+Локальный guard финансовой защиты завершён (см. [отчёт](CLOUD_05A_REPORT.md)). 04G native benchmark частичный/BLOCKED, не повторять автоматически. Цель 50 ₽/месяц — настраиваемый ориентир, не гарантированный PAYG cap. Actual/estimate/unavailable, account-level durable reservation, контроль scoped rate/bytes/concurrency/day/month, явная fenced pause/resume, limited receipt recovery и outbox; runtime и основные сетевые пути не подключены. Следующий ограниченный пакет по разрешению Юры: компактный GM UI на локальных fixtures и проект read-only provider metrics adapter с freshness; до production отдельно native transaction/identity/physical stop proof и проверка учёта. Batch OFF, main b275 принята.
+
 ## Актуальные решения владельца — 1 января 2027, после b270
 
 b275 — адресные предрелизные исправления Разрушительного поля и идентичности поколений боевого снимка. [Отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b275_release_fixes_v1.md). Следом независимая проверка и ручная приёмка по отдельному разрешению; main b265, Безумная наука не начиналась.
