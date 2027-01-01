@@ -6,3 +6,10 @@ BASE_SHA: 59454b241d8f2c1ac47c348a61f1c5219832959b
 RUN_ID: dot-05fg-20270102
 START_UTC: 2027-01-01T22:35:13.772Z
 05F local prototype first; 05G not started.
+
+05F_STATUS: PASS
+05F_SHA: b4573eb20395b212d26e260f164008eb9474f893
+05F_TREE: afeef90ec223c8b815ff9892df7409cb5dd1c80b
+05F_TESTS: 299 Python + 47 Node = 346 PASS (35 new)
+05F_REPORT: https://github.com/Yriy1993/adventurer-diary/blob/b4573eb20395b212d26e260f164008eb9474f893/CLOUD_05F_REPORT.md
+05G_STATUS: IN_PROGRESS (F verified and recorded before UI edits)
