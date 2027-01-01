@@ -1,5 +1,7 @@
 # Реестр автоматических тестов — b275
 
+**Адресное дополнение b276 / CLOUD-05B (02.01.2027):** историческая сводка полного b275 ниже сохранена; нового полного игрового прогона не было. В registry добавлены автономные CLOUD-04D/05A и b276 (cloud/full groups) и отдельный browser test (safe=false). 169 Python + 45 Node cloud PASS; b266 24 fixture + 34 DOM PASS; b276 22 DOM + 2 controlled offline PASS; release guard 18 PASS, изолированная projection 43 blobs PASS. Реальный browser 390/1280 и PWA F5 SKIP. Подробнее [CLOUD_05B_REPORT.md](CLOUD_05B_REPORT.md).
+
 Единый источник для запуска: [tools/test-registry.json](tools/test-registry.json). BASE b274: `cf60d6cf8c70dbfcb5c9d3374c867b7f79e9a6a4`; результаты предыдущего Дота — [реестр b274](https://github.com/Yriy1993/adventurer-diary/blob/cf60d6cf8c70dbfcb5c9d3374c867b7f79e9a6a4/TEST_REGISTRY.md), независимая проверка — [отчёт Codex](https://github.com/Yriy1993/adventurer-diary/blob/0ffec66dcfd3efac75e0716d668b54bf526bdeb9/reports/CODEX_b274_cf60d6c.md). BASE-статусы исторических автономных тестов перенесены из проверенного b274 с идентичным runtime; для новых тестов — фактический запуск на b274. Только чистый тестовый checkout и вымышленные профили. Старые названия bNNN не означают живые mixed versions.
 
 ## Как запускать

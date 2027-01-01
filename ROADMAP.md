@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05B — b276, 2 января 2027
+
+Локальное демо финансового UI мастера в существующей вкладке, player проекция только статуса и собственной очереди; отдельный demo namespace и explicit resume/receipt-only. 314 PASS, Chromium 390/1280 SKIP; main b275, cloud not connected, native 05A guard/defaults без изменений. Следующий ограниченный пакет по разрешению Юры: read-only provider adapter mapping/fixtures (Billing account & SKU actual, Monium observations, UTC period/lag, actual/estimate/unavailable, grant/credits без двойного вычитания, account-scope IAM), затем отдельно разрешённая реальная read-only проверка и native guard/physical stop proof. [CLOUD_05B_REPORT.md](CLOUD_05B_REPORT.md).
+
 ## CLOUD-05A — 2 января 2027, b275 без bump
 
 Локальный guard финансовой защиты завершён (см. [отчёт](CLOUD_05A_REPORT.md)). 04G native benchmark частичный/BLOCKED, не повторять автоматически. Цель 50 ₽/месяц — настраиваемый ориентир, не гарантированный PAYG cap. Actual/estimate/unavailable, account-level durable reservation, контроль scoped rate/bytes/concurrency/day/month, явная fenced pause/resume, limited receipt recovery и outbox; runtime и основные сетевые пути не подключены. Следующий ограниченный пакет по разрешению Юры: компактный GM UI на локальных fixtures и проект read-only provider metrics adapter с freshness; до production отдельно native transaction/identity/physical stop proof и проверка учёта. Batch OFF, main b275 принята.

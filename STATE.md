@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-05B / b276** (02.01.2027, BUILD 276, CACHE swdeluxe276): компактное локальное демо «Квоты и расходы» в облачной вкладке мастера, player только статус/своя очередь. Цель 50 ₽, actual/estimate/unavailable, сценарии, fenced pause/explicit resume и receipt-only recovery, отдельное sessionStorage, прежний QR без изменений. 314 PASS (38 новых), release projection PASS, browser 390/1280 и native offline SKIP (нет Chromium/403). Реальный провайдер/биллинг/05A defaults не изменены; main b275. [CLOUD_05B_REPORT.md](CLOUD_05B_REPORT.md).
+
 **CLOUD-05A / b275 без bump** (02.01.2027): локальная SQLite финансовая защита, atomic reservation и scoped rate/bytes/inflight/day/month, actual/estimate/unavailable, независимая fenced pause/resume и bounded receipt recovery, outbox сохранён. 204 cloud checks PASS (30 новых). Native 04G частичный/BLOCKED, batch default OFF, main b275 принята, runtime не изменён. Финансовая цель 50 ₽ не hard cap; реальные метрики и UI/provisioning отдельно. [CLOUD_05A_REPORT.md](CLOUD_05A_REPORT.md).
 
 **CLOUD-04D / b275 без bump** (01.01.2027): новый раздельный IAM-only benchmark (6×30 операций, fresh readback, trace stage, внешний aggregation) готов; 174/174 cloud regressions, local 60/60 для JSON/sequential/batch, repeat guard PASS. Native BLOCKED на 135s timeout создания версии Function, exit124 (0 invokes), DB/SA и exact cleanup PASS (236s), к оплате 0 ₽ при проверке. Batch default OFF, main b275 принята, runtime не изменён. [CLOUD_04D_REPORT.md](CLOUD_04D_REPORT.md).

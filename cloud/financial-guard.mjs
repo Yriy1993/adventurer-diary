@@ -1,4 +1,4 @@
-// CLOUD-05A isolated client-side bridge, NOT imported by runtime.
+// CLOUD-05A isolated client-side bridge; b276 imports it only for local demo.
 // Reuse the existing finance validator and immutable durable outbox. No transport
 // or billing API; no automatic reconnect, unpause, retry or new operation ID.
 import {usageSnapshot} from './finance.mjs';

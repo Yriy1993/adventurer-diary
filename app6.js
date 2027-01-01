@@ -6263,6 +6263,31 @@
   function cloudHeader266(){
     return '<p class="sub cloud266-warning"><b>Облако пока не настроено.</b> Реальное подключение недоступно. Демо работает только в этой вкладке, без интернета, не изменяет кампании и персонажей.</p>';
   }
+  /* b276: isolated local financial demo. Lazy client-only ESM, no provider requests.
+     Mount in the current panel without replacing the QR/code input or another role. */
+  var cloudFinance276Promise=null,cloudFinance276Dispose=null;
+  function cloudFinance276Unmount(){if(cloudFinance276Dispose){cloudFinance276Dispose();cloudFinance276Dispose=null;}}
+  function cloudFinance276Placeholder(role){
+    return '<div id="cloud-finance276" data-finance-role="'+role+'"><p class="sub">Демо финансового контроля загружается…</p></div>';
+  }
+  function cloudFinance276Mount(){
+    var el=document.getElementById('cloud-finance276');
+    if(!el||netTrGet()!=='cloud')return;
+    var role=el.dataset.financeRole;
+    function active(){
+      var net=window.SW&&window.SW.net;
+      return document.getElementById('cloud-finance276')===el&&netTrGet()==='cloud'&&net&&
+        ((role==='master'&&net.state.tab==='host'&&cloudProvider266==='yandex')||(role==='player'&&net.state.tab==='guest'));
+    }
+    if(!active())return;
+    if(!cloudFinance276Promise)cloudFinance276Promise=import('./cloud/financial-demo.mjs').catch(function(){cloudFinance276Promise=null;return null;});
+    cloudFinance276Promise.then(function(mod){
+      if(!active())return;
+      if(!mod){el.textContent='Демо финансового контроля недоступно. Реальное облако не подключено.';return;}
+      var storage=null;try{storage=window.sessionStorage;}catch(e){}
+      cloudFinance276Unmount();cloudFinance276Dispose=mod.mountFinancialDemo(el,role,active,{storage:storage,now:function(){return Date.now();}})||null;
+    });
+  }
   function netCloudHtml(){
     if(!cloudDemo266)return cloudHeader266()+'<p class="sub">Модуль демо недоступен. Обновите приложение.</p>';
     var v=cloudDemo266.view(),inv=v.latest;
@@ -6284,7 +6309,7 @@
         '<div class="net-campaign-actions">'+cloudButton266('netcopy','Копировать код','cloud-invite266')+cloudButton266('cloudrevoke266','Отозвать')+cloudButton266('nettab','Я игрок','guest',true)+'</div>':
         inv.status==='reused'?'<div class="net-campaign-actions">'+cloudButton266('cloudrevoke266','Отозвать демо-сессию')+'</div>':'');
     demo+='<p class="sub">Для проверки скопируйте код, переключитесь на «Я игрок» в этой же вкладке и подтвердите вход. Код действует 2 минуты и используется один раз.</p></section>';
-    return cloudHeader266()+providers+setup+demo;
+    return cloudHeader266()+providers+setup+(cloudProvider266==='yandex'?cloudFinance276Placeholder('master'):'')+demo;
   }
   function cloudGuestHtml266(){
     if(!cloudDemo266)return cloudHeader266()+'<p class="sub">Модуль демо недоступен. Обновите приложение.</p>';
@@ -6299,7 +6324,7 @@
       '<div class="net-campaign-actions">'+cloudButton266('cloudpreview266','Проверить код',null,true)+(scanReady()?cloudButton266('netscan','Сканировать QR','cloud'):'')+cloudButton266('cloudcancel266','Очистить')+'</div>'+
       (scanReady()?'':'<p class="sub">Камера недоступна. Введите код вручную.</p>')+
       '<div class="net-campaign-actions">'+cloudButton266('nettab','К мастеру / создать демо','host')+'</div>';
-    return h+'</section>';
+    return h+'</section>'+cloudFinance276Placeholder('player');
   }
   function cloudViewRefresh266(){
     // Timer only updates the open Cloud panel, never opens a modal or alters another transport.
@@ -6338,7 +6363,7 @@
   A.cloudleave266=function(){if(!cloudGuard266())return;cloudDemo266.disconnect();cloudInput266='';D.netModal();};
   A.cloudresume266=function(){if(!cloudGuard266())return;cloudDemo266.resume();D.netModal();};
   A.cloudscanback266=function(){D.qrScanStop();if(cloudGuard266())D.netModal();};
-  D.cloudClose266=function(){if(!cloudDemo266)return;if(document.getElementById('cloud266-panel')||SCAN.target==='cloud'){cloudDemo266.cancelPending();D.qrScanStop();}};
+  D.cloudClose266=function(){cloudFinance276Unmount();if(!cloudDemo266)return;if(document.getElementById('cloud266-panel')||SCAN.target==='cloud'){cloudDemo266.cancelPending();D.qrScanStop();}};
   function netLocalBodyHtml(net, tab) {
     var st = net.state;
     var stun = '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
@@ -6357,6 +6382,7 @@
     return '<div id="cloud266-panel">'+(tab==='guest'?cloudGuestHtml266():tab==='host'?netCloudHtml():cloudHeader266()+'<p class="sub">Облачных кампаний пока нет. Существующие комнаты доступны во вкладках «Онлайн» и «Без интернета».</p>'+cloudButton266('nettab','Я мастер','host')+cloudButton266('nettab','Я игрок','guest',true))+'</div>';
   }
   D.netModal = function (restoreScroll) {
+    cloudFinance276Unmount();
     var old=netRootBody(),previous=rememberCampaignPanel(old),scroll=typeof restoreScroll==='number'?restoreScroll:old?old.scrollTop:0;
     netParent=null;
     var net = window.SW && window.SW.net;
@@ -6374,6 +6400,7 @@
       (compact||tr==='cloud'?'':'<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>') +
       '<button class="btn bg" data-a="mclose">Готово</button>').replace('<div class="mb">','<div class="mb" data-net-root="1">'));
     var root=netRootBody(),panel=root&&root.querySelector('[data-campaign-panel]');if(root){if(panel&&typeof restoreScroll!=='number'&&(!previous||previous.key!==panel.dataset.campaignPanel||previous.section!==panel.dataset.section))scroll=panelState(panel.dataset.campaignPanel).scroll[panel.dataset.section]||0;root.scrollTop=scroll;restorePanelNav(root);}
+    if(tr==='cloud')cloudFinance276Mount();
   };
   function updateCampaign(id, html) {
     var el = document.getElementById(id);

@@ -1,10 +1,11 @@
-var CACHE = 'swdeluxe275';
+var CACHE = 'swdeluxe276';
 var SHELL = [
   './index.html', './reset.html', './manifest.webmanifest',
   './style.css', './style-add.css', './icon.svg', './icon-192.png', './icon-512.png',
   './data1.js','./data2.js','./data3.js','./data4.js','./data5.js',
   './app1.js','./app2.js','./app3.js','./app4.js','./app5.js','./cloud-connect.js','./app6.js','./app7.js',
-  './ui-layout-editor.js', './ui-dock.js', './ui-create.js', './pako.min.js', './jsQR.min.js', './campaign-public.js', './net.js','./party.js'
+  './ui-layout-editor.js', './ui-dock.js', './ui-create.js', './pako.min.js', './jsQR.min.js', './campaign-public.js', './net.js','./party.js',
+  './cloud/contract.mjs','./cloud/finance.mjs','./cloud/session.mjs','./cloud/outbox.mjs','./cloud/mock-provider.mjs','./cloud/financial-guard.mjs','./cloud/financial-demo.mjs'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -24,8 +25,9 @@ self.addEventListener('activate', function (e) {
       return caches.open(CACHE).then(function (c) {
         return c.keys().then(function (keys) {
           return Promise.all(keys.map(function (k) {
-            var p = k.url.split('?')[0].replace(self.location.origin + '/', '');
-            if (SHELL.indexOf('./' + p) === -1) return c.delete(k);
+            // Resolve relative assets against the worker registration scope (also works on Pages subpaths).
+            var p = k.url.split('?')[0];
+            if (!SHELL.some(function(f){return new URL(f,self.registration.scope).href===p;})) return c.delete(k);
           }));
         });
       });

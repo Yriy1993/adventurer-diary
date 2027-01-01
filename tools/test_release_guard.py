@@ -40,6 +40,11 @@ class ReleaseGuardTest(unittest.TestCase):
         def array(xs):
             return json.dumps(sorted(xs))
         shell = core | {"index.html", "reset.html", "manifest.webmanifest", "style.css", "style-add.css", "icon.svg", "icon-192.png", "icon-512.png"}
+        if n >= 276:
+            shell |= guard.FINANCE_RUNTIME
+            for name in guard.FINANCE_RUNTIME:
+                self.write(name, "synthetic browser ESM")
+            self.write("app6.js", "import('./cloud/financial-demo.mjs')")
         self.write("index.html", f"var BUILD = '{n}'; var CORE = {array(core)}; var PATCHES = [];")
         self.write("sw.js", f"var CACHE = 'swdeluxe{n}'; var SHELL = {array(shell)};")
         self.write("manifest.webmanifest", json.dumps({"start_url":"./index.html","icons":[{"src":"icon.svg"}]}))
@@ -60,6 +65,32 @@ class ReleaseGuardTest(unittest.TestCase):
         self.build(268)
         self.commit()
         self.assertEqual(self.errors(), [])
+
+    def test_positive_b276_exact_finance_modules(self):
+        self.build(276)
+        self.commit()
+        self.assertEqual(self.errors(), [])
+
+    def test_b276_requires_finance_modules_precache(self):
+        self.build(276)
+        (self.repo / "cloud/contract.mjs").unlink()
+        self.commit()
+        self.assertTrue(any("finance ESM dependencies" in e for e in self.errors()))
+
+    def test_b276_disallows_server_or_unapproved_import(self):
+        self.build(276)
+        self.write("cloud/yandex/server.py", "should not publish")
+        self.write("cloud/financial-demo.mjs", "import {x} from './yandex/server.py'")
+        self.commit()
+        err=self.errors()
+        self.assertTrue(any("not in release allowlist" in e for e in err))
+        self.assertTrue(any("unapproved finance ESM import" in e for e in err))
+
+    def test_b275_finance_modules_not_allowed(self):
+        self.build(275)
+        self.write("cloud/financial-demo.mjs", "not in b275")
+        self.commit()
+        self.assertTrue(any("approved only for b276" in e for e in self.errors()))
 
     def test_all_forbidden_paths_including_nested_and_suffix(self):
         for p in ("TEST_b159.md", "TEST_b203_fix1.md", "nested/TEST_b265.md",
