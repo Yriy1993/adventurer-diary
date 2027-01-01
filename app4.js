@@ -1528,6 +1528,7 @@
     return { rk: rk, cap: TFORM_BR[rk], myth: rk >= 4 };
   };
   /* облики: типы TFORM_TYPES с БР дикой карты не выше порога; на Легенде + тип TFORM_MYTH без предела */
+  D.formAllowed272=function(m,rank){return !!(m&&Number.isInteger(rank)&&rank>=0&&rank<=4&&(TFORM_TYPES.includes(m.t)||rank===4&&m.t===TFORM_MYTH)&&D.formBR(m)<=TFORM_BR[rank]);};
   D.transformOpts = function () {
     var out = [], seen = {}, fk = D.formCap();
     var cap = fk.cap, myth = fk.myth;
@@ -1591,7 +1592,7 @@
     ro = ro || D.pwRollTake(p.id);
     if (ro && ro.outcome === 'fail') return;
     var m = D.mon ? D.mon(mid) : null;
-    if (!m) { D.SND.play('err'); D.toast('Существо не найдено в бестиарии', 'err'); return; }
+    if (!m||!D.formAllowed272(m,D.rankOf(c.xp))||D.formOf?.(c)) { D.SND.play('err'); D.toast('Облик недоступен по текущим правилам','err');return; }
     var cost = D.transformCost(c); /* R62: цена по рангу, не фиксированные 3 ОС */
     if (!D.setOn('noPP') && c.res.pp < cost) { D.toast('Не хватает пунктов силы','err'); return; }
     if (D.netSpecialPowerBeforeCast && !D.netSpecialPowerBeforeCast(c,p,ro?.netCastTicket)) return;

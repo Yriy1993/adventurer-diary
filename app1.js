@@ -531,7 +531,7 @@
     };
     if(Array.isArray(r.smiteEnded271))m.res.smiteEnded271=Array.from(new Set(r.smiteEnded271.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x)))).slice(-250);if(Array.isArray(r.concentration270))m.res.concentration270=cp(r.concentration270.filter(obj));if(obj(r.concentrationSoaks270))m.res.concentrationSoaks270=cp(r.concentrationSoaks270);
     var cb = obj(c.cmb) || {};
-    for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];
+    for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];if(Array.isArray(cb.fieldGrapple272))m.cmb.fieldGrapple272=cb.fieldGrapple272.filter(x=>typeof x==='string'&&x.length<=300).slice(-100);
     if (!m.cmb.wpn) m.cmb.wpn = 'none';
     /* RUN 56: боевые поля — массивы остаются массивами, флаги окна/адреналина булевы, adrenLeft число */
     m.cmb.starred = arr(m.cmb.starred).slice();
@@ -746,7 +746,7 @@
   // effects. Others require the table's agreement and remain descriptive.
   D.aspectEffectCompatible=function(p,aspect,effect){if(!D.aspectChoiceValid(aspect,effect))return false;if(!effect)return true;if(!p)return false;var key=aspect+'|'+effect,attack=['Звук|Глухота','Звук|Шум в воде','Кислота|Ожог','Некромантия|Осколки','Огонь / Жар|Бронебойность','Свет|Луч','Электричество|Бронебойность','Электричество|Проводник'],nonAttack=['Звук|Поглощение','Огонь / Жар|Аура','Некромантия|Ложная нежить','Темнота|Скрытность','Холод / Лёд|Доспех','Холод / Лёд|Прогулка','Электричество|Встряска','Электричество|Энергетик'];if(key==='Свет|Усиление')return p.id==='light';return (!attack.includes(key)||p.cat==='attack')&&(!nonAttack.includes(key)||p.cat!=='attack');};
   D.aspectCastExtra=function(p){return p&&p.cat==='attack'&&p.aspect==='Огонь / Жар'&&p.aspectEffect==='Бронебойность'?{pp:1,ap:2}:{pp:0,ap:0};};
-  D.heroPower=function(c,pid){var p=D.pwr(pid),row=c&&arr(c.pw).find(function(z){return z.id===pid;});if(!p)return null;var out=cp(p);delete out.aspect;delete out.aspectEffect;if(row&&D.aspectChoiceValid(row.aspect||'',row.aspectEffect||'')&&row.aspect){out.aspect=row.aspect;if(row.aspectEffect&&D.aspectEffectCompatible(p,row.aspect,row.aspectEffect))out.aspectEffect=row.aspectEffect;}return out;};
+  D.heroPower=function(c,pid){var p=D.pwr(pid),row=c&&arr(c.pw).find(function(z){return z.id===pid;});if(!p)return null;var out=cp(p);if(pid==='damageField')out.cat='support';delete out.aspect;delete out.aspectEffect;if(row&&D.aspectChoiceValid(row.aspect||'',row.aspectEffect||'')&&row.aspect){out.aspect=row.aspect;if(row.aspectEffect&&D.aspectEffectCompatible(p,row.aspect,row.aspectEffect))out.aspectEffect=row.aspectEffect;}return out;};
   D.impactLabel=function(it){var x=D.impactOf(it);return 'Физический: '+D.PHYSICAL_TYPES[x.physical]+' · воздействие: '+D.IMPACT_TYPES[x.extra];};
   var instanceStrings=['n','c','era','sz','d','note','useRules','dmg','rg','ammo','tpl','ammoFor','eff','effpw','mountZone','mount','icon','img','full','physicalType','extraImpact'];
   var instanceNumbers=['p','w','rof','sh','ap','ms','par','reach','ar','arBullet','apCancel','covArmor','reload','two','auto','semi','burst3','shotgun','heavy','preload','handable','fantasy','rechargeable','useItem','focus','focusBonus','cons','uses','effv','ammoOnly','weaponOnly','quiverOnly','capacity','armBody','clothing','capM','capL','capO','loadPlus','beltMax','backMax'];

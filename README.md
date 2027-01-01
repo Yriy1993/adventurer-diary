@@ -19,7 +19,9 @@ PWA-приложение для создания и ведения персон�
 
 ## Сборка
 
-Текущая разрабатываемая сборка develop: b271 (стабильная main: b265; b271 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+Текущая разрабатываемая сборка develop: b272 (стабильная main: b265; b272 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+
+b272 — Свет/Тьма, Разрушительное поле, сетевое Превращение; [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b272_remaining_powers_v1.md).
 
 b271 — Ночное зрение, Сокрушение, Дар воина; [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b271_darksight_smite_warrior_gift_v1.md).
 
