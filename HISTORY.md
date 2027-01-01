@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-06A (02.01.2027, b277 без bump): official docs, bounded provisioning design, least privilege and approval, financial unknowns/physical stop prerequisites; real deployment disabled. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).
+
 - CLOUD-05G (02.01.2027, b277): финансовая вкладка мастера на exact 05F synthetic v1, раздельные источник/время/coverage/cutoff, unknown not zero, validated demo controls, receipt-only recovery, новый изолированный namespace, 8 precached ESM и release guard. 457 targeted PASS; Chromium SKIP; main b275. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).
 
 - CLOUD-05F (02.01.2027, b276): isolated route-bound 05A/05E ledger, shared point/range row adapter SQLite/native SDK recorder, atomic route authority, independent stop and GM v1 projection/static fixtures; 346 PASS (35 новых). Native live/production SKIP, main b275/runtime unchanged. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).

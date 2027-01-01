@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-06A — 2 января 2027, b277 без bump
+
+Документирован безопасный local provisioning: официальный browser/yc init, отдельный folder/SA, bounded plan/confirmation, no real calls. Gateway HTTP JWT only; native isolation/physical stop/issuer/actual costs still need proof. 06B mock после checkpoint, 06C recovery/cleanup и 06D wizard только отдельным ТЗ. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).
+
 ## CLOUD-05G — 2 января 2027, b277
 
 Локальные 05F/G PASS; b277 UI использует реальные по структуре, но полностью вымышленные серверные проекции. Production fail closed, main b275. Следующий ограниченный пакет CLOUD-06: проект provisioning для отдельного тестового окружения (без создания ресурсов), IAM/identity, account scope, реальные доказательства cutoff и счётчиков/атрибуции, bounded costs и физическая остановка ingress до admission, native transaction/isolation proof plan и тарифная калибровка. 50 ₽ ориентир, не гарантированный PAYG cap. Только после отдельного ТЗ; не начинать автоматически. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).
