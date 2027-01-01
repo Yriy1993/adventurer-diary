@@ -40,13 +40,15 @@ def generate():
             if scenario=="unknown":
                 m.inject("create:runtime-sa","after");m.inject("observe:runtime-sa","unknown","unknown")
                 o.advance(k);cases[scenario]=projection(l.diagnose(k))
-                cases["recovered"]=projection(l.recover(k));continue
+                cases["recovered"]=projection(l.recover(k))
+                o.cancel(k,confirmed=True);cases["cancelledRecovered"]=projection(l.diagnose(k));o.rollback(k,k,"fx-partial-clean",confirmed=True)
+                cases["rolledBackRecovered"]=projection(l.diagnose(k));continue
             if scenario=="stale":clock[0]+=121
             if scenario=="permission":m.revise_preflight(permissions=())
             if scenario=="budget":m.revise_preflight(other_cost=40_000_000)
             if scenario=="foreign":m.add_foreign(p.steps[0].name)
             if scenario=="cancelled":
-                o.advance(k,step_limit=2);o.cancel(k,confirmed=True)
+                o.advance(k,step_limit=3);o.cancel(k,confirmed=True)
                 cases[scenario]=projection(l.diagnose(k));o.rollback(k,k,"fx-partial-clean",confirmed=True)
                 cases["rolledBack"]=projection(l.diagnose(k));continue
             if scenario=="cleanupUnknown":

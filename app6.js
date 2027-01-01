@@ -6288,6 +6288,22 @@
       cloudFinance276Unmount();cloudFinance276Dispose=mod.mountFinancialDemo(el,role,active,{storage:storage,now:function(){return Date.now();}})||null;
     });
   }
+  /* b278: separate fixture-only local setup wizard, GM role only. */
+  var cloudWizard278Promise=null,cloudWizard278Dispose=null;
+  function cloudWizard278Unmount(){if(cloudWizard278Dispose){cloudWizard278Dispose();cloudWizard278Dispose=null;}}
+  function cloudWizard278Mount(){
+    var el=document.getElementById('cloud-wizard278');
+    if(!el)return;
+    function active(){var net=window.SW&&window.SW.net;return document.getElementById('cloud-wizard278')===el&&netTrGet()==='cloud'&&net&&net.state.tab==='host'&&cloudProvider266==='yandex'&&cloudSetup266;}
+    if(!active())return;
+    if(!cloudWizard278Promise)cloudWizard278Promise=import('./cloud/provisioning-wizard.mjs').catch(function(){cloudWizard278Promise=null;return null;});
+    cloudWizard278Promise.then(function(mod){
+      if(!active())return;
+      if(!mod){el.textContent='Демонстрационный режим. Мастер настройки недоступен.';return;}
+      var storage=null;try{storage=window.sessionStorage;}catch(e){}
+      cloudWizard278Unmount();cloudWizard278Dispose=mod.mountProvisioningWizard(el,active,{storage:storage,now:function(){return Date.now();}})||null;
+    });
+  }
   function netCloudHtml(){
     if(!cloudDemo266)return cloudHeader266()+'<p class="sub">Модуль демо недоступен. Обновите приложение.</p>';
     var v=cloudDemo266.view(),inv=v.latest;
@@ -6296,9 +6312,7 @@
       '<button class="net-switch-btn'+(cloudProvider266==='cloudflare'?' on':'')+'" aria-pressed="'+(cloudProvider266==='cloudflare')+'" data-a="cloudprovider266" data-id="cloudflare">Cloudflare<br><small>В будущем</small></button></div>';
     var setup=cloudProvider266==='cloudflare'?'<p class="sub">Cloudflare пока недоступен. Поддержка запланирована.</p>':
       '<div class="net-campaign-actions">'+cloudButton266('cloudsetup266','Настроить облако',null,true)+'</div>'+
-      (cloudSetup266?'<div class="net-campaign-hero"><b>1. Вход в аккаунт</b><p class="sub">Откройте официальную консоль Яндекса в браузере. Вход в Яндекс ID подтверждает личность, но не даёт прав управления Cloud через OAuth.</p>'+
-      '<a class="btn bo sm" href="https://console.yandex.cloud/" target="_blank" rel="noopener noreferrer">Открыть консоль Яндекса ↗</a>'+
-      '<p><b>2. Настройка ресурсов</b></p><p class="sub">Понадобятся отдельные YDB, приватная функция, защищённый HTTPS-шлюз, права и контроль расходов. Настройка и проверка будут добавлены позже; сейчас приложение ничего не создаёт и не запрашивает пароль или IAM.</p></div>':'');
+      (cloudSetup266?'<div id="cloud-wizard278"><p class="sub">Демонстрационный режим. Мастер настройки загружается…</p></div>':'');
     var demo='<section class="cloud266-card"><h4>Локальное демо мастера · Yandex Cloud</h4>'+cloudStatusHtml266('host',v.host)+
       '<div class="net-campaign-actions">'+(!v.active?cloudButton266('cloudstart266','Запустить демо',null,true):
       cloudButton266('cloudoffline266',v.online?'Пауза демо-связи':'Восстановить демо-связь')+cloudButton266('cloudstop266','Отключить демо'))+'</div>'+
@@ -6363,7 +6377,7 @@
   A.cloudleave266=function(){if(!cloudGuard266())return;cloudDemo266.disconnect();cloudInput266='';D.netModal();};
   A.cloudresume266=function(){if(!cloudGuard266())return;cloudDemo266.resume();D.netModal();};
   A.cloudscanback266=function(){D.qrScanStop();if(cloudGuard266())D.netModal();};
-  D.cloudClose266=function(){cloudFinance276Unmount();if(!cloudDemo266)return;if(document.getElementById('cloud266-panel')||SCAN.target==='cloud'){cloudDemo266.cancelPending();D.qrScanStop();}};
+  D.cloudClose266=function(){cloudWizard278Unmount();cloudFinance276Unmount();if(!cloudDemo266)return;if(document.getElementById('cloud266-panel')||SCAN.target==='cloud'){cloudDemo266.cancelPending();D.qrScanStop();}};
   function netLocalBodyHtml(net, tab) {
     var st = net.state;
     var stun = '<label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px">' +
@@ -6382,7 +6396,7 @@
     return '<div id="cloud266-panel">'+(tab==='guest'?cloudGuestHtml266():tab==='host'?netCloudHtml():cloudHeader266()+'<p class="sub">Облачных кампаний пока нет. Существующие комнаты доступны во вкладках «Онлайн» и «Без интернета».</p>'+cloudButton266('nettab','Я мастер','host')+cloudButton266('nettab','Я игрок','guest',true))+'</div>';
   }
   D.netModal = function (restoreScroll) {
-    cloudFinance276Unmount();
+    cloudWizard278Unmount();cloudFinance276Unmount();
     var old=netRootBody(),previous=rememberCampaignPanel(old),scroll=typeof restoreScroll==='number'?restoreScroll:old?old.scrollTop:0;
     netParent=null;
     var net = window.SW && window.SW.net;
@@ -6400,7 +6414,7 @@
       (compact||tr==='cloud'?'':'<button class="btn bd" data-a="netoff">' + ic('x') + ' Отключить</button>') +
       '<button class="btn bg" data-a="mclose">Готово</button>').replace('<div class="mb">','<div class="mb" data-net-root="1">'));
     var root=netRootBody(),panel=root&&root.querySelector('[data-campaign-panel]');if(root){if(panel&&typeof restoreScroll!=='number'&&(!previous||previous.key!==panel.dataset.campaignPanel||previous.section!==panel.dataset.section))scroll=panelState(panel.dataset.campaignPanel).scroll[panel.dataset.section]||0;root.scrollTop=scroll;restorePanelNav(root);}
-    if(tr==='cloud')cloudFinance276Mount();
+    if(tr==='cloud'){cloudWizard278Mount();cloudFinance276Mount();}
   };
   function updateCampaign(id, html) {
     var el = document.getElementById(id);

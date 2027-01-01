@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-06D (02.01.2027, b278): пятишаговый мастер «Облако», локальные имитации и явное согласие, F5 безопасен, 2 client ESM precache/allowlist; 71 PASS. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
+
 - CLOUD-06C (02.01.2027, b277 без bump): separated mock lifecycle, explicit reapproval for full cleanup, readback/ownership/ingress checks; 77 PASS, sanitized fixtures. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).
 
 - CLOUD-06B (02.01.2027, b277 без bump): изолированный fixture-only provisioning protocol, dry-run, explicit consent, durable fencing/idempotency/recovery, exact ownership and partial rollback, 425 PASS (54 новых), no real calls. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).

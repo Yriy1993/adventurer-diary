@@ -46,6 +46,11 @@ class ReleaseGuardTest(unittest.TestCase):
             for name in finance:
                 self.write(name, "synthetic browser ESM")
             self.write("app6.js", "import('./cloud/financial-demo.mjs')")
+        if n >= 278:
+            shell |= guard.WIZARD_RUNTIME
+            for name in guard.WIZARD_RUNTIME:
+                self.write(name, "synthetic browser ESM")
+            self.write("app6.js", "import('./cloud/financial-demo.mjs');import('./cloud/provisioning-wizard.mjs')")
         self.write("index.html", f"var BUILD = '{n}'; var CORE = {array(core)}; var PATCHES = [];")
         self.write("sw.js", f"var CACHE = 'swdeluxe{n}'; var SHELL = {array(shell)};")
         self.write("manifest.webmanifest", json.dumps({"start_url":"./index.html","icons":[{"src":"icon.svg"}]}))
@@ -89,6 +94,32 @@ class ReleaseGuardTest(unittest.TestCase):
         self.write("cloud/financial-fixtures.mjs", "export const x=1")
         self.commit()
         self.assertTrue(any("b277-only" in e for e in self.errors()))
+
+    def test_positive_b278(self):
+        self.build(278)
+        self.write("cloud/provisioning-wizard.mjs", "import {x} from './provisioning-fixtures.mjs'")
+        self.commit()
+        self.assertEqual(self.errors(), [])
+
+    def test_b278_requires_wizard_fixture(self):
+        self.build(278)
+        (self.repo / "cloud/provisioning-fixtures.mjs").unlink()
+        self.commit()
+        self.assertTrue(any("wizard ESM dependencies" in e for e in self.errors()))
+
+    def test_b277_rejects_wizard_modules(self):
+        self.build(277)
+        self.write("cloud/provisioning-fixtures.mjs", "export const x=1")
+        self.commit()
+        self.assertTrue(any("approved only for b278" in e for e in self.errors()))
+
+    def test_b278_rejects_python_provisioner_and_import(self):
+        self.build(278)
+        self.write("cloud/provisioning/lifecycle.py", "not browser runtime")
+        self.write("cloud/provisioning-wizard.mjs", "import {x} from './provisioning/lifecycle.py'")
+        self.commit()
+        self.assertTrue(any("unapproved wizard ESM import" in e for e in self.errors()))
+        self.assertTrue(any("not in release allowlist" in e for e in self.errors()))
 
     def test_b276_requires_finance_modules_precache(self):
         self.build(276)

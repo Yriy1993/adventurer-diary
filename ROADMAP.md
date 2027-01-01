@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-06D — 2 января 2027, b278
+
+Local GM-only wizard PASS (71 адресная проверка), sanitized 06C fixture adapter, no actual provider auth or deployment. 06E-1 local end-to-end proof после checkpoint, 06E-2 отдельно. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
+
 ## CLOUD-06C — 2 января 2027, b277 без bump
 
 Local lifecycle PASS: диагностика, readback-only, pause/stop/resume, separately confirmed full cleanup. 06D wizard только на fixture contract v1 после checkpoint; actual deployment/physical/native gates remain blocked. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).

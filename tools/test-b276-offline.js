@@ -6,9 +6,9 @@ const read=f=>fs.readFileSync(path.join(root,f));
 const text=f=>read(f).toString('utf8');
 const hash=b=>require('node:crypto').createHash('sha256').update(b).digest('hex');
 const assets=[...text('sw.js').match(/var SHELL = \[([\s\S]*?)\];/)[1].matchAll(/['"]\.\/([^'"]+)['"]/g)].map(m=>m[1]);
-const finance=['contract','finance','session','outbox','mock-provider','financial-guard','financial-demo','financial-fixtures'].map(x=>'cloud/'+x+'.mjs');
+const finance=['contract','finance','session','outbox','mock-provider','financial-guard','financial-demo','financial-fixtures','provisioning-wizard','provisioning-fixtures'].map(x=>'cloud/'+x+'.mjs');
 assert(finance.every(x=>assets.includes(x)));
-assert(/var BUILD = '277'/.test(text('index.html'))&&/var CACHE = 'swdeluxe277'/.test(text('sw.js')));
+assert(/var BUILD = '278'/.test(text('index.html'))&&/var CACHE = 'swdeluxe278'/.test(text('sw.js')));
 async function mock(scope){
   const origin=new URL(scope).origin, handlers={},storage=new Map(),addCalls=[];
   let offline=false,claimed=false;
@@ -31,20 +31,20 @@ async function mock(scope){
     addEventListener:(name,fn)=>handlers[name]=fn};
   vm.runInNewContext(text('sw.js'),{self,location:self.location,caches,fetch,URL,Response,Promise});
   const fire=async n=>{let p;handlers[n]({waitUntil:x=>p=x});await p;};
-  await caches.open('swdeluxe276');await fire('install');
+  await caches.open('swdeluxe277');await fire('install');
   assert.equal(addCalls.length,assets.length);
-  const c=await caches.open('swdeluxe277');await c.put('obsolete-demo.js',new Response('stale'));
+  const c=await caches.open('swdeluxe278');await c.put('obsolete-demo.js',new Response('stale'));
   await fire('activate');
-  assert.deepEqual(await caches.keys(),['swdeluxe277']);assert(claimed);assert.equal((await c.keys()).length,assets.length);
+  assert.deepEqual(await caches.keys(),['swdeluxe278']);assert(claimed);assert.equal((await c.keys()).length,assets.length);
   offline=true;
   const request=async(f,mode)=>{
     let reply;handlers.fetch({request:{method:'GET',mode,url:url(f)},respondWith:p=>reply=p});
     assert(reply,'CACHE worker responds');return await reply;
   };
-  const index=await request('index.html?fresh=277','navigate');
+  const index=await request('index.html?fresh=278','navigate');
   assert.equal(hash(Buffer.from(await index.arrayBuffer())),hash(read('index.html')));
   for(const name of finance){
-    const res=await request(name+'?v=277','cors');assert.equal(hash(Buffer.from(await res.arrayBuffer())),hash(read(name)));
+    const res=await request(name+'?v=278','cors');assert.equal(hash(Buffer.from(await res.arrayBuffer())),hash(read(name)));
   }
   console.log('PASS '+scope+' cache install/activate, exact ESM bytes and HTML while offline (controlled SW)');
 }

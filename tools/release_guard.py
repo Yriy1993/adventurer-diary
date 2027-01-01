@@ -32,7 +32,8 @@ FINANCE_RUNTIME = frozenset({
     "cloud/financial-demo.mjs",
 })
 FINANCE_277_RUNTIME = FINANCE_RUNTIME | {"cloud/financial-fixtures.mjs"}
-OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME
+WIZARD_RUNTIME = frozenset({"cloud/provisioning-wizard.mjs","cloud/provisioning-fixtures.mjs"})
+OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME | WIZARD_RUNTIME
 USER_DOCS = frozenset({"README.md", "LICENSE", "DISCLAIMER.md", "HISTORY.md", ".gitignore"})
 REQUIRED = RUNTIME | {"README.md", "LICENSE", "DISCLAIMER.md"}
 ALLOW = RUNTIME | OPTIONAL_RUNTIME | USER_DOCS
@@ -155,6 +156,19 @@ def inspect(repo, ref):
                         errors.append(f"{path!r}: unapproved finance ESM import")
         elif build is not None and FINANCE_277_RUNTIME & present:
             errors.append("finance demo modules are approved only for b276+")
+        if build is not None and build >= 278:
+            if not WIZARD_RUNTIME <= shell or not WIZARD_RUNTIME <= present:
+                errors.append("b278+ wizard ESM dependencies missing from release projection or SHELL")
+            if WIZARD_RUNTIME & (core | patches):
+                errors.append("wizard ESM must not be loaded as classic CORE/PATCHES")
+            if "import('./cloud/provisioning-wizard.mjs')" not in contents["app6.js"].decode("utf-8-sig"):
+                errors.append("b278+ missing wizard lazy entry")
+            for path in sorted(WIZARD_RUNTIME & present):
+                for target in re.findall(r"""\bfrom\s+['"]([^'"]+)['"]""", contents[path].decode("utf-8-sig")):
+                    if not target.startswith("./") or "cloud/" + target.removeprefix("./") not in WIZARD_RUNTIME:
+                        errors.append("unapproved wizard ESM import")
+        elif WIZARD_RUNTIME & present:
+            errors.append("wizard modules are approved only for b278+")
 
     except (KeyError, TypeError, ValueError, UnicodeError, AttributeError):
         # Never echo arbitrary content from candidate files.
