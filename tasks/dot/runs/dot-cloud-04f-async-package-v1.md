@@ -9,3 +9,5 @@ UTC_STARTED: 2027-01-01T20:09:09.787Z
 LIVE_PREFIX: cloud04f-1fc7dcb85d
 WATCHDOG_ARMED: 2027-01-01T20:15:57Z; deadline 20:25:57Z
 PRECREATE: exact baseline, dry cleanup and manifest PASS; one attempt, no resubmit.
+OPERATION_ID: d4eb22cgnv445djbrdgm
+SUBMIT: 2027-01-01T20:16:49Z -> 20:16:50Z (exit 0, 1s, pending; poll 20:16:51, pending)
