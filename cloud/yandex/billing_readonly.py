@@ -128,16 +128,28 @@ class SkuRule:
         require(self.source.startswith("https://yandex.cloud/"),"sku_provenance")
 
 # These dimensional conversions are allowed only after exact SKU/unit binding.
-# No production SKU ids guessed from human-readable names. Default catalog
-# empty until an authoritative SKU inventory is reviewed; no unknown-as-zero.
+# No SKU ids inferred from human-readable names. 05D adds only provider-
+# returned identifiers matched to the published tariff dimensions. No claim
+# of full catalog coverage, no unknown-as-zero.
 UNIT_FACTORS={
     ("functionCalls","1m*request"):Decimal(1000000),
+    ("functionCalls","1m*invocation"):Decimal(1000000),
     ("functionGiBH","GiB*h"):Decimal(1),
+    ("functionGiBH","gbyte*hour"):Decimal(1),
     ("ydbRU","1m*request_unit"):Decimal(1000000),
     ("gatewayCalls","1m*request"):Decimal(1000000),
     ("ydbStorageGiBH","GiB*h"):Decimal(1),
+    ("ydbStorageGiBH","gbyte*hour"):Decimal(1),
 }
-VERIFIED_CATALOG=()
+VERIFIED_CATALOG=(
+    # Product and service catalog identifiers, NOT billing-account identifiers.
+    # 05D GetSKUUsageReport metadata + documented physical units. Keep the
+    # catalog partial; future products/region/tariff changes need review.
+    SkuRule("dn2a4569jg7ba5oce19a","dn25mc2lq81eqg1ohe4i","1m*request","gatewayCalls","https://yandex.cloud/ru/docs/api-gateway/pricing"),
+    SkuRule("dn2hb6q7e7og4sd0k1kg","dn2hj814q5t5pipfkqo4","gbyte*hour","functionGiBH","https://yandex.cloud/ru/docs/functions/pricing"),
+    SkuRule("dn2iqvpuvujh28ggku9h","dn2ydbtgqogjqcrlbehu","gbyte*hour","ydbStorageGiBH","https://yandex.cloud/ru/docs/ydb/pricing/serverless"),
+    SkuRule("dn2n9sgpalom0u4nsjat","dn2hj814q5t5pipfkqo4","1m*invocation","functionCalls","https://yandex.cloud/ru/docs/functions/pricing"),
+)
 
 # grpcurl uses protobuf JSON camelCase unless configured otherwise. Normalize
 # only documented names and reject ambiguous duplicate spellings.
@@ -167,19 +179,29 @@ def rows(report):
     return data
 
 def daily(entity,period):
+    """Provider documentation selects UTC calendar dates, but actual DAY
+    response can be anchored at Moscow midnight (21:00Z previous UTC day).
+    An intersecting boundary bucket may be partial; never relabel it UTC.
+    Unknown or mixed anchors and out-of-request buckets fail closed.
+    """
     data=entity.get("periodic",[])
-    require(isinstance(data,list) and len(data)<=31,"daily_shape")
-    seen=set()
+    require(isinstance(data,list) and len(data)<=32,"daily_shape")
+    seen=set(); group=None
+    start=midnight(period.start); end=midnight(period.end+DAY)
     for row in data:
         require(isinstance(row,dict),"daily_shape")
         stamp=row.get("timestamp")
-        require(isinstance(stamp,str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T00:00:00Z",stamp),"daily_timestamp")
-        try:d=date.fromisoformat(stamp[:10])
+        require(isinstance(stamp,str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}T(?:00|21):00:00(?:\.0{1,9})?(?:Z|\+00:00)",stamp),"daily_timestamp")
+        try: instant=datetime.fromisoformat(stamp.replace("Z","+00:00"))
         except ValueError:raise BillingError("daily_timestamp") from None
-        require(d in period.days() and d not in seen,"daily_scope")
-        seen.add(d)
+        anchor="UTC" if instant.hour==0 else "UTC+03:00"
+        require(group in (None,anchor),"daily_mixed_grouping")
+        group=anchor
+        require(instant<end and instant+DAY>start and instant not in seen,"daily_scope")
+        seen.add(instant)
         totals(row)
-    return seen
+    exact=group=="UTC" and {x.date() for x in seen}==period.days()
+    return {"rows":len(seen),"grouping":group or "unavailable","utcRowsComplete":exact}
 
 def parse_account(report,request,account,period,fetch_at):
     validate_request(request,account,period)
@@ -187,7 +209,7 @@ def parse_account(report,request,account,period,fetch_at):
     rr=rows(report)
     money=totals(report)
     require(len(rr)<=1,"account_scope")
-    coverage=set()
+    coverage={"rows":0,"grouping":"unavailable","utcRowsComplete":False}
     if rr:
         identity=rr[0].get("billing_account")
         require(isinstance(identity,dict) and identity.get("id")==account,"account_scope")
@@ -199,8 +221,8 @@ def parse_account(report,request,account,period,fetch_at):
         # Even explicit top-level zero without an account entity is not verified.
         money={k:None for k in money}
     return {"_billingAccount":account,"scope":"account","currency":"RUB","coverage":period.coverage(),
-            "observedDays":len(coverage),"requestedDays":len(period.days()),
-            "dailyRowsComplete":coverage==period.days(),
+            "observedDays":coverage["rows"],"requestedDays":len(period.days()),
+            "dailyGrouping":coverage["grouping"],"dailyRowsComplete":coverage["utcRowsComplete"],
             "providerWatermark":None,"fetchAt":fetch_at,"source":"billed_preliminary",
             "money":money}
 
@@ -215,14 +237,14 @@ def parse_skus(report,request,account,period,fetch_at,catalog=VERIFIED_CATALOG,c
     binding={r.sku_id:r for r in catalog}
     require(len(binding)==len(catalog),"catalog_duplicate")
     by_quota={k:[] for k in QUOTA_UNITS}
-    seen=set(); unknown=0; invalid=set()
+    seen=set(); unknown=0; invalid=set(); groupings=set()
     for entity in rr:
         sku=entity.get("sku")
         require(isinstance(sku,dict) and isinstance(sku.get("id"),str) and sku["id"],"sku_identity")
         sid=sku["id"]
         require(sid not in seen,"sku_duplicate"); seen.add(sid)
         totals(entity)
-        daily(entity,period)
+        groupings.add(daily(entity,period)["grouping"])
         quantity=optional(entity,"pricing_quantity")
         rule=binding.get(sid)
         if rule is None:
@@ -242,10 +264,11 @@ def parse_skus(report,request,account,period,fetch_at,catalog=VERIFIED_CATALOG,c
         # entries for that dimension, all matching rows exist, no bad units.
         result[quota]=exact_sum(values) if expected and expected<=seen and quota not in invalid else None
         require(result[quota] is None or result[quota]<=MAX_AMOUNT,"quantity_range")
-    consumed={k:result[k] if k in complete_dimensions and unknown==0 else None for k in QUOTA_UNITS}
+    consumed={k:result[k] if k in complete_dimensions and unknown==0 and groupings=={"UTC"} else None for k in QUOTA_UNITS}
     return {"_billingAccount":account,"scope":"account","currency":"RUB","coverage":period.coverage(),"fetchAt":fetch_at,
             "providerWatermark":None,"source":"billed_preliminary","money":money,"quantities":result,
             "unknownSkuCount":unknown,"invalidDimensions":sorted(invalid),"completeDimensions":sorted(complete_dimensions),
+            "dailyGroupings":sorted(groupings),
             "accountConsumed":consumed}
 
 def report_pair(account_report,sku_report,period,now):
@@ -268,7 +291,9 @@ def report_pair(account_report,sku_report,period,now):
     result={"scope":"account","currency":"RUB","coverage":period.coverage(),
             "fetchAt":{"account":account_report["fetchAt"],"sku":sku_report["fetchAt"]},
             "providerWatermark":None,"dailyRowsComplete":account_report["dailyRowsComplete"],
-            "coverageStatus":"daily_rows_present_preliminary" if account_report["dailyRowsComplete"] else "partial_or_missing_daily_rows",
+            "dailyGrouping":{"account":account_report["dailyGrouping"],"sku":sku_report["dailyGroupings"]},
+            "coverageStatus":("non_utc_boundary_buckets_partial_or_unverified" if account_report["dailyGrouping"]=="UTC+03:00"
+                              else "daily_rows_present_preliminary" if account_report["dailyRowsComplete"] else "partial_or_missing_daily_rows"),
             "fetchAgeMs":{"account":now*1000-account_report["fetchAt"],"sku":now*1000-sku_report["fetchAt"]},
             "sourceLag":"unknown","operationalFreshness":"unavailable",
             "observedDays":account_report["observedDays"],"requestedDays":account_report["requestedDays"],

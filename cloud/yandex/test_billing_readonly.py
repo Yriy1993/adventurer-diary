@@ -19,7 +19,7 @@ PERIOD=Period.current(NOW)
 REQUEST=PERIOD.request(ACCOUNT)
 SOURCE="https://yandex.cloud/ru/docs/functions/pricing"
 # Synthetic identifiers, not a production catalog.
-CATALOG=tuple(SkuRule("fixture-"+k,"fixture-service-"+k,u,k,SOURCE) for k,u in UNIT_FACTORS)
+CATALOG=tuple(SkuRule("fixture-"+k,"fixture-service-"+k,u,k,SOURCE) for k,u in (("functionCalls","1m*request"),("functionGiBH","GiB*h"),("ydbRU","1m*request_unit"),("gatewayCalls","1m*request"),("ydbStorageGiBH","GiB*h")))
 
 def val(v):return {"value":str(v)}
 def bill(cost="0.000123456789123456789",grant="-0.000023456789123456789",discount="-0.00001",expense="0.00009"):
@@ -105,10 +105,32 @@ class ParserTests(unittest.TestCase):
     def test_outside_day_rejected(self):
         d=account_fixture();d["entities_data"][0]["periodic"][0]["timestamp"]="2026-12-31T00:00:00Z"
         with self.assertRaises(BillingError):account(d)
+    def test_moscow_anchor_intersects_utc_request_without_claiming_coverage(self):
+        p=Period(date(2027,1,1),date(2027,1,1)); d=account_fixture()
+        d["entities_data"][0]["periodic"]=[{"timestamp":"2026-12-31T21:00:00Z"},{"timestamp":"2027-01-01T21:00:00Z"}]
+        r=account(d,request=p.request(ACCOUNT),period=p)
+        self.assertEqual((r["observedDays"],r["requestedDays"]),(2,1))
+        self.assertEqual(r["dailyGrouping"],"UTC+03:00");self.assertFalse(r["dailyRowsComplete"])
+        self.assertIsNone(r["providerWatermark"])
+    def test_moscow_anchor_outside_or_mixed_rejected(self):
+        d=account_fixture()
+        for timestamps in [["2026-12-30T21:00:00Z"],["2026-12-31T21:00:00Z","2027-01-01T00:00:00Z"],["2027-01-03T21:00:00Z"]]:
+            d["entities_data"][0]["periodic"]=[{"timestamp":t} for t in timestamps]
+            with self.assertRaises(BillingError):account(d)
+    def test_protobuf_zero_fraction_and_offset(self):
+        d=account_fixture();d["entities_data"][0]["periodic"][0]["timestamp"]="2027-01-01T00:00:00.000000000+00:00"
+        self.assertEqual(account(d)["dailyGrouping"],"UTC")
     def test_sku_dimensional_conversion(self):
         r=sku()["quantities"]
         self.assertEqual(r["functionCalls"],1);self.assertEqual(r["ydbRU"],1);self.assertEqual(r["gatewayCalls"],1)
         self.assertEqual(r["functionGiBH"],0);self.assertEqual(r["ydbStorageGiBH"],0)
+    def test_observed_wire_unit_spellings(self):
+        for k,u,n in (("functionCalls","1m*invocation",Decimal(1000000)),("functionGiBH","gbyte*hour",Decimal(1)),("ydbStorageGiBH","gbyte*hour",Decimal(1))):
+            rule=SkuRule("synthetic-observed-"+k,"fixture-service",u,k,SOURCE)
+            d={"currency":"RUB","entities_data":[{"sku":{"id":rule.sku_id,"service_id":rule.service_id,"pricing_unit":u},"pricing_quantity":val("0.125")}]}
+            r=sku(d,catalog=(rule,))
+            self.assertEqual(r["quantities"][k],Decimal("0.125")*n)
+            self.assertIsNone(r["accountConsumed"][k])
     def test_unknown_catalog_never_invents_ru(self):
         r=sku(catalog=()) ;self.assertEqual(r["unknownSkuCount"],5)
         self.assertTrue(all(v is None for v in r["quantities"].values()))
@@ -139,12 +161,30 @@ class ParserTests(unittest.TestCase):
         self.assertNotIn(ACCOUNT,json.dumps(r));self.assertNotIn("fixture-service",json.dumps(r))
         self.assertIsNone(r["money"]["charges"]["asOf"])
     def test_verified_complete_dimension_only_when_all_known(self):
-        r=parse_skus(sku_fixture(),REQUEST,ACCOUNT,PERIOD,NOW*1000,CATALOG,("ydbRU",))
+        doc=sku_fixture()
+        for e in doc["entities_data"]:e["periodic"]=[{"timestamp":"2027-01-01T00:00:00Z"}]
+        r=parse_skus(doc,REQUEST,ACCOUNT,PERIOD,NOW*1000,CATALOG,("ydbRU",))
         self.assertEqual(r["accountConsumed"]["ydbRU"],1)
         self.assertIsNone(r["accountConsumed"]["functionCalls"])
-        doc=sku_fixture();doc["entities_data"].append({"sku":{"id":"unknown"},"pricing_quantity":val(0)})
+        doc["entities_data"].append({"sku":{"id":"unknown"},"pricing_quantity":val(0)})
         r=parse_skus(doc,REQUEST,ACCOUNT,PERIOD,NOW*1000,CATALOG,("ydbRU",))
         self.assertIsNone(r["accountConsumed"]["ydbRU"])
+    def test_observed_grouping_and_partial_catalog_never_make_guard_fresh(self):
+        p=Period(date(2027,1,1),date(2027,1,1)); a=account_fixture()
+        a["entities_data"][0]["periodic"]=[{"timestamp":"2026-12-31T21:00:00Z"},{"timestamp":"2027-01-01T21:00:00Z"}]
+        ar=account(a,request=p.request(ACCOUNT),period=p)
+        doc={"currency":"RUB",**bill(),"entities_data":[
+            {"sku":{"id":r.sku_id,"service_id":r.service_id,"pricing_unit":r.unit},
+             "pricing_quantity":val("0.001"),"periodic":[{"timestamp":"2026-12-31T21:00:00Z"}]}
+            for r in VERIFIED_CATALOG]+[{"sku":{"id":"fixture_other"},"pricing_quantity":val("0")}]}
+        sr=parse_skus(doc,p.request(ACCOUNT),ACCOUNT,p,NOW*1000)
+        pair=report_pair(ar,sr,p,NOW)
+        self.assertEqual(pair["coverageStatus"],"non_utc_boundary_buckets_partial_or_unverified")
+        self.assertEqual(pair["unknownSkuCount"],1)
+        self.assertEqual(pair["quotas"]["functionCalls"]["matchedBilledQuantity"]["value"],"1000.000")
+        self.assertEqual(pair["quotas"]["ydbRU"]["matchedBilledQuantity"]["quality"],"unavailable")
+        self.assertTrue(all(x["accountConsumed"]["quality"]=="unavailable" for x in pair["quotas"].values()))
+        self.assertFalse(pair["guardCompatible"])
     def test_pair_account_mismatch(self):
         s=sku();s["_billingAccount"]="different"
         with self.assertRaises(BillingError):report_pair(account(),s,PERIOD,NOW)
