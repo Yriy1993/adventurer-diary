@@ -19,7 +19,7 @@ const server = http.createServer((request, response) => {
   fs.createReadStream(file).pipe(response);
 });
 const timeout = 45_000;
-const expectedBuild = process.env.BROWSER_BUILD || '267';
+const expectedBuild = process.env.BROWSER_BUILD || '268';
 const burst = process.argv.includes('--burst');
 const shock260 = process.argv.includes('--shock260');
 const release265 = process.argv.includes('--release265');

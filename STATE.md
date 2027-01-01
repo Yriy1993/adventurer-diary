@@ -1,6 +1,6 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
-**b267** (BUILD 267, CACHE swdeluxe267): объединены Щит, Невидимость, Ускорение и Проворство с изолированной облачной разработкой CLOUD-03C/04A. В приложении доступно локальное облачное демо. Основная ветка остаётся на b265 до отдельной приёмки. Проверка объединения: [боевой браузерный стенд](tools/browser-b259-quick-attack.js), [живой MQTT](tools/mqtt-b226-reactions.js), [обновление PWA с b266](tools/upgrade-b243-assets.js).
+**b268** (BUILD 268, CACHE swdeluxe268). В develop объединены Ослепление, Путы, Щит, Невидимость, Ускорение и Проворство вместе с облачными этапами CLOUD-04B/04C. В приложении доступно локальное облачное демо. Последовательный путь 04B остаётся штатным, batch 04C включается явно. Живой повтор 04C остаётся BLOCKED. Main остаётся на b265 с отдельным README-коммитом. Адресные проверки: [защиты и состояния](tools/browser-b237-power-defenses.js), [контролируемый обмен](tools/browser-b237-defense-wire.js), [обновление PWA с b267](tools/upgrade-b243-assets.js).
 
 CLOUD-04C / **b267 без bump** (31.12.2026, прямая просьба Юры): локальный batch-кандидат 500→340 execute calls (−32%), 169 cloud regression PASS, 21/21 recorder, 60 одинаковых результатов. Native замер BLOCKED на ConnectionFailure/ConnectionLost до подтверждения DDL, оба временных стенда удалены и baseline списки совпали, к оплате 0 ₽. Default native остаётся последовательным 04B, batch только opt-in в тесте. CLOUD_04C_REPORT.md.
 
