@@ -141,3 +141,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — b275 (01.01.2027)
 Только dot-b275-release-fixes-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от cf60d6cf8c70dbfcb5c9d3374c867b7f79e9a6a4, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — CLOUD-04C native recheck (01.01.2027)
+Только dot-cloud-04c-native-recheck-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный исполнитель, разрешены ограниченный приватный временный Yandex Cloud стенд и обязательный cleanup по ТЗ, cloud/ и указанная документация одним проверенным fast-forward develop от 8688a176a3a2978a5f0c97c605520dc1283267de, новый отчёт reports и собственный журнал tasks. Main, runtime, data1–5, BUILD/CACHE, существующие облачные ресурсы, живой MQTT и Codex вне объёма. Терминальный статус прекращает исключение.
