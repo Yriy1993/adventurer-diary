@@ -13,3 +13,5 @@ START_UTC: 2027-01-01T21:45:50.212Z
 05C_REPORT: https://github.com/Yriy1993/adventurer-diary/blob/15f4652f52c5b6bb7388259e4b68c6db7fb96e18/CLOUD_05C_REPORT.md
 05C_TESTS: 217 Python + 47 Node = 264 PASS (50 new)
 05D_STATUS: pending (0 account calls)
+
+05D_PROGRESS: console ownership/owner role verified, current-month console UTC+03, first GetBillingAccountUsageReport RPC succeeded; checkpoint parser failed daily_timestamp. No writes. Second bounded diagnostic after rate interval; 1 report RPC attempted, 0 SKU calls.
