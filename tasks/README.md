@@ -165,3 +165,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — CLOUD-05A (02.01.2027)
 Только dot-cloud-05a-financial-guard-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, разрешены cloud/ prototype/tests и указанная документация одним проверенным fast-forward develop от a4ded830f9a9ddfc506c150838df660a1cd1e670, новый отчёт reports и собственный журнал tasks. Main, игровой runtime, BUILD/CACHE, data1–5, реальные облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — CLOUD-05B (02.01.2027)
+Только dot-cloud-05b-financial-ui-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, разрешены адресный UI/локальный demo adapter, тесты и документация b276 одним проверенным fast-forward develop от 1b38c3bd50d2fa9701f6ca83fcedd78c1a79d02c, новый отчёт reports и собственный журнал tasks. Main, data1–5, реальные облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.

@@ -1,9 +1,9 @@
 # Очередь Дота
 STATUS: READY
-TASK_ID: dot-cloud-05a-financial-guard-v1
-TASK_FILE: tasks/dot/TASK_dot-cloud-05a-financial-guard-v1.md
-BASE_SHA: a4ded830f9a9ddfc506c150838df660a1cd1e670
-TARGET_BUILD: 275
+TASK_ID: dot-cloud-05b-financial-ui-v1
+TASK_FILE: tasks/dot/TASK_dot-cloud-05b-financial-ui-v1.md
+BASE_SHA: 1b38c3bd50d2fa9701f6ca83fcedd78c1a79d02c
+TARGET_BUILD: 276
 APPROVED_BY: Юра (02.01.2027)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт. Изолированная локальная финансовая защита, без облачных ресурсов и bump.
+Ручной старт. Компактный локальный демо-интерфейс финансового контроля в существующей вкладке Облако.
