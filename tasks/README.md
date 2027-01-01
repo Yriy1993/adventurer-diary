@@ -153,3 +153,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — CLOUD-04E (01.01.2027)
 Только dot-cloud-04e-deployment-diagnostics-v1, READY/IN_PROGRESS, ручной старт Юры: AUDIT_ONLY, Дот единственный исполнитель. Разрешены одна ограниченная временная IAM-private Function без YDB/Gateway и обязательный cleanup по ТЗ, новый отчёт reports и собственный журнал tasks. Develop/main/runtime, существующие облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — CLOUD-04F (01.01.2027)
+Только dot-cloud-04f-async-package-v1, READY/IN_PROGRESS, ручной старт Юры: AUDIT_ONLY, Дот единственный исполнитель. Разрешены один ограниченный приватный временный стенд Function/YDB/узкая SA и обязательный cleanup по ТЗ, новый отчёт reports и собственный журнал tasks. Develop/main/runtime, существующие облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
