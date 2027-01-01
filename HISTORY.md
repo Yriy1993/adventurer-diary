@@ -20,6 +20,7 @@
 
 - CLOUD-04C (31.12.2026, без bump b267, по прямой просьбе Юры): packetized exact-PK reads и независимые atomic writes в одной YQL, 500→340 SDK executes в recorder, 169 локальных PASS, 21 checks, 60 equal comparison. Native оптимизация BLOCKED двумя connection failures до DDL; cleanup обоих стендов подтверждён, к оплате 0 ₽. Batch opt-in, default 04B. CLOUD_04C_REPORT.md.
 - CLOUD-04C native recheck (01.01.2027, b275 без bump): одна закрытая проба, deployment/SELECT1/DDL/PK/EXPLAIN и 21/21 native checks PASS; compare ConnectionLost, readback/latency/RU/GBh SKIP, cleanup baseline PASS, 169 local regressions и 60/60 recorder PASS. Batch default OFF, main b275 не изменена. CLOUD_04C_REPORT.md.
+- CLOUD-04D (01.01.2027, b275 без bump): независимые короткие benchmark blocks, stage diagnostics, fresh readback без replay, 174 local PASS и 60/60 recorder. Native BLOCKED: deployment timeout 135s/124, 0 invokes; exact cleanup и повторный CLI baseline PASS. Batch default OFF, main b275 неизменна. CLOUD_04D_REPORT.md.
 
 - CLOUD-04B (31.12.2026, без bump b267): завершён после промежуточного BLOCKED и восстановления доступа по решению Юры. Реальная private YDB/Function: 13 DDL, 12 PK, 21/21 correctness, 60 одинаковых результатов, отдельный readback, 161 cloud regression PASS; median compact 185.21 vs old 52.70 мс; ~1709 sampled RU агрегат, точные per-model RU/GBh неизвестны. Cleanup 160 с, к оплате 0 ₽ на снимке. CLOUD_04B_REPORT.md; runtime/main неизменны.
 
