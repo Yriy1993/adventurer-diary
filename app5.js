@@ -102,7 +102,7 @@
       var c = D.get(fromChar);
       if (c) {
         var d = D.dv(c);
-        e.at = cp(c.at);
+        e.at = cp(c.at);if(D.heroSize269?.(c).delta)e.at.strength=D.atBase(c,'strength');
         e.sk = D.allSkillIds(c).filter(function (id) { return D.sv(c, id) > 0; })
           .map(function (id) { return { n: D.skName(c, id), v: D.skTot(c, id) }; });
         e.par = d.parry; e.tgh = d.tough; e.pace = d.pace; e.arm = d.arm; e.size = d.size;
@@ -172,7 +172,7 @@
       ((labels||[]).length?'<div class="gstatechips250">'+labels.map(x=>'<span class="b">'+esc(x)+'</span>').join('')+'</div>':'');
   }
   function gmDmgBox(e) {
-    var res = D.calcDamage(e.dmg && e.dmg.u != null ? e.dmg.u : 12, e.tgh || 4,
+    var res = D.calcDamage(e.dmg && e.dmg.u != null ? e.dmg.u : 12, D.gmTough269?D.gmTough269(e):e.tgh || 4,
       (e.dmg && e.dmg.ap) || 0, e.arm || 0, D.isShaken(e));
     var log = (e.log || []).slice(0, 3);
     return damageFold250(e.id,'<div class="dmgbox" style="padding:9px">' +
@@ -181,7 +181,7 @@
       '" value="' + (e.dmg && e.dmg.u != null ? e.dmg.u : 12) + '" style="width:100%;padding:5px 7px"></label>' +
       '<label class="sub" style="flex:1;min-width:70px">ББ<input type="number" data-c="gdap" data-id="' + e.id +
       '" value="' + ((e.dmg && e.dmg.ap) || 0) + '" style="width:100%;padding:5px 7px"></label>' +
-      '<label class="sub" style="flex:1;min-width:70px">Стойк.<input type="number" data-c="gdt" data-id="' + e.id +
+      '<label class="sub" style="flex:1;min-width:70px">Стойк. (база)<input type="number" data-c="gdt" data-id="' + e.id +
       '" value="' + (e.tgh || 4) + '" style="width:100%;padding:5px 7px"></label></div>' +
       '<div class="out" style="font-size:11.5px;margin-top:6px">' +
       '<b style="color:' + (res.hit ? 'var(--r2)' : 'var(--fa)') + '">' + (res.hit ? 'Пробил' : 'Не пробил') + '</b> · ' +
@@ -365,9 +365,9 @@
       return v === base ? '<b>' + v + '</b>' : '<b class="mod" style="color:var(--gold)" title="база ' + base + '">' + base + '→' + v + '</b>';
     };
     var deriv = '<div class="gder">Скор ' + modVal(dispPace, basePace) + ' · Парир ' + modVal(dispPar, basePar) + ' · Стойк <b>' +
-      (e.tgh || 4) + (e.arm ? ' (' + e.arm + ')' : '') + '</b></div>';
+      (D.gmTough269?D.gmTough269(e):e.tgh || 4) + (e.arm ? ' (' + e.arm + ')' : '') + '</b></div>';
     var attrs = D.AT.map(function (a) {
-      return '<span class="gat">' + D.die(D.mAtv(e, a.id), '', 26) + '<i>' + a.n.slice(0, 3) + '</i></span>';
+      return '<span class="gat">' + D.die(a.id==='strength'&&D.gmStrength269?D.gmStrength269(e)??D.mAtv(e,a.id):D.mAtv(e, a.id), '', 26) + '<i>' + a.n.slice(0, 3) + '</i></span>';
     }).join('');
     var attacks = (e.atk||[]).map(function (a,index) {
       var v = 4;
@@ -1197,7 +1197,7 @@
     /* R45: если «Потрясён» стоит чипом/галочкой, а флаг отстал — подтягиваем флаг,
        иначе счётчик отмечает на одну рану меньше (повторное попадание по потрясённой цели) */
     if (D.isShaken(e) && !e.sh) e.sh = true;
-    var res = D.calcDamage(e.dmg.u || 0, e.tgh || 4, e.dmg.ap || 0, e.arm || 0, D.isShaken(e));
+    var res = D.calcDamage(e.dmg.u || 0, D.gmTough269?D.gmTough269(e):e.tgh || 4, e.dmg.ap || 0, e.arm || 0, D.isShaken(e));
     e.log = e.log || [];
     if (!res.hit) e.log.unshift('Урон не пробил');
     else {

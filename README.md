@@ -19,7 +19,9 @@ PWA-приложение для создания и ведения персон�
 
 ## Сборка
 
-Текущая разрабатываемая сборка develop: b268 (стабильная main: b265; b268 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+Текущая разрабатываемая сборка develop: b269 (стабильная main: b265; b269 ещё не выпущена) (история и статус — [STATE.md](STATE.md)).
+
+b269 — Увеличение и Уменьшение; [отчёт](https://github.com/Yriy1993/adventurer-diary/blob/reports/reports/DOT_b269_growth_shrink_v1.md).
 
 b268 — интегрированная сборка, ручная приёмка отдельно. [Отчёт Codex](https://github.com/Yriy1993/adventurer-diary/blob/fa2a4984392fa1ae030aa8bbc01a60d29cbcb1c3/reports/CODEX_b268_29ba810.md).
 

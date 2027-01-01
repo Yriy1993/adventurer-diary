@@ -1088,7 +1088,7 @@
       (mode === 'ranged' ? '<select data-c="cmbrange" data-fk="cr1">' + [['0', 'Ближняя 0'], ['-2', 'Средняя −2'], ['-4', 'Дальняя −4']].map(function (o) { return '<option value="' + o[0] + '"' + (c.cmb.range === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
         '<select data-c="cmblight" data-fk="cr3">' + [['0', 'Нормальный свет'], ['-1', 'Сумрак −1'], ['-2', 'Темнота −2'], ['-4', 'Абсолютная тьма −4']].map(function (o) { return '<option value="' + o[0] + '"' + (c.cmb.light === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' : '') +
       '<select data-c="cmbcover" data-fk="cr2">' + [['0', 'Без укрытия'], ['-1', 'Лёгкое −1'], ['-2', 'Среднее −2'], ['-4', 'Надёжное −4'], ['-6', 'Почти полное −6']].map(function (o) { return '<option value="' + o[0] + '"' + (c.cmb.cover === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
-      '<select data-c="cmbsize" data-fk="cr4">' + [['0', 'Размер 0'], ['-4', 'Мелкий −4'], ['-2', 'Маленький −2'], ['2', '+1…+2: +2'], ['4', '+3…+7: +4'], ['6', '+8…+10: +6']].map(function (o) { return '<option value="' + o[0] + '"' + (c.cmb.size === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
+      '<select data-c="cmbsize" data-fk="cr4">' + [['0', 'Размер: равный'], ['-6', '−6 (относит.)'], ['-4', '−4 (относит.)'], ['-2', '−2 (относит.)'], ['2', '+2 (относит.)'], ['4', '+4 (относит.)'], ['6', '+6 (относит.)'], ['8', '+8 (старое)']].map(function (o) { return '<option value="' + o[0] + '"' + (c.cmb.size === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="gt">Манёвр раунда</div>' + mnList +
       (gangOn ? '<div class="mnrow on"><span class="t">Союзников рядом с целью<small>до +4, складывается с манёвром</small></span><div class="qty"><button class="sb" data-a="gang" data-n="-1">' + ic('minus') + '</button><b>' + c.cmb.gang + '</b><button class="sb" data-a="gang" data-n="1">' + ic('plus') + '</button></div></div>' : '') +
       '</div><div>' +
@@ -1400,6 +1400,47 @@
   D.effectBonuses = effectBonuses;
   /* b183: temporary choices are effect records, never purchased edges or sheet training. */
   function timedEffects(c){return c&&c.locked&&c.res&&Array.isArray(c.res.effects)?c.res.effects:[];}
+  // Deluxe p.121 (PDF 122). Per-cast signed units survive independently.
+  // Do not infer a numerical effect from an old manual timer with no units.
+  D.growthChoice269=function(choice){
+    var m=/^special239:(grow|shrink):([1-9][0-9]{0,2})$/.exec(choice||'');
+    if(!m||Number(m[2])>100)return null; // pre-existing technical units bound, not a rule cap
+    var units=Number(m[2]),steps=m[1]==='grow'?units:-units;
+    return {sizeSteps269:steps,cost:2*units,label:(steps>0?'Увеличение +':'Уменьшение −')+units};
+  };
+  D.growthInfo269=function(base,records){
+    if(!Number.isFinite(base))return {size:null,delta:0,scale:null,category:'Неизвестен'};
+    var sum=(Array.isArray(records)?records:[]).reduce(function(n,e){
+      return n+(e&&e.powerId==='growthShrink'&&Number.isInteger(e.sizeSteps269)&&Math.abs(e.sizeSteps269)<=100&&e.remain>0?e.sizeSteps269:0);
+    },0);
+    // Already smaller natural creatures remain untouched; shrinking cannot make them smaller still.
+    var size=sum<0?Math.max(Math.min(base,-2),base+sum):base+sum;
+    var scale=size<=-2?-2:size<4?0:size<8?2:4;
+    return {size:size,delta:size-base,scale:scale,category:size<=-2?'Мелкий':size<4?'Обычный':size<8?'Крупный':size<11?'Огромный':'Гигантский'};
+  };
+  D.heroSize269=function(c,base){
+    if(!Number.isFinite(base))base=(D.RC?.[c.race]?.size||0)+D.fxSum(c,'size');
+    return D.growthInfo269(base,timedEffects(c));
+  };
+  D.sizeScale269=function(size){return D.growthInfo269(size,[]).scale;};
+  D.relativeSize269=function(targetScale,attackerSize){
+    var a=D.sizeScale269(attackerSize);
+    return Number.isFinite(targetScale)&&Number.isFinite(a)?targetScale-a:null;
+  };
+  D.growthStepDie269=function(v,steps){
+    if(!Number.isFinite(v))return v;
+    // d12+1, d12+2, etc. are the existing encoded steps above d12.
+    var index=D.stIdx(v),to=Math.max(0,index+steps);
+    return to<=4?4+2*to:12+to-4;
+  };
+  D.gmSizeInfo269=function(e){return D.growthInfo269(Number.isFinite(e?.size)?e.size:0,e?.protectionEffects266);};
+  D.gmTough269=function(e){var v=Number.isFinite(e?.tgh)?e.tgh:4,delta=D.gmSizeInfo269(e).delta;return delta<0?Math.max(2,v+delta):v+delta;};
+  D.gmStrength269=function(e){var v=e?.at?.strength,delta=D.gmSizeInfo269(e).delta;return delta&&Number.isFinite(v)?D.growthStepDie269(v,delta):v;};
+  D.growthAppliedSteps269=function(size,steps){if(!Number.isFinite(size)||!Number.isInteger(steps)||!steps||Math.abs(steps)>100)return 0;return steps<0?-Math.min(-steps,Math.max(0,Math.floor(size+2))):steps;};
+  D.growthExtend269=function(e){
+    if(!e||e.powerId!=='growthShrink'||!Number.isInteger(e.sizeSteps269)||!e.sizeSteps269||Math.abs(e.sizeSteps269)>100||!(e.remain>0))return false;
+    e.remain++;return true;
+  };
   /* b187: use the same eligibility check for dropdown, local application and master validation. */
   function giftEdgeRank(e){var r=e&&e.r!=null?Number(e.r):0;return Number.isInteger(r)&&r>=0&&r<=4?r:null;}
   function isCombatGiftEdge(e){return !!(e&&typeof e.id==='string'&&String(e.c||'').trim()==='Боевые'&&giftEdgeRank(e)!==null);}
@@ -1412,17 +1453,19 @@
   function traitSteps(c,type,id){return traitCost?0:timedEffects(c).reduce(function(n,e){return n+(e.powerId==='boostLower'&&e.traitType===type&&e.traitId===id&&[-2,-1,1,2].indexOf(e.steps)>=0?e.steps:0);},0);}
   function stepDie(v,n){if(!n)return v;while(n>0){v=v<=0?4:D.nd(v);n--;}while(n<0){if(v>4)v=D.pd(v);n++;}return v;}
   D.sv=function(c,id){return stepDie(permanentSV(c,id),traitSteps(c,'sk',id));};
-  D.atEff=function(c,id){var bonus=(c.atB||{})[id]||0;return stepDie(permanentAT(c,id)-bonus,traitSteps(c,'at',id))+bonus;};
+  D.atEff=function(c,id){var bonus=(c.atB||{})[id]||0,steps=traitSteps(c,'at',id);if(id==='strength'&&!traitCost)steps+=D.heroSize269(c).delta;return stepDie(permanentAT(c,id)-bonus,steps)+bonus;};
   D.invSk=function(c,id){var prev=traitCost;traitCost=true;try{return permanentInv(c,id);}finally{traitCost=prev;}};
-  D.netTimedPower=function(pid){return ['armor','speed','quickness','warriorGift','boostLower','darksight','farsight','deflection','invisibility'].indexOf(pid)>=0;};
+  D.netTimedPower=function(pid){return ['armor','speed','quickness','warriorGift','boostLower','darksight','farsight','deflection','invisibility','growthShrink'].indexOf(pid)>=0;};
   D.farsight242=function(c){return timedEffects(c).filter(function(e){return e.powerId==='farsight'&&(e.remain>0||e.dtxt);}).reduce(function(n,e){return Math.max(n,e.raises>0?2:1);},0);};
   D.farsightRange242=function(c,range){return D.farsight242(c)&&[-2,-4].includes(range)?range/2:range;};
   D.timedPowerChoice=function(pid,choice,rank,c){
+    if(pid==='growthShrink')return D.growthChoice269(choice);
     if(pid==='warriorGift'){var edge=D.ed(choice);return giftAllowed(edge,rank)?{edgeId:edge.id,label:edge.n}:null;}
     if(pid==='boostLower'){var m=/^(boost|lower):(at|sk):([A-Za-z0-9_-]{1,80})$/.exec(choice||'');if(!m)return null;var at=m[2]==='at'&&D.AT.find(function(a){return a.id===m[3];});if(m[2]==='at'&&!at||m[2]==='sk'&&c&&D.allSkillIds(c).indexOf(m[3])<0)return null;return {traitType:m[2],traitId:m[3],direction:m[1]==='boost'?1:-1,label:(m[1]==='boost'?'Усилить: ':'Ослабить: ')+(at?at.n:c?D.skName(c,m[3]):m[3])};}
     return {};
   };
   D.timedChoiceField=function(c,pid,manual){
+    if(pid==='growthShrink')return manual?D.fld('Вариант',D.sel('bf-growth-mode269',[['grow','Увеличение'],['shrink','Уменьшение']],'grow'))+D.fld('Ступени (подтверждены за столом)',D.inp('bf-growth-units269',1,'number'))+'<p class="sub">Наложение чужой силы: без списания ОС цели. Проверка сопротивления уже разрешена за столом.</p>':'';
     if(pid!=='warriorGift'&&pid!=='boostLower')return '';
     var options=[['','Выберите']];
     if(pid==='warriorGift'){
@@ -1439,7 +1482,7 @@
     ['boost','lower'].forEach(function(dir){var prefix=dir==='boost'?'Усилить: ':'Ослабить: ';D.AT.forEach(function(a){options.push([dir+':at:'+a.id,prefix+a.n]);});D.allSkillIds(c).forEach(function(id){options.push([dir+':sk:'+id,prefix+D.skName(c,id)]);});});
     return D.fld('Параметр (ослабление: встречный бросок за столом)',D.sel(manual?'bf-choice':'cp-choice',options,''));
   };
-  D.chosenTimed=function(c,pid,manual){var choice=pid==='warriorGift'||pid==='boostLower'?D.val(manual?'bf-choice':'cp-choice'):'';return D.timedPowerChoice(pid,choice,manual?null:D.rankOf(c.xp),c)?choice:null;};
+  D.chosenTimed=function(c,pid,manual){var choice=pid==='growthShrink'?'special239:'+D.val(manual?'bf-growth-mode269':'cp-special-mode239')+':'+Number(D.val(manual?'bf-growth-units269':'cp-special-units239')):pid==='warriorGift'||pid==='boostLower'?D.val(manual?'bf-choice':'cp-choice'):'';return D.timedPowerChoice(pid,choice,manual?null:D.rankOf(c.xp),c)?choice:null;};
 
   /* T4: состояния с таймером в ходах (общий механизм c.stTimers): срок в ходах своего персонажа после включения */
   D.STATE_TURNS = { stunned: 2 };
@@ -4113,10 +4156,11 @@
     /* TASK P: сила одноручная — каст рукой, на которой есть запись увечья (D.handInj), запрещён; до actGate */
     if ((hand === 'hand1' || hand === 'hand2') && D.handInj(c, hand)) { D.SND.play('err'); D.toast('Рука искалечена — сила этой рукой неприменима', 'err'); return; }
     if(pid==='warriorGift'&&!D.warriorGiftEdges(D.rankOf(c.xp)).length){D.toast('Нет доступных боевых черт для ранга заклинателя','err');return;}
-    var choice=D.chosenTimed(c,pid,false);if(actualRoll()>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
+    var choice=D.chosenTimed(c,pid,false);if(pid==='growthShrink'&&(!special||!D.growthChoice269(choice)||special.variant!==choice)){D.toast('Проверьте ступени размера; расхода нет','i');return;}if(actualRoll()>=4&&choice===null){D.toast('Выберите допустимую черту или параметр','err');return;}
     // Opposed lowering is always an addressed action, never an unchecked self-buff.
     if(pid==='boostLower'&&typeof choice==='string'&&choice.startsWith('lower:')){var selfChoice=document.getElementById('cp-self');if(selfChoice)selfChoice.checked=false;}
     var netRoll=actualRoll(),netSelf=document.getElementById('cp-self')&&document.getElementById('cp-self').checked,netAvailable=D.netPowerAvailable&&D.netPowerAvailable(c,p);if(pid==='darksight'&&netSelf&&D.sceneMagicReady&&!D.sceneMagicReady(c)){D.toast('Для Ночного зрения требуется актуальный игровой календарь; ОС не списаны','i');return;}
+    if(pid==='growthShrink'&&netSelf&&D.growthChoice269(choice).sizeSteps269<0&&D.heroSize269(c).size+D.growthChoice269(choice).sizeSteps269<-2){D.toast('Размер нельзя уменьшить ниже −2; выберите меньше ступеней, ОС не списаны','i');return;}
     if(netSelf&&D.isHealingPower&&D.isHealingPower(pid)){if(!D.racialHealGuard(c,'heal'))return;if(!special?.manual&&D.magicHealEligible&&!D.magicHealEligible(c,pid)){D.toast(D.healReasonText251?.(D.magicHealReason251?.(c,pid))||'Нет допустимой раны для этой силы','i');return;}}
     if(netAvailable&&!netSelf&&(netRoll>=4||individualBolts||pid==='blast'&&D.netBlastScatter237&&D.netBlastScatter237(c))&&D.netPowerTarget(c,p,netRoll,function(cost){
       var live=D.get(c.id);if(!live||D.cur()!==live||!D.powerSource(live)||!live.pw.some(x=>x.id===pid)||D.formOf&&D.formOf(live)||hand&&D.handInj(live,hand))return false;if(!D.setOn('noPP')&&live.res.pp<cost){D.toast('Не хватает ОС','err');return false;}if(peace&&!D.peaceGate253(live)||!D.actGate(live))return false;
@@ -4177,15 +4221,16 @@
     var r = +raises; if (!(r >= 0 && r <= 3)) r = 0;
     if (!c.res.effects) c.res.effects = [];
     /* RUN 51b: та же сила с таймером → старый эффект заменяется; remain 0 (без таймера) не трогаем */
-    if (pid!=='boostLower'&&(dur > 0 || lng)) c.res.effects = c.res.effects.filter(function (x) { return !(x.powerId === pid && (x.remain !== 0 || x.dtxt)); });
+    if (pid!=='boostLower'&&pid!=='growthShrink'&&(dur > 0 || lng)) c.res.effects = c.res.effects.filter(function (x) { return !(x.powerId === pid && (x.remain !== 0 || x.dtxt)); });
     var e = { id: D.uid(), powerId: pid, by: 'self', name: p.n, remain: dur, maintain: parseMaint(p.du), bonuses: bonuses(pid, r), hand: bind ? bind.hand : '', wpn: bind ? bind.wpn : undefined, shots: bind ? bind.shots : undefined, desc: p.d || '', raises: r, dtxt: lng ? durText(p.du) : '' };
+    if(pid==='growthShrink'){e.sizeSteps269=D.growthAppliedSteps269(D.heroSize269(c).size,selected.sizeSteps269);if(!e.sizeSteps269)return null;e.name+=' · '+(e.sizeSteps269>0?'Увеличение ':'Уменьшение ')+D.sgn(e.sizeSteps269);e.maintain=2;}
     if(selected.edgeId){e.edgeId=selected.edgeId;e.name+=' · '+selected.label;}
     if(selected.traitId){e.traitType=selected.traitType;e.traitId=selected.traitId;e.steps=selected.direction*(r?2:1);e.name+=' · '+selected.label;}
     if(remote){e.by='remote';e.maintain=0;}
     c.res.effects.push(e);if(D.gameClockTag)D.gameClockTag(c,e,p);
     return e;
   }
-  D.netApplyTimedPower=function(c,pid,roll,choice){if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c))return false;var opposedSlow=pid==='slow'&&choice==='opposedSlow242';if((opposedSlow||pid==='boostLower'&&String(choice).startsWith('lower:')||pid==='farsight')&&D.formOf&&D.formOf(c))return false;return !!((D.netTimedPower(pid)||opposedSlow)&&Number.isInteger(roll)&&roll>=4&&pushBuff(c,pid,roll>=8?1:0,null,choice,true));};
+  D.netApplyTimedPower=function(c,pid,roll,choice){if(pid==='darksight'&&D.sceneMagicReady&&!D.sceneMagicReady(c))return false;var opposedSlow=pid==='slow'&&choice==='opposedSlow242';if((opposedSlow||pid==='boostLower'&&String(choice).startsWith('lower:')||pid==='farsight'||pid==='growthShrink')&&D.formOf&&D.formOf(c))return false;return !!((D.netTimedPower(pid)||opposedSlow)&&Number.isInteger(roll)&&roll>=4&&pushBuff(c,pid,roll>=8?1:0,null,choice,true));};
 
   /* RUN 46: «Применить» в «Наложенных Силы» — малый модал: описание силы + выбор подъёмов 0-3.
      Модал только собирает выбор; наложение и все проверки — в A.buffapply. */
@@ -4195,10 +4240,10 @@
     D.modal(D.mh('Наложить: ' + p.n,
       '<p style="font-size:12px;color:var(--dim)">' + esc(p.full || p.d || '') + '</p>' +
       (pid === 'drainPP' ? '<div class="fg">' + D.fld('Бросок наложившего', D.inp('bf-atk', 0, 'number')) + D.fld('Бросок персонажа', D.inp('bf-def', 0, 'number')) + D.fld('Бросок урона', D.inp('bf-dmg', 0, 'number')) + '</div>' :
-        '<div class="fg">' + D.fld('Подъёмов', D.sel('bf-raise', [[0, 'без подъёма'], [1, '1 подъём'], [2, '2 подъёма'], [3, '3 подъёма']], 0)) + '</div>') +
+        pid==='growthShrink'?'':'<div class="fg">' + D.fld('Подъёмов', D.sel('bf-raise', [[0, 'без подъёма'], [1, '1 подъём'], [2, '2 подъёма'], [3, '3 подъёма']], 0)) + '</div>') +
       (pid === 'smite' ? smiteWpnField(c) : '') +D.timedChoiceField(c,pid,true)+
       (['healing', 'greaterHealing', 'succor'].indexOf(pid) >= 0 ? '<div class="fg">' + D.fld('Бросок '+D.rollParamLabel(c,'healing')+' (успех 4, подъём 8)', D.inp('bf-roll', 0, 'number')) + '</div>' : '') +
-      '<p class="sub" style="font-size:11px;margin:6px 0 0">' + (pid === 'drainPP' ? 'На персонажа панели, встречная проверка по броскам выше; успех — d6+1, подъём — d8+2' : 'На себя, ' + (['healing', 'greaterHealing', 'succor'].indexOf(pid) >= 0 ? 'проверка по броску выше' : 'без проверки')) + ' и без затрат ОС' + (p.du ? ' · ' + esc(p.du) : '') + '</p>',
+      '<p class="sub" style="font-size:11px;margin:6px 0 0">' + (pid === 'drainPP' ? 'На персонажа панели, встречная проверка по броскам выше; успех — d6+1, подъём — d8+2' : (pid==='growthShrink'?'Чужая сила, подтверждённая за столом':('На себя, ' + (['healing', 'greaterHealing', 'succor'].indexOf(pid) >= 0 ? 'проверка по броску выше' : 'без проверки')))) + ' и без затрат ОС' + (p.du ? ' · ' + esc(p.du) : '') + '</p>',
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       '<button class="btn bv" data-a="buffapply" data-id="' + pid + '">' + ic('spark') + ' Наложить</button>'));
   };
@@ -4208,7 +4253,7 @@
      R58: призыв и формы (beastFriend, summonAlly, zombie, shapeChange) из списка убраны —
      у них своя механика (D.pwRoute → A.summon / A.transform), она идёт до проверки пустой силы.
      Свои силы (D.isCust) не помечаются никогда: они заведомо ведутся за столом. */
-  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'banish', 'puppet', 'disguise', 'intangibility', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'growthShrink', 'detectArcana', 'fear', 'elemental', 'mindReading'];
+  var EMPTY_POWERS = ['blast', 'wave', 'envProtection', 'banish', 'puppet', 'disguise', 'intangibility', 'stun', 'blind', 'wallWalker', 'burrow', 'fly', 'speakLanguage', 'burst', 'divination', 'entangle', 'damageField', 'dispel', 'light', 'havoc', 'confusion', 'slumber', 'barrier', 'bolt', 'telekinesis', 'teleport', 'detectArcana', 'fear', 'elemental', 'mindReading'];
   D.isEmptyPower = function (p) {
     return !!p && !D.isCust(p.id) && EMPTY_POWERS.indexOf(p.id) >= 0;
   };
@@ -4247,7 +4292,7 @@
     var p = D.pwr(pid);
     if (!p || !p.du) return;
     if (D.stateNoActs(c)) { D.mc(); return; }
-    var choice=D.chosenTimed(c,pid,true);if(choice===null){D.toast('Выберите черту или параметр','err');return;}
+    var choice=D.chosenTimed(c,pid,true);if(pid==='growthShrink'&&D.formOf(c))return;if(choice===null){D.toast('Выберите черту или параметр','err');return;}
     var raises = +D.val('bf-raise'); if (!(raises >= 0 && raises <= 3)) raises = 0;
     /* RUN 57: Сокрушение без выбранного оружия не накладывается; привязка по uid */
     var bind = null;
@@ -4291,7 +4336,7 @@
       return;
     }
     D.mc();
-    if (!pushBuff(c, pid, raises, bind,choice)) return;
+    if (!pushBuff(c, pid, raises, bind,choice,pid==='growthShrink')) return;
     /* курсор в поиске сил — тот же приём, что в A.starToggle */
     var src = document.querySelector('[data-i="cq"]');
     var pos = src && src.selectionStart != null ? src.selectionStart : null;
@@ -4381,7 +4426,7 @@
   A.effextend = function (id) {
     var c = D.cur(), e = D.find(c.res.effects, id); if (!e) return;
     /* RUN 48: без таймера (remain === 0) — продление ничего не делает и не запускает счётчик */
-    if (e.by==='remote'){D.toast('Поддержание чужой силы согласуйте с заклинателем','i');return;}
+    if(e.by==='remote'){if(e.powerId==='growthShrink'&&e.sizeSteps269&&e.remain>0){var cid=c.id,remain=e.remain;D.confirmBox('Поддержание чужой силы','Заклинатель подтвердил оплату 2 ОС? Получатель ничего не платит.',function(){var live=D.get(cid),fx=live&&D.find(live.res.effects,id);if(!fx||fx.remain!==remain||!D.growthExtend269(fx))return;D.touch(live);D.render(true);});return;}D.toast('Поддержание чужой силы согласуйте с заклинателем','i');return;}
     if(e.gameTime&&D.gameClockExtend){D.gameClockExtend(c,id);return;}
     if (e.remain === 0) return;
     var cost = e.maintain || 1;
@@ -5417,7 +5462,7 @@ if (!g && slot === 'hand2') {
     light: [['0', 'Свет: норма', 0], ['-1', 'сумрак', -1], ['-2', 'темнота', -2], ['-4', 'кромешная тьма', -4]],
     range: [['0', 'Дистанция: ближняя', 0], ['-2', 'средняя', -2], ['-4', 'дальняя', -4]],
     stable: [['0', 'Опора: твёрдая', 0], ['-2', 'ненадёжная', -2]],
-    size: [['0', 'Размер цели: 0', 0], ['-4', 'мелкий −2', -4], ['-2', 'маленький −1', -2], ['2', '+1…+2', 2], ['4', '+3…+7', 4], ['6', '+8…+10', 6], ['8', '+11 и выше', 8]],
+    size: [['0', 'Размер: равный', 0], ['-6', '−6 относит.', -6], ['-4', '−4 относит.', -4], ['-2', '−2 относит.', -2], ['2', '+2 относит.', 2], ['4', '+4 относит.', 4], ['6', '+6 относит.', 6], ['8', '+8 (старое)', 8]],
     speed: [['0', 'Цель: обычная', 0], ['-1', 'быстрая 10+', -1], ['-2', 'очень быстрая 20+', -2]],
     called: [['0', 'Прицел: нет', 0], ['-2', 'конечность', -2], ['-4', 'голова / малая', -4], ['-6', 'крошечная', -6]]
   };
@@ -6209,7 +6254,7 @@ if (!g && slot === 'hand2') {
       light: [['0', 'норма'], ['-1', 'сумрак'], ['-2', 'темнота'], ['-4', 'кромешная']],
       range: [['0', 'ближняя'], ['-2', 'средняя'], ['-4', 'дальняя']],
       stable: [['0', 'твёрдая'], ['-2', 'ненадёжная']],
-      size: [['0', '0'], ['-4', 'мелкий'], ['-2', 'малый'], ['2', '+1…+2'], ['4', '+3…+7'], ['6', '+8…+10'], ['8', '+11 и выше']],
+      size: [['0', 'равный'], ['-6', '−6'], ['-4', '−4'], ['-2', '−2'], ['2', '+2'], ['4', '+4'], ['6', '+6'], ['8', '+8 (старое)']],
       speed: [['0', 'обычная'], ['-1', 'быстрая'], ['-2', 'очень быстрая']],
       called: [['0', 'нет'], ['-2', 'конечность'], ['-4', 'голова'], ['-6', 'крошечная']]
     };
@@ -6217,7 +6262,7 @@ if (!g && slot === 'hand2') {
     var modSegs = (targetName?'<p class="sub">Цель: '+esc(targetName.name)+(targetName.count>1?' (+'+(targetName.count-1)+')':'')+(targetName.kind==='melee'?(Number.isFinite(targetName.parry)?' · Защита '+targetName.parry:' · Защита скрыта'):'')+(targetName.sizeHidden?' · Размер скрыт':'')+'</p>':'')+(targetName?'<div class="seg-select-row"><label class="seg-label">База:</label><span class="sub">'+(targetName.kind==='ranged'?4:Number.isFinite(targetName.parry)?targetName.parry:'определит мастер')+'</span></div>':'<div class="seg-select-row"><label class="seg-label">База:</label><input type="number" class="seg-select" data-c="tnbase" data-fk="combat-tnbase" data-n="' + (c.cmb.actHand !== 1 ? '0' : '1') + '" value="' + ((c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) != null ? (c.cmb.actHand !== 1 ? c.cmb.arm1.tnBase : c.cmb.arm2.tnBase) : '') + '" placeholder="4" style="flex:1;min-width:0;box-sizing:border-box;border:1px solid var(--gold);background:var(--s1);font-size:13px;padding:6px;border-radius:4px"></div>') +
       seg('cover', 'Укрытие', SEGS.cover, true) +
       (type === 'ranged' ? seg('range', 'Дистанция', SEGS.range, true) + segSelect('Свет', 'light', SEGS.light) : '') +
-      segSelect('Размер', 'size', SEGS.size) +
+      segSelect('Размер относит.', 'size', SEGS.size) +
       (c.cmb.showExtraSegs ? (type === 'ranged' ? segSelect('Опора', 'stable', SEGS.stable) : '') + segSelect('Скорость', 'speed', SEGS.speed) +
         '<label class="mf"><span>Ручная поправка (+/−)</span><input type="number" step="1" min="-50" max="50" data-c="cmbmod" data-k="manual" data-fk="combat-manual-mod" value="'+(Number((act.mods||{}).manual)||0)+'"></label>' : '') +
       '<div class="fr" style="margin:4px 0 0;gap:4px"><button class="btn bh sm" data-a="cmbx">' + (c.cmb.showExtraSegs ? '⚙ Свернуть' : '⚙ Развернуть') + '</button></div>';

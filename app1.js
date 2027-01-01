@@ -1310,10 +1310,12 @@
     });
     D.allHindIds(c).forEach(function (id) { var d = D.hd(id); if (d && d.fx && d.fx.run) runFix = Math.max(runFix, d.fx.run); });
     if (runFix) run = Math.min(run, runFix);
-    var size = (R.size || 0) + D.fxSum(c, 'size');
+    var baseSize = (R.size || 0) + D.fxSum(c, 'size');
+    var size = D.heroSize269 ? D.heroSize269(c,baseSize).size : baseSize;
     var parry = Math.max(2, 2 + Math.floor(D.skTot(c, 'fighting') / 2) + sld + wpar + D.fxSum(c, 'parry'));
     /* TASK 1: броня не входит в Стойкость — она идёт отдельно в d.arm */
     var tough = 2 + Math.floor(D.atEff(c, 'vigor') / 2) + size + D.fxSum(c, 'tough');
+    if(size<baseSize)tough=Math.max(2,tough);
     /* «Уродство» (ugly) в данных без fx; c.chaMod — значение игрока, не мутируется */
     var cha = D.fxSum(c, 'cha') + D.flawMod(c, 'cha') + (c.chaMod || 0);
     var ben = Math.max(0, 3 + D.fxSum(c, 'ben'));
