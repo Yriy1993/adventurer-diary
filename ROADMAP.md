@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05F — 2 января 2027, b276 без bump
+
+Route-bound financial admission local + recorder PASS (346 checks). GM-only contract v1, static synthetic projections, no real provider, 05G после проверенного checkpoint. Native YQL/isolation, cost-incurring ingress physical stop, authoritative cutoff/meter calibration/least privilege и ограничение внешних расходов требуют отдельного CLOUD-06 provisioning design, не начинать автоматически; 05A defaults и batch OFF сохраняются. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).
+
 ## CLOUD-05E — 2 января 2027, b276 без bump
 
 Локальный lag-aware candidate PASS (311 checks), delay сам по себе допускается только при synthetic authoritative proof с finite external/attempt envelope и fresh local counters. Provisional billing/watermark и actual observations раздельно, coverage-only release, unresolved rollover carry, GM-only/explicit resume. Предложенный тестовый cap 2 ₽ uncovered/external, 0.50 ₽ external ceiling, не production policy; действующие 50 ₽ target/1 ₽ recovery/300s остаются. Реальные cutoff/period/metrics/атрибуция, pre-admission physical stop, multi-instance native ledger и calibration — отдельное согласованное ТЗ без live costs; production fail closed. [CLOUD_05E_REPORT.md](CLOUD_05E_REPORT.md).

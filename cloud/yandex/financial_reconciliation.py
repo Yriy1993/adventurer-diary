@@ -12,7 +12,8 @@ import sqlite3
 
 from billing_readonly import decimal_value, exact_sum, multiply, Period
 from financial_guard import (FinancialCompactService, Policy, TARIFF, MICRO,
-    MONEY_FIELDS, QUOTA_UNITS, calendar, sql, one, MAX_RECOVERY, positive_int)
+    MONEY_FIELDS, QUOTA_UNITS, calendar, MAX_RECOVERY, positive_int)
+from financial_rows import ROWS
 from server import encode, valid_id, Fault, fingerprint, MAX_REQUESTS
 
 FIXTURE = "synthetic_verified_05e"
@@ -109,7 +110,7 @@ class LagFinancialService(FinancialCompactService):
         return state
 
     def _save(self,tx,state):
-        sql(tx,"UPDATE fg_control SET snapshot=? WHERE account=?",(encode(state),self.account))
+        ROWS.update(tx,"control",(self.account,),{"snapshot":encode(state)})
 
     def _current(self,state,now):
         return state["baselines"].get(str(calendar(now)[0]))
@@ -230,20 +231,18 @@ class LagFinancialService(FinancialCompactService):
     def _record(self,tx,id,keys,now,size,mode,hold,state,fence,op=None):
         super()._record(tx,id,keys,now,size,mode,hold,state,fence,op)
         if state=="denied":
-            sql(tx,"UPDATE fg_attempt SET finished_at=? WHERE account=? AND attempt=?",
-                (now,self.account,id))
+            ROWS.update(tx,"attempt",(self.account,id),{"finished_at":now})
 
     def _finish(self,tx,id,state):
         super()._finish(tx,id,state)
         if state=="done":
-            sql(tx,"UPDATE fg_attempt SET finished_at=? WHERE account=? AND attempt=? AND state='done' AND finished_at IS NULL",
-                (self._now(),self.account,id))
+            row=ROWS.get(tx,"attempt",(self.account,id))
+            if row and row["state"]=="done" and row["finished_at"] is None:
+                ROWS.update(tx,"attempt",(self.account,id),{"finished_at":self._now()})
 
-    def _confirm_receipt(self,tx,op):
-        super()._confirm_receipt(tx,op)
+    def _receipt_finish_row(self,tx,row):
         # Conservative finish marker is the time of matching receipt observation.
-        sql(tx,"UPDATE fg_attempt SET finished_at=? WHERE account=? AND campaign=? AND actor=? AND op_id=? AND op_fp=? AND state='done' AND finished_at IS NULL",
-            (self._now(),self.account,op["scope"]["campaignId"],op["scope"]["actorId"],op["id"],fingerprint(op)))
+        ROWS.update(tx,"attempt",(self.account,row["attempt"]),{"state":"done","finished_at":self._now()})
 
     def _reserve(self,tx,action,raw,bearer,authorize,id,mode):
         # Preserve the parent's admission transaction and single ledger. A
@@ -399,8 +398,7 @@ class LagFinancialService(FinancialCompactService):
                     resolve_obs=True
             # All validation above, then atomic inclusion evidence on existing rows.
             for aid,record in matched.items():
-                sql(tx,"UPDATE fg_attempt SET evidence=? WHERE account=? AND attempt=?",
-                    (encode(record),self.account,aid))
+                ROWS.update(tx,"attempt",(self.account,aid),{"evidence":encode(record)})
             state["proofSeen"][p["proofId"]]=proof_digest
             state["baselines"][key]={"proofId":p["proofId"],"revision":p["revision"],"digest":proof_digest,
                 "periodStart":ps,"periodEnd":pe,"cutoff":p["cutoff"],"issuedAt":p["issuedAt"],

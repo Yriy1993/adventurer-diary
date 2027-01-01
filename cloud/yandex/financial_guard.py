@@ -13,6 +13,7 @@ from hashlib import sha256
 
 from compact_service import CompactService, READ_ACTIONS
 from compact_store import SQLiteCompactStore, UnknownCommit
+from financial_rows import ROWS, FinancialRecorderStore
 from bootstrap import BootstrapService, PublicVerifier, GAME_AUD, GAME_SCOPE
 from invite_sessions import _token_hash, _code_hash, RATE_WINDOW, RATE_LIMIT
 from server import Fault, reject, parse, encode, valid_id, MAX_BODY, MAX_REQUESTS, validate_op, fingerprint
@@ -185,23 +186,13 @@ CREATE TABLE IF NOT EXISTS fg_audit(
 """
 
 
-def sql(tx,q,p=()):
-    if tx.native: raise RuntimeError("SQLite prototype only")
-    if tx.readonly and not q.startswith("SELECT "): raise RuntimeError("readonly")
-    return tx.executor(q,p)
-
-
-def one(tx,q,p=()):
-    r=sql(tx,q,p)
-    return r[0] if r else None
-
 
 class FinancialCompactService(CompactService):
     """Same control, budget, roles, game transaction and receipts as 04A.
     New ledger derives scoped counters from bounded rows, not parallel counters.
     """
     def __init__(self,store,account,server_key,deadline,operator_campaign,policy=Policy(),clock=None):
-        if type(store) is not SQLiteCompactStore: raise ValueError("SQLite only")
+        if type(store) not in (SQLiteCompactStore,FinancialRecorderStore): raise ValueError("SQLite or explicit local SDK recorder only")
         if type(self) is FinancialCompactService and getattr(policy,"fixture_only",False):
             raise ValueError("candidate policy requires isolated candidate service")
         super().__init__(store,account,server_key,deadline,clock)
@@ -217,23 +208,24 @@ class FinancialCompactService(CompactService):
             else:
                 if tx.get("budget",(self.account,))["requests"]!=0:
                     raise ValueError("existing activity requires explicit migration")
-                sql(tx,"INSERT INTO fg_control VALUES(?,?,?,?,?,?,?,?,?)",
-                    (self.account,policy.key,self.operator_campaign,0,1,"initial_metrics",self._now(),None,0))
+                ROWS.insert(tx,"control",{"account":self.account,"policy":policy.key,"operator_campaign":self.operator_campaign,
+                    "fence":0,"paused":1,"reason":"initial_metrics","last_now":self._now(),"snapshot":None,"command_count":0})
         self.store.transact(init,tag="finance-init")
 
     def _guard(self,tx):
-        return one(tx,"SELECT * FROM fg_control WHERE account=?",(self.account,))
+        return ROWS.get(tx,"control",(self.account,))
 
     def _time(self,tx,r):
         now=self._now()
         if now<r["last_now"]: reject(503,"unavailable")
-        sql(tx,"UPDATE fg_control SET last_now=? WHERE account=?",(now,self.account))
+        ROWS.update(tx,"control",(self.account,),{"last_now":now})
         return now
 
     def _latch(self,tx,r,reason):
+        # Fresh point read within the same transaction, exact monotone fence.
+        r=self._guard(tx)
         if not r["paused"] or r["reason"]!=reason:
-            sql(tx,"UPDATE fg_control SET paused=1,reason=?,fence=fence+1 WHERE account=?",
-                (reason,self.account))
+            ROWS.update(tx,"control",(self.account,),{"paused":1,"reason":reason,"fence":r["fence"]+1})
 
     def _metrics(self,r,now):
         try:return usage_snapshot(json.loads(r["snapshot"]),self.account,now,self.policy.freshness)
@@ -248,7 +240,7 @@ class FinancialCompactService(CompactService):
 
     def _attempts(self,tx):
         # Bounded by MAX_REQUESTS normal and MAX_RECOVERY recovery; never evict.
-        rows=sql(tx,"SELECT * FROM fg_attempt WHERE account=? LIMIT ?",(self.account,MAX_REQUESTS+MAX_RECOVERY+1))
+        rows=ROWS.attempts(tx,self.account)
         if len(rows)>MAX_REQUESTS+MAX_RECOVERY: reject(503,"unavailable")
         return rows
 
@@ -287,9 +279,15 @@ class FinancialCompactService(CompactService):
         return None
 
     def _record(self,tx,id,keys,now,size,mode,hold,state,fence,op=None):
-        sql(tx,"INSERT INTO fg_attempt(account,attempt,campaign,actor,session,ts,bytes,mode,reserved,cost,state,fence,op_id,op_fp,evidence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        ROWS.insert(tx,"attempt",dict(zip(("account","attempt","campaign","actor","session","ts","bytes","mode",
+            "reserved","cost","state","fence","op_id","op_fp","evidence"),
             (self.account,id,*keys,now,size,mode,hold,hold,state,fence,
-             op["id"] if op else "",fingerprint(op) if op else "",None))
+             op["id"] if op else "",fingerprint(op) if op else "",None))))
+
+    def _duplicate_inflight(self,tx,r,matching):
+        # 05A behavior remains conservative. A routed fixture may distinguish
+        # concurrent reservation from already unknown commit.
+        self._latch(tx,r,"unresolved_operation")
 
     def _reserve(self,tx,action,raw,bearer,authorize,id,mode):
         r=self._guard(tx); now=self._now()
@@ -331,8 +329,9 @@ class FinancialCompactService(CompactService):
             keys=self._scope(tx,action,b,bearer,now)
             if action=="submit":
                 op=validate_op(b["payload"])
-                if any(x["campaign"]==keys[0] and x["actor"]==keys[1] and x["op_id"]==op["id"] and x["state"] in ("unknown","reserved") for x in rows):
-                    self._latch(tx,r,"unresolved_operation")
+                matching=[x for x in rows if x["campaign"]==keys[0] and x["actor"]==keys[1] and x["op_id"]==op["id"] and x["state"] in ("unknown","reserved")]
+                if matching:
+                    self._duplicate_inflight(tx,r,matching)
                     reject(409,"conflict")
         except (Fault,KeyError,TypeError,ValueError) as e:
             self._record(tx,id,keys,now,size,mode,self.policy.reserve,"denied",r["fence"])
@@ -348,12 +347,19 @@ class FinancialCompactService(CompactService):
 
     def _finish(self,tx,id,state):
         if state=="unknown":self._latch(tx,self._guard(tx),"unknown_commit")
-        sql(tx,"UPDATE fg_attempt SET state=? WHERE account=? AND attempt=? AND state='reserved'",
-            (state,self.account,id))
+        row=ROWS.get(tx,"attempt",(self.account,id))
+        if row and row["state"]=="reserved":
+            ROWS.update(tx,"attempt",(self.account,id),{"state":state})
+
+    def _receipt_finish_row(self,tx,row):
+        ROWS.update(tx,"attempt",(self.account,row["attempt"]),{"state":"done"})
 
     def _confirm_receipt(self,tx,op):
-        sql(tx,"UPDATE fg_attempt SET state='done' WHERE account=? AND campaign=? AND actor=? AND op_id=? AND op_fp=? AND state='unknown'",
-            (self.account,op["scope"]["campaignId"],op["scope"]["actorId"],op["id"],fingerprint(op)))
+        # Bounded account prefix read then exact PK writes, no arbitrary native scan.
+        identity=(op["scope"]["campaignId"],op["scope"]["actorId"],op["id"],fingerprint(op))
+        for row in self._attempts(tx):
+            if row["state"]=="unknown" and tuple(row[k] for k in ("campaign","actor","op_id","op_fp"))==identity:
+                self._receipt_finish_row(tx,row)
 
     def _call(self,action,raw,bearer,authorize,mode,attempt_id):
         id=valid_id(attempt_id or secrets.token_hex(16))
@@ -418,13 +424,27 @@ class FinancialCompactService(CompactService):
                 old=json.loads(r["snapshot"]) if r["snapshot"] else None
                 if old and snap["updatedAt"]<old["updatedAt"]:raise ValueError("older")
                 if old and snap["updatedAt"]==old["updatedAt"] and snap!=old:raise ValueError("changed same timestamp")
-                sql(tx,"UPDATE fg_control SET snapshot=? WHERE account=?",(encode(snap),self.account))
+                ROWS.update(tx,"control",(self.account,),{"snapshot":encode(snap)})
             except (ValueError,TypeError,KeyError,OverflowError):
                 problem="metrics_invalid"
-                sql(tx,"UPDATE fg_control SET snapshot=NULL WHERE account=?",(self.account,))
+                ROWS.update(tx,"control",(self.account,),{"snapshot":None})
             if problem:self._latch(tx,r,problem)
             return {"accepted":not problem,"reason":problem}
         return self.store.transact(work,tag="verified-usage")
+
+    def _resume_problem(self,tx,r,now):
+        self._control(tx)
+        snap,problem=self._metrics_for_tx(tx,r,now)
+        rows=self._attempts(tx)
+        if problem:return problem
+        if any(x["state"] in ("reserved","unknown") for x in rows):return "unresolved_operation"
+        limit=self._limits(rows,("","",""),now,0,snap,"normal")
+        if limit:return limit
+        if r["command_count"]>=MAX_AUDIT-1:return "audit_limit"
+        legacy=tx.get("budget",(self.account,))
+        if legacy["requests"]>=MAX_REQUESTS or (legacy["window_id"]==now//RATE_WINDOW and legacy["window_count"]>=self.policy.rates[0]):
+            return "request_limit"
+        return None
 
     def private_control(self,action,raw,bearer,authorize):
         """No public route. Explicit authorized GM lease+JWT and account operator.
@@ -448,22 +468,13 @@ class FinancialCompactService(CompactService):
                 reject(409,"conflict")
             if want==bool(r["paused"]):return {"paused":want,"fence":r["fence"]}
             if not want:
-                self._control(tx)
-                snap,problem=self._metrics_for_tx(tx,r,now)
-                rows=self._attempts(tx)
-                if (problem or any(x["state"] in ("reserved","unknown") for x in rows) or
-                        self._limits(rows,("","",""),now,0,snap,"normal") or
-                        r["command_count"]>=MAX_AUDIT-1):reject(429,"quota")
-                # Permanent legacy cap cannot be resumed through financial switch.
-                legacy=tx.get("budget",(self.account,))
-                if legacy["requests"]>=MAX_REQUESTS or (legacy["window_id"]==now//RATE_WINDOW and legacy["window_count"]>=self.policy.rates[0]):reject(429,"quota")
+                if self._resume_problem(tx,r,now):reject(429,"quota")
             fence=r["fence"]+1
             if r["command_count"]<MAX_AUDIT:
                 seq=r["command_count"]+1
-                sql(tx,"INSERT INTO fg_audit VALUES(?,?,?,?,?)",(self.account,seq,action,now,fence))
-                sql(tx,"UPDATE fg_control SET command_count=? WHERE account=?",(seq,self.account))
-            sql(tx,"UPDATE fg_control SET paused=?,reason=?,fence=? WHERE account=?",
-                (int(want),"manual" if want else "",fence,self.account))
+                ROWS.insert(tx,"audit",{"account":self.account,"seq":seq,"action":action,"ts":now,"fence":fence})
+                ROWS.update(tx,"control",(self.account,),{"command_count":seq})
+            ROWS.update(tx,"control",(self.account,),{"paused":int(want),"reason":"manual" if want else "","fence":fence})
             return {"paused":want,"fence":fence}
         try:return 200,self.store.transact(work,tag="private-control")
         except Fault as e:return e.status,{"error":e.code}
@@ -513,7 +524,7 @@ class FinancialCompactService(CompactService):
         ev=valid_id(reading["evidenceId"]); valid_id(attempt)
         def work(tx):
             r=self._guard(tx); now=self._time(tx,r)
-            x=one(tx,"SELECT * FROM fg_attempt WHERE account=? AND attempt=?",(self.account,attempt))
+            x=ROWS.get(tx,"attempt",(self.account,attempt))
             if not x or x["state"] not in ("done","denied") or type(reading["asOf"]) is not int or not x["ts"]*1000<=reading["asOf"]<=now*1000:
                 reject(409,"conflict")
             proof=encode(reading)
@@ -522,8 +533,7 @@ class FinancialCompactService(CompactService):
                 return True
             if any(y["evidence"] and json.loads(y["evidence"])["evidenceId"]==ev for y in self._attempts(tx)):
                 reject(409,"conflict")
-            sql(tx,"UPDATE fg_attempt SET cost=?,evidence=? WHERE account=? AND attempt=?",
-                (reading["amountMicro"],proof,self.account,attempt))
+            ROWS.update(tx,"attempt",(self.account,attempt),{"cost":reading["amountMicro"],"evidence":proof})
             if reading["amountMicro"]>x["reserved"]:self._latch(tx,r,"reserve_exceeded")
             return True
         return self.store.transact(work,tag="financial-reconcile")

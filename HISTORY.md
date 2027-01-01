@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-05F (02.01.2027, b276): isolated route-bound 05A/05E ledger, shared point/range row adapter SQLite/native SDK recorder, atomic route authority, independent stop and GM v1 projection/static fixtures; 346 PASS (35 новых). Native live/production SKIP, main b275/runtime unchanged. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).
+
 - CLOUD-05E (02.01.2027, b276 без bump): synthetic opt-in SQLite lag-aware reconciliation поверх 05A; exact coverage/cutoff, external risk, durable withheld/recovery/restart/rollover, no double count, GM-only. 311 PASS (42 новых); 05A defaults, runtime, main и реальные ресурсы неизменны. [CLOUD_05E_REPORT.md](CLOUD_05E_REPORT.md).
 
 - CLOUD-05D (02.01.2027, b276 без bump): 5 ограниченных read-only Billing RPC SUCCESS, старый strict parser DAY anchor выявил UTC+03 при UTC dates; корректировка parser/partial verified SKU catalog, финальная пара PASS, кабинет rounded match, unknown RU/watermark и 05A paused. 269 local PASS (55 новых), отдельная privacy check PASS; никаких ресурсных изменений, main b275. [CLOUD_05D_REPORT.md](CLOUD_05D_REPORT.md).

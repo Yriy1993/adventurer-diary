@@ -25,7 +25,10 @@ class CompactService:
             raise ValueError("private 32-byte key required")
         if type(deadline) is not int or not self.clock()<deadline<=self.clock()+MAX_SECONDS:
             raise ValueError("bounded deadline required")
-        self.key_id=hashlib.sha256(server_key).hexdigest()
+        self.key_id=self._key_identity(server_key)
+
+    def _key_identity(self,server_key):
+        return hashlib.sha256(server_key).hexdigest()
 
     def initialize_fixture(self):
         """Private, offline synthetic operator; schema applied separately by operator.

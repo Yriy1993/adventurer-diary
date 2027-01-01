@@ -1,0 +1,16 @@
+-- 05F draft only: never provisioned/applied; no native enforcement claimed.
+-- Same rows and keys as the SQLite financial guard, not a second ledger.
+CREATE TABLE fg_control (
+ account Utf8 NOT NULL, policy Utf8 NOT NULL, operator_campaign Utf8 NOT NULL,
+ fence Uint64 NOT NULL, paused Uint64 NOT NULL, reason Utf8 NOT NULL,
+ last_now Uint64 NOT NULL, snapshot Utf8, command_count Uint64 NOT NULL,
+ PRIMARY KEY (account));
+CREATE TABLE fg_attempt (
+ account Utf8 NOT NULL, attempt Utf8 NOT NULL, campaign Utf8 NOT NULL,
+ actor Utf8 NOT NULL, session Utf8 NOT NULL, ts Uint64 NOT NULL, bytes Uint64 NOT NULL,
+ mode Utf8 NOT NULL, reserved Uint64 NOT NULL, cost Uint64 NOT NULL,
+ state Utf8 NOT NULL, fence Uint64 NOT NULL, op_id Utf8 NOT NULL, op_fp Utf8 NOT NULL,
+ evidence Utf8, finished_at Uint64, PRIMARY KEY (account, attempt));
+CREATE TABLE fg_audit (
+ account Utf8 NOT NULL, seq Uint64 NOT NULL, action Utf8 NOT NULL,
+ ts Uint64 NOT NULL, fence Uint64 NOT NULL, PRIMARY KEY (account, seq));

@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-05F / b276 без bump** (02.01.2027): единый fixture-only financial admission, bound account/independent operator stop, exact row/transaction contract SQLite + native SDK recorder (не live), concurrent multi-instance/receipt-first/crash recovery, GM-only contract v1 и static fixtures. 346 PASS (35 новых). Production disabled, 05A defaults/batch OFF/main b275/runtime/ресурсы неизменны. 05G после checkpoint. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).
+
 **CLOUD-05E / b276 без bump** (02.01.2027): isolated lag-aware candidate PASS (311 local checks, 42 новых). Reuse 05A durable ledger/atomic gate; отдельно billed preliminary vs local observed vs conservative reserve/external bound; только synthetic authoritative cutoff/inclusion, unknown/rollover carry, explicit resume и GM-only. 05A defaults (300s/50 ₽/1 ₽) неизменны, production fail closed, main b275, cloud/runtime unaffected. [CLOUD_05E_REPORT.md](CLOUD_05E_REPORT.md).
 
 **CLOUD-05D / b276 без bump** (02.01.2027): реальный read-only proof PASS, 5/6 разрешённых report RPC, 2 финальных нормализованы; account/SKU точные итоги совпали, кабинет согласуется по округлению. Обнаружен DAY grouping UTC+03 при UTC date selection, обработка исправлена без выдачи fresh; 4 verified SKU, RU unavailable; 269 local PASS (55 новых), GM-only/fail-closed. 05A реально не подключён, main b275, runtime/ресурсы неизменны. [CLOUD_05D_REPORT.md](CLOUD_05D_REPORT.md).
