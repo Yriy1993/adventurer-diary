@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05G — 2 января 2027, b277
+
+Локальные 05F/G PASS; b277 UI использует реальные по структуре, но полностью вымышленные серверные проекции. Production fail closed, main b275. Следующий ограниченный пакет CLOUD-06: проект provisioning для отдельного тестового окружения (без создания ресурсов), IAM/identity, account scope, реальные доказательства cutoff и счётчиков/атрибуции, bounded costs и физическая остановка ingress до admission, native transaction/isolation proof plan и тарифная калибровка. 50 ₽ ориентир, не гарантированный PAYG cap. Только после отдельного ТЗ; не начинать автоматически. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).
+
 ## CLOUD-05F — 2 января 2027, b276 без bump
 
 Route-bound financial admission local + recorder PASS (346 checks). GM-only contract v1, static synthetic projections, no real provider, 05G после проверенного checkpoint. Native YQL/isolation, cost-incurring ingress physical stop, authoritative cutoff/meter calibration/least privilege и ограничение внешних расходов требуют отдельного CLOUD-06 provisioning design, не начинать автоматически; 05A defaults и batch OFF сохраняются. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).

@@ -2662,3 +2662,5 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .fin276-confirm{min-width:0;border:1px solid var(--fa,#c5a15b);border-radius:7px;padding:7px}
 .fin276-confirm p,.fin276-message{margin:3px 0;line-height:1.35}
 @media(max-width:440px){.fin276{padding:7px}.fin276-summary,.fin276-metrics,.fin276-quotas{gap:4px}.fin276-row{padding:5px}.fin276-actions button{flex-basis:100%}.fin276-body>.fin276-row{flex-direction:column;gap:3px}}
+
+.fin277-thresholds{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fin277-thresholds input{width:3.5em;min-width:0;flex:0 1 3.5em}.fin276-row>span{min-width:0;overflow-wrap:anywhere}

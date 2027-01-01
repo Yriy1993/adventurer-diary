@@ -23,7 +23,7 @@ D.fatal=e=>{fatal.push(String(e.stack||e));throw e;};
 D.toast=()=>{};D.SND.play=()=>{};
 // Seed a b265-compatible synthetic save before the new module exists. app1 schema is unchanged.
 window.SW_BUILD='265';D.load();const c=D.norm(D.mk());c.id='synthetic-local-hero';c.name='Локальный герой';D.S.chars=[c];D.profileName();D.save();
-window.SW_BUILD='276';load('cloud-connect.js');load('app6.js');
+window.SW_BUILD='277';load('cloud-connect.js');load('app6.js');
 const net=D.net={state:{tab:'host',room:'',peers:{},invite:'',answer:'',useStun:false},onchange:[],onhello:[],supported:true,
  online:{state:{active:false,role:'',code:''},campaigns:()=>[],status:()=>'',fmt:x=>x,norm:x=>x.trim(),guestJoin:s=>{network.push(['online join',s]);return true;}},
  guestJoin:s=>{network.push(['local join',s]);return true;},hostAccept:s=>{network.push(['local accept',s]);return true;},closeAll:()=>{network.push('close all');}};
@@ -56,7 +56,7 @@ function ft(){return finance()?.textContent||'';}
   check('explicit demo banner and zero payable not unknown',ft().includes('Демо — не подключено к реальному аккаунту')&&ft().includes('0 ₽ · демо'));
   check('compact details collapsed by default',!finance().querySelector('details').hasAttribute('open'));
   finance().querySelector('details').setAttribute('open','');
-  scenario('forecast');await waitFor(()=>ft().includes('Прогноз 100%'));
+  scenario('forecast');await waitFor(()=>ft().includes('Прогноз')&&ft().includes('Нет данных'));
   check('forecast only warning, not pause',ft().includes('Демо готово')&&!finance().querySelector('[data-fin276="pause"]').disabled);
   scenario('unavailable');await waitFor(()=>ft().includes('Данные отсутствуют или устарели'));
   check('unavailable displays no data, resume disabled',ft().includes('Нет данных')&&finance().querySelector('[data-fin276="resume"]').disabled);
@@ -69,6 +69,9 @@ function ft(){return finance()?.textContent||'';}
   const budget=finance().querySelector('#finance-budget276');budget.value='-5';finClick('budget');
   check('invalid budget rejected',ft().includes('Введите сумму от 2 до')&&finance().querySelector('#finance-budget276').value==='50');
   finance().querySelector('#finance-budget276').value='50,25';finClick('budget');check('valid demo budget updates',ft().includes('50,25 ₽ · демо'));
+  finance().querySelector('#finance-reserve277').value='0,35';finClick('reserve');check('reserve saved',finance().querySelector('#finance-reserve277').value==='0.35');
+  finance().querySelector('#finance-warn1277').value='65';finance().querySelector('#finance-warn2277').value='85';finClick('thresholds');check('thresholds saved',finance().querySelector('#finance-warn1277').value==='65');
+  check('billing and operational clocks separate',ft().includes('Получено: SKU')&&ft().includes('Синтетическая исходная граница')&&ft().includes('Остатки квот не рассчитаны'));
   scenario('lost');await waitFor(()=>ft().includes('Неизвестен результат операции'));
   check('lost response blocks resume',finance().querySelector('[data-fin276="resume"]').disabled&&ft().includes('2 ожидают'));
   finClick('recover');await waitFor(()=>ft().includes('подтверждено 1'));
@@ -85,8 +88,8 @@ function ft(){return finance()?.textContent||'';}
   click('nettab','host');await waitFor(()=>has('#cloud-finance276 .fin276'));
   check('role switch retains local settings and queue',ft().includes('50,25 ₽ · демо')&&ft().includes('1 ожидают / 1 подтверждено'));
   check('currency values not injected into actual app save or network',JSON.stringify(D.S)===before&&JSON.stringify([...storage])===persist&&network.length===0);
-  check('demo persistence is separately namespaced',[...demoStorage.keys()].every(k=>k.startsWith('sw.fin276.demo.v1:')));
+  check('demo persistence is separately namespaced',[...demoStorage.keys()].every(k=>k.startsWith('sw.fin277.demo.v1:')));
   click('mclose');check('closed modal cannot be reopened by async finance',!has('#cloud-finance276'));
   check('no fatal DOM actions',fatal.length===0);
-  console.log(checks+' b276 finance DOM checks passed (no layout engine)');
+  console.log(checks+' b277 finance DOM checks passed (no layout engine)');
 })().catch(e=>{console.error(e);process.exitCode=1;});

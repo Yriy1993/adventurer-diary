@@ -41,8 +41,9 @@ class ReleaseGuardTest(unittest.TestCase):
             return json.dumps(sorted(xs))
         shell = core | {"index.html", "reset.html", "manifest.webmanifest", "style.css", "style-add.css", "icon.svg", "icon-192.png", "icon-512.png"}
         if n >= 276:
-            shell |= guard.FINANCE_RUNTIME
-            for name in guard.FINANCE_RUNTIME:
+            finance = guard.FINANCE_277_RUNTIME if n >= 277 else guard.FINANCE_RUNTIME
+            shell |= finance
+            for name in finance:
                 self.write(name, "synthetic browser ESM")
             self.write("app6.js", "import('./cloud/financial-demo.mjs')")
         self.write("index.html", f"var BUILD = '{n}'; var CORE = {array(core)}; var PATCHES = [];")
@@ -70,6 +71,24 @@ class ReleaseGuardTest(unittest.TestCase):
         self.build(276)
         self.commit()
         self.assertEqual(self.errors(), [])
+
+    def test_positive_b277(self):
+        self.build(277)
+        self.write("cloud/financial-demo.mjs", "import {x} from './financial-fixtures.mjs'")
+        self.commit()
+        self.assertEqual(self.errors(), [])
+
+    def test_b277_requires_fixture(self):
+        self.build(277)
+        (self.repo / "cloud/financial-fixtures.mjs").unlink()
+        self.commit()
+        self.assertTrue(any("finance ESM dependencies" in e for e in self.errors()))
+
+    def test_b276_rejects_b277_fixture(self):
+        self.build(276)
+        self.write("cloud/financial-fixtures.mjs", "export const x=1")
+        self.commit()
+        self.assertTrue(any("b277-only" in e for e in self.errors()))
 
     def test_b276_requires_finance_modules_precache(self):
         self.build(276)

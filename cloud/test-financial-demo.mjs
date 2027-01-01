@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createFinancialDemo,renderFinancialDemo,parseBudget,DEMO_PREFIX} from './financial-demo.mjs';
+import {createFinancialDemo,renderFinancialDemo,parseBudget,parseReserve,parseThresholds,DEMO_PREFIX} from './financial-demo.mjs';
 function fixture(){
   let now=Date.parse('2027-01-02T10:00:00Z');
   const map=new Map([['realGameSave','untouched'],['room-credential','not-a-demo-credential']]);
@@ -9,9 +9,9 @@ function fixture(){
 }
 test('normal demo shows synthetic zero payable and separate forecast and charges',()=>{
   const {demo}=fixture(),v=demo.view('master');
-  assert.equal(v.snapshot.payable.value,0);assert.equal(v.snapshot.payable.quality,'actual');
-  assert.equal(v.snapshot.forecast.quality,'estimate');assert.equal(v.budget,50);assert.equal(v.paused,false);
-  assert.equal(v.snapshot.quotas.length,5);const html=renderFinancialDemo(v,'master');
+  assert.equal(v.projection.providerBilled.money.payable.value,'0');assert.equal(v.projection.providerBilled.money.payable.quality,'actual');
+  assert.equal(v.projection.providerBilled.money.forecast.quality,'unavailable');assert.equal(v.budget,50);assert.equal(v.paused,false);
+  assert.equal(Object.keys(v.projection.providerBilled.matchedBilled).length,5);const html=renderFinancialDemo(v,'master');
   assert.match(html,/Демо — не подключено к реальному аккаунту/);assert.match(html,/0 ₽ · демо/);
   assert.match(html,/Квоты и расходы/);assert.doesNotMatch(html,/<details[^>]* open/);
 });
@@ -22,9 +22,9 @@ test('player projection has no account financial data, no controls, own queue on
   for(const s of ['К оплате','Квоты и расходы','Ориентир','finance-demo-account','data-fin276','₽'])assert.ok(!h.includes(s));
   assert.throws(()=>demo.scenario('player','unavailable'));assert.throws(()=>demo.pause('player'));assert.throws(()=>demo.budget('player','5'));
 });
-test('forecast 70/90/100 warns without automatic stop; actual budget cap latches',()=>{
+test('70/90 estimates warn without automatic stop; actual budget cap latches',()=>{
   const {demo}=fixture();
-  for(const [scenario,level] of [['warn70',70],['warn90',90],['forecast',100]]){
+  for(const [scenario,level] of [['warn70',70],['warn90',90]]){
     const v=demo.scenario('master',scenario);assert.ok(v.warningLevels.some(w=>w.level===level));assert.equal(v.paused,false);
   }
   assert.equal(demo.scenario('master','limit').paused,true);
@@ -32,7 +32,7 @@ test('forecast 70/90/100 warns without automatic stop; actual budget cap latches
 });
 test('unavailable separate from zero, stale automatically stops; no auto resume',async()=>{
   const {demo}=fixture();
-  const v=demo.scenario('master','unavailable');assert.equal(v.snapshot.payable.value,null);
+  const v=demo.scenario('master','unavailable');assert.equal(v.projection.providerBilled.money.payable.value,null);
   assert.equal(v.paused,true);assert.match(renderFinancialDemo(v,'master',{open:true}),/Нет данных/);
   assert.equal(await demo.resume('master',v.fence,true),false);
   assert.equal(demo.scenario('master','stale').stale,true);
@@ -81,4 +81,38 @@ test('corrupt demo state fails closed without deleting data',()=>{
 test('storage collision on second writer is fail closed',()=>{
   const {demo,open}=fixture();const another=open();demo.pause('master');assert.throws(()=>another.budget('master','55'));
   assert.equal(open().view('master').paused,true);
+});
+
+import {FINANCIAL_FIXTURES} from './financial-fixtures.mjs';
+import {readFileSync} from 'node:fs';
+test('exact static 05F contract, separate source clocks and unknown quota',()=>{
+  assert.deepEqual(FINANCIAL_FIXTURES,JSON.parse(readFileSync(new URL('./yandex/financial_ui_fixtures.json',import.meta.url))));
+  const {demo,advance}=fixture(),v=demo.view('master'),h=renderFinancialDemo(v,'master',{open:true});
+  assert.equal(v.projection.providerBilled.watermark,null);
+  assert.equal(v.projection.providerBilled.matchedBilled.ydbRU.value,null);
+  assert.equal(v.projection.exactCombinedTotal.value,null);
+  assert.match(h,/ГиБ·месяц/);assert.match(h,/12,35 ₽/);assert.match(h,/Остатки квот не рассчитаны/);
+  advance(1000);assert.deepEqual(demo.view('master').projection,v.projection);
+  const a=demo.scenario('master','forecast');assert.equal(a.paused,false);assert.equal(a.projection.providerBilled.money.forecast.value,null);
+});
+test('local reserve and thresholds validate and persist without changing fixture',()=>{
+  const {demo,open}=fixture(),v=demo.view('master');
+  for(const s of ['0','0.19','1.01','NaN','0.201'])assert.equal(parseReserve(s),null);
+  assert.equal(parseReserve('0,35'),35);
+  for(const [a,b] of [['0','90'],['90','70'],['70','70'],['99','100'],['1.5','90']])assert.equal(parseThresholds(a,b),null);
+  assert.equal(demo.reserve('master','0,35'),true);assert.equal(demo.thresholds('master','20','85'),true);
+  assert.equal(open().view('master').reserve,.35);assert.deepEqual(open().view('master').thresholds,[20,85,100]);
+  assert.deepEqual(open().view('master').projection,v.projection);
+  assert.throws(()=>demo.reserve('player','0.5'));assert.throws(()=>demo.thresholds('player','20','80'));
+});
+test('external exposure and permanent stop remain fail closed through F5',async()=>{
+  const {demo,open}=fixture();assert.equal(demo.scenario('master','external').paused,true);
+  const p=demo.scenario('master','permanent');assert.equal(p.recoveryLeft,0);
+  const a=open();a.scenario('master','normal');assert.equal(a.view('master').canResume,false);
+  assert.equal(await a.resume('master',a.view('master').fence,true),false);
+  assert.equal(a.view('player').reason,'Демо приостановлено');
+});
+test('legacy demo namespace and real saves are preserved',()=>{
+  const {map,open}=fixture();map.set('sw.fin276.demo.v1:settings','legacy');
+  open().view('master');assert.equal(map.get('sw.fin276.demo.v1:settings'),'legacy');
 });

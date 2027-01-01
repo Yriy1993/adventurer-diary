@@ -31,7 +31,8 @@ FINANCE_RUNTIME = frozenset({
     "cloud/outbox.mjs", "cloud/mock-provider.mjs", "cloud/financial-guard.mjs",
     "cloud/financial-demo.mjs",
 })
-OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_RUNTIME
+FINANCE_277_RUNTIME = FINANCE_RUNTIME | {"cloud/financial-fixtures.mjs"}
+OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME
 USER_DOCS = frozenset({"README.md", "LICENSE", "DISCLAIMER.md", "HISTORY.md", ".gitignore"})
 REQUIRED = RUNTIME | {"README.md", "LICENSE", "DISCLAIMER.md"}
 ALLOW = RUNTIME | OPTIONAL_RUNTIME | USER_DOCS
@@ -135,21 +136,24 @@ def inspect(repo, ref):
         if build is not None and build >= 266 and not ("cloud-connect.js" in core and "cloud-connect.js" in shell):
             errors.append("b266+ requires cloud-connect.js in loader and precache")
         if build is not None and build >= 276:
-            if not FINANCE_RUNTIME <= shell or not FINANCE_RUNTIME <= present:
+            required_finance = FINANCE_277_RUNTIME if build >= 277 else FINANCE_RUNTIME
+            if (FINANCE_277_RUNTIME - required_finance) & present:
+                errors.append("b277-only finance module in earlier build")
+            if not required_finance <= shell or not required_finance <= present:
                 errors.append("b276+ finance ESM dependencies missing from release projection or SHELL")
-            if FINANCE_RUNTIME & (core | patches):
+            if required_finance & (core | patches):
                 errors.append("finance ESM must not be loaded as classic CORE/PATCHES")
             app6 = contents["app6.js"].decode("utf-8-sig")
             if "import('./cloud/financial-demo.mjs')" not in app6:
                 errors.append("b276+ missing finance demo lazy entry")
             # Verify known static relative imports of the exact approved modules.
-            for path in sorted(FINANCE_RUNTIME & present):
+            for path in sorted(required_finance & present):
                 source = contents[path].decode("utf-8-sig")
                 for target in re.findall(r"""\bfrom\s+['"]([^'"]+)['"]""", source):
                     resolved = "cloud/" + target.removeprefix("./")
-                    if not target.startswith("./") or resolved not in FINANCE_RUNTIME or resolved not in shell:
+                    if not target.startswith("./") or resolved not in required_finance or resolved not in shell:
                         errors.append(f"{path!r}: unapproved finance ESM import")
-        elif build is not None and FINANCE_RUNTIME & present:
+        elif build is not None and FINANCE_277_RUNTIME & present:
             errors.append("finance demo modules are approved only for b276+")
 
     except (KeyError, TypeError, ValueError, UnicodeError, AttributeError):

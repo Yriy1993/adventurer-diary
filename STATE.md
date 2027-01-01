@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-05G / b277** (02.01.2027, BUILD 277, CACHE swdeluxe277): GM-only локальный интерфейс финансового контракта 05F; точные static fixtures, billed/observed/estimate/unavailable раздельно, бюджет/пороги/резерв только демо, explicit pause/recovery/resume без replay. 457 адресных PASS, включая 44-file release projection; Chromium 390/1280 и native offline SKIP. Production disabled, main b275, реальные ресурсы и игровая механика без изменений. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).
+
 **CLOUD-05F / b276 без bump** (02.01.2027): единый fixture-only financial admission, bound account/independent operator stop, exact row/transaction contract SQLite + native SDK recorder (не live), concurrent multi-instance/receipt-first/crash recovery, GM-only contract v1 и static fixtures. 346 PASS (35 новых). Production disabled, 05A defaults/batch OFF/main b275/runtime/ресурсы неизменны. 05G после checkpoint. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).
 
 **CLOUD-05E / b276 без bump** (02.01.2027): isolated lag-aware candidate PASS (311 local checks, 42 новых). Reuse 05A durable ledger/atomic gate; отдельно billed preliminary vs local observed vs conservative reserve/external bound; только synthetic authoritative cutoff/inclusion, unknown/rollover carry, explicit resume и GM-only. 05A defaults (300s/50 ₽/1 ₽) неизменны, production fail closed, main b275, cloud/runtime unaffected. [CLOUD_05E_REPORT.md](CLOUD_05E_REPORT.md).
