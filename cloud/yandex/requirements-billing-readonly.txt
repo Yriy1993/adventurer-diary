@@ -1,0 +1,2 @@
+# Optional isolated CLOUD-05C Billing Usage client; not production runtime.
+yandexcloud==0.422.0

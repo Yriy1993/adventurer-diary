@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-05C / b276 без bump** (02.01.2027): локальный read-only Billing Usage adapter/parser (official SDK, unfiltered account/SKU, exact Decimal, no fake zero/RU, private GM-only, durable rate/cache), 264 PASS (50 новых). UTC daily/watermark несовместимы с 05A 300s, fail closed, production SKU catalog пока unavailable; 05D только после checkpoint. Main b275, runtime/05A unchanged. [CLOUD_05C_REPORT.md](CLOUD_05C_REPORT.md).
+
 **CLOUD-05B / b276** (02.01.2027, BUILD 276, CACHE swdeluxe276): компактное локальное демо «Квоты и расходы» в облачной вкладке мастера, player только статус/своя очередь. Цель 50 ₽, actual/estimate/unavailable, сценарии, fenced pause/explicit resume и receipt-only recovery, отдельное sessionStorage, прежний QR без изменений. 314 PASS (38 новых), release projection PASS, browser 390/1280 и native offline SKIP (нет Chromium/403). Реальный провайдер/биллинг/05A defaults не изменены; main b275. [CLOUD_05B_REPORT.md](CLOUD_05B_REPORT.md).
 
 **CLOUD-05A / b275 без bump** (02.01.2027): локальная SQLite финансовая защита, atomic reservation и scoped rate/bytes/inflight/day/month, actual/estimate/unavailable, независимая fenced pause/resume и bounded receipt recovery, outbox сохранён. 204 cloud checks PASS (30 новых). Native 04G частичный/BLOCKED, batch default OFF, main b275 принята, runtime не изменён. Финансовая цель 50 ₽ не hard cap; реальные метрики и UI/provisioning отдельно. [CLOUD_05A_REPORT.md](CLOUD_05A_REPORT.md).

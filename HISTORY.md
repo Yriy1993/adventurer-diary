@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-05C (02.01.2027, b276 без bump): серверный read-only account/SKU parser, official gRPC SDK, exact Decimal, scope/privacy, provisional UTC, no invented watermark, shared durable rate, 264 PASS (50 новых). 05A admission остаётся закрытым; 05D отдельно после checkpoint. [CLOUD_05C_REPORT.md](CLOUD_05C_REPORT.md).
+
 - b276 / CLOUD-05B (02.01.2027): локальная клиентская демонстрация квот/финансовой защиты в существующем облачном интерфейсе, privacy player, отдельная очередь и проверка квитанций без auto replay; explicit pause/resume, fixture threshold/stale. 314 локальных PASS (38 новых), release projection PASS, визуальный Chromium и live provider SKIP. BUILD 276/CACHE swdeluxe276. Main b275. [CLOUD_05B_REPORT.md](CLOUD_05B_REPORT.md).
 
 - CLOUD-05A (02.01.2027, b275 без bump): SQLite-only financial guard поверх existing compact authority/budget/receipts, версия тарифа и conservative reserve, атомарные scoped limits, fail-closed pause/fence/recovery и durable outbox. 204 локальных PASS (30 новых); native/actual billing/UI SKIP, облачных изменений нет. [CLOUD_05A_REPORT.md](CLOUD_05A_REPORT.md).

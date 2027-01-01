@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-05C — 2 января 2027, b276 без bump
+
+Локальный read-only адаптер PASS (264 проверки), production SKU ID/coverage и real billing пока неизвестны. UTC daily предварительные агрегаты не удовлетворяют 05A freshness/UTC+03; неизменный guard fail closed. 05D ограниченное чтение существующего аккаунта после проверенного checkpoint. Отдельно согласовать lag-aware policy с подтверждённой границей billing/ledger, точной SKU nomenclature, authoritative watermark, физическим ограничением pre-admission трат и native guard. Не подключать demo к факту, не менять 05A defaults/50 ₽ ориентир. [CLOUD_05C_REPORT.md](CLOUD_05C_REPORT.md).
+
 ## CLOUD-05B — b276, 2 января 2027
 
 Локальное демо финансового UI мастера в существующей вкладке, player проекция только статуса и собственной очереди; отдельный demo namespace и explicit resume/receipt-only. 314 PASS, Chromium 390/1280 SKIP; main b275, cloud not connected, native 05A guard/defaults без изменений. Следующий ограниченный пакет по разрешению Юры: read-only provider adapter mapping/fixtures (Billing account & SKU actual, Monium observations, UTC period/lag, actual/estimate/unavailable, grant/credits без двойного вычитания, account-scope IAM), затем отдельно разрешённая реальная read-only проверка и native guard/physical stop proof. [CLOUD_05B_REPORT.md](CLOUD_05B_REPORT.md).
