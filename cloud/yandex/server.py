@@ -270,12 +270,19 @@ class SQLiteStore:
 class YDBStore:
     """Prepared YQL, single bounded document per test campaign, serializable RW.
     Runtime service-account metadata; no static secret or auto-schema creation."""
-    def __init__(self, endpoint, database, credentials=None):
+    def __init__(self, endpoint, database, credentials=None, *, connect_timeout=5, fail_fast=True):
         import ydb, ydb.iam
         self.ydb=ydb
         self.driver=ydb.Driver(endpoint=endpoint,database=database,credentials=credentials or ydb.iam.MetadataUrlCredentials())
-        self.driver.wait(fail_fast=True,timeout=5)
-        self.pool=ydb.SessionPool(self.driver,size=2)
+        # Only the private proof opts into a bounded endpoint-discovery window.
+        # No retry of any operation or of an ambiguous transaction outcome.
+        try:
+            self.driver.wait(fail_fast=fail_fast,timeout=connect_timeout)
+            self.pool=ydb.SessionPool(self.driver,size=2)
+        except BaseException:
+            try:self.driver.stop()
+            except Exception:pass
+            raise
     def transact(self,k,fn):
         def work(session):
             tx=session.transaction(self.ydb.SerializableReadWrite())

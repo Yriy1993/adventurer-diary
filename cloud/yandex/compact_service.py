@@ -48,7 +48,9 @@ class CompactService:
         return now
 
     def _control(self,tx):
-        r=tx.get("control",(self.account,))
+        return self._check_control(tx.get("control",(self.account,)))
+
+    def _check_control(self,r):
         if (not r or r["stopped"] or r["deadline"]!=self.deadline
                 or not hmac.compare_digest(r["key_id"],self.key_id)):
             reject(503,"unavailable")
@@ -56,8 +58,8 @@ class CompactService:
 
     def _charge(self,tx):
         now=self._now()
-        self._control(tx)
-        r=tx.get("budget",(self.account,))
+        c,r=tx.get_many((("control",(self.account,)),("budget",(self.account,))))
+        self._check_control(c)
         window=now//RATE_WINDOW
         if not r or now<r["last_now"] or window<r["window_id"]:
             reject(503,"unavailable")
@@ -113,14 +115,21 @@ class CompactService:
             return {**self._result(s,token),"epoch":epoch}
         return self.store.transact(work,tag="provision")
 
-    def _authority(self,tx,campaign,now):
-        a=tx.get("authority",self._pair(campaign))
+    def _check_authority(self,a,now):
         if not a or now>=a["expires"]:reject(401,"unauthorized")
         return a
 
+    def _authority(self,tx,campaign,now):
+        return self._check_authority(tx.get("authority",self._pair(campaign)),now)
+
     def _session(self,tx,campaign,th,now,authority=None):
-        a=authority or self._authority(tx,campaign,now)
-        r=tx.get("session",(*self._pair(campaign),th))
+        pair=self._pair(campaign)
+        if authority is None:
+            a,r=tx.get_many((("authority",pair),("session",(*pair,th))))
+            self._check_authority(a,now)
+        else:
+            a=authority
+            r=tx.get("session",(*pair,th))
         if not r or r["revoked"] or now>=r["expires"]:reject(401,"unauthorized")
         return r,a
 
@@ -147,9 +156,10 @@ class CompactService:
         index=tx.get("invite_code",(self.account,ch))
         if not index:reject(401,"unauthorized")
         campaign=index["campaign"]
-        i=tx.get("invite",(*self._pair(campaign),ch))
+        pair=self._pair(campaign)
+        i,a=tx.get_many((("invite",(*pair,ch)),("authority",pair)))
         if not i or i["revoked"] or now>=i["expires"]:reject(401,"unauthorized")
-        a=self._authority(tx,campaign,now)
+        self._check_authority(a,now)
         if i["session_id"]:
             if not consumed:reject(401,"unauthorized")
         else:
@@ -299,22 +309,23 @@ class CompactService:
             if old and old["fingerprint"]!=fp:reject(409,"id_collision")
             if action=="receipt":return {"receipt":self._receipt(s,old)}
             if old:return self._receipt(s,old)
-            p=tx.get("projection",pair)
-            cap=tx.get("op_count",pair)
+            p,cap=tx.get_many((("projection",pair),("op_count",pair)))
             if cap["receipt_count"]>=MAX_RECEIPTS:reject(429,"quota")
             reason=""
             if r["session_role"]!="master" or r["token_hash"]!=a["lease_holder"] or now>=a["lease_expires"]:reason="forbidden"
             elif op["epoch"]!=a["epoch"]:reason="epoch"
             elif op["baseRevision"]!=p["revision"]:reason="revision"
+            changes=[]
             if not reason:
                 values={"counter":p["counter"]+1,"revision":p["revision"]+1,"cursor":p["cursor"]+1}
-                tx.update("projection",pair,values)
                 p={**p,**values}
-                tx.insert("event",self._row(campaign,epoch=a["epoch"],event_type="test.increment",cursor=p["cursor"],revision=p["revision"],counter=p["counter"]))
+                changes.extend((("update","projection",pair,values),
+                                ("insert","event",self._row(campaign,epoch=a["epoch"],event_type="test.increment",cursor=p["cursor"],revision=p["revision"],counter=p["counter"]),None)))
             row=self._row(campaign,actor=s["actorId"],op_id=op["id"],fingerprint=fp,status="rejected" if reason else "applied",reason=reason,
                           epoch=a["epoch"],operation_epoch=op["epoch"],revision=p["revision"])
-            tx.insert("receipt",row)
-            tx.update("op_count",pair,{"receipt_count":cap["receipt_count"]+1})
+            changes.extend((("insert","receipt",row,None),
+                            ("update","op_count",pair,{"receipt_count":cap["receipt_count"]+1})))
+            tx.mutate_many(changes)
             return self._receipt(s,row)
         p=tx.get("projection",pair)
         if action in ("read","state"):

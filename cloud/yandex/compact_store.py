@@ -2,6 +2,7 @@
 No endpoint discovery/provisioning or automatic schema deployment.
 """
 import sqlite3
+import re
 import threading
 from dataclasses import dataclass
 
@@ -75,9 +76,11 @@ class Transaction:
     native flag changes query syntax only. Values always parameter-bound.
     Capture numeric logical row/write metrics, never keys/values or credentials.
     """
-    def __init__(self, executor, native=False, readonly=False):
+    def __init__(self, executor, native=False, readonly=False, execute_many=None):
         self.executor, self.native, self.readonly = executor,native,readonly
+        self.execute_many = execute_many
         self.metrics = []
+        self.executions = 0  # SDK execute calls; not network packet/prepare/commit count.
 
     def _query(self, table, sql, params, mode):
         t = table_spec(table)
@@ -89,6 +92,7 @@ class Transaction:
         else:
             query = sql.replace("$",":")
             args = params
+        self.executions += 1
         rows = self.executor(query,args)
         size = logical_bytes(params) if mode!="read" else sum(logical_bytes(r) for r in rows)
         self.metrics.append((table,mode,len(rows) if mode=="read" else 1,size))
@@ -101,23 +105,83 @@ class Transaction:
             raise ValueError("incomplete primary key")
         return {"k_"+k:v for k,v in zip(t.keys,key)}
 
-    def get(self, table, key):
+    def _point(self, table, key):
         t = table_spec(table)
         p = self._keys(table,key)
         where = " AND ".join(f"{ident(k)}=$k_{k}" for k in t.keys)
-        rows = self._query(table,f"SELECT {', '.join(map(ident,t.fields))} FROM {name(table)} WHERE {where};",p,"read")
+        return table,f"SELECT {', '.join(map(ident,t.fields))} FROM {name(table)} WHERE {where};",p,"read"
+
+    def get(self, table, key):
+        rows = self._query(*self._point(table,key))
         if len(rows)>1:
             raise RuntimeError("primary key not unique")
         return rows[0] if rows else None
 
-    def insert(self, table, row):
+    def _batch(self, statements, *, reads):
+        """One multi-expression prepared YQL in the SAME transaction. No COMMIT.
+        Per-statement typed, disjoint parameters. Sequential reference fallback
+        only in local model; native errors are propagated, never blindly retried.
+        """
+        if not 1<=len(statements)<=4:
+            raise ValueError("unbounded batch")
+        if not self.native or self.execute_many is None:
+            return [self._query(*x) for x in statements]
+        decl, sqls, args = [],[],{}
+        for n,(table,sql,p,mode) in enumerate(statements):
+            t=table_spec(table)
+            if (mode=="read")!=reads:
+                raise ValueError("mixed batch")
+            names={key:f"b{n}_{key}" for key in p}
+            for key,value in p.items():
+                field=key.removeprefix('v_').removeprefix('k_')
+                typ=t.type(field)
+                alias=names[key]
+                decl.append(f"DECLARE ${alias} AS {typ};")
+                args["$"+alias]=value
+            sqls.append(re.sub(r"\$([A-Za-z0-9_]+)",lambda m:"$"+names[m.group(1)],sql))
+        self.executions += 1
+        sets=self.execute_many(" ".join(decl+sqls),args)
+        if reads:
+            if len(sets)!=len(statements):
+                raise RuntimeError("batch result set count")
+        elif any(sets):
+            raise RuntimeError("unexpected write result")
+        else:
+            sets=[[] for _ in statements]
+        for (table,_,p,mode),rows in zip(statements,sets):
+            size=logical_bytes(p) if mode!="read" else sum(logical_bytes(r) for r in rows)
+            self.metrics.append((table,mode,len(rows) if mode=="read" else 1,size))
+        return sets
+
+    def get_many(self, points):
+        """Bounded independent, full-PK reads. Result order is validated; an
+        empty result set represents precisely its missing row, not another key.
+        """
+        if not 1<=len(points)<=4:raise ValueError("unbounded batch")
+        # Validate every point before executing any database statement.
+        specs=[self._point(table,key) for table,key in points]
+        sets=self._batch(specs,reads=True)
+        result=[]
+        for (table,key),rows in zip(points,sets):
+            t=table_spec(table)
+            if len(rows)>1:raise RuntimeError("primary key not unique")
+            row=rows[0] if rows else None
+            if row is not None and (set(row)!=set(t.fields) or tuple(row[k] for k in t.keys)!=tuple(key)):
+                raise RuntimeError("batch result row mismatch")
+            result.append(row)
+        return tuple(result)
+
+    def _insert(self, table, row):
         t = table_spec(table)
         if self.readonly or set(row)!=set(t.fields):
             raise ValueError("invalid insert")
         p = {"v_"+k:row[k] for k in t.fields}
-        self._query(table,f"INSERT INTO {name(table)} ({', '.join(map(ident,t.fields))}) VALUES ({', '.join('$v_'+k for k in t.fields)});",p,"insert")
+        return table,f"INSERT INTO {name(table)} ({', '.join(map(ident,t.fields))}) VALUES ({', '.join('$v_'+k for k in t.fields)});",p,"insert"
 
-    def update(self, table, key, values):
+    def insert(self, table, row):
+        self._query(*self._insert(table,row))
+
+    def _update(self, table, key, values):
         t = table_spec(table)
         if self.readonly or not values or not set(values)<=set(t.fields)-set(t.keys):
             raise ValueError("invalid update")
@@ -126,7 +190,31 @@ class Transaction:
         where = " AND ".join(f"{ident(k)}=$k_{k}" for k in t.keys)
         fields = ", ".join(f"{ident(k)}=$v_{k}" for k in values)
         # Caller reads target in same serializable transaction before modifying.
-        self._query(table,f"UPDATE {name(table)} SET {fields} WHERE {where};",p,"update")
+        return table,f"UPDATE {name(table)} SET {fields} WHERE {where};",p,"update"
+
+    def update(self, table, key, values):
+        self._query(*self._update(table,key,values))
+
+    def mutate_many(self, changes):
+        """Up to four independent, full-PK writes in one YQL. No COMMIT, no
+        UPSERT substitution, no DDL/BATCH UPDATE, no dependence on write order.
+        """
+        if self.readonly or not 1<=len(changes)<=4:raise ValueError("invalid write batch")
+        specs=[]; seen=set()
+        for mode,table,key_or_row,values in changes:
+            t=table_spec(table)
+            if mode=="insert" and values is None:
+                spec=self._insert(table,key_or_row)
+                key=tuple(key_or_row[k] for k in t.keys)
+            elif mode=="update":
+                spec=self._update(table,key_or_row,values)
+                key=tuple(key_or_row)
+            else:raise ValueError("invalid mutation")
+            ident_key=(table,key)
+            if ident_key in seen:raise ValueError("dependent write batch")
+            seen.add(ident_key)
+            specs.append(spec)
+        self._batch(specs,reads=False)
 
     def event_range(self, account,campaign,after,end):
         t = TABLES["event"]
@@ -184,10 +272,13 @@ class NativeCompactStore:
     """Native YDB Table SDK adapter, accepts a *trusted constructed* SessionPool.
     No driver creation/network performed here. Explicit single attempt;
     unknown commit is a client recovery condition, not a blind internal retry.
+    Batch is opt-in until the optimized live proof can be completed; default
+    preserves the CLOUD-04B sequential SDK path.
     """
-    def __init__(self,pool):
+    def __init__(self,pool,*,batch=False):
         import ydb
-        self.ydb,self.pool=ydb,pool
+        if type(batch) is not bool:raise ValueError("explicit boolean batch mode")
+        self.ydb,self.pool,self.batch=ydb,pool,batch
 
     def transact(self,fn,readonly=False,tag=""):
         ydb=self.ydb
@@ -196,11 +287,13 @@ class NativeCompactStore:
             # Must see authority, revoke, control and projection consistently.
             transaction=session.transaction(ydb.SerializableReadWrite())
             settings=ydb.BaseRequestSettings().with_timeout(3).with_operation_timeout(2)
-            def execute(q,p):
+            def execute_many(q,p):
                 prepared=session.prepare(q,settings=settings)
                 sets=transaction.execute(prepared,p,commit_tx=False,settings=settings)
-                return [{k:r[k] for k in r.keys()} for result in sets for r in result.rows]
-            tx=Transaction(execute,native=True,readonly=readonly)
+                return [[{k:r[k] for k in r.keys()} for r in result.rows] for result in sets]
+            def execute(q,p):
+                return [r for result in execute_many(q,p) for r in result]
+            tx=Transaction(execute,native=True,readonly=readonly,execute_many=execute_many if self.batch else None)
             try:
                 result=fn(tx)
             except BaseException:

@@ -24,8 +24,8 @@ class Recorder:
     Exercises actual adapter paths, prepared statements and commit semantics,
     but NOT a YDB parser/emulator or YDB transaction validation."""
     def __init__(self,path):
-        self.path=path; self.calls=[]; self.commits=0; self.rollbacks=0
-        self.fail_commit=False; self.fail_commit_at=None; self.fail_execute=False
+        self.path=path; self.calls=[]; self.executions=0; self.commits=0; self.rollbacks=0
+        self.fail_commit=False; self.fail_commit_at=None; self.fail_execute=False; self.fail_batch_after=None; self.swap_batch=False
         with sqlite3.connect(path) as con:con.executescript(ddl(False))
     def retry_operation_sync(self,work,retry_settings=None):
         import ydb
@@ -42,12 +42,25 @@ class Recorder:
                 for k,typ in declared:
                     assert isinstance(parameters[k],str) if typ=="Utf8" else type(parameters[k]) is int and parameters[k]>=0
                 sql=re.sub(r"DECLARE \$[A-Za-z0-9_]+ AS (?:Utf8|Uint64);\s*","",q)
-                owner.calls.append(sql) # NO parameter values in recording
+                owner.executions+=1
                 if owner.fail_execute:
                     owner.fail_execute=False
                     raise RuntimeError("injected statement failure")
-                cur=con.execute(sql.replace("$",":"),{k[1:]:v for k,v in parameters.items()})
-                return [SimpleNamespace(rows=[dict(r) for r in cur] if cur.description else [])]
+                # Translate every statement independently in one open SQLite txn.
+                # Not a real native YQL parser. Do not retain parameter values.
+                statements=[q.strip()+";" for q in sql.split(";") if q.strip()]
+                sets=[]
+                for n,q in enumerate(statements):
+                    owner.calls.append(q)
+                    cur=con.execute(q.replace("$",":"),{k[1:]:v for k,v in parameters.items()})
+                    if cur.description:sets.append(SimpleNamespace(rows=[dict(r) for r in cur]))
+                    if len(statements)>1 and q.startswith(("UPDATE","INSERT")) and owner.fail_batch_after==n+1:
+                        owner.fail_batch_after=None
+                        raise RuntimeError("injected failure after partial batch SQL")
+                if owner.swap_batch and len(sets)>1:
+                    owner.swap_batch=False
+                    sets.reverse()
+                return sets
             def commit(self,settings=None):
                 con.commit();owner.commits+=1
                 if owner.fail_commit or owner.fail_commit_at==owner.commits:
@@ -73,7 +86,7 @@ class Scenario:
         self.now=10000;self.end=self.now+600;self.key=secrets.token_bytes(32)
         self.native=native
         self.rec=Recorder(self.path) if native else None
-        self.store=NativeCompactStore(self.rec) if native else SQLiteCompactStore(self.path)
+        self.store=NativeCompactStore(self.rec,batch=True) if native else SQLiteCompactStore(self.path)
         self.service=self.open()
         self.service.initialize_fixture()
         self.profile=Profile("fixture-a","account-a","https://a.example.invalid")
@@ -393,6 +406,65 @@ class NativeRecording(Scenario,unittest.TestCase):
             raise Fault(400,"invalid")
         with self.assertRaises(Fault):self.store.transact(work)
         self.assertEqual(self.sql("SELECT counter FROM cloud04a_projection"),[(0,)])
+    def test_full_key_batch_result_order_and_missing(self):
+        pair=("account-a","campaign")
+        before=self.rec.executions
+        out=self.store.transact(lambda tx:tx.get_many((("projection",pair),("projection",("account-a","absent")),("authority",pair))),readonly=True)
+        self.assertEqual(self.rec.executions-before,1)
+        self.assertEqual(out[0]["counter"],0)
+        self.assertIsNone(out[1])
+        self.assertEqual(out[2]["campaign"],"campaign")
+
+    def test_wrong_result_set_fails_closed(self):
+        self.rec.swap_batch=True
+        with self.assertRaises(RuntimeError):
+            self.store.transact(lambda tx:tx.get_many((("projection",("account-a","campaign")),("authority",("account-a","campaign")))),readonly=True)
+
+    def test_batch_full_validation_before_execution(self):
+        start=self.rec.executions
+        with self.assertRaises(ValueError):
+            self.store.transact(lambda tx:tx.get_many((("control",("account-a",)),("projection",("account-a",)))))
+        with self.assertRaises(ValueError):
+            self.store.transact(lambda tx:tx.mutate_many((("update","projection",("account-a","campaign"),{"counter":1}),("update","projection",("account-a","campaign"),{"revision":1}))))
+        with self.assertRaises(ValueError):
+            self.store.transact(lambda tx:tx.mutate_many((("update","projection",("account-a","campaign"),{"counter":1}),)),readonly=True)
+        self.assertEqual(self.rec.executions,start)
+
+    def test_multi_write_atomic_failure_then_same_id(self):
+        op=self.op();self.rec.fail_batch_after=2
+        self.assertEqual(self.call("submit",self.master,payload=op)[0],503)
+        self.assertEqual(self.sql("SELECT counter FROM cloud04a_projection"),[(0,)])
+        self.assertEqual(self.count("event"),0);self.assertEqual(self.count("receipt"),0)
+        self.assertEqual(self.call("submit",self.master,payload=op)[1]["status"],"applied")
+        self.assertEqual(self.count("receipt"),1);self.assertEqual(self.count("event"),1)
+        self.assertEqual(self.sql("SELECT counter FROM cloud04a_projection"),[(1,)])
+
+    def test_native_default_preserves_verified_sequential_path(self):
+        sequential=NativeCompactStore(self.rec)
+        # Existing fixture data, identical query/logic, no opt-in.
+        self.service.store=sequential
+        self.rec.calls.clear();before=self.rec.executions
+        self.assertEqual(self.call("state",self.master,payload=None)[0],200)
+        self.assertEqual(self.rec.executions-before,7)
+        self.assertEqual(len(self.rec.calls),7)
+        self.rec.calls.clear();before=self.rec.executions
+        self.assertEqual(self.call("submit",self.master,payload=self.op())[1]["status"],"applied")
+        self.assertEqual(self.rec.executions-before,13)
+        self.assertEqual(len(self.rec.calls),13)
+
+    def test_native_roundtrip_reduction_state_and_submit(self):
+        self.rec.calls.clear()
+        before=self.rec.executions
+        self.assertEqual(self.call("state",self.master,payload=None)[0],200)
+        # 2 charge + 3 business queries vs 7 in prior adapter.
+        self.assertEqual(self.rec.executions-before,5)
+        self.assertEqual(len(self.rec.calls),7)
+        self.rec.calls.clear();before=self.rec.executions
+        self.assertEqual(self.call("submit",self.master,payload=self.op())[1]["status"],"applied")
+        # Same logical read/write set, 7 executions instead of 13.
+        self.assertEqual(self.rec.executions-before,7)
+        self.assertEqual(len(self.rec.calls),13)
+
     def test_schema_and_bounded_query_guard(self):
         source=Path(__file__).with_name("compact_schema.yql").read_text()
         self.assertTrue(source.endswith(ddl()))
