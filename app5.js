@@ -356,7 +356,7 @@
     var border = active ? 'var(--gold)' : hero ? 'rgba(121,207,106,.55)' : 'rgba(224,69,44,.5)';
     var bg = active ? 'rgba(238,176,60,.12)' : hero ? 'rgba(121,207,106,.07)' : 'rgba(224,69,44,.07)';
     /* R29: состояния меняют ПОКАЗЫВАЕМЫЕ Скор/Парир; базовые e.pace/e.par не мутируем */
-    var sm = D.stateModsOf(e.states || []), basePar = e.par || 4, basePace = D.statblockPace266?.(e) || e.pace || 6;
+    var sm = D.combatDisplayStateMods267?.(e) || D.stateModsOf(e.states || []), basePar = e.par || 4, basePace = D.statblockPace266?.(e) ?? e.pace ?? 6;
     var dispPar = basePar + sm.parry;
     var dispPace = sm.paceSet != null ? sm.paceSet : basePace;
     if (sm.paceAdd) dispPace = Math.max(0, dispPace + sm.paceAdd);
@@ -448,7 +448,7 @@
       (e.player ? '<span class="b">' + esc(e.player) + '</span>' : '') +
       (e.sh ? '<span class="b r">ШОК</span>' : '') +
       ((e.wo || 0) > cap || (e.fa || 0) > 2 ? '<span class="b r">ПРИ СМЕРТИ</span>' : '') +
-      (dead ? '<span class="b r dd">МЁРТВ</span>' : '') + (D.netRoundFateButton?D.netRoundFateButton(e):'') + (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'') + (D.quickMasterAttackButton250?D.quickMasterAttackButton250(e):'') +
+      (dead ? '<span class="b r dd">МЁРТВ</span>' : '') + (D.netRoundFateButton?D.netRoundFateButton(e):'') + (D.netRoundHoldButtons?D.netRoundHoldButtons(e):'') + (D.quickMasterAttackButton250?D.quickMasterAttackButton250(e):'') + (D.entangleMasterButton267?.(e)||'') +
       (active ? '<span class="b g">ХОДИТ</span>' : D.netRoundDone&&D.netRoundDone(e)?'<span class="b">Ход завершён</span>':'') +
       /* R30: кнопка «Состояния» перенесена из .gtools влево — сразу после «ХОДИТ»;
          чуть крупнее прочих .ib (правило R30 в style-add.css). data-a/data-id прежние */

@@ -1975,6 +1975,7 @@
           return !x||typeof x.id!=='string'||x.id.length>80||typeof x.source!=='string'||x.source.length>80||
             typeof x.target!=='string'||x.target.length>80||typeof x.result!=='string'||x.result.length>60;
         })))return;
+      if(data.order?.some(e=>e.entangle267!==undefined&&(!e.owned||![0,1,2].includes(e.entangle267))))return;
       if(data.order?.some(e=>e.blindFlash267!==undefined&&(!e.owned||typeof e.blindFlash267!=='boolean')))return;
       if(data.order?.some(e=>e.mobility266!==undefined&&(!e.owned||!e.mobility266||
         !['speed','quickness','run'].every(k=>[0,1,2].includes(e.mobility266[k]))||

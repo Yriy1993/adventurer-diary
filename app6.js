@@ -1598,7 +1598,7 @@
   }
   // Joining the order is not dealing a card or taking a turn. In the middle
   // of a round the new member is marked done until roundPrepare resets it.
-  D.netBattleAddParticipant=function(r,did){var pl=r&&(r.players||[]).find(function(p){return p&&p.did===did&&!p.kicked;}),s=pl&&D.netHeroStats&&D.netHeroStats(pl.heroStats);if(!s||!s.locked||!pl.heroId||!pl.heroName||netBattleEntry(r,pl))return false;if(pl.battleExit)delete pl.battleExit;var q=r.battleRound,e={id:D.uid(),name:pl.heroName,player:pl.name||'',side:'hero',wild:true,card:null,dead:false,netTurnSerial:0,netRef:{roomId:r.id,did:pl.did,heroId:pl.heroId}};D.S.gm.combat.push(e);alignAllyTurn(e);if(!q||q.phase!=='cards')e.card=null;if(q&&(q.phase==='active'||q.phase==='finished')){e.waitRound=q.number;q.memberDone=q.memberDone||[];if(!q.memberDone.includes(e.id))q.memberDone.push(e.id);q.rev++;}if(Number(pl.build)>=217)D.netSummonReconcile(r,pl,s);return true;};
+  D.netBattleAddParticipant=function(r,did){var pl=r&&(r.players||[]).find(function(p){return p&&p.did===did&&!p.kicked;}),s=pl&&D.netHeroStats&&D.netHeroStats(pl.heroStats);if(!s||!s.locked||!pl.heroId||!pl.heroName||netBattleEntry(r,pl))return false;if(pl.battleExit)delete pl.battleExit;var q=r.battleRound,e={id:D.uid(),name:pl.heroName,player:pl.name||'',side:'hero',wild:true,card:null,dead:false,netTurnSerial:0,netRef:{roomId:r.id,did:pl.did,heroId:pl.heroId}};if(pl.entangle267?.heroId===pl.heroId&&[1,2].includes(pl.entangle267.level))e.entangle267=pl.entangle267.level;D.S.gm.combat.push(e);alignAllyTurn(e);if(!q||q.phase!=='cards')e.card=null;if(q&&(q.phase==='active'||q.phase==='finished')){e.waitRound=q.number;q.memberDone=q.memberDone||[];if(!q.memberDone.includes(e.id))q.memberDone.push(e.id);q.rev++;}if(Number(pl.build)>=217)D.netSummonReconcile(r,pl,s);return true;};
   A.netbattleadd=function(did,el){var r=el&&el.dataset&&netRoomGet(el.dataset.room);var before=D.cp(D.S);if(D.netIsGuest()||!D.netBattleAddParticipant(r,did)){D.toast('Нужен готовый герой с полученным снимком, не добавленный ранее','err');return;}if(D.save()===false){D.S=before;D.toast('Не удалось сохранить вступление','err');return;}netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('Герой добавлен в порядок хода'+(r.battleRound&&r.battleRound.phase!=='cards'?' · ждёт следующего раунда':''),'ok');};
   A.netgmopen=function(){if(D.net && D.net.state.room)netGmRoomChoice=D.net.state.room;rememberCampaignPanel(netRootBody());netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);};
   /* R82-W6: read-only party in the GM initiative screen. No copy into the local combat model. */
@@ -2010,6 +2010,58 @@
     actor.states=on?states.concat(id):states.filter(x=>x!==id);
     return true;
   }
+  function setEntangle267(actor,level){
+    const partial=togglePowerState267(actor,'entanglePartial267',level===1);
+    const full=togglePowerState267(actor,'entangleFull267',level===2);
+    return partial||full;
+  }
+  function entangleLevel267(e){
+    return Math.max(e.entangle267||0,D.entangleLevel267(e));
+  }
+  function applyEntangle267(r,e,level){
+    if(entangleLevel267(e)===level)return;
+    if(r.battleRound)r.battleRound.rev++;
+    if(e.netRef){
+      const owner=battleOwner(r,e);
+      if(level){
+        e.entangle267=level;
+        if(owner)owner.entangle267={heroId:owner.heroId,level};
+      }else{
+        delete e.entangle267;
+        if(owner)delete owner.entangle267;
+      }
+    }else setEntangle267(e,level);
+    const c=localPowerRecipient(r,e);
+    if(c)setEntangle267(c,level);
+  }
+  function escapeRoll267(roll,attr,self){
+    return Number.isInteger(roll)&&Math.abs(roll)<=10000&&(attr==='strength'||self&&attr==='agility');
+  }
+  function applyEscape267(r,actor,target,attr,roll){
+    if(roll-(actor===target?0:2)>=4&&entangleLevel267(target)>0){
+      applyEntangle267(r,target,0);
+      return true;
+    }
+    return false;
+  }
+  function netEscape267(r,p,hero,q,v){
+    if(!p||Number(p.build)<267||!hero||!q||!r.battleVisible||v.calc!=='raw204'||
+      r.battleEpoch!==v.epoch||q.number!==v.round||q.rev!==v.rev||!D.netAttackRevisionReady(r,p,v.heroRev))return 'denied';
+    let actor=hero;
+    if(v.allyId!==undefined){
+      const n=npcFind(r,v.allyId),live=n&&npcLive(r,n.id),owner=live&&allyOwner(r,n,live);
+      if(!owner||owner.did!==p.did||owner.heroId!==v.heroId||v.token!==n.ownerToken||live.battleHidden||
+         D.isShaken(live)||!statblockAttackAvailable(r,live))return 'denied';
+      actor=live;
+    }
+    const target=damageTarget(r,v.target);
+    if(!target||!D.netRoundActive(actor)||!summonTurnReady(q,actor)||shockBlocks260(r,actor)||
+       quicknessPending266(r,actor)||!escapeRoll267(v.roll,v.attribute,actor===target)||
+       (actor===target&&!entangleLevel267(actor)))return 'denied';
+    if(actor!==hero)recordStatblockAttack(r,actor);
+    applyEscape267(r,actor,target,v.attribute,v.roll);
+    return 'applied';
+  }
   function applyBlind267(r,e,row){
     const c=localPowerRecipient(r,e);
     if(c&&!applyDefenseShaken237(c))return false;
@@ -2048,7 +2100,11 @@
     if(!c||!c.res||D.formOf&&D.formOf(c))return false;
     c.res.sh=true;c.states=Array.from(new Set((c.states||[]).concat('shaken')));return true;
   }
-  function damageDeliver(r,row,e){if(row.peace249&&e._peaceLive&&!localPowerRecipient(r,e))e=e._peaceLive;if(row.powerId&&row.powerKind==='manual'){row.status='applied';row.finished=Date.now();return true;}if(blindDelivery267(row)){
+  function damageDeliver(r,row,e){if(row.peace249&&e._peaceLive&&!localPowerRecipient(r,e))e=e._peaceLive;if(row.powerId&&row.powerKind==='manual'){row.status='applied';row.finished=Date.now();return true;}if(row.powerId==='entangle'&&row.powerKind==='effect'){
+    const level=row.note==='entangleFull267'?2:1;
+    applyEntangle267(r,e,Math.max(level,entangleLevel267(e)));
+    row.status='applied';row.finished=Date.now();return true;
+  }if(blindDelivery267(row)){
     if(!r.battleRound||!applyBlind267(r,e,row)){row.status='rejected';row.finished=Date.now();return true;}
     if(!e.netRef){row.status='applied';row.finished=Date.now();return true;}
   }if(!e.netRef){
@@ -2153,19 +2209,32 @@
       typeof p.heroAttackToken==='string'&&p.heroAttackToken===(p.attackToken||'')&&Number.isInteger(p.heroStats&&p.heroStats.attackPen)&&
       p.heroStats.attackPen>=0&&p.heroStats.attackPen<=5&&!D.netAttackBlocked(r,p));
   };
-  function statblockAttackPenalty235(e,ranged){
+  function statblockAttackPenalty235(e,ranged,skill){
     var state=D.stateAtkMods?D.stateAtkMods(e,!ranged).reduce(function(n,m){return n+(m.v||0);},0):0;
     const r=roundRoomFor(e),run=e.running266===1&&r&&!battleMobility266(r,e).quickness?2:0;
-    return (e.summonAce?0:Math.min(3,e.wo||0))+Math.min(2,e.fa||0)-state+run;
+    const entangle=D.entangleSkill267(e,D.SK[skill||(ranged?'shooting':'fighting')]?.a);
+    return (e.summonAce?0:Math.min(3,e.wo||0))+Math.min(2,e.fa||0)-state+run+(entangle===1?2:0);
   }
-  function hostAttackPenalty(p,hero,ally,kind){
-    if(ally)return statblockAttackPenalty235(ally,kind==='ranged');
+  function hostAttackPenalty(p,hero,ally,kind,skill){
+    if(ally)return statblockAttackPenalty235(ally,kind==='ranged',skill);
     var st=D.netHeroStats(p.heroStats);
     if(!st)return null;
     return Number.isFinite(st.attackPen)?st.attackPen:Math.min(3,st.wounds||0)+Math.min(2,st.fatigue||0);
   }
+  D.combatDisplayStateMods267=function(e){
+    const states=e.states||[],r=roundRoomFor(e);
+    const derived=r&&localPowerRecipient(r,e);
+    return D.stateModsOf(derived?states.filter(id=>!['blindFlash267','blindFull267','entanglePartial267','entangleFull267'].includes(id)):states);
+  };
+  function entanglePace267(e,pace){
+    if(!Number.isFinite(pace))return pace;
+    const r=roundRoomFor(e);
+    if(r&&localPowerRecipient(r,e))return pace;
+    const level=entangleLevel267(e);
+    return level===2?0:Math.max(0,pace-(level===1?2:0));
+  }
   function battleParry(e){var info=e.netRef&&D.netBattleInfo(e);if(info&&info.stats&&Number.isFinite(info.stats.parry))return info.stats.parry;
-    var mods=D.stateModsOf?D.stateModsOf(e.states||[]):{};return Number.isFinite(e.par)?e.par+(mods.parry||0):4;}
+    var mods=D.combatDisplayStateMods267(e);return Number.isFinite(e.par)?e.par+(mods.parry||0):4;}
   function battleSize(e){var info=e.netRef&&D.netBattleInfo(e);return D.netSizeModifier(info&&info.stats?info.stats.size:e.netRef?null:e.size);}
   function grantBattleStat(r,e,did,key){
     if(!e||!did||did==='master'||e.battleHidden||!(r.players||[]).some(function(p){return p.did===did;})||revealKeys(e,did).indexOf(key)>=0)return;
@@ -2219,18 +2288,20 @@
     else q.firing266.push({actor:e.id,key,count});
   }
   function statblockWeaponReady266(r,e,a,index){
+    if(D.entangleSkill267(e,D.SK[a.sk]?.a)===2)return false;
     return a.sk!=='shooting'||!battleMobility266(r,e).quickness||
       battleFiringUsed266(r,e,index)<D.weaponRate266(a);
   }
   function recordStatblockAttack(r,fighter,a,index){
     const q=r.battleRound;
     q.allyAttacks=(q.allyAttacks||[]).concat([fighter.id]);
-    if(a.sk==='shooting')recordBattleFiring266(r,fighter,index,1);
+    if(a?.sk==='shooting')recordBattleFiring266(r,fighter,index,1);
     return true;
   }
   D.netBattleAttackBatch=function(r,did,v){
     var peace=v.round===0&&v.rev===0,p=peace?peaceSender249(r,did,v.heroId):damageSender(r,did,v.heroId),hero=p&&(peace?{id:'peace-p:'+did+':'+v.heroId}:netBattleEntry(r,p)),q=r.battleRound,ally=null;
     if(peace&&(!p||Number(p.build)<253||q||peaceEpoch249(r)!==v.epoch||D.netHeroStats(p.heroStats)?.shaken||D.netHeroStats(p.heroStats)?.incap||D.netHeroStats(p.heroStats)?.combat?.active||v.allyId!==undefined||v.area!==undefined&&v.area!=='handGrenade'))return 'denied';
+    if(v.area==='escape267')return netEscape267(r,p,hero,q,v);
     if(v.area!==undefined)return applyGuestGrenade(r,p,hero,q,v);
     if(v.allyId!==undefined){
       var n=npcFind(r,v.allyId),live=n&&npcLive(r,n.id),owner=live&&allyOwner(r,n,live),weapon=live&&Number.isInteger(v.weapon)&&(live.atk||[])[v.weapon];
@@ -2238,6 +2309,7 @@
       ally=live;hero=live;
     }
     if(!p||!hero||!peace&&(shockBlocks260(r,hero)||!r.battleVisible||!D.netRoundActive(hero)||!q||r.battleEpoch!==v.epoch||q.number!==v.round||q.rev!==v.rev)||!Array.isArray(v.targets)||!v.targets.length||v.targets.length>12||['ranged','melee'].indexOf(v.kind)<0)return 'denied';
+    if(!peace&&(ally?D.entangleSkill267(ally,D.SK[weapon.sk]?.a)===2:entangleLevel267(hero)===2))return 'denied';
     var oldRows=damageRows(r).filter(function(x){return x.attackId===v.id&&x.did===did;});if(oldRows.length===v.targets.length)return oldRows.some(function(x){return x.status==='pending';})?'queued':'applied';
     if((Number(p.build)>=204&&v.calc!=='raw204')||(v.calc==='raw204'&&!D.netAttackRevisionReady(r,p,v.heroRev)))return 'denied';
     if(ally&&(D.isShaken(ally)||!summonTurnReady(q,ally)||!statblockAttackAvailable(r,ally)||
@@ -2257,7 +2329,7 @@
     if(v.targets.length>max||v.targets.some(function(x){return !x||typeof x.id!=='string'||peace&&x.id===hero.id||!powerTarget249(r,did,x.id,peace)||!Number.isInteger(x.delta)||Math.abs(x.delta)>100||x.roll!==null&&(!Number.isInteger(x.roll)||Math.abs(x.roll)>10000)||x.damage!==null&&!damageNumbers(x.damage,x.ap)||!damageNumbers(0,x.ap)||v.sizePolicy==='host'&&(!Number.isInteger(x.manualSize)||Math.abs(x.manualSize)>8);}))return 'denied';
     if(damageRows(r).filter(function(x){return x.status==='pending';}).length+v.targets.length>100)return 'denied';
     if(v.sceneRev!==undefined&&(!D.sceneRevision||Number(p.build)<214||v.sceneRev!==D.sceneRevision(r)||v.targets.some(function(x){return !D.sceneConditionValid(x.condition);})))return 'denied';if(v.impact!==undefined&&(!D.impactValue||Number(p.build)<214||D.impactValue('extraImpact',v.impact)!==v.impact||v.impact==='unknown'||v.sceneRev===undefined))return 'denied';if(v.physicalImpact!==undefined&&(!D.impactValue||Number(p.build)<214||D.impactValue('physicalType',v.physicalImpact)!==v.physicalImpact||v.physicalImpact==='unknown'||v.sceneRev===undefined))return 'denied';var impactConfirmed=false;if(v.impact!==undefined||v.physicalImpact!==undefined){var gear=p.heroRights&&p.heroRights.gear&&p.heroInventory&&Array.isArray(p.heroInventory.rows)&&p.heroInventory.rows.find(function(g){return g.uid===v.weaponUid;});if(gear&&gear.editDef){var typed=D.impactOf(Object.assign({id:gear.baseId},gear.editDef));if(v.impact!==undefined&&typed.extra!==v.impact||v.physicalImpact!==undefined&&typed.physical!==v.physicalImpact)return 'denied';impactConfirmed=true;}}
-    var raw=v.calc==='raw203'||v.calc==='raw204',pen=raw||ally?hostAttackPenalty(p,hero,ally,v.kind):0,joker=hero.card&&hero.card.j?2:0;
+    var raw=v.calc==='raw203'||v.calc==='raw204',pen=raw||ally?hostAttackPenalty(p,hero,ally,v.kind,weapon?.sk):0,joker=hero.card&&hero.card.j?2:0;
     if(v.calc!==undefined&&!raw||raw&&(v.sizePolicy!=='host'||pen===null||v.targets.some(function(x){return typeof x.damageFinal!=='boolean'||!Number.isInteger(x.damageDelta)||Math.abs(x.damageDelta)>100||x.damageFinal&&x.damageDelta!==0||x.damage!==null&&!damageNumbers(Math.max(0,x.damage+(x.damageFinal?0:x.damageDelta+joker)),x.ap); })))return 'denied';
     const area=v.man==='suppress';
     if(v.targets.some(x=>!D.attackProtection266(r,hero,powerTarget249(r,did,x.id,peace),area).allowed))return 'denied';
@@ -2442,14 +2514,14 @@
       var attr=f.key.indexOf('at:')===0, id=f.key.slice(3),v;
       if(s)v=attr?s.attrs[id]:s[({pace:'pace',par:'parry',tgh:'tough',arm:'armor',size:'size'})[f.key]];
       else {v=attr?e.at&&e.at[id]:f.key==='pace'?D.statblockPace266(e):e[f.key];if(attr&&Number.isFinite(v))v='d'+v;}
-      if(f.key==='par')v=battleParry(e);return typeof v==='string'||Number.isFinite(v)?{name:f.label,value:String(v)}:null;
+      if(f.key==='par')v=battleParry(e);if(f.key==='pace'&&!s)v=entanglePace267(e,v);return typeof v==='string'||Number.isFinite(v)?{name:f.label,value:String(v)}:null;
     }).filter(Boolean);
   }
   function battlePublicSkills(e,did,owned,info){if(!owned&&revealKeys(e,did).indexOf('skills')<0)return [];var p=info&&D.netProfile&&D.netProfile(info.player.heroProfile);return (info?(p?p.skills:[]):(e.sk||[]).map(function(x){return [x.n,'d'+x.v];})).slice(0,8).map(function(x){return {name:String(x[0]).slice(0,60),value:String(x[1]).slice(0,24)};});}
   function battlePublicState(e,info,owned){
     var s=info&&info.stats,wo=s?s.wounds:e.wo||0,fa=s?s.fatigue:e.fa||0,sh=s?s.shaken:!!e.sh;
     return {wo:Math.trunc(wo),fa:Math.trunc(fa),sh:sh,incap:wo>(e.wild?3:1)||fa>2||!!(s&&s.incap)||(!s&&(e.states||[]).indexOf('dying')>=0),
-      labels:(s?s.states||[]:(e.states||[]).map(function(k){var st=D.stateDef(k);return st&&st.n||String(k);})).filter(label=>owned||!['Ослеплён вспышкой','Полностью ослеплён'].includes(label)).slice(0,20).map(function(x){return String(x).slice(0,60);})};
+      labels:(s?s.states||[]:(e.states||[]).map(function(k){var st=D.stateDef(k);return st&&st.n||String(k);})).filter(label=>owned||!['Ослеплён вспышкой','Полностью ослеплён','В путах','Скован путами'].includes(label)).slice(0,20).map(function(x){return String(x).slice(0,60);})};
   }
   D.netBattleRevealApply=function(r,did,v){
     var e=D.S.gm.combat.find(function(x){return x.id===v.target&&battleRoomOf(x)===r.id;});
@@ -3061,7 +3133,7 @@
   function statblockRunLevel266(r,e){
     if(!r?.battleRound||e.netRef||localPowerRecipient(r,e)||e.running266||
       !roundAlive(e)||!D.netRoundActive(e)||!summonTurnReady(r.battleRound,e)||shockBlocks260(r,e)||
-      ['prone','grappled','immobil'].some(id=>e.states?.includes(id))||!(e.pace>0)||
+      ['prone','grappled','immobil'].some(id=>e.states?.includes(id))||entangleLevel267(e)===2||!(e.pace>0)||
       r.battleRound.allyAttacks?.includes(e.id))return 0;
     return battleMobility266(r,e).speed;
   }
@@ -3205,7 +3277,7 @@
     var list=D.S.gm.combat,active=list[D.S.gm.turn||0];
     if(!r.battleVisible)return [];
     return roundDisplay(r,list.filter(function(e){return battleRoomOf(e)===r.id&&!e.battleHidden&&(!e.netRef||D.netBattleInfo(e));})).slice(0,120).map(function(e){
-      var info=e.netRef&&D.netBattleInfo(e),owner=battleOwner(r,e),owned=!!(owner&&owner.did===did),ih=owned&&r.initiative&&D.initHand(r.initiative,D.gmGroupKey(e));return {id:e.id,owned:owned,blindFlash267:owned&&e.netRef&&Number(owner.build)>=267?!!e.blindFlashUntil267:undefined,mobility266:owned&&Number(owner.build)>=266?mobilityView266(r,e):undefined,directTargets266:directTargets266(r,e,owned),shock260:shockPublic260(r,e,owner,owned),initDraw:ih?D.initHandText(ih):undefined,initConfirmed:ih?ih.confirmed:undefined,turnSerial:owned&&e.netRef?e.netTurnSerial||0:undefined,summonSerial:owned&&e.netRef&&Number(owner.build)>=232?Math.min(e.netSummonSerial??(e.netTurnSerial||0),e.netTurnSerial||0):undefined,combat:owned&&info&&info.stats?info.stats.combat:undefined,shared:revealKeys(e,'all').some(function(k){return k!=='name';}),name:info?String(info.player.heroName||'').slice(0,80):battlePublicName(e,did),kind:D.gmCombatKind(e),wild:!!e.wild,targetable:!!damageTarget(r,e.id),targetParry:owned||revealKeys(e,did).indexOf('par')>=0?battleParry(e):undefined,targetSize:owned||revealKeys(e,did).indexOf('size')>=0?battleSize(e):undefined,targetSizeHidden:!owned&&revealKeys(e,did).indexOf('size')<0&&Number.isFinite(battleSize(e)),raisable:!!(e.dead&&!e.netRef&&!e.summonRef),...healFields257(r,e,!!battlePublicState(e,info)),powerHeal:!e.netRef||!!(owner&&Number(owner.build)>=174),powerSuccor:!e.netRef||!!(owner&&Number(owner.build)>=174&&owner.heroRights&&owner.heroRights.fa),
+      var info=e.netRef&&D.netBattleInfo(e),owner=battleOwner(r,e),owned=!!(owner&&owner.did===did),ih=owned&&r.initiative&&D.initHand(r.initiative,D.gmGroupKey(e));return {id:e.id,owned:owned,blindFlash267:owned&&e.netRef&&Number(owner.build)>=267?!!e.blindFlashUntil267:undefined,entangle267:owned&&Number(owner.build)>=267?entangleLevel267(e):undefined,mobility266:owned&&Number(owner.build)>=266?mobilityView266(r,e):undefined,directTargets266:directTargets266(r,e,owned),shock260:shockPublic260(r,e,owner,owned),initDraw:ih?D.initHandText(ih):undefined,initConfirmed:ih?ih.confirmed:undefined,turnSerial:owned&&e.netRef?e.netTurnSerial||0:undefined,summonSerial:owned&&e.netRef&&Number(owner.build)>=232?Math.min(e.netSummonSerial??(e.netTurnSerial||0),e.netTurnSerial||0):undefined,combat:owned&&info&&info.stats?info.stats.combat:undefined,shared:revealKeys(e,'all').some(function(k){return k!=='name';}),name:info?String(info.player.heroName||'').slice(0,80):battlePublicName(e,did),kind:D.gmCombatKind(e),wild:!!e.wild,targetable:!!damageTarget(r,e.id),targetParry:owned||revealKeys(e,did).indexOf('par')>=0?battleParry(e):undefined,targetSize:owned||revealKeys(e,did).indexOf('size')>=0?battleSize(e):undefined,targetSizeHidden:!owned&&revealKeys(e,did).indexOf('size')<0&&Number.isFinite(battleSize(e)),raisable:!!(e.dead&&!e.netRef&&!e.summonRef),...healFields257(r,e,!!battlePublicState(e,info)),powerHeal:!e.netRef||!!(owner&&Number(owner.build)>=174),powerSuccor:!e.netRef||!!(owner&&Number(owner.build)>=174&&owner.heroRights&&owner.heroRights.fa),
         side:e.side==='hero'?'hero':e.side==='neutral'?'neutral':'foe',card:e.card?D.cardLabel(e.card):'',cardValue:e.card?roundCardClean(e.card):null,held:!!(r.battleRound&&!memberDone(r.battleRound,e)&&(r.battleRound.held||[]).indexOf(D.gmGroupKey(e))>=0),requested:!!(r.battleRound&&(r.battleRound.requests||[]).indexOf(D.gmGroupKey(e))>=0),active:!!(r.battleRound&&D.netRoundActive(e)),summonerPending:owned&&Number(owner.build)>=232&&e.summonRef?!summonTurnReady(r.battleRound,e):undefined,waitingNext:!!(r.battleRound&&e.waitRound===r.battleRound.number),completed:D.netRoundDone(e),last:lastRoundMember259(r,e),dead:!!e.dead,state:battlePublicState(e,info,owned),stats:revealStats(e,did,owned,info),skills:battlePublicSkills(e,did,owned,info)};
     });
   }
@@ -3389,14 +3461,15 @@
   }
   function reactionEffect237(r,row,e,roll,check,blindOutcome){
     if(damageRows(r).filter(function(x){return x.status==='pending';}).length>=100)return false;
+    const entangle=row.powerId==='entangle'?(row.castRoll-roll-check.modifier>=4?'entangleFull267':'entanglePartial267'):null;
     var owner=e.netRef&&battleOwner(r,e),recipient=localPowerRecipient(r,e),opposedTimed=row.powerId==='slow'||row.powerId==='boostLower'&&typeof row.choice==='string'&&row.choice.startsWith('lower:'),
-      automatic=automation(r).effects&&!(recipient&&D.formOf&&D.formOf(recipient))&&(blindOutcome&&(!owner||Number(owner.build)>=267)||check.shock&&(!owner||Number(owner.build)>=237)||opposedTimed&&(owner?Number(owner.build)>=242:!!recipient));
+      automatic=automation(r).effects&&!(recipient&&D.formOf&&D.formOf(recipient))&&((blindOutcome||entangle)&&(!owner||Number(owner.build)>=267)||check.shock&&(!owner||Number(owner.build)>=237)||opposedTimed&&(owner?Number(owner.build)>=242:!!recipient));
     // In an opposed check the raise is measured against this particular defender, not against TN 4.
     var resultRoll=opposedTimed?(row.castRoll-(roll+check.modifier)>=4?8:4):row.castRoll;
     var damage={id:D.uid(),requestId:row.id,did:row.sourceDid||'master',heroId:row.sourceId,sender:row.source,target:e.id,name:e.name,
       mode:automatic?damageMode(r):'manual',epoch:row.epoch,status:'pending',at:Date.now(),attackId:row.attack,damage:0,ap:0,
-      powerId:row.powerId,powerKind:automatic?'effect':'manual',roll:automatic?resultRoll:row.castRoll,note:automatic?(blindOutcome?(blindOutcome==='full'?'blindFull267':'blindFlash267'):check.shock?'defenseShaken237':row.powerId==='slow'?'opposedSlow242':row.choice):
-        ((blindOutcome?blindManualNote267(blindOutcome)+' ':'Защита '+(roll+check.modifier)+' < '+check.difficulty+' · уточнить эффект за столом. ')+(row.note||row.choice||'')).slice(0,160)};
+      powerId:row.powerId,powerKind:automatic?'effect':'manual',roll:automatic?resultRoll:row.castRoll,note:automatic?(entangle||(blindOutcome?(blindOutcome==='full'?'blindFull267':'blindFlash267'):check.shock?'defenseShaken237':row.powerId==='slow'?'opposedSlow242':row.choice)):
+        ((entangle?D.stateDef(entangle).d+' ':blindOutcome?blindManualNote267(blindOutcome)+' ':'Защита '+(roll+check.modifier)+' < '+check.difficulty+' · уточнить эффект за столом. ')+(row.note||row.choice||'')).slice(0,160)};
     if(!automatic)damage.manualRecord=true;
     if(damage.mode==='auto'&&!damageDeliver(r,damage,e))return false;
     appendDamage(r,damageRows(r),damage);return true;
@@ -3453,7 +3526,7 @@
       if(damageRows(r).filter(x=>x.status==='pending').length+v.targets.length>100)return 'denied';
       var queued=false;for(var i=0;i<v.targets.length;i++){var x=v.targets[i],res=D.netBattleDamageApply(r,p.did,{id:v.id+':'+i,heroId:v.heroId,target:x.id,damage:x.damage,ap:0,attackId:v.id,attackOutcome:'manual'},'Граната · '+(p.heroName||p.name),true,false,true);if(res==='denied')throw Error('Peaceful grenade target rejected');if(res==='queued')queued=true;}return queued?'queued':'applied';
     }
-    if(v.area!=='handGrenade'||Number(p?.build)<229||v.allyId!==undefined||v.calc!=='raw204'||
+    if(entangleLevel267(hero||{})===2||v.area!=='handGrenade'||Number(p?.build)<229||v.allyId!==undefined||v.calc!=='raw204'||
       !r.battleVisible||!hero||!q||shockBlocks260(r,hero)||quicknessPending266(r,hero)||!D.netRoundActive(hero)||r.battleEpoch!==v.epoch||
       q.number!==v.round||q.rev!==v.rev||!D.netAttackRevisionReady(r,p,v.heroRev)||
       !Number.isInteger(v.throwRoll)||Math.abs(v.throwRoll)>10000)return 'denied';
@@ -3890,7 +3963,7 @@
     var recipient=(r.players||[]).find(function(x){return x.did===did;});var allies=npcList(r).map(function(n){
       var live=npcLive(r,n.id),e=live||n.fighter,p=allyOwner(r,n,e);if(!p||p.did!==did)return null;
       return {id:n.id,token:n.ownerToken,heroId:p.heroId,name:String(e.name||'').slice(0,80),live:!!live,fighterId:live&&live.id,acted:!!(live&&r.battleRound&&!statblockAttackAvailable(r,live)),dead:!!e.dead,state:allyState(e),summonId:n.summon&&n.summon.id,woundAgeRef257:n.summon&&Number(recipient?.build)>=257&&e.woundAgeRef&&D.woundRefValid257(e.woundAgeRef,e.wo||0)?D.cp(e.woundAgeRef):undefined,wild:!!e.wild,attackMods250:{melee:-statblockAttackPenalty235(e,false)+(e.card?.j?2:0),ranged:-statblockAttackPenalty235(e,true)+(e.card?.j?2:0)},remain:n.summon&&n.summon.remain,
-        at:D.AT.map(function(a){return {name:a.n,value:e.at&&e.at[a.id]||4};}),pace:statblockPace266(r,e),par:e.par,tgh:e.tgh,armor:e.arm,
+        at:D.AT.map(function(a){return {name:a.n,value:e.at&&e.at[a.id]||4};}),pace:entanglePace267(e,statblockPace266(r,e)),par:battleParry(e),tgh:e.tgh,armor:e.arm,
         skills:(e.sk||[]).slice(0,24).map(function(s){return {n:String(s.n).slice(0,60),v:s.v};}),
         attacks:(e.atk||[]).slice(0,8).map(function(a,i){return {spent266:!statblockWeaponReady266(r,e,a,i)||undefined,n:String(a.n).slice(0,60),dmg:String(a.dmg).slice(0,60),kind:allyAttackKind(a),skill:String(a.sk||'fighting').slice(0,60),ap:Number.isInteger(a.ap)&&a.ap>=0&&a.ap<=1000?a.ap:0};}),states:(e.states||[]).slice(0,20).map(function(k){var st=D.stateDef(k);return String(st&&st.n||k).slice(0,60);})};
     }).filter(Boolean).slice(0,recipient&&Number(recipient.build)>=175?10:5);
@@ -4034,6 +4107,7 @@
         }else if(summonDelta>0)D.toast('Проверьте длительности призывов за пропущенные ходы','i');
         marker.summonSerial=e.summonSerial;changed=true;
       }else if(!delaySummons&&marker.summonSerial!==undefined){delete marker.summonSerial;changed=true;}
+      if(Number.isInteger(e.entangle267)&&setEntangle267(c,e.entangle267))changed=true;
       if(typeof e.blindFlash267==='boolean'&&togglePowerState267(c,'blindFlash267',e.blindFlash267))changed=true;
       var card=e.cardValue||null;if(JSON.stringify(c.res.card)!==JSON.stringify(card)){c.res.card=D.cp(card);changed=true;}
       if(q&&c.combat.active&&c.combat.round!==q.number){c.combat.round=q.number;changed=true;}if(D.sceneNetworkRound&&q&&q.phase==='active'&&!e.waitingNext&&c.combat.active&&D.sceneNetworkRound(c,data.battleEpoch,q.number,!same)){changed=true;D.toast('Погружение: ожидают физические проверки','i');}
@@ -4046,19 +4120,98 @@
     if((changed||needsAreaControls)&&D.cur()===c&&D.ui.v==='editor'&&D.ui.tab==='cmb')D.render(true);
     return changed;
   };
+  let escapeDraft267=null;
+  function escapeButton267(id){
+    return '<button class="btn bo sm" data-a="entangleescape267" data-id="'+esc(id||'')+'">Освобождение из пут</button>';
+  }
+  function escapeContext267(id){
+    const c=D.cur();
+    if(D.netIsGuest()){
+      const p=c&&personalBattle(c),b=p?.b;
+      if(!b?.fresh||!b.data.canDamage||p.q?.phase!=='active'||Number(p.room.masterBuild)<267)return null;
+      const ally=id&&(b.data.allies||[]).find(x=>x.id===id&&x.heroId===c.id);
+      if(id&&!ally||ally&&(ally.acted||ally.state?.sh||ally.dead))return null;
+      const actor=ally?b.data.order.find(x=>x.id===ally.fighterId&&x.owned):p.e;
+      if(!actor?.active||actor.summonerPending||actor.dead||actor.state?.incap||actor.shock260?.noActs)return null;
+      const rows=b.data.order.filter(e=>e.targetable&&!e.dead&&(e.id!==actor.id||actor.entangle267));
+      return {c,actor,ally,rows,q:p.q,epoch:b.data.battleEpoch,code:p.room.code,remote:true};
+    }
+    const local=!id&&c&&hostSheetBattle(c),actor=id?D.find(D.S.gm.combat,id):local?.e;
+    if(!actor){
+      if(id||!c?.combat?.active||!D.entangleLevel267(c)||D.netCombatManaged(c))return null;
+      return {c,actor:c,rows:[c],q:{number:c.combat.round,rev:0},code:'',epoch:null};
+    }
+    const r=local?.room||roundRoomFor(actor);
+    if(!r?.battleRound||battleOwner(r,actor)||!D.netRoundActive(actor)||shockBlocks260(r,actor)||
+      !summonTurnReady(r.battleRound,actor))return null;
+    const sheet=localPowerRecipient(r,actor);
+    if(!sheet&&!statblockAttackAvailable(r,actor))return null;
+    const rows=roundRows(r).filter(e=>damageTarget(r,e.id)===e&&entangleLevel267(e));
+    return {c:sheet,actor,rows,r,q:r.battleRound,code:r.id,epoch:r.battleEpoch};
+  }
+  D.entangleMasterButton267=function(e){
+    if(e.netRef)return '';
+    const p=escapeContext267(e.id);
+    return p?.rows.length?escapeButton267(e.id):'';
+  };
+  D.entangleSoloButton267=function(c){return c.combat.active&&D.entangleLevel267(c)?escapeButton267(''):'';};
+  A.entangleescape267=function(id){
+    const p=escapeContext267(id);
+    if(!p?.rows.length)return;
+    const self=p.rows.find(e=>e.id===p.actor.id);
+    escapeDraft267={id,actor:p.actor.id,code:p.code,epoch:p.epoch,round:p.q.number,rev:p.q.rev};
+    const body='<div class="fg">'+D.fld('Кто освобождается',D.sel('escape-target267',p.rows.map(e=>[e.id,e.name]),self?.id))+
+      D.fld('Характеристика',D.sel('escape-attr267',[['strength','Сила'],['agility','Ловкость']],self?'agility':'strength'))+
+      D.fld('Физический результат',D.inp('escape-roll267','','number'))+'</div>'+
+      '<p class="sub">Себя можно освободить Силой или Ловкостью. Для помощи тому, до кого можно дотянуться, используется Сила, приложение вычитает 2. Введите результат с остальными поправками. Сложность 4, расходуется одно действие.</p>';
+    D.modal(D.mh('Освобождение из пут · '+p.actor.name,body,
+      '<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="entangleescapeapply267">Применить</button>'));
+  };
+  A.entangleescapeapply267=function(){
+    const t=escapeDraft267,p=t&&escapeContext267(t.id);
+    if(!p||p.actor.id!==t.actor||p.code!==t.code||p.epoch!==t.epoch||p.q.number!==t.round||p.q.rev!==t.rev){
+      D.toast('Ход изменился. Откройте проверку заново','i');return;
+    }
+    const target=p.rows.find(e=>e.id===D.val('escape-target267')),attr=D.val('escape-attr267'),raw=D.val('escape-roll267'),roll=Number(raw);
+    if(!target||raw===''||!escapeRoll267(roll,attr,p.actor.id===target.id)){
+      D.toast('Проверьте цель, характеристику и результат','i');return;
+    }
+    const spend=()=>{
+      if(p.c&&!p.ally){
+        if(!D.actGate(p.c))return false;
+        D.addAction(p.c,p.actor.id===target.id?'Освобождение из пут':'Помощь в освобождении из пут');
+        p.c.ut=Date.now();
+      }else if(!p.remote)recordStatblockAttack(p.r,p.actor);
+      return true;
+    };
+    if(p.remote){
+      if(!netOnlApi()?.battleSubmitAttack({type:'attackBatch',calc:'raw204',area:'escape267',heroId:p.c.id,
+        allyId:p.ally?.id,token:p.ally?.token,target:target.id,attribute:attr,roll,epoch:p.epoch,round:t.round,rev:t.rev},spend))return;
+    }else{
+      let freed=false;
+      if(!D.inventoryCommit(()=>{
+        if(!spend())return false;
+        if(p.r)freed=applyEscape267(p.r,p.actor,target,attr,roll);
+        else if(roll>=4){setEntangle267(p.c,0);freed=true;}
+        return true;
+      }))return;
+      D.toast(freed?'Путы сняты':'Освободиться из пут не удалось',freed?'ok':'i');
+    }
+    escapeDraft267=null;D.mc();D.render(true);
+  };
   D.netCombatControlHtml=function(c,splitLeave){
     var local=hostSheetBattle(c);
     if(local){
       var e=local.e,q=local.q,active=D.netRoundActive(e);
       var status=e.dead?'Выбыл':q.phase==='cards'?'Выбор карт':e.waitRound===q.number?'Ожидает следующего раунда':D.netRoundDone(e)?'Ход завершён':active?'Ваш ход':'Ожидание хода';
       return '<span class="b g">Раунд '+q.number+'</span><span class="b">'+status+'</span>'+
-        battleRequestsButton244(local.room,false)+shockButton260(e,false)+D.speedRunHtml266(c)+(active?'<button class="btn bg sm" data-a="combatendturn">'+(lastRoundMember259(local.room,e)?'Завершить раунд':'Завершить ход')+'</button>':'');
+        battleRequestsButton244(local.room,false)+shockButton260(e,false)+D.speedRunHtml266(c)+(active&&roundRows(local.room).some(x=>entangleLevel267(x)&&damageTarget(local.room,x.id)===x)?escapeButton267(''):'')+(active?'<button class="btn bg sm" data-a="combatendturn">'+(lastRoundMember259(local.room,e)?'Завершить раунд':'Завершить ход')+'</button>':'');
     }
     var p=personalBattle(c);if(!p)return D.netCombatManaged(c)?'<span class="b">Состояние боя неизвестно. Подключитесь к кампании для обновления.</span>':null;if(!p.e&&!D.netCombatManaged(c))return null;if(!p.b||!p.e)return '<span class="b">Ожидаем свежий порядок хода от мастера</span>'+orderLink(p.room);var b=p.b,e=p.e,q=p.q,fresh=b.fresh,code=esc(p.room.code),id=esc(e.id);
     if(battleIdle248(b.data))return '<span class="b">'+(fresh?'Бой завершён':'Обновляем состояние боя…')+'</span>'+orderLink(p.room)+battleRequestsButton244(p.room,true);
     function btn(action,label,cls){return '<button class="btn '+cls+' sm" data-a="netguestturn" data-action="'+action+'" data-code="'+code+'" data-id="'+id+'">'+label+'</button>';}
     return '<span class="b g">Раунд '+(q?q.number:1)+'</span><span class="b">'+(!fresh?'Ожидаем мастера':e.dead?'Выбыл':!q||q.phase==='cards'?'Выбор карт':e.held?(e.cardValue&&e.cardValue.j?'Джокер · ждёт своего момента':'Ход отложен'):e.active?'Ваш ход':e.waitingNext?'Ожидает следующего раунда':e.completed?'Ход завершён':'Ожидание хода')+'</span>'+
-      quickOrder215(p.room,b)+battleRequestsButton244(p.room,true)+areaGuest225(p)+shockButton260(e,true)+D.speedRunHtml266(c)+
+      quickOrder215(p.room,b)+battleRequestsButton244(p.room,true)+areaGuest225(p)+shockButton260(e,true)+D.speedRunHtml266(c)+(fresh&&e.active&&b.data.canDamage&&Number(p.room.masterBuild)>=267?escapeButton267(''):'')+
       (fresh&&q&&q.phase==='active'&&e.active?btn('finish',e.last?'Завершить раунд':'Завершить ход','bg')+btn('hold','Отложить','bo')+btn('prepare','Заготовить','bo'):'')+
       (fresh&&q&&q.phase!=='cards'&&e.held?btn('resume',e.cardValue&&e.cardValue.j?'Начать ход (джокер)':'Вернуться в ход','bo'):'')+(splitLeave?'':D.netCombatLeaveHtml(c));
   };
@@ -4071,7 +4224,8 @@
     function btn(field,value,label){return '<button class="btn bo sm" data-a="netallychange" data-code="'+esc(r.code)+'" data-id="'+esc(x.id)+'" data-field="'+field+'" data-value="'+value+'"'+disabled+'>'+label+'</button>';}
     function attackLabel(z){var strength=(x.at||[]).find(function(a){return a.name==='Сила';});return z.n+': '+String(z.dmg).replace(/Сила|str/gi,function(m){return 'Сила'+(strength?' (d'+strength.value+')':'');});}
     var attacks=(x.attacks||[]).map(function(z,i){return '<div class="hrow"><span>'+esc(attackLabel(z))+'</span>'+(active&&e.active&&!e.summonerPending&&!e.shock260?.noActs&&!x.dead&&!x.acted&&!z.spent266&&b.data.canDamage&&Number(r.masterBuild)>=182?'<button class="btn bo sm" data-a="netallyattack" data-code="'+esc(r.code)+'" data-id="'+esc(x.id)+'" data-n="'+i+'">Атака</button>':'')+'</div>';}).join('');
-    return attacks+(x.acted?'<p class="sub">Атака в этом раунде выполнена.</p>':'')+'<div class="net-campaign-actions">'+(!x.live&&!x.dead&&!x.summonId&&Number(r.masterBuild)>=168?'<button class="btn bg sm" data-a="netallyjoin" data-code="'+esc(r.code)+'" data-id="'+esc(x.id)+'"'+disabled+'>Добавить в бой</button>':'')+(skipWounds?'':x.wild?(st.wo>0?btn('wo',st.wo-1,'− рана'):'')+'<span>Раны '+st.wo+'/3</span>'+(st.wo<3?btn('wo',st.wo+1,'+ рана'):''):btn('wo',st.wo?0:1,'Рана '+st.wo+'/1'))+(x.live&&b.data.round&&st.sh?shockButton260(e,true):btn('sh',!st.sh,st.sh?'Снять шок':'Шок'))+(st.fa>0?btn('fa',st.fa-1,'− усталость'):'')+'<span>Усталость '+st.fa+'/2</span>'+(st.fa<2?btn('fa',st.fa+1,'+ усталость'):'')+'</div>';
+    const escape=active&&e.active&&!e.summonerPending&&!e.shock260?.noActs&&!x.dead&&!x.acted&&!st.sh&&b.data.canDamage&&Number(r.masterBuild)>=267?escapeButton267(x.id):'';
+    return attacks+escape+(x.acted?'<p class="sub">Атака в этом раунде выполнена.</p>':'')+'<div class="net-campaign-actions">'+(!x.live&&!x.dead&&!x.summonId&&Number(r.masterBuild)>=168?'<button class="btn bg sm" data-a="netallyjoin" data-code="'+esc(r.code)+'" data-id="'+esc(x.id)+'"'+disabled+'>Добавить в бой</button>':'')+(skipWounds?'':x.wild?(st.wo>0?btn('wo',st.wo-1,'− рана'):'')+'<span>Раны '+st.wo+'/3</span>'+(st.wo<3?btn('wo',st.wo+1,'+ рана'):''):btn('wo',st.wo?0:1,'Рана '+st.wo+'/1'))+(x.live&&b.data.round&&st.sh?shockButton260(e,true):btn('sh',!st.sh,st.sh?'Снять шок':'Шок'))+(st.fa>0?btn('fa',st.fa-1,'− усталость'):'')+'<span>Усталость '+st.fa+'/2</span>'+(st.fa<2?btn('fa',st.fa+1,'+ усталость'):'')+'</div>';
   }
   D.netAllyCardExtra=function(e,r,b){var x=(b.data.allies||[]).find(function(a){return a.fighterId===e.id;});return x?allyCardControls(x,e,r,b):'';};
   function allyGuestHtml(r,ordinaryOnly){
@@ -4111,12 +4265,12 @@
   }
   function masterAttackDice250(e,a){
     var ranged=allyAttackKind(a)==='ranged',name=D.SK[a.sk]?.n||a.sk||'Навык',sk=(e.sk||[]).find(z=>z.n===name);
-    return D.attackDiceHtml250(name+(sk?' '+D.dl(sk.v):' · не указан'),attackFormula250(a.dmg||a.d,D.dl(D.mAtv(e,'strength'))),'Поправки бойца '+D.sgn(-statblockAttackPenalty235(e,ranged)+(e.card?.j?2:0))+' · цель отдельно',e.wild);
+    return D.attackDiceHtml250(name+(sk?' '+D.dl(sk.v):' · не указан'),attackFormula250(a.dmg||a.d,D.dl(D.mAtv(e,'strength'))),'Поправки бойца '+D.sgn(-statblockAttackPenalty235(e,ranged,a.sk)+(e.card?.j?2:0))+' · цель отдельно',e.wild);
   }
   function allyAttackContext(code,id,weapon){
     var r=guestBattleRow(code),api=netOnlApi(),b=r&&api.battleView(code),c=r&&D.campaignHero(r),x=b&&(b.data.allies||[]).find(function(a){return a.id===id;}),e=x&&(b.data.order||[]).find(function(a){return a.id===x.fighterId;});
     if(!r||Number(r.masterBuild)<182||!c||!x||x.heroId!==c.id||!b.fresh||!b.data.canDamage||!e||!e.owned||!e.active||e.summonerPending||e.dead||e.shock260?.noActs||e.state?.sh||e.state?.incap||x.state?.sh||x.state?.incap||x.dead||x.acted||!b.data.round||b.data.round.phase!=='active'||!(x.attacks||[])[weapon])return null;
-    if(x.attacks[weapon].spent266)return null;
+    if(x.attacks[weapon].spent266||e.entangle267===2&&['strength','agility'].includes(D.SK[x.attacks[weapon].skill]?.a))return null;
     return {r:r,b:b,c:c,x:x,e:e,w:x.attacks[weapon],api:api,targets:(b.data.order||[]).filter(function(a){return a.targetable&&!a.dead&&a.id!==e.id&&directView266({},e,a);})};
   }
   A.netallyattack=function(id,el){
@@ -4575,7 +4729,7 @@
     }
     var info=target.netRef&&D.netBattleInfo(target),base=ranged?4:target.netRef?info?.stats?.parry:battleParry(target);
     const defense=D.attackProtection266(r,e,target,false);if(!defense.allowed){D.toast('Цель сейчас недоступна','i');return;}
-    var penalty=defense.penalty+statblockAttackPenalty235(e,ranged)-(e.card&&e.card.j?2:0)-(battleSize(target)||0)+condition.penalty;
+    var penalty=defense.penalty+statblockAttackPenalty235(e,ranged,a.sk)-(e.card&&e.card.j?2:0)-(battleSize(target)||0)+condition.penalty;
     var hit=automation(r).hits&&Number.isFinite(base)?D.netAttackDetail(roll,base,penalty):{outcome:'manual',raises:0};
     var op=D.uid(),row={id:D.uid(),requestId:op,did:'master',heroId:e.id,sender:e.name,target:target.id,name:target.name,mode:damageMode(r),epoch:r.battleEpoch,status:'pending',at:Date.now(),attackId:op,damage:damage??0,ap:ap,attackOutcome:hit.outcome,attackRoll:roll,attackRaises:hit.raises,noDamage:damage===null||hit.outcome==='miss'};
     if(!automation(r).damage){row.mode='manual';row.manualRecord=true;}
@@ -4753,7 +4907,7 @@
       '</div><p class="sub" id="net-bolt-help252"></p>':'';
     var source=D.powerSource(c),powerHint=source&&source.sk?'Проверка: '+D.rollParamLabel(c,source.sk)+' · ':'';
     if(powerCompose.detailedBolt)powerHint+=D.powerCheckBonus?'Поправки к навыку '+D.sgn(D.powerCheckBonus(c,source.sk))+(D.blindVisionPenalty267(c,true)?' · если требуется зрение, учтите −6 в итогах стрел':'')+' · ':'';
-    D.modal(D.mh('Цели · '+pw.n,'<p class="sub">'+(kind==='attack'&&D.powerImpact?esc('Воздействие: '+D.IMPACT_TYPES[D.powerImpact(pw)]+' · уточнить за столом')+'<br>':'')+esc(powerCompose.detailedBolt?powerHint.replace(/ · $/,''):powerHint+(kind==='attack'?'Урон: '+D.rollFormula(c,pw.d||'—'):'Результат: '+roll))+'</p>'+powerOptions(pw,opposed)+(p.b.data.automation?.effects===false&&kind!=='attack'?'<p class="sub">Автоматизация эффектов отключена правилами кампании; ведущий учитывает результат вручную.</p>':'')+(['deflection','invisibility'].includes(pw.id)?'<p class="sub">Для Щита поправка применяется к проверке атаки по цели, в том числе в области. Обнаружение Невидимости отмечает ведущий отдельно для каждого бойца.</p>':'')+(kind==='effect'?'<p class="sub">Полный лист получает временный эффект; неподдерживаемый статблок — ручную заявку.</p>':'')+boltMode+(modern?powerPlanHtml236(pw):'')+(powerCompose.scatter237?'<p class="sub">Провал Взрыва: определите отклонение и окончательную область по правилам артиллерии за столом.</p><label class="tg"><input type="checkbox" id="net-scatter237"> Ведущий подтвердил окончательный эпицентр</label>':'')+(powerCompose.detailedBolt?'':'<p class="sub">До '+max+' целей. '+(kind==='attack'?(modern&&areaPowerTargets236.has(pw.id)?'Укажите урон каждой цели в окончательной области (даже ноль). Если целей нет, отметьте пустую область. ':'Исходный урон вводится после бросков за столом; пусто — промах. ')+'Джокер автоматически, если не отмечен итог.':kind==='heal'?'Исцеление проверяет применимость на листе цели и применяется автоматически, если автоматизация эффектов включена.':kind==='effect'?'Временный эффект передаётся поддержанному герою. Встречное ослабление и поддержание чужой силы решаются за столом.':'Эффект, встречные проверки и длительность учитывает мастер вручную; автоматического урона/состояния нет.')+'</p>')+'<div id="power-targets252">'+body+'</div>'+(kind==='attack'?'<label class="tg"><input type="checkbox" id="net-power-final"> Урон уже итоговый</label>':'')+(pw.id==='bolt'&&!powerCompose.detailedBolt?'<div class="fld"><label>Число стрел (1–3, включая промахи)</label><input id="net-bolt-count" type="number" min="1" max="3" value="1"></div><label class="tg"><input id="net-bolt-boost" type="checkbox"> Одна усиленная стрела (2 ОС)</label>':'')+(kind==='manual'?'<div class="fld"><label>Уточнение результата за столом</label><input id="net-power-note" maxlength="160"></div>':''),'<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netpowerapply">Применить</button>'));
+    D.modal(D.mh('Цели · '+pw.n,'<p class="sub">'+(kind==='attack'&&D.powerImpact?esc('Воздействие: '+D.IMPACT_TYPES[D.powerImpact(pw)]+' · уточнить за столом')+'<br>':'')+esc(powerCompose.detailedBolt?powerHint.replace(/ · $/,''):powerHint+(kind==='attack'?'Урон: '+D.rollFormula(c,pw.d||'—'):'Результат: '+roll))+'</p>'+powerOptions(pw,opposed)+(p.b.data.automation?.effects===false&&kind!=='attack'?'<p class="sub">Автоматизация эффектов отключена правилами кампании; ведущий учитывает результат вручную.</p>':'')+(['deflection','invisibility'].includes(pw.id)?'<p class="sub">Для Щита поправка применяется к проверке атаки по цели, в том числе в области. Обнаружение Невидимости отмечает ведущий отдельно для каждого бойца.</p>':'')+(kind==='effect'?'<p class="sub">Полный лист получает временный эффект; неподдерживаемый статблок — ручную заявку.</p>':'')+boltMode+(modern?powerPlanHtml236(pw):'')+(powerCompose.scatter237?'<p class="sub">Провал Взрыва: определите отклонение и окончательную область по правилам артиллерии за столом.</p><label class="tg"><input type="checkbox" id="net-scatter237"> Ведущий подтвердил окончательный эпицентр</label>':'')+(powerCompose.detailedBolt?'':'<p class="sub">До '+max+' целей. '+(kind==='attack'?(modern&&areaPowerTargets236.has(pw.id)?'Укажите урон каждой цели в окончательной области (даже ноль). Если целей нет, отметьте пустую область. ':'Исходный урон вводится после бросков за столом; пусто — промах. ')+'Джокер автоматически, если не отмечен итог.':kind==='heal'?'Исцеление проверяет применимость на листе цели и применяется автоматически, если автоматизация эффектов включена.':kind==='effect'?'Временный эффект передаётся поддержанному герою. Встречное ослабление и поддержание чужой силы решаются за столом.':pw.id==='entangle'?'Каждая цель отвечает проверкой Ловкости против результата заклинателя. Если автоматизация эффектов включена, исход определяет ступень Пут.':pw.id==='blind'?'Каждая цель отвечает проверкой Ловкости и отмечает единицу на кубике характеристики. Если автоматизация эффектов включена, исход определяет ступень Ослепления.':'Эффект, встречные проверки и длительность учитывает мастер вручную; автоматического урона/состояния нет.')+'</p>')+'<div id="power-targets252">'+body+'</div>'+(kind==='attack'?'<label class="tg"><input type="checkbox" id="net-power-final"> Урон уже итоговый</label>':'')+(pw.id==='bolt'&&!powerCompose.detailedBolt?'<div class="fld"><label>Число стрел (1–3, включая промахи)</label><input id="net-bolt-count" type="number" min="1" max="3" value="1"></div><label class="tg"><input id="net-bolt-boost" type="checkbox"> Одна усиленная стрела (2 ОС)</label>':'')+(kind==='manual'?'<div class="fld"><label>Уточнение результата за столом</label><input id="net-power-note" maxlength="160"></div>':''),'<button class="btn bo" data-a="mclose">Отмена</button><button class="btn bg" data-a="netpowerapply">Применить</button>'));
     refreshPowerTargets252();powerSceneHints();powerPlanHints236();return true;
   };
 

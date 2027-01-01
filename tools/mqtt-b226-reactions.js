@@ -25,6 +25,7 @@ const shock260 = process.argv.includes('--shock260');
 const release265 = process.argv.includes('--release265');
 const protection266 = process.argv.includes('--protection266');
 const replay267 = process.argv.includes('--replay267');
+const condition267 = process.argv.includes('--blind267')?'blind':process.argv.includes('--entangle267')?'entangle':'';
 const mobility266 = process.argv.includes('--mobility266');
 const guestGrenade = process.argv.includes('--guest-grenade');
 const interruptAttack = process.argv.includes('--interrupt-attack');
@@ -104,14 +105,14 @@ async function run() {
     console.log('PASS MQTT-REACT-01 two isolated guests receive rules and register their sheets');
 
     phase = 'prepare synthetic roster and begin the round in the UI';
-    const npc = await host.page.evaluate(({ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266,mobility266}) => {
+    const npc = await host.page.evaluate(({ids,burst,condition267,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266,mobility266}) => {
       const D = SW, room = D.S.rooms[0], npc = D.norm(D.mk());
       npc.id = 'test-npc'; npc.name = 'Ведущий боец'; npc.locked = true;
       npc.ge = [{ uid: 'test-grenade', id: 'grenade', qty: 2, left: 2, slot: '' }];
       if(protection266)D.netApplyTimedPower(npc,'deflection',4,'');
       if(release265)npc.res.effects=[{id:'host-only265',name:'Закрытый эффект',desc:'Эффект ведущего',remain:2}];
-      if(burst){
-        npc.ed=[{id:'ab_magic',count:1}];npc.pw=[{id:'burst'}];npc.sk.spellcasting=8;npc.res.pp=10;
+      if(burst||condition267){
+        npc.ed=[{id:'ab_magic',count:1}];npc.pw=[{id:condition267||'burst'}];npc.sk.spellcasting=8;npc.res.pp=10;
       }
       if(npcSummon)npc.summoned=[{id:'live-npc-summon',name:'Союзник ведущего',mid:'bodyguard',remain:1,wounds:0,wmax:1}];
       npc.hostCampaign = { roomId: room.id, role: 'npc' };
@@ -129,12 +130,95 @@ async function run() {
       room.battleVisible = true;
       D.save(); D.act.netgmopen();
       return npc.id;
-    }, {ids,burst,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266,mobility266});
+    }, {ids,burst,condition267,guestGrenade,npcSummon,guestSummon,shock260,release265,protection266,mobility266});
     await host.page.locator('[data-a="gnext"]').first().click();
     await host.page.waitForFunction(() => SW.S.rooms[0].battleRound?.phase === 'active');
 
 
 
+    if(condition267){
+      phase=condition267+' addressed b267 MQTT';
+      const [master,one,two]=[host.page,first.page,second.page],blind=condition267==='blind';
+      for(const page of [master,one,two])assert.equal(await page.evaluate(()=>String(SW_BUILD)),expectedBuild);
+      async function sheet(page,id){
+        await page.evaluate(id=>SW.act.open(id),id);
+        await page.locator('[data-a="tab"][data-t="cmb"]:visible').first().click();
+      }
+      await sheet(master,npc);
+      const dock=master.locator('[data-dock-btn="combat-powers"]:visible');if(await dock.count())await dock.first().click();
+      const cast=master.locator('[data-a="quickcast"][data-id="'+condition267+'"]:visible');
+      if(!await cast.count())await master.locator('summary:visible').filter({hasText:'Изученные силы'}).first().click();
+      await cast.first().click();
+      await master.locator('#cp-roll').fill('8');await master.locator('#cp-final').check();
+      await master.locator('[data-a="castapply"][data-id="'+condition267+'"]').click();
+      await master.locator('#net-power-variant236').selectOption('medium');
+      const names=['Первый боец','Второй боец'];
+      for(const name of names)await master.locator('#md label').filter({hasText:name}).locator('[data-net-target]').check();
+      await master.locator('[data-a="netpowerapply"]').click();
+      await Promise.all([one,two].map(page=>page.locator('#area-roll225').waitFor({timeout})));
+      for(const [index,page] of [one,two].entries()){
+        assert.match(await page.locator('#area-reaction-dialog').innerText(),new RegExp(names[index]));
+      }
+      await one.reload();await one.locator('#area-roll225').waitFor({timeout});
+      pauseFirstOutbound=true;
+      await one.locator('#area-roll225').fill(blind?'12':'6');
+      if(blind)await one.locator('#area-natural237').check();
+      await one.locator('[data-a="netareaanswer225"]').click();
+      await one.waitForFunction(()=>SW.S.netReactionOutbox.length===1,null,{timeout});
+      await two.locator('#area-roll225').fill(blind?'8':'4');
+      await two.locator('[data-a="netareaanswer225"]').click();
+      pauseFirstOutbound=false;
+      await one.reload();
+      await master.waitForFunction(()=>SW.S.rooms[0].battleAreaChecks225?.filter(x=>x.status==='resolved').length===2,null,{timeout});
+      assert.deepEqual(await master.evaluate(npc=>{const c=SW.get(npc);return [c.res.pp,c.combat.actions,SW.S.rooms[0].battleDamageRequests.length];},npc),[6,1,blind?1:2]);
+      if(blind){
+        await one.waitForFunction(name=>SW.blindVisionPenalty267(SW.get(name),true)===-6,names[0],{timeout});
+      }else{
+        await Promise.all([one,two].map((page,i)=>page.waitForFunction(({name,level})=>SW.entangleLevel267(SW.get(name))===level,{name:names[i],level:i+1},{timeout})));
+      }
+      for(const [page,other] of [[one,names[1]],[two,names[0]]]){
+        const data=await page.evaluate(other=>{const api=SW.net.online,r=api.campaigns()[0];return api.battleView(r.code).data.order.find(e=>e.name===other);},other);
+        assert.ok(data);assert.equal(data.entangle267,undefined);assert.equal(data.blindFlash267,undefined);
+        assert.doesNotMatch(JSON.stringify(data.state.labels),/Ослеплён|В путах|Скован путами/);
+      }
+      console.log('PASS MQTT b267 '+condition267+': addressed responses, F5 resubmission, one application per target, private state');
+      if(!blind){
+        phase='entangle guest escape and aid';
+        await master.evaluate(()=>SW.act.netgmopen());
+        async function advanceTo(name){
+          for(let step=0;step<3;step++){
+            if(await master.evaluate(name=>{
+              const e=SW.S.gm.combat.find(x=>x.netRef?.heroId===name);
+              return e&&SW.netRoundActive(e);
+            },name))return;
+            await master.locator('[data-a="gnext"]:visible').first().click();
+          }
+          assert.fail('Turn unavailable: '+name);
+        }
+        await advanceTo(names[1]);
+        await sheet(two,names[1]);
+        const ready=page=>page.waitForFunction(()=>{const api=SW.net.online,r=api.campaigns()[0],b=r&&api.battleView(r.code);return b?.fresh&&b.data.order.some(e=>e.owned&&e.kind==='pc'&&e.active)&&api.battleAttackReady(r.code);},null,{timeout});
+        await ready(two).catch(async error=>{console.error(await two.evaluate(()=>{const api=SW.net.online,r=api.campaigns()[0],b=api.battleView(r.code);return {fresh:b?.fresh,canDamage:b?.data.canDamage,blocked:b?.data.attackBlocked,own:b?.data.order.filter(e=>e.owned).map(e=>[e.name,e.active,e.entangle267]),ready:api.battleAttackReady(r.code)};}));throw error;});
+        await two.locator('#net-personal-combat [data-a="entangleescape267"]').click();
+        await two.locator('#escape-target267').selectOption({label:names[0]});
+        await two.locator('#escape-attr267').selectOption('strength');
+        await two.locator('#escape-roll267').fill('6');
+        await two.locator('[data-a="entangleescapeapply267"]').click();
+        await one.waitForFunction(name=>SW.entangleLevel267(SW.get(name))===0,names[0],{timeout});
+        assert.equal(await two.evaluate(name=>SW.get(name).combat.actions,names[1]),1);
+        assert.equal(await two.evaluate(name=>SW.entangleLevel267(SW.get(name)),names[1]),2);
+        await advanceTo(names[0]);
+        await sheet(one,names[0]);await ready(one);
+        await one.locator('#net-personal-combat [data-a="entangleescape267"]').click();
+        await one.locator('#escape-target267').selectOption({label:names[1]});
+        await one.locator('#escape-roll267').fill('6');
+        await one.locator('[data-a="entangleescapeapply267"]').click();
+        await two.waitForFunction(name=>SW.entangleLevel267(SW.get(name))===0,names[1],{timeout});
+        assert.equal(await one.evaluate(name=>SW.get(name).combat.actions,names[0]),1);
+        console.log('PASS MQTT b267 Entangle: Strength −2 aid consumes one action and clears the addressed state at 4');
+      }
+      return;
+    }
     if(mobility266){
       phase='mobility live MQTT b266';
       const [master,one,two]=[host.page,first.page,second.page];

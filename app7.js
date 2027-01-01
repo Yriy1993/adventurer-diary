@@ -853,6 +853,7 @@
     var it = g ? D.itemOf(c,g) : null;
     if (!g || !it || it.c!=='ammo' || !it.tpl || D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g))) return;
     var hand=D.handGrenade225(it);
+    if(hand&&!D.entangleAllowsSkill267(c,D.skAttr(c,'throwing')))return;
     if(hand&&(g.left??g.qty)<=0){D.toast('В этом запасе нет гранат','i');return;}
     if(hand&&['hand1','hand2','hands'].includes(g.slot)&&D.handSlotBlock(c,g.slot,g.slot==='hands'))return;
     var managed=D.netCombatManaged&&D.netCombatManaged(c);
@@ -864,7 +865,8 @@
     if(managed&&!targets&&!peace){D.toast('В бою пока нет доступных целей','i');return;}
     grenadeDraft225={hero:c.id,uid:g.uid,stamp:JSON.stringify(g),area:!!targets,peace253:peace,ticket253:peace?D.netPowerTicket249(c):'',code:battle?.room.code,
       epoch:battle?.b.data.battleEpoch,round:battle?.q.number,rev:battle?.q.rev};
-    D.modal(D.mh((hand?'Метнуть: ':'Применить: ') + it.n,
+    const entangle=hand&&D.entangleSkill267(c,D.skAttr(c,'throwing'))===1?'<p class="sub">Приложение вычитает 2 из проверки Метания из-за Пут.</p>':'';
+    D.modal(D.mh((hand?'Метнуть: ':'Применить: ') + it.n,entangle+(
       peace?D.fld('Режим вне боя',D.sel('gr-mode253',targets?[['target','Выбрать цель'],['free','Свободное применение']]:[['free','Свободное применение']],targets?'target':'free'))+
       D.fld('Физический бросок '+D.rollParamLabel(c,'throwing'),D.inp('gr-throw','','number'))+'<div id="gr-targets253">'+targets+'</div><div id="gr-free253"'+(targets?' hidden':'')+'>'+D.fld('Физический итог / результат за столом',D.inp('gr-free-note253','','text'))+'<p class="sub">Отдельное действие не создаётся. Расходуется один предмет.</p></div>':targets ? '<p class="sub">Определите эпицентр за столом. Отметьте цели и укажите индивидуальные результаты. Подтверждение расходует один предмет.</p>' +
       D.fld('Бросок '+D.rollParamLabel(c,'throwing'), D.inp('gr-throw', '', 'number')) + targets :
@@ -877,15 +879,16 @@
       D.fld('Броня цели', D.inp('gr-arm', 0, 'number')) +
       D.fld('Укрытие / броня области', D.inp('gr-cover', 0, 'number')) +
       D.fld('Целей в шаблоне', D.inp('gr-targets', 2, 'number')) +
-      '</div><div class="out" id="gr-out">Введите бросок и нажмите «Рассчитать».</div>',
+      '</div><div class="out" id="gr-out">Введите бросок и нажмите «Рассчитать».</div>'),
       '<button class="btn bh" data-a="mclose">Отмена</button>' +
       (targets||peace?'':'<button class="btn bo" data-a="grenadecalc" data-id="' + uid + '">' + ic('cards') + ' Рассчитать</button>') +
       '<button class="btn bd" data-a="grenadeapply" data-id="' + uid + '">' + ic('spark') + ' Бросить и израсходовать</button>'));
   };
 
   document.addEventListener('change',function(e){if(e.target.id!=='gr-mode253')return;var a=document.getElementById('gr-targets253'),b=document.getElementById('gr-free253');if(a)a.hidden=e.target.value==='free';if(b)b.hidden=e.target.value!=='free';});
+  function grenadeThrow267(c,raw){return raw-(D.entangleSkill267(c,D.skAttr(c,'throwing'))===1?2:0);}
   function grenadeRead() {
-    var roll = D.numv('gr-throw');
+    var roll = grenadeThrow267(D.cur(),D.numv('gr-throw'));
     var mod = +D.val('gr-range');
     var tn = 4 - mod;
     var hit = roll >= tn;
@@ -1165,7 +1168,7 @@
     var t=grenadeDraft225;
     if(!g||!it||!t||t.hero!==c.id||t.uid!==uid||t.stamp!==JSON.stringify(g)||!document.getElementById('gr-throw'))return;
     if(D.handGrenade225(it)){
-      if((g.left??g.qty)<=0)return;
+      if(!D.entangleAllowsSkill267(c,D.skAttr(c,'throwing'))||(g.left??g.qty)<=0)return;
       if(['hand1','hand2','hands'].includes(g.slot)&&D.handSlotBlock(c,g.slot,g.slot==='hands'))return;
     }
     if(D.gearAccess&&!['equipped','quick','extract'].includes(D.gearAccess(c,g)))return;
@@ -1184,7 +1187,7 @@
       return true;
     }
     if(t.area&&!free253){
-      if(!D.netAreaGrenadeCommit225(c,it,uid,t,Number(roll),spend))return;
+      if(!D.netAreaGrenadeCommit225(c,it,uid,t,grenadeThrow267(c,Number(roll)),spend))return;
     }else if(!D.inventoryCommit(spend)){D.toast('Расход не сохранён','err');return;}
     grenadeDraft225=null;D.mc();D.SND.play('thud');D.render(true);
     if(free253){if(D.netCommandBarrier)D.netCommandBarrier();if(D.campaignHeroChanged)D.campaignHeroChanged();D.toast('Свободное применение · предмет израсходован без фиктивной цели','i');return;}
@@ -1442,6 +1445,18 @@
   D.STATE_TURNS = { stunned: 2 };
   /* R29: модификаторы состояний по СПИСКУ id — общая точка для героя (c.states) и бойца мастера (e.states);
      базовые значения не меняются */
+  D.entangleLevel267=function(actor){
+    const states=actor?.states||[];
+    return states.includes('entangleFull267')?2:states.includes('entanglePartial267')?1:0;
+  };
+  D.entangleSkill267=function(actor,attr){
+    return ['agility','strength'].includes(attr)?D.entangleLevel267(actor):0;
+  };
+  D.entangleAllowsSkill267=function(c,attr){
+    if(D.entangleSkill267(c,attr)!==2)return true;
+    D.toast('Путы не дают использовать этот навык','i');
+    return false;
+  };
   D.stateModsOf = function (list) {
     var s = list || [], m = { paceSet: null, paceAdd: 0, parry: 0, crouch: false };
     if (s.indexOf('prone') >= 0) { m.paceSet = 2; m.parry -= 2; }
@@ -1449,6 +1464,8 @@
     if (s.indexOf('grappled') >= 0 || s.indexOf('immobil') >= 0) m.paceSet = 0;
     /* T6: Опутан — Шаг −2 (после SET, до множителей) и Защита −2 */
     if (s.indexOf('bound') >= 0) { m.paceAdd -= 2; m.parry -= 2; }
+    if(s.includes('entangleFull267'))m.paceSet=0;
+    else if(s.includes('entanglePartial267'))m.paceAdd-=2;
     if (s.indexOf('stunned') >= 0) m.parry -= 2;
     if(s.includes('blindFlash267')||s.includes('blindFull267')&&s.includes('shaken'))m.parry-=2;
     if (s.indexOf('crouch') >= 0) m.crouch = true;
@@ -3685,7 +3702,7 @@
   D.isThrownWeapon=function(w){return !!(w&&w.c==='ranged'&&w.sk==='throwing'&&!w.sh&&!w.ammo);};
   A.shoot = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
-    if (!w) return;
+    if (!w||!D.entangleAllowsSkill267(c,D.skAttr(c,D.weaponSkill(w)))) return;
     if(D.quicknessShotsLeft266(c,uid,w)<=0){D.toast('Скорострельность этого оружия исчерпана на раунд','i');return false;}
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,man=hand&&hand.man||c.cmb.mn,slot=el&&el.dataset&&el.dataset.n; if(D.netWeaponTarget(c,D.itemOf(c,g)||w,man,function(count){return A.shoot(uid,{dataset:{n:slot,netResolved:true,netShots:count}});},slot||g.slot,uid))return;}
     if(D.isThrownWeapon(w)&&!(el&&el.dataset&&el.dataset.netResolved)){
@@ -3854,7 +3871,7 @@
   };
   A.strike = function (uid, el) {
     var c = D.cur(), g = D.findU(c.ge, uid), w = g ? D.itemOf(c,g) : null;
-    if (!w || (w.c !== 'melee' && !(w.c === 'shield' && w.dmg))) return;
+    if (!w || (w.c !== 'melee' && !(w.c === 'shield' && w.dmg))||!D.entangleAllowsSkill267(c,D.skAttr(c,D.weaponSkill(w)))) return;
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var hand=g.slot==='hand2'?c.cmb.arm2:c.cmb.arm1,slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,D.itemOf(c,g)||w,hand&&hand.man||c.cmb.mn,function(){return A.strike(uid,{dataset:{n:slot,netResolved:true}});},slot||g.slot,uid))return;}
     /* TASK A: искалеченная рука не бьёт — проверка до actGate, чтобы запрет не зависел от «При смерти» */
     if (!D.handAtkCheck(c, g)) return;
@@ -3871,7 +3888,7 @@
   };
   /* TASK 4: безоружная атака пустой рукой — «Удар» кулаком */
   A.unarmed = function (id, el) {
-    var c = D.cur(); if (!c) return;
+    var c = D.cur(); if (!c||!D.entangleAllowsSkill267(c,D.skAttr(c,'fighting'))) return;
     if(D.netWeaponTarget&&!(el&&el.dataset&&el.dataset.netResolved)){var slot=el&&el.dataset&&el.dataset.n;if(D.netWeaponTarget(c,{n:'Удар кулаком',c:'melee',sk:'fighting',dmg:D.hs(c,'martialArtist')?'Сила+d4':'Сила'},c.cmb.mn,function(){return A.unarmed(id,{dataset:{n:slot,netResolved:true}});},slot,null))return;}
     var want = (el && el.dataset && el.dataset.n === 'hand2') ? 'hand2' : 'hand1';
     /* TASK A: искалеченная рука не бьёт кулаком — проверка до actGate */
@@ -3956,7 +3973,7 @@
     return false;
   };
   D.powerCheckBonus=function(c,k,vision=false){var d=D.dv(c),attr=D.powerAttrId(k)||D.skAttr(c,k);
-    return (D.powerParamBonus?D.powerParamBonus(c,k):0)-(d.pen||0)-(['agility','strength'].indexOf(attr)>=0?(d.loadPen||0):0)+(c.combat.active?D.actionPenalty(c):0)+(c.res.card&&c.res.card.j?2:0)+D.blindVisionPenalty267(c,vision);
+    return (D.powerParamBonus?D.powerParamBonus(c,k):0)-(d.pen||0)-(['agility','strength'].indexOf(attr)>=0?(d.loadPen||0):0)+(c.combat.active?D.actionPenalty(c):0)+(c.res.card&&c.res.card.j?2:0)+D.blindVisionPenalty267(c,vision)-(D.entangleSkill267(c,attr)===1?2:0);
   };
   function castRoll(c){var source=D.powerSource(c),final=document.getElementById('cp-final');
     return D.numv('cp-roll')+(final&&!final.checked&&source&&source.sk?D.powerCheckBonus(c,source.sk,D.chk('cp-vision267')):0);
@@ -4067,6 +4084,8 @@
     if(!D.arcane(c)&&(!D.powerSource(c)||!D.powerSource(c).sk||!c.pw.some(function(x){return x.id===pid;})))return;
     /* R60: в облике силы недоступны (окно каста тоже не откроется — дубль-страховка) */
     if (D.formOf && D.formOf(c)) { D.SND.play('err'); D.toast('В облике силы недоступны', 'err'); return; }
+    const castSkill=D.powerSource(c)?.sk;
+    if(castSkill&&!D.entangleAllowsSkill267(c,D.powerAttrId(castSkill)||D.skAttr(c,castSkill)))return;
     if(D.netCastTurnAllowed&&!D.netCastTurnAllowed(c,p))return;
     if(D.netCampaignPowerSheet249&&D.netCampaignPowerSheet249(c)){
       var ticket=D.ui.castTicket249;if(!ticket||ticket.hero!==c.id||ticket.pid!==pid||ticket.hand!==hand||ticket.ticket!==D.netPowerTicket249(c)){D.toast('Состояние кампании изменилось; откройте силу заново','i');return;}
@@ -5515,6 +5534,7 @@ if (!g && slot === 'hand2') {
     d=d||D.dv(c);var parts=[];
     if(d.pen)parts.push({n:'раны/усталость',v:-d.pen});
     if(d.loadPen&&['agility','strength'].indexOf(D.skAttr(c,sk))>=0)parts.push({n:'перегруз',v:-d.loadPen});
+    if(D.entangleSkill267(c,D.skAttr(c,sk))===1)parts.push({n:'Путы',v:-2});
     // Off-hand, effects, maneuver and Joker enter the full attack model once.
     D.hmMods(c,slot).forEach(function(m){if(m.n!=='непривычная')parts.push(m);});
     D.stateAtkMods(c,melee).forEach(function(m){parts.push(m);});
@@ -6064,9 +6084,9 @@ if (!g && slot === 'hand2') {
      чтобы статус читался, не открывая памятку раунда. Раны и усталость берём числами
      res.wo/res.fa — стейтов 'wounds'/'fatigued' в D.STATES нет. Незнакомое состояние
      выводится плашкой с именем (не длиннее 10 знаков). Пустой ряд не выводится вовсе. */
-  var RI_ICO = { blindFlash267:'eyeoff215',blindFull267:'eyeoff215',shaken: 'bolt', dying: 'skull', stunned: 'stars', grappled: 'chains', bound: 'chains', immobil: 'chains', prone: 'down' };
-  var RI_COL = { blindFlash267:'var(--gold)',blindFull267:'var(--gold)',shaken: 'var(--gold)', dying: 'var(--r2)', stunned: 'var(--gold)', grappled: 'var(--fa)', bound: 'var(--fa)', immobil: 'var(--fa)', prone: 'var(--dim)' };
-  var RI_SKIP = { blindFlash267:1,blindFull267:1,shaken: 1, dying: 1, stunned: 1, grappled: 1, bound: 1, immobil: 1, immobilized: 1, prone: 1, fatigued: 1, wounds: 1 };
+  var RI_ICO = { entanglePartial267:'chains',entangleFull267:'chains', blindFlash267:'eyeoff215',blindFull267:'eyeoff215',shaken: 'bolt', dying: 'skull', stunned: 'stars', grappled: 'chains', bound: 'chains', immobil: 'chains', prone: 'down' };
+  var RI_COL = { entanglePartial267:'var(--fa)',entangleFull267:'var(--fa)', blindFlash267:'var(--gold)',blindFull267:'var(--gold)',shaken: 'var(--gold)', dying: 'var(--r2)', stunned: 'var(--gold)', grappled: 'var(--fa)', bound: 'var(--fa)', immobil: 'var(--fa)', prone: 'var(--dim)' };
+  var RI_SKIP = { entanglePartial267:1,entangleFull267:1, blindFlash267:1,blindFull267:1,shaken: 1, dying: 1, stunned: 1, grappled: 1, bound: 1, immobil: 1, immobilized: 1, prone: 1, fatigued: 1, wounds: 1 };
   D.statusIcons = function (c) {
     if (!c) return '';
     var st = c.states || [], res = c.res || {}, out = [];
@@ -6081,7 +6101,7 @@ if (!g && slot === 'hand2') {
     out.push(fixed('bolt','Шок: '+(res.sh||has('shaken')?'да':'нет'),RI_COL.shaken,!!(res.sh||has('shaken'))));
     out.push(fixed('drop','Ран: '+wo,'var(--r2)',wo>0,wo));
     out.push(fixed('spiral','Усталость: '+fa,'var(--fa)',has('fatigued')||fa>0,fa));
-    ['dying', 'stunned', 'grappled', 'bound', 'immobil', 'prone', 'blindFlash267', 'blindFull267'].forEach(function (id) {
+    ['dying', 'stunned', 'grappled', 'bound', 'immobil', 'prone', 'blindFlash267', 'blindFull267', 'entanglePartial267', 'entangleFull267'].forEach(function (id) {
       if (!has(id) && !(id === 'immobil' && has('immobilized'))) return;
       out.push(sv(RI_ICO[id], D.stateDef(id).n, RI_COL[id]));
     });
@@ -6167,7 +6187,7 @@ if (!g && slot === 'hand2') {
       '<span class="b">План <b>' + plan.attacks + '</b> · осталось <b>' + plan.left + '</b>' + (plan.frozen ? ' · <span class="frz">заморожено</span>' : '') + (frozenOn ? ' · <span class="frz">заморожено: ' + esc(D.frozenBy(c) || 'оборона') + '</span>' : '') + '</span></div>';
 
     var layout215=D.handLayout215();
-    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" aria-label="Руки друг под другом" title="Друг под другом"><span class="layout-glyph215 stack"></span></button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" aria-label="Руки рядом" title="Рядом"><span class="layout-glyph215 side"></span></button></span></div>'+actions215+(netControls===null?D.speedRunHtml266(c):'')+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
+    var handsFrame = '<div class="bframe cmbspan" data-layout-id="combat-hands"><div class="hands-head215"><div class="ftitle">'+ic('sword')+' Руки <span class="hand-layout215"><button class="btn bh xs" data-a="handLayout215" data-id="stack" aria-pressed="'+(layout215==='stack')+'" aria-label="Руки друг под другом" title="Друг под другом"><span class="layout-glyph215 stack"></span></button><button class="btn bh xs" data-a="handLayout215" data-id="side" aria-pressed="'+(layout215==='side')+'" aria-label="Руки рядом" title="Рядом"><span class="layout-glyph215 side"></span></button></span></div>'+actions215+(netControls===null?D.speedRunHtml266(c)+(D.entangleSoloButton267?.(c)||''):'')+'</div>'+D.hmSwitchHtml(c)+'<div class="hands2 hand-layout-'+layout215+'">' +
       handCard(c, d, 'hand1', 'Основная рука') + handCard(c, d, 'hand2', 'Вторая рука') + '</div>'+handFooter215+'</div>';
 
     /* patch7: сегменты per-руки */

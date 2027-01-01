@@ -78,6 +78,69 @@ async function run() {
       if(dieOne)await page.locator('#area-master-natural237').check();
       await page.locator('[data-a="netareamasterapply225"]:not([data-cancel])').click();
     }
+    if(process.env.ENTANGLE267){
+      const page=await setup('entangle');
+      const stats=()=>page.evaluate(()=>{
+        const D=SW;
+        return ['first','second'].map(id=>{
+          const c=D.get(id),v=D.dv(c),m=D.attackPersonalMods(c,'hand1','fighting',true,v);
+          return {level:D.entangleLevel267(c),pace:v.pace,parry:v.parry,physical:D.entangleSkill267(c,'agility'),
+            spirit:D.entangleSkill267(c,'spirit'),penalty:m.parts.find(m=>m.n==='Путы')?.v||0,actions:c.combat.actions};
+        });
+      });
+      const base=await stats();
+      await page.locator('#net-power-variant236').waitFor({timeout:5000});
+      assert.deepEqual(await page.locator('#net-power-variant236 option').evaluateAll(options=>options.map(x=>x.value)),['single','medium']);
+      await page.locator('#net-power-variant236').selectOption('medium');
+      await select(page,'Первая цель');await select(page,'Вторая цель');
+      await page.locator('[data-a="netpowerapply"]').click();
+      assert.equal((await ledger(page)).pp,6);
+      const resolved=new Set();
+      for(let i=0;i<2;i++){
+        const roll=page.locator('#area-master-roll225');
+        if(!await roll.isVisible()){
+          await page.locator('[data-a="go"][data-v="gm"]:visible').first().click();
+          await page.locator('.gm-more summary').click();
+          await page.locator('.gm-more [data-a="netareamaster225"]').first().click();
+        }
+        await roll.waitFor({timeout:5000});
+        const first=(await page.locator('#md h3').innerText()).includes('Первая цель');
+        assert.ok(!resolved.has(first));resolved.add(first);
+        await defend(page,first?'Первая цель':'Вторая цель',first?6:4);
+      }
+      const bound=[{...base[0],level:1,pace:base[0].pace-2,physical:1,penalty:-2},
+        {...base[1],level:2,pace:0,physical:2}];
+      assert.deepEqual(await stats(),bound);
+      await page.reload();await page.waitForFunction(()=>window.SW?.entangleLevel267);
+      assert.deepEqual(await stats(),bound);
+      console.log('PASS ENT-01 opposed checks by target, both levels, linked Pace and skill modifiers, no Parry penalty, F5');
+      await page.setViewportSize({width:1280,height:844});
+      await page.evaluate(()=>SW.act.netgmopen());
+      async function toTurn(id){
+        for(let i=0;i<5;i++){
+          if(await page.evaluate(id=>{
+            const e=SW.S.gm.combat.find(x=>x.npcRef?.npcId==='npc-'+id);
+            return e&&SW.netRoundActive(e);
+          },id))return;
+          await page.locator('[data-a="gnext"]:visible').first().click();
+        }
+        assert.fail('Turn unavailable: '+id);
+      }
+      await toTurn('second');
+      const escape=page.locator('.gcard').filter({has:page.locator('.gname',{hasText:'Вторая цель'})}).locator('[data-a="entangleescape267"]');
+      await escape.click();
+      await page.locator('#escape-roll267').fill('4');
+      await page.locator('[data-a="entangleescapeapply267"]').click();
+      assert.deepEqual(await stats(),[bound[0],{...base[1],actions:1}]);
+      await toTurn('first');
+      await page.locator('.gcard').filter({has:page.locator('.gname',{hasText:'Первая цель'})}).locator('[data-a="entangleescape267"]').click();
+      await page.locator('#escape-attr267').selectOption('strength');
+      await page.locator('#escape-roll267').fill('3');
+      await page.locator('[data-a="entangleescapeapply267"]').click();
+      assert.deepEqual(await stats(),[{...bound[0],actions:1},base[1]]);
+      console.log('PASS ENT-02 self-release by Agility succeeds at 4 and failed Strength check consumes one action');
+      return;
+    }
     const stun=await setup('stun');
     await select(stun,'Первая цель'); await select(stun,'Вторая цель');
     await stun.locator('[data-a="netpowerapply"]').click();
