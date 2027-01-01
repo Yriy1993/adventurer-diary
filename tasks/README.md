@@ -177,3 +177,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — CLOUD-05E (02.01.2027)
 Только dot-cloud-05e-financial-reconciliation-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, разрешены cloud/ prototype/tests и указанная документация одним проверенным fast-forward develop от 99faa1140b2f4bd1ba73f5e3b5f4556090a674cb, новый отчёт reports и собственный журнал tasks. Main/runtime/BUILD/CACHE/data1–5, реальные облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — CLOUD-05F/G (02.01.2027)
+Только dot-cloud-05fg-financial-integration-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, разрешены cloud/ prototype/tests, адресный финансовый UI и документация последовательными проверенными fast-forward от 59454b241d8f2c1ac47c348a61f1c5219832959b, новый отчёт reports и собственный журнал tasks. Main, data1–5, игровые механики, реальные облачные ресурсы, MQTT, Codex и расписания неизменны. Терминальный статус прекращает исключение.
