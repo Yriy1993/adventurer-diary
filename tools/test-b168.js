@@ -1,32 +1,15 @@
 const fs=require('fs'),assert=require('assert/strict');
-// Extract live functions for isolated logic/markup checks; not an end-to-end network test.
+// Full production VM for historical logic/markup checks; isolated transport/DOM, no live broker.
 const path=require('path'),root=path.resolve(__dirname,'..');
 const a=fs.readFileSync(path.join(root,'app6.js'),'utf8'),g=fs.readFileSync(path.join(root,'app5.js'),'utf8'),n=fs.readFileSync(path.join(root,'net.js'),'utf8');
 function slice(s,start,end){let i=s.indexOf(start),j=s.indexOf(end,i+start.length);assert(i>=0&&j>i,start);return s.slice(i,j)}
-const fragments=[
-slice(a,'  function npcList','  /* b162:'),
-slice(a,'  function allyEligible','  function allyPlayerOptions'),
-slice(a,'  function battleRoomOf','  D.netBattleRoomId'),
-slice(a,'  function summonOwner219','  D.netAllyTurnKey'),
-slice(a,'  D.netSummonReconcile=function','  function damageCommit'),
-slice(a,'  function battlePublicName','  D.netBattleRevealButton'),
-slice(a,'  function roundRoom','  D.netAllyApply'),
-slice(a,'  function guestBattleRow','  function allyGuestHtml'),
-  slice(g,'  function compactState250','  function gmDmgBox'),
-  slice(g,'  function combatSummary','  D.netBattleBody'),
-  slice(a,'  function npcAddToCombat','  A.netnpcadd'),
-slice(a,'  function npcEligible','  A.netnpcfromhero'),
-slice(a,'  function npcCopyCandidates','  var npcReuse'),
-slice(g,'  D.gmCombatKind','  function netBattleCard'),
-slice(g,'  D.gmGuestCard','  function gmCombat'),
-slice(g,'  D.views.gm =','  /* ---------- сборка монстра'),
-];
-const D={S:{gm:{combat:[],turn:0},rooms:[],chars:[]},AT:[{id:'agility',n:'Ловкость'}],ui:{gmTab:'best'},views:{},cp:x=>JSON.parse(JSON.stringify(x)),uid:(()=>{let i=0;return()=>String(++i)})(),gmSameTurn:(a,b)=>a===b,gmGroupKey:e=>e.id,cardVal:()=>0,CARDS:['2','3','4','5','6','7','8','9','10','В','Д','К','Т'],cardLabel:()=>'',stateDef:()=>null,netIsGuest:()=>true,netGuestGmRoster:()=>'<div>party</div>',get(id){return this.S.chars.find(c=>c.id===id)}};
-const esc=x=>String(x).replaceAll('<','&lt;').replaceAll('"','&quot;'),ic=()=>'',gccHas=()=>false,alignAllyTurn=()=>{},damageRows=r=>r.battleDamageRequests||[],damageSender=()=>true,gmCombat=()=>'<div>common</div>',gmBest=()=>'<div>best</div>',gmGen=()=>'<div>gen</div>',gmTables=()=>'<div>tables</div>';
-const f=new Function('D','esc','ic','gccHas','alignAllyTurn','damageRows','damageSender','gmCombat','gmBest','gmGen','gmTables','var A={};function npcLocalSheet(n){return n.heroId&&D.get(n.heroId)} function netRoomGet(id){return D.S.rooms.find(r=>r.id===id)} function netBattleEntry(r,p){return D.S.gm.combat.find(e=>e.netRef&&e.netRef.did===p.did&&e.netRef.heroId===p.heroId)}\n'+fragments.join('\n')+'\nreturn {npcCopyCandidates,battlePublicName,damageDecision};');
-const x=f(D,esc,ic,gccHas,alignAllyTurn,damageRows,damageSender,gmCombat,gmBest,gmGen,gmTables);
+const {boot}=require('./historical-test-harness');
+const {D}=boot({expose:{'app6.js':'D.__legacyTest273={npcCopyCandidates,battlePublicName,damageDecision,targetDraft};'}});
+const x=D.__legacyTest273;
+D.S.gm.combat=[];D.S.rooms=[];D.S.chars=[];D.ui.gmTab='best';
+D.netIsGuest=()=>true;D.netGuestGmRoster=()=>'<div>party</div>';
 let count=0;function check(v,label){assert(v,label);count++;console.log('PASS',label);}
-const r={id:'r',code:'r',players:[{did:'a',heroId:'h'},{did:'b',heroId:'j'}],battleVisible:true,npcs:[]};D.S.rooms=[r];
+const r={id:'r',code:'r',players:[{did:'a',heroId:'h',heroName:'A',heroRights:{wo:true,sh:true}},{did:'b',heroId:'j',heroName:'B',heroRights:{wo:true,sh:true}}],battleVisible:true,npcs:[]};D.S.rooms=[r];
 let foe={id:'secret1',name:'Secret Wolf',side:'foe',combatRoomId:'r',battleNameHidden:true,battleAlias:'Unknown',battleReveal:[{did:'a',keys:['name','par']}],par:6};
 D.S.gm.combat=[foe];r.battleDamageRequests=[{did:'b',heroId:'j',target:foe.id,name:foe.name,status:'applied',damage:7,ap:0}];
 let aa=D.netBattleSnapshot(r,'a'),bb=D.netBattleSnapshot(r,'b');
@@ -35,7 +18,7 @@ check(aa.order[0].targetParry===6&&bb.order[0].targetParry===undefined,'only aut
 check(bb.order[0].name==='Unknown'&&!JSON.stringify(bb).includes('Secret Wolf'),'concealed name absent from guest snapshot and damage log');
 // b180: exercise the real b179 projection, not only a hand-built wire packet.
 const oldAT=D.AT,oldReveal=foe.battleReveal;
-D.AT=['agility','smarts','spirit','strength','vigor'].map(id=>({id,n:id}));
+// Actual five catalogue attributes.
 Object.assign(foe,{at:Object.fromEntries(D.AT.map(a=>[a.id,6])),pace:6,tgh:7,arm:1,size:0});
 foe.battleReveal=[{did:'a',keys:D.AT.map(a=>'at:'+a.id).concat(['pace','par','tgh','arm','size'])}];
 check(D.netBattleSnapshot(r,'a').order[0].stats.length===10,'full five attributes and five derived stats projected');
@@ -88,11 +71,9 @@ check(D.netRoundApply(r,'b',{target:'p2',heroId:'j',round:2,rev:r.battleRound.re
 check(D.netRoundApply(r,'a',{target:'p1',heroId:'h',round:2,rev:r.battleRound.rev,action:'prepare',note:'When the gate opens'})==='applied'&&r.battleRound.phase==='finished','prepared action defers');
 check(D.netRoundNext()&&r.battleRound.held.includes('p1')&&r.battleRound.prepared.p1==='When the gate opens','prepared action persists to next round');
 check(p2.netTurnSerial===2&&p1.netTurnSerial===1,'host records each completed personal turn, not holds');
-let js=fs.readFileSync(path.join(root,'app7.js'),'utf8'),tick=slice(js,'  D.summonTick217=function','  A.combatendturn=function');
-let begin=slice(js,'  D.combatBegin = function','  A.combatstart=function');
-let hero={id:'h',res:{card:null,pp:3,effects:[{name:'Buff',remain:2,maintain:1}]},combat:{active:true,round:2,actions:1,log:[]},cmb:{atks:2,plan:{attacks:2,left:1},mn:'defend'},states:['shaken'],stTimers:{shaken:2},summoned:[{name:'Spirit',remain:2}],ge:[]};
-D.cur=()=>null;D.campaignHero=()=>hero;D.withHeroRules=(c,f)=>f();D.addBattleLogEntry=()=>{};D.stateDef=k=>({n:k});D.touch=()=>{};D.STATE_TURNS={shaken:2};D.SND={play:()=>{}};
-new Function('D','log',begin+tick)(D,()=>{});
+let hero=D.norm(D.mk());hero.id='h';hero.res.pp=3;hero.res.effects=[{id:'buf',powerId:'armor',by:'self',name:'Buff',remain:2,maintain:1,bonuses:{arm:2}}];hero.combat={active:true,round:2,actions:1,log:[]};Object.assign(hero.cmb,{atks:2,plan:{attacks:2,left:1},mn:'defend'});hero.states=['shaken'];hero.stTimers={shaken:2};hero.summoned=[{id:'spirit',name:'Spirit',remain:2}];hero.ge=[];
+D.cur=()=>null;D.campaignHero=()=>hero;
+check(D.maintenanceLocalInit270(hero,hero.res.effects[0])&&D.maintenancePolicy270(hero,hero.res.effects[0],true,0,0),'explicit modern opt-in for historical automatic upkeep scenario');
 let snap={battleEpoch:'epoch',round:{number:2,phase:'active'},order:[{id:'p1',kind:'pc',owned:true,turnSerial:1,cardValue:{j:true}}]};
 check(D.netCombatSnapshot(r,snap)&&hero.res.card.j&&hero.res.effects[0].remain===2,'first snapshot selects card, no replay');
 snap.order[0].turnSerial=2;
@@ -156,25 +137,26 @@ check(masterRow&&masterRow.delivery.did==='b'&&masterRow.damage===12&&masterRow.
 check(!D.netMasterDamageApply(p2,-1,0),'invalid master damage rejected');
 check(D.netBattleDamageResult(r,'b',{id:masterRow.id,heroId:'j',result:'applied'}),'master damage delivery acknowledgement');
 D.netBattleInfo=oldInfo;delete global.localStorage;
-D.pwr=id=>({id,n:id,cat:id==='bolt'?'attack':'support',rg:'касание'});D.pwRouteable=()=>false;
+// Production catalogue and effect classifiers, no fabricated power definitions.
 r.players.forEach(p=>p.build=174);r.battleDamageRequests=[];companionReset();
 function companionReset(){ally.wo=1;ally.fa=2;ally.sh=true;ally.states=['shaken'];}
 let power={id:'heal',heroId:'h',epoch:r.battleEpoch,round:1,rev:1,powerId:'healing',roll:4,note:'',targets:[{id:'companion',damage:0,ap:0}]};
 check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===0,'power heals local fighter');
 ally.wo=1;check(D.netBattlePowerBatch(r,'a',power)==='applied'&&ally.wo===1,'duplicate power does not heal twice');
+r.players[1].build=212;
 check(D.netBattlePowerBatch(r,'a',{...power,id:'heal2',targets:[{id:'p2',damage:0,ap:0}]})==='queued','healing remote hero queues delivery');
 check(D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='heal'&&x.powerId==='healing'),'target receives healing metadata');
 // b212 host capability: old target must be adjudicated manually, no new
 // healing delivery to a client lacking authoritative racial refusal.
-D.racialHealPolicy=()=>'';D.isHealingPower=id=>id==='healing'||id==='greaterHealing';
+r.players[1].build=174;
 check(D.netBattlePowerBatch(r,'a',{...power,id:'heal-legacy-212',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='heal-legacy-212:0'&&x.powerKind==='manual'&&!x.delivery),'b212 old recipient wound healing manual, no delivery');
 let oldMon212=D.mon,oldMid212=ally.mid;ally.mid='automatonS';ally.wo=2;D.mon=id=>id==='automatonS'?{t:'construct'}:null;
 check(D.netBattlePowerBatch(r,'a',{...power,id:'construct212'})==='rejected'&&ally.wo===2&&r.battleDamageRequests.some(x=>x.requestId==='construct212:0'&&x.status==='rejected'),'b212 known construct target rejects wound healing without wound change');
-D.mon=oldMon212;ally.mid=oldMid212;delete D.racialHealPolicy;delete D.isHealingPower;
+D.mon=oldMon212;ally.mid=oldMid212;
 
 check(D.netBattlePowerBatch(r,'a',{...power,id:'manual',powerId:'armor',targets:[{id:'companion',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='manual:0'&&x.mode==='manual'),'unsupported effect requires explicit manual adjudication even in auto mode');
 // b183: only supported target versions receive structured effects; manual remains for NPC/older peers.
-D.netTimedPower=id=>['armor','warriorGift','boostLower'].includes(id);D.timedPowerChoice=(id,choice,rank)=>id==='warriorGift'?rank>1&&choice==='block':true;
+// Current timed-power classification and choice checks are loaded from app7.
 r.players.forEach(p=>{p.build=183;p.heroStats.rank=2;});
 check(D.netBattlePowerBatch(r,'a',{...power,id:'armor-remote',powerId:'armor',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='effect'&&x.powerId==='armor'),'supported remote buff queued only to target');
 check(!D.netBattleSnapshot(r,'a').incoming.some(x=>x.powerKind==='effect'),'remote effects private');
@@ -182,7 +164,7 @@ check(D.netBattlePowerBatch(r,'a',{...power,id:'gift-invalid',powerId:'warriorGi
 check(D.netBattlePowerBatch(r,'a',{...power,id:'gift-ok',powerId:'warriorGift',note:'block',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&D.netBattleSnapshot(r,'b').incoming.some(x=>x.note==='block'),'host sends validated edge choice');
 r.players[1].build=182;check(!D.netBattleSnapshot(r,'b').incoming.some(x=>x.powerKind==='effect'),'old decoder never receives new effect type');
 r.players[1].build=183;check(D.netBattlePowerBatch(r,'a',{...power,id:'lower',powerId:'boostLower',note:'lower:at:strength',targets:[{id:'p2',damage:0,ap:0}]})==='queued'&&r.battleDamageRequests.some(x=>x.requestId==='lower:0'&&x.mode==='manual'),'opposed lowering stays manual');
-r.players.forEach(p=>{p.build=174;});delete D.netTimedPower;delete D.timedPowerChoice;
+r.players.forEach(p=>{p.build=174;});
 check(D.netBattlePowerBatch(r,'a',{...power,id:'bad-power',roll:3})==='denied','failed cast is not delivered');
 check(D.netBattlePowerBatch(r,'b',{...power,id:'foreign-power'})==='denied','foreign power cast denied');
 check(D.netBattlePowerBatch(r,'a',{...power,id:'bolt',powerId:'bolt',targets:[{id:'companion',damage:7,ap:0},{id:'p2',damage:8,ap:0}]})==='queued','attack power feeds damage pipeline');
@@ -215,7 +197,7 @@ check(D.netSummonReconcile(r,r.players[0],{summons:[undead,{...undead,id:'second
 check(D.netBattleSnapshot(r,'a').summonIssues[0].reason==='corpse'&&!D.netBattleSnapshot(r,'b').summonIssues.length,'corpse rejection private to caster');
 check(D.netSummonReconcile(r,r.players[0],{summons:[]})&&D.S.gm.combat.find(e=>e.id==='corpse').dead,'release restores corpse, not another live fighter');
 r.players[0].build=184;D.summonOpts=()=>[{id:'bodyguard'}];check(D.netSummonReconcile(r,r.players[0],{rank:0,summons:[{...summ,mid:'ogre'}]})&&r.players[0].summonIssues[0].reason==='invalid','master validates summon options');delete D.summonOpts;D.netSummonReconcile(r,r.players[0],{summons:[]});
-check(D.netSizeModifier(-2)===-4&&D.netSizeModifier(-1)===-2&&D.netSizeModifier(0)===0&&D.netSizeModifier(9)===6&&D.netSizeModifier(null)===null,'public size converted to existing difficulty bands');
+check(D.netSizeModifier(-2)===-2&&D.netSizeModifier(-1)===0&&D.netSizeModifier(0)===0&&D.netSizeModifier(9)===4&&D.netSizeModifier(null)===null,'public size converted to owner-approved b269 bands');
 let section=D.netCombatSections([{id:'dead',dead:true},{id:'done',completed:true},{id:'active'},{id:'incap',state:{incap:true}}],true,x=>x.id);
 check(section.indexOf('active')<section.indexOf('Ход завершён')&&section.indexOf('done')<section.indexOf('Выбыли')&&section.indexOf('incap')<section.indexOf('Мёртвые'),'completed, incapacitated and dead grouped separately');
 let ongoing=r.battleEpoch;check(D.netRoundLeave(r,'b',{target:'p1',heroId:'h',epoch:ongoing})==='denied','foreign cannot leave for hero');
@@ -230,18 +212,20 @@ let elsewhere={id:'elsewhere',combatRoomId:'other'};D.S.gm.combat.push(elsewhere
 check(D.netRoundFinish(r)&&D.S.gm.combat.includes(elsewhere)&&D.S.gm.combat.includes(p2)&&!p2.card&&!r.battleRound&&r.battleEndedEpoch===ongoing&&r.battleEpoch!==ongoing,'master terminates only selected campaign');
 check(D.netCombatSnapshot(r,{order:[],endedEpoch:ongoing})&&!hero.combat.active&&reset===2,'confirmed master end resets hero');
 let targetModule=slice(a,'  var targetCompose=null,','  var powerCompose=null;');
-let draftHero={id:'h',ge:[],cmb:{arm1:{mods:{size:2}},arm2:{mods:{}}}},pview={room:{code:'r',masterBuild:176},e:{id:'p1',turnSerial:1},q:{number:1},b:{fresh:true,data:{battleEpoch:'A',order:[{id:'p1'},{id:'t',name:'Target',targetable:true,targetSize:-4}]}}};
+let draftHero=D.norm(D.mk());draftHero.id='h';draftHero.cmb.arm1={mods:{size:2},tnBase:4,type:'melee'};draftHero.cmb.arm2={mods:{},tnBase:4,type:'melee'};let pview={room:{code:'r',masterBuild:176},e:{id:'p1',turnSerial:1},q:{number:1},b:{fresh:true,data:{battleEpoch:'A',order:[{id:'p1'},{id:'t',name:'Target',targetable:true,targetSize:-2}]}}};
 new Function('D','view','var A={};function personalBattle(){return view;}'+targetModule+'\nD._draft=targetDraft;')(D,pview);
+const priorAP={gd:D.gd,itemOf:D.itemOf,pools:D.pools,shotCost:D.shotCost};
 D.gd=id=>({ap:id==='special'?2:0});D.itemOf=(c,g)=>D.gd(g.id);D.pools=()=>[{id:'special',left:3}];D.shotCost=()=>1;
 check(D.netWeaponAP(draftHero,{c:'ranged',sh:24},'').value===''&&D.netWeaponAP(draftHero,{c:'ranged',ap:3,sh:24},'').value===3,'AP blank for no weapon AP, prefilled for weapon AP');
 check(D.netWeaponAP(draftHero,{c:'ranged',ammo:'arrows'},'').value===2&&D.netWeaponAP(draftHero,{c:'ranged',ammo:'bolts',ap:2},'').value===2,'ammo AP available, weapon/standard ammo not counted twice');
 check(D.netAttackSlots({c:'ranged',rof:3},'doubletap')===1&&D.netAttackSlots({c:'ranged',rof:3},'burst3')===1&&D.netAttackSlots({c:'ranged',rof:3},'auto')===3,'Deluxe burst and autofire attack counts');
 check(D.netAttackSlots({c:'ranged'},'rapid')===6&&D.netAttackSlots({c:'melee'},'rapid')===3,'rapid attack limits differ by weapon type');
 check(D.netAttackShotCost({rof:3},'auto',2)===6&&D.netAttackShotCost({},'rapid',2)===2,'ammo scales to actual rolls');
+Object.assign(D,priorAP);
 let foldStore={};const folds=new Function('localStorage','var A={};'+slice(g,'  var GCC_KEY','  /* тап по .ghead')+'return {has:gccHas,write:gccWrite};')({getItem:k=>foldStore[k],setItem:(k,v)=>foldStore[k]=v});
 check(folds.has('new'),'new combat card collapsed');folds.write({new:false});check(!folds.has('new'),'explicit expanded preference retained');
 let draft=D._draft(draftHero,pview,'hand1',null,true);draft.selected=['t'];draft.values.t={damage:'9',ap:''};
-check(D.netTargetSize(draftHero,draftHero.cmb.arm1).modifier===-4&&D.netTargetSize(draftHero,draftHero.cmb.arm2)===null,'automatic size scoped to selected hand');
+check(D.netTargetSize(draftHero,draftHero.cmb.arm1).modifier===-2&&D.netTargetSize(draftHero,draftHero.cmb.arm2)===null,'automatic size scoped to selected hand');
 check(D._draft(draftHero,pview,'hand1',null,true).values.t.damage==='9','draft persists when reopened');
 pview.e.turnSerial=2;check(D._draft(draftHero,pview,'hand1',null,true).selected.length===0,'new personal turn clears previous draft');
 let mockModal='',picked=null,sent=null,requests=0,waitingDoc={getElementById:()=>mockModal.includes('net-card-wait')?{textContent:''}:null};let cardView={fresh:false,data:{order:[{id:'p1',owned:true,kind:'pc'}],round:{phase:'active',number:1,rev:1}}},cRoom={code:'r'},cardHero={id:'h',netCombatSync:{epoch:'A'}};
@@ -251,6 +235,6 @@ check(D.netRoundCardPick(cardHero)&&requests===1&&mockModal.includes('net-card-w
 cardView={fresh:true,data:{order:[{id:'p1',owned:true,kind:'pc'}],round:{phase:'cards',number:2,rev:3}}};D.netCardRetry(cRoom);
 check(typeof picked==='function','fresh cards snapshot resumes picker directly');
 cardView.data.round.rev=4;picked({r:2,s:1});check(sent&&sent.round===2&&sent.rev===4&&sent.card.r===D.CARDS[2],'picker uses latest same-round revision');
-new Function('D','function planPen(){return 0;}function manRule(){return "";}'+slice(js,'  function attackHand(c,arm,w)', '  /* b189: manual gang-up'))(D);
-D.netTargetSize=()=>({modifier:-4});D.effectBonuses=()=>({atk:0});D.hs=()=>false;D.dv=()=>({pen:0});D.attackPersonalMods=()=>({parts:[]});draftHero.res={card:null};check(D.tnArm(draftHero,draftHero.cmb.arm1)===8,'automatic size replaces manual size rather than adding twice');
+const nextDraft=D._draft(draftHero,pview,'hand1',null,true);nextDraft.selected=['t'];draftHero.res.card=null;
+check(D.tnArm(draftHero,draftHero.cmb.arm1)===6,'automatic size replaces manual size rather than adding twice');
 console.log(count+' checks passed');

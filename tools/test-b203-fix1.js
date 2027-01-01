@@ -1,27 +1,11 @@
 'use strict';
 // Unit/handler regressions: exact literal expected values, real extracted production closures.
 // No public broker; use isolated campaign and fake damage sink to test submitted final value.
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8'),js=read('app7.js'),a=read('app6.js'),net=read('net.js');
-function slice(s,start,end){let i=s.indexOf(start),j=s.indexOf(end,i+start.length);assert(i>=0&&j>i,start);return s.slice(i,j);}
+const assert=require('node:assert/strict');
 let count=0;function check(msg,v){assert.ok(v,msg);console.log('PASS '+msg);count++;}
-const store=new Map(),document={getElementById:()=>null,addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[]};
-const ctx=vm.createContext({window:{},document,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},console,setTimeout:()=>1,clearTimeout(){},TextEncoder,TextDecoder});
-for(let n=1;n<=5;n++)vm.runInContext(read('data'+n+'.js'),ctx);
-vm.runInContext(read('app1.js'),ctx);const D=ctx.window.SW;
-Object.assign(D,{toast(){},render(){},ic:()=>'',SND:{play(){}},addBattleLogEntry(){},STATE_TURNS:{},stateNoActs:()=>false});
-new Function("D",read("app4.js").match(/  D\.weaponSkill = function[^\n]+/)[0])(D);
-new Function('D','var A=D.act,log=()=>{};'+slice(js,'  function effects(c)', '  /* b183: temporary choices')+
-slice(js,'  D.adrenAct =', '  /* T8: Беззащитен')+
-slice(js,'  function hmHandItem(c, slot)', '  D.hmBtnAttr')+
-slice(js,'  function armSum(arm)', '  /* b189: manual gang-up')+
-js.slice(js.lastIndexOf('  function manRule(c, w, type, mm)'),js.lastIndexOf('  function manVal(mm, c)'))+
-slice(js,'  D.combatBegin =', '  A.combatstart=function')+
-slice(js,'  D.summonTick217=function', '  A.combatendturn=function')+
-slice(js,'  D.powerCheckBonus=', '  D.castModal = function'))(D);
+const {boot}=require('./historical-test-harness');const {D}=boot();
 const c=D.norm(D.mk());c.id='b203';c.locked=true;c.at.strength=6;c.ge=[];c.res.effects=[];D.S.chars=[c];
 D.combatBegin(c,true);c.cmb.arm1={type:'melee',tnBase:4,mods:{}};c.cmb.arm2={type:'melee',tnBase:4,mods:{}};
-new Function('D','var A=D.act;'+slice(read('app4.js'),'  D.calcDamage =','  D.isShaken =')+slice(read('app4.js'),'  D.isShaken =','  D.applyDamage =')+slice(js,'  function armOf(c)','  function armW(c)')+slice(js,'  D.counterDamage=function','  A.dcapply ='))(D);
 c.cmb.dmgU=6;c.cmb.dmgT=8;c.cmb.dmgArm=0;c.cmb.dmgAP=0;c.cmb.dmgFinal=false;c.res.card={j:true};
 check('incoming Joker ignored',D.counterDamage(c,false).total===6&&!D.counterDamage(c,false).result.hit);
 c.res.card=null;check('incoming without Joker 6',D.counterDamage(c,false).total===6&&!D.counterDamage(c,false).result.hit);
@@ -32,15 +16,15 @@ c.cmb.dmgU=10;c.res.card=null;check('outgoing no Joker 10',D.counterDamage(c,tru
 c.res.card={j:true};check('outgoing Joker 12',D.counterDamage(c,true).total===12);
 c.cmb.dmgU=12;c.cmb.dmgFinal=true;check('outgoing final 12',D.counterDamage(c,true).total===12);
 c.cmb.dmgU=10;c.cmb.dmgFinal=false;c.ge=[{uid:'main',id:'dagger',slot:'hand1',qty:1},{uid:'off',id:'dagger',slot:'hand2',qty:1}];
-c.res.effects=[{id:'sm',powerId:'smite',wpn:'main',bonuses:{dmg:4},remain:2}];c.res.wo=1;c.res.fa=1;
+c.res.effects=[{id:'sm',powerId:'smite',wpn:'main',bonuses:{dmg:4},raises:1,remain:2}];c.res.wo=1;c.res.fa=1;
 c.cmb.actHand=0;check('outgoing main hand Smite and Joker once',D.counterDamage(c,true).total===16);
 c.cmb.actHand=1;check('outgoing off hand no main Smite',D.counterDamage(c,true).total===12);
 for(let hand of [0,1]){c.cmb.actHand=hand;c.cmb.dmgU=6;check('defender hands/effect/wounds ignored '+hand,D.counterDamage(c,false).total===6&&!D.counterDamage(c,false).result.hit);}
 let previous=D.norm(D.mk());delete previous.cmb.dmgMode;check('old save defaults safely incoming',D.norm(previous).cmb.dmgMode==='in');previous.cmb.dmgMode='out';check('new mode persists',D.norm(previous).cmb.dmgMode==='out');
 // Host calculation uses application handlers and existing delivery/receipt rows.
-vm.runInContext(read('app6.js'),ctx);
+// app6 is loaded by the current production harness.
 const rawStats={v:1,locked:true,shaken:false,wounds:1,fatigue:1,attackPen:2,rank:0,xp:0,pace:6,parry:4,tough:5,armor:0,bennies:3,pp:0,ppMax:0,formWounds:0,attrs:{agility:'d6',smarts:'d6',spirit:'d6',strength:'d6',vigor:'d6'}};
-D.netHeroStats=new Function('onlCampaignText',slice(net,'  function onlHeroStats(raw)', '  /* Reuse the same validator')+'return onlHeroStats;')(s=>String(s||''));
+// D.netHeroStats is exported from the full production net.js.
 check('wire snapshot retains bounded effective penalty',D.netHeroStats(rawStats).attackPen===2&&D.netHeroStats({...rawStats,attackPen:-100}).attackPen===undefined);
 const p={did:'player',heroId:'hero',heroName:'Hero',build:203,heroStats:rawStats,heroRights:{wo:true,sh:true}},r={id:'r',code:'TEST',battleVisible:true,battleEpoch:'epoch',battleRound:{number:1,rev:1,phase:'active',current:'h',held:[],done:[],memberDone:[]},battleDamageMode:'auto',players:[p],npcs:[]};
 const hero={id:'h',name:'Hero',netRef:{roomId:'r',did:'player',heroId:'hero'},card:{j:true},wild:true},foe={id:'e',name:'Enemy',combatRoomId:'r',par:6,size:0,wild:true};

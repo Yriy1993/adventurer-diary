@@ -1,33 +1,16 @@
 'use strict';
 // Real state normalization, storage, generator and combat migration closures;
 // the document and localStorage adapters are not a browser or a live broker.
-const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm'),path=require('path');
-const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const assert=require('node:assert/strict');
 const json=x=>JSON.parse(JSON.stringify(x));
 let count=0;function check(msg,v){assert.ok(v,msg);console.log('PASS '+msg);count++;}
 const eq=(a,b)=>{assert.deepEqual(json(a),json(b));return true;};
 const store=new Map(),fields={},warnings=[],timers=new Map();
 let serial=0,writes=0,fail=false;
-function boot(withMigrations=true){
-  const localStorage={getItem:k=>store.get(k)??null,setItem(k,v){if(fail)throw Error('quota');writes++;store.set(k,v);}};
-  const document={getElementById:id=>fields[id]||null,addEventListener(){},querySelector:()=>null,querySelectorAll:()=>[]};
-  const ctx=vm.createContext({window:{},document,localStorage,console:{warn:(...x)=>warnings.push(x),log:console.log},setTimeout:f=>{timers.set(++serial,f);return serial;},clearTimeout:id=>timers.delete(id)});
-  function run(src,file){vm.runInContext(src,ctx,{filename:file});}
-  for(let i=1;i<=5;i++)run(read('data'+i+'.js'),'data'+i+'.js');
-  run(read('app1.js'),'app1.js');const D=ctx.window.SW;
-  D.GEAR_CATS=[];D.modal=()=>{};D.ic=()=>'';D.fld=(n,h)=>'<label>'+n+'</label>'+h;D.render=()=>{};D.toast=()=>{};D.SND={play(){}};D.val=id=>fields[id]?.value??'';
-  const ui=read('app2.js'),a=ui.indexOf('  var UIC_KEY='),b=ui.indexOf('  function keepNav(',a);run('(function(D){var cp=D.cp,esc=D.esc;'+ui.slice(a,b)+'})(window.SW);','app2 compact state');
-  run(read('app5.js'),'app5.js');
-  const loaded=D.load(); // same ordering as production
-  if(withMigrations){
-    D.tabs.cmb={};
-    const src=read('app7.js');
-    for(const [a,b] of [['/* patch2:', '/* patch3:'],['/* patch5:', '/* patch6:']]){
-      const i=src.indexOf(a),j=src.indexOf(b,i+a.length);assert(i>=0&&j>i);
-      run(src.slice(i,j),'app7.js');
-    }
-  }
-  return {D,loaded};
+const {boot:bootRuntime}=require('./historical-test-harness');
+function boot(){
+  const {D}=bootRuntime({store,fields,warn:(...x)=>warnings.push(x),write(k,v){if(fail)throw Error('quota');writes++;store.set(k,v);},clock:{setTimeout:f=>{timers.set(++serial,f);return serial;},clearTimeout:id=>timers.delete(id)}});
+  D.load();return {D};
 }
 let {D}=boot();
 const hero=D.norm(D.mk());hero.name='Тест';hero.states=['stunned','prone'];
@@ -63,11 +46,9 @@ check('combat log and active power duration survive',eq(h.cmb.battleLog,expect.c
 check('network serial and campaign room survive',eq(h.netCombatSync,expect.chars[0].netCombatSync)&&eq(D.S.rooms,expect.rooms));
 // Exercise the real network snapshot reconciliation after a reload; spy only
 // on the expensive combat callbacks to detect an erroneous restart/tick.
-const networkSource=read('app6.js'),snapStart=networkSource.indexOf('  D.netCombatSnapshot=function'),snapEnd=networkSource.indexOf('  D.netCombatControlHtml=',snapStart);
-assert(snapStart>=0&&snapEnd>snapStart);
-vm.runInNewContext(networkSource.slice(snapStart,snapEnd),{D});
+// Full production app6 exposes netCombatSnapshot in its actual closure.
 let begins=0,ticks=0;D.combatBegin=()=>{begins++;};D.combatTick=()=>{ticks++;};
-const r={roomId:'room',masterDid:'master'};h.campaign.key=D.campaignKey(r);
+const r={roomId:'room',masterDid:'master',code:'ROOMTEST'};h.campaign.key=D.campaignKey(r);D.campaignHero=()=>h;
 const snap={battleEpoch:'room:epoch',round:{phase:'active',number:4},order:[{id:'p',owned:true,kind:'pc',turnSerial:7,cardValue:null}]};
 check('same network snapshot after F5 does not restart combat or replay a turn',D.netCombatSnapshot(r,snap)===false&&begins===0&&ticks===0&&h.combat.actions===3&&h.cmb.plan.left===0);
 snap.order[0].turnSerial=8;

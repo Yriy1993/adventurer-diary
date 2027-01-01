@@ -1906,6 +1906,9 @@
   }
   /* b164: per-recipient combat snapshots; bounded chunks and host-authoritative commands. */
   var battleRx=null,battleReq=null,battleViews=Object.create(null),battlePending=null,battleTimer=null,battleSig='';
+  // One snapshot response per authenticated request within the replay window.
+  // Retries use a fresh request ID; no stale snapshot bytes are stored or resent.
+  var battleSent273=new Map();
   function battleRoom(){return onlCampaignList().find(function(r){return r.code===onl.code&&r.masterDid===onl.masterDid;});}
   function battleRequest(force){
     var r=battleRoom();if(!onl.active||onl.role!=='guest'||!r||!r.roomId||!(Number(r.masterBuild)>=164)||!onl.key)return;
@@ -1936,12 +1939,16 @@
   function battleAuthorized(p,m,r){return !!(r&&p&&!p.kicked&&p.status==='open'&&m.to===deviceId()&&(r.players||[]).some(function(x){return x&&x.did===p.did;}));}
   function battleSend(p,m){
     var r=onlCampaignHostRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}
-    if(!battleAuthorized(p,m,r)||!v||v.roomId!==r.id||typeof v.id!=='string'||!v.id||v.id.length>80||!SW.netBattleSnapshot)return;
+    if(!battleAuthorized(p,m,r)||m.from!==p.did||!v||v.roomId!==r.id||typeof v.id!=='string'||!v.id||v.id.length>80||!SW.netBattleSnapshot)return;
+    var now=Date.now(),key=JSON.stringify([r.id,p.did,v.id]);
+    for(const [k,at] of battleSent273)if(now-at>=120000)battleSent273.delete(k);
+    if(battleSent273.has(key)||battleSent273.size>=2048)return;
     var data=SW.netBattleSnapshot(r,p.did),player=(r.players||[]).find(function(x){return x.did===p.did;});
     // b164–179 clients reject more than nine rows; size still travels in targetSize when authorized.
     if(!(Number(player&&player.build)>=180))(data.order||[]).forEach(function(x){if(Array.isArray(x.stats)&&x.stats.length===10)x.stats=x.stats.filter(function(z){return z.name!=='Размер';}).slice(0,9);});
     var wire=onlB64(onlU8(JSON.stringify(data))),n=Math.ceil(wire.length/1800),sid=onl.sid;
     if(n<1||n>64)return;
+    battleSent273.set(key,now);
     var job=Promise.resolve(true);for(var i=0;i<n;i++)(function(j){job=job.then(function(ok){if(!ok||sid!==onl.sid||p.kicked||!(r.players||[]).some(function(x){return x.did===p.did;}))return false;
       return onlSendOne('battlePart',p.did,{text:JSON.stringify({roomId:r.id,id:v.id,i:j,n:n,part:wire.slice(j*1800,(j+1)*1800)})},1,sid,true);});})(i);
   }
@@ -1949,8 +1956,16 @@
     var r=battleRoom(),v;try{v=JSON.parse(m.text||'');}catch(e){return;}
     if(!r||m.to!==deviceId()||m.from!==r.masterDid||!v||v.roomId!==r.roomId||!battleReq||battleReq.sid!==onl.sid||v.id!==battleReq.id||
       !Number.isInteger(v.n)||v.n<1||v.n>64||!Number.isInteger(v.i)||v.i<0||v.i>=v.n||typeof v.part!=='string'||v.part.length>1800||!/^[A-Za-z0-9+/=]+$/.test(v.part))return;
-    if(!battleRx||battleRx.id!==v.id||battleRx.n!==v.n)battleRx={id:v.id,n:v.n,parts:new Array(v.n),count:0};
-    if(battleRx.parts[v.i]===undefined)battleRx.count++;battleRx.parts[v.i]=v.part;if(battleRx.count!==v.n)return;
+    // Late, conflicting or inconsistent fragments cannot be merged with a
+    // different response under the same request ID. Preserve last accepted
+    // view as stale, abandon the ambiguous request and fetch a new one.
+    if(Date.now()-battleReq.at>=12000||battleRx&&(battleRx.id!==v.id||battleRx.n!==v.n||battleRx.parts[v.i]!==undefined&&battleRx.parts[v.i]!==v.part)){
+      if(battleViews[r.code])battleViews[r.code].stale=true;
+      clearTimeout(battleTimer);battleReq=null;battleRx=null;battleRequest(false);onlNotify();return;
+    }
+    if(!battleRx)battleRx={id:v.id,n:v.n,parts:new Array(v.n),count:0};
+    if(battleRx.parts[v.i]!==undefined)return;
+    battleRx.count++;battleRx.parts[v.i]=v.part;if(battleRx.count!==v.n)return;
     var receivedReq=battleReq;
     try{var data=JSON.parse(new TextDecoder().decode(onlUnb64(battleRx.parts.join(''))));if(!data||!Array.isArray(data.allies)||data.allies.length>10||!data.allies.every(function(x){return x&&typeof x.id==='string'&&typeof x.token==='string'&&typeof x.heroId==='string'&&typeof x.name==='string'&&x.state&&Number.isInteger(x.state.wo)&&Number.isInteger(x.state.fa)&&typeof x.state.sh==='boolean'&&['at','skills','attacks','states'].every(function(k){return Array.isArray(x[k])&&x[k].length<=30;});}))return;
       if(data.allies.some(x=>x.woundAgeRef257!==undefined&&!SW.woundRefValid257(x.woundAgeRef257,x.state.wo)))return;
