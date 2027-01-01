@@ -125,3 +125,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — b272 (01.01.2027)
 Только dot-b272-remaining-powers-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от 3f5c3f5ecb0264196c90fbd2796df861d987bd35, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
+
+
+## Временное исключение — b273 (01.01.2027)
+Только dot-b273-historical-tests-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик, один проверенный fast-forward develop от 0aeef52761c13eed742f3b4a7ea59b9a1184ce47, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, облако, живой MQTT/YDB и Codex вне объёма. Терминальный статус прекращает исключение.
