@@ -36,7 +36,7 @@
   });
   function write(fn,barrier){
     var before=cp(D.S),out,pocketChanged=0;
-    try{out=fn();if(out===false){D.S=before;return false;}reconcileWounds();if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))pocketChanged=D.pocketReconcileAll();localStorage.setItem(D.KEY,JSON.stringify(D.S));}
+    try{out=fn();if(out===false){D.S=before;return false;}reconcileWounds();if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))pocketChanged=D.pocketReconcileAll();D.smiteReconcileAll271?.();localStorage.setItem(D.KEY,JSON.stringify(D.S));}
     catch(e){D.S=before;console.warn('Party storage:',e);return false;}
     if(pocketChanged&&D.toast)D.toast('Карманы распределены; излишки в разделе восстановления','i');if(barrier!==false&&D.netCommandBarrier)D.netCommandBarrier();return out===undefined?true:out;
   }
@@ -1396,7 +1396,7 @@
     }
     return queue(x.r,c,cmd);
   };
-  D.maintenanceRegistrationPending270=function(c){const x=D.maintenancePartyContext270(c),l=x&&!x.host&&local(x.r,false);return !!l?.out.some(o=>o.command.type==='maintenance270'&&o.command.action==='register'&&o.command.hero===c.id&&o.status==='pending');};
+  D.maintenanceRegistrationPending270=function(c){const x=D.maintenancePartyContext270(c),l=x&&!x.host&&local(x.r,false);return !!l?.out?.some(o=>o.command.type==='maintenance270'&&o.command.action==='register'&&o.command.hero===c.id&&o.status==='pending');};
   D.maintenanceRegisterOwned270=function(c,record,kind,activation,beforePP,prior){
     if(!c||!record||D.setOn('noPP')||D.maintenanceLocal270?.(c))return null;
     const ctx=D.maintenancePartyContext270(c);
@@ -1404,7 +1404,7 @@
     // actor must not create an unregistered authority record.
     if(!ctx){if(c.campaign?.key&&Number(heroRoom(c)?.masterBuild)>=270||npcRoom(c)||placeRoom(c)){if(prior)D.S=prior;return false;}return null;}
     const r=ctx.r,cmd={type:'maintenance270',action:'register',id:uid(),effect:record.id,hero:c.id,recordKind:kind,power:record.trackedPower270||record.powerId,
-      activation,remain:record.remain,...(record.manualVariant270?{variant:record.manualVariant270}:{}),ppBefore:beforePP,ppAfter:c.res.pp};
+      activation,remain:record.remain,...(kind==='smite'&&record.wpn?{smiteUid271:record.wpn}:{}),...(record.manualVariant270?{variant:record.manualVariant270}:{}),ppBefore:beforePP,ppAfter:c.res.pp};
     if(ctx.host){
       const res=D.maintenanceRegisterHost270(r,'master',cmd);
       if(!res?.ok){if(prior)D.S=prior;return false;}
@@ -2543,12 +2543,30 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     return result(false,'Неизвестная команда сцены');}
   function lightValue(v){return Object.hasOwn(SCENE_LIGHT,String(v))?Number(v):null;}
   function sceneLight(c,raw,distance,rules,magicOverride){var n=lightValue(raw),cf=sceneConfig(rules),dist=distance!==''&&distance!==null&&Number.isFinite(Number(distance))&&Number(distance)>=0?Number(distance):null;if(n===null)return {value:0,source:'не указано'};var best=n,reason='освещение';
-    if(D.raceTraits(c).nightVision&&n<0&&n>=-2){if(cf.nightMode==='deluxe'||dist!==null&&dist<=cf.nightNear){best=0;reason='расовое ночное зрение';}else if(dist!==null&&dist<=cf.nightFar){best=-Math.floor(Math.abs(n)/2);reason='расовое ночное зрение, половина';}else if(dist===null)reason='расовое зрение: укажите клетки или исключение';}
+    if((D.formOf?.(c)?(D.mon?.(D.formOf(c).mid)?.tr||[]).includes('nightVision'):D.raceTraits(c).nightVision)&&n<0&&n>=-2){if(cf.nightMode==='deluxe'||dist!==null&&dist<=cf.nightNear){best=0;reason='расовое ночное зрение';}else if(dist!==null&&dist<=cf.nightFar){best=-Math.floor(Math.abs(n)/2);reason='расовое ночное зрение, половина';}else if(dist===null)reason='расовое зрение: укажите клетки или исключение';}
     var w=clockForHero(c),magic=magicOverride===undefined?arr(c&&c.res&&c.res.effects).filter(function(e){return e.powerId==='darksight'&&e.gameTime&&clockValid(w)&&e.gameTime.clockId===w.id&&timerMoment263(e.gameTime)>moment263(w);}).reduce(function(m,e){return Math.max(m,Number(e.raises)>0?2:1);},0):magicOverride;
     if(magic&&n<0){var v=magic>=2&&Math.abs(n)<=6?0:-Math.floor(Math.abs(n)/2);if(v>best||v===best&&reason==='освещение'){best=v;reason=magic>=2?'магическое ночное зрение (подъём)':'магическое ночное зрение (половина)';}}
     return {value:best,source:reason};}
   D.sceneMagicReady=function(c){return clockValid(clockForHero(c))&&clockReady(c);};
   D.sceneLight=sceneLight;
+  // Only illumination is adjusted. Visual checks are opt-in, not every skill.
+  D.sceneVision271=function(c,distance='',raw,info){
+    info=info||sceneFor(c);
+    const base=raw!==undefined?raw:info.exception&&info.exception.light!==''&&info.exception.light!=null?info.exception.light:info.scene?.light??0;
+    return sceneLight(c,base,distance,info.rules);
+  };
+  D.sceneFallbackLight271=function(c,arm){
+    const info=sceneFor(c),raw=Number(arm?.mods?.light)||0;
+    if(!info.scene&&!info.exception&&!raw)return null;
+    return D.sceneVision271(c,'',raw||undefined,info).value;
+  };
+  A.sceneVisionOpen271=function(){
+    const c=D.cur();if(!c)return;
+    const info=sceneFor(c),raw=info.exception?.light!==''&&info.exception?.light!=null?info.exception.light:info.scene?.light??0;
+    D.modal(D.mh('Проверка, требующая зрения','<p class="sub">Только штраф за освещение. Прочие штрафы и физические кубики учитываются отдельно.</p>'+D.fld('Освещение',D.sel('vision-light271',Object.entries(SCENE_LIGHT),String(raw)))+D.fld('Расстояние в клетках (если известно)',D.inp('vision-dist271','','number'))+'<p class="out" id="vision-out271">'+esc(D.sgn(D.sceneVision271(c).value))+'</p>',btn('sceneVisionCalc271','Рассчитать','')+btn('mclose','Закрыть','')));
+  };
+  A.sceneVisionCalc271=function(){const c=D.cur(),out=document.getElementById('vision-out271');if(!c||!out)return;const raw=val('vision-light271'),dist=val('vision-dist271');if(lightValue(raw)===null||dist!==''&&(!Number.isFinite(Number(dist))||Number(dist)<0))return;const x=D.sceneVision271(c,dist,raw);out.textContent='Освещение: '+D.sgn(x.value)+' · '+x.source;};
+
   function sceneRange(w,d,scale){if(d===''||d===null||!Number.isFinite(Number(d))||Number(d)<0)return null;var s=String(w&&w.rg||''),m=/^\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(s);if(!m)return null;var a=m.slice(1).map(n=>Number(n)*(scale||1)),x=Number(d);if(x>a[2])return null;return x<=a[0]?0:x<=a[1]?-2:-4;}
   D.sceneRange=sceneRange;
   function conditionValid(z){return obj(z)&&(z.distance===''||typeof z.distance==='number'&&Number.isFinite(z.distance)&&z.distance>=0&&z.distance<=100000)&&['auto',0,-2,-4].includes(z.range)&&[0,-1,-2,-4,-6].includes(z.cover)&&(z.light==='auto'||lightValue(z.light)!==null)&&['auto',0,-8,-6,-4,-2,2,4,6,8].includes(z.size);}
@@ -2600,7 +2618,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   A.sceneRulesLocal=function(){var v=readSceneRules('scene-local-rules-');if(!sceneRuleInput(v))return say('Проверьте параметры','err');var ok=write(function(){Object.assign(D.S.rules,v,{electricBase:v.electricBase===null?'':String(v.electricBase)});return true;});say(ok?'Правила сохранены':'Не сохранено','i');D.render(true);};
   A.sceneLocalOpen=function(){var c=D.cur();if(c&&!solo(c)||!canHost())return;D.modal(D.mh('Локальная сцена',sceneFields(D.S.tableScene,'scene-local-'),btn('sceneLocalSave','Сохранить','')+btn('mclose','Отмена','')));};
   A.sceneLocalSave=function(){var c=D.cur(),s=Object.assign({rev:(D.S.tableScene&&D.S.tableScene.rev||0)+1},readScene('scene-local-'));if(c&&!solo(c)||!canHost()||!sceneValid(s))return say('Проверьте параметры','err');if(write(function(){D.S.tableScene=s;return true;})){D.mc();D.render(true);}};
-  function scenePanel(c){if(!c||!c.locked)return '';var info=sceneFor(c),e=info.exception,w=waterEffective(c,info),local=solo(c),h='<details class="party-panel"><summary>Сцена · '+esc(info.scene?info.scene.name||'Место':'не задана')+'</summary><p class="sub">'+esc(sceneText(info))+'</p>'+(local?btn('sceneLocalOpen','Настроить локальную сцену','')+btn('sceneLocalTarget','Условия · рука 1','hand1')+btn('sceneLocalTarget','Условия · рука 2','hand2'):placeRoom(c)?btn('sceneMasterOpen','Настроить сцену',placeRoom(c).id):'');if(!local&&!placeRoom(c)){var x=campContext(c),b=D.netTargetRows&&D.netTargetRows(c);if(x&&x.r&&Number(x.r.masterBuild)>=214&&(!b||!b.e))h+=btn('sceneJoinOrder','Вступить в порядок хода','', '',!x.ready);else if(b&&b.e&&b.e.waitingNext)h+='<p class="sub">Вы в порядке, ожидаете следующий раунд.</p>';}if(D.raceTraits(c).nightVision)h+='<p class="sub">Расовое зрение: '+(info.rules.nightMode==='deluxe'?'Deluxe без границы':info.rules.nightNear+' / '+info.rules.nightFar+' клеток')+'; абсолютный мрак не снимается. Магическое зрение — отдельно.</p>';
+  function scenePanel(c){if(!c||!c.locked)return '';var info=sceneFor(c),e=info.exception,w=waterEffective(c,info),local=solo(c),h='<details class="party-panel"><summary>Сцена · '+esc(info.scene?info.scene.name||'Место':'не задана')+'</summary><p class="sub">'+esc(sceneText(info))+'</p>'+(local?btn('sceneLocalOpen','Настроить локальную сцену','')+btn('sceneLocalTarget','Условия · рука 1','hand1')+btn('sceneLocalTarget','Условия · рука 2','hand2'):placeRoom(c)?btn('sceneMasterOpen','Настроить сцену',placeRoom(c).id):'');if(!local&&!placeRoom(c)){var x=campContext(c),b=D.netTargetRows&&D.netTargetRows(c);if(x&&x.r&&Number(x.r.masterBuild)>=214&&(!b||!b.e))h+=btn('sceneJoinOrder','Вступить в порядок хода','', '',!x.ready);else if(b&&b.e&&b.e.waitingNext)h+='<p class="sub">Вы в порядке, ожидаете следующий раунд.</p>';}h+=btn('sceneVisionOpen271','Проверка зрения','');if(D.raceTraits(c).nightVision)h+='<p class="sub">Расовое зрение: '+(info.rules.nightMode==='deluxe'?'Deluxe без границы':info.rules.nightNear+' / '+info.rules.nightFar+' клеток')+'; абсолютный мрак не снимается. Магическое зрение — отдельно.</p>';
     if(D.raceTraits(c).repairNotHealing){var ws=c.sceneState&&c.sceneState.water,pending=ws&&ws.pending||0,b=D.sceneElectrical(c,'electricity',info);h+='<p class="sub">Вода: '+esc(WATER_STATE[w.state])+(w.protect?' · водозащита':'')+' · электричество '+D.sgn(b.bonus)+(b.manual?' + базовая вручную':'')+'</p><div class="fr scene-pills">'+Object.entries(WATER_STATE).map(function(z){return btn('sceneWaterSet',z[1],z[0],'aria-pressed="'+(z[0]===w.state)+'"',!!(e&&e.water));}).join('')+btn('sceneWaterProtect',w.protect?'Водозащита: да':'Водозащита: нет','', '',!!(e&&typeof e.protect==='boolean'))+'</div><p class="sub">Ожидает физических проверок Выносливости: '+pending+'</p>'+btn('sceneWaterChecks','Записать результаты','', '',!pending)+(e&&(e.water||e.protect!==null)?'<p class="sub">Явное исключение мастера имеет приоритет.</p>':'');}return h+'</details>';}
   D.scenePanel=scenePanel;
   A.sceneJoinOrder=function(){var c=D.cur(),x=c&&campContext(c);if(!x||!x.r||x.npc||!x.ready||Number(x.r.masterBuild)<214)return say('Ожидайте актуальный снимок мастера','i');if(queue(x.r,c,{type:'sceneJoinOrder',expected:x.p.rev}))say('Запрос вступления отправлен; карта не выдаётся автоматически','i');};

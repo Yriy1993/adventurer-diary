@@ -44,6 +44,7 @@
     // b188: commit before returning; only the visual indicator is delayed.
     clearTimeout(saveTimer);
     var ok = true;
+    if(D.smitePrune271)(D.S.chars||[]).forEach(D.smitePrune271);
     try {
       localStorage.setItem(D.KEY, JSON.stringify(D.S));
       D.ui.saved = Date.now();
@@ -528,7 +529,7 @@
       }).filter(function (e) { return !!e; }),
       log: arr(r.log).slice(0, 6)
     };
-    if(Array.isArray(r.concentration270))m.res.concentration270=cp(r.concentration270.filter(obj));if(obj(r.concentrationSoaks270))m.res.concentrationSoaks270=cp(r.concentrationSoaks270);
+    if(Array.isArray(r.smiteEnded271))m.res.smiteEnded271=Array.from(new Set(r.smiteEnded271.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x)))).slice(-250);if(Array.isArray(r.concentration270))m.res.concentration270=cp(r.concentration270.filter(obj));if(obj(r.concentrationSoaks270))m.res.concentrationSoaks270=cp(r.concentrationSoaks270);
     var cb = obj(c.cmb) || {};
     for (k in m.cmb) if (cb[k] !== undefined) m.cmb[k] = cb[k];
     if (!m.cmb.wpn) m.cmb.wpn = 'none';

@@ -147,7 +147,7 @@ cast(maintH,maint,'grow',1,4);const paid=maint.res.pp;maint.combat.active=true;m
 maintH.D.maintenancePolicy270(maint,maint.res.effects[0],true,0,maint.res.effects[0].maintenance270.rev);
 maintH.D.combatTick(maint,true);
 check('automatic self upkeep at expiration pays 2 exactly once',maint.res.pp===paid-2&&maint.res.effects[0].remain===1&&maintH.D.dv(maint).size===1);
-check('application BUILD/CACHE/selftest and cloud module are aligned',fs.readFileSync(path.join(root,'index.html'),'utf8').includes("var BUILD = '270'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("var CACHE = 'swdeluxe270'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("'./cloud-connect.js'")&&fs.readFileSync(path.join(root,'tools/selftest.js'),'utf8').includes("SELFTEST_BUILD || '270'"));
+check('application BUILD/CACHE/selftest and cloud module are aligned',fs.readFileSync(path.join(root,'index.html'),'utf8').includes("var BUILD = '271'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("var CACHE = 'swdeluxe271'")&&fs.readFileSync(path.join(root,'sw.js'),'utf8').includes("'./cloud-connect.js'")&&fs.readFileSync(path.join(root,'tools/selftest.js'),'utf8').includes("SELFTEST_BUILD || '271'"));
 
 const U=boot(),uc=hero(U,'ui');
 U.D.castModal('growthShrink','');

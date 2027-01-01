@@ -6,7 +6,7 @@
  *
  * Usage:  node tools/selftest.js
  * Env:    SELFTEST_BUILD=200  expected BUILD number shown in the header badge
- *                           (default 270)
+ *                           (default 271)
  *
  * Exit:   0 = page loaded, badge read, screenshot written
  *         1 = failure, one line "FAIL: <reason>" on stderr
@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const PAGE_URL = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
 const SHOT = process.env.SELFTEST_SCREENSHOT || path.join(__dirname, 'selftest.png');
-const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '270').trim();
+const EXPECTED_BUILD = String(process.env.SELFTEST_BUILD || '271').trim();
 
 const VIEWPORT = { width: 390, height: 844 };
 
