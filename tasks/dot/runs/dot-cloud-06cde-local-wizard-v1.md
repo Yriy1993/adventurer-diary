@@ -1,0 +1,9 @@
+STATUS: IN_PROGRESS
+TASK_ID: dot-cloud-06cde-local-wizard-v1
+TASK_SHA: 00803bf22c9eb468a8adb5661858934fe1a26e7d
+TASK_BLOB: 9aa281d197acf7a98fbed49092e64a6faa2c41bf
+BASE_SHA: 16baee5b1881ef3177a1ec04f6540b80f9596de8
+RUN_ID: dot-06cde-20270102
+START_UTC: 2027-01-01T23:27:17.891Z
+06C_STATUS: IN_PROGRESS
+06D/E1 not started. Codex parallel read-only power UX audit.
