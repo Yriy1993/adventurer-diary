@@ -227,3 +227,7 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — b290 (02.01.2027)
 Только codex-b290-integrate-property-scenes-v1, READY/IN_PROGRESS: Codex единственный автор develop, разрешён fetch/merge точных 73bbb35703ce193753ee647ee42b039a29681dfe и 77500aec6282ece95449ed22429b9c64dae9ed48 в существующей локальной develop, один проверенный FF push develop, отчёт reports и свой журнал tasks. Дот не работает параллельно. Main, data1–5, реальные сейвы/облако/MQTT и расписания неизменны. Medium, целевой расход 10–15 п.п., резерв 15 п.п. Исключение из прежнего запрета merge/push только для этого ID. Терминальный статус прекращает мандат.
+
+
+## Временное исключение — игровой пакет b291–295 (02.01.2027)
+Только dot-b291-b295-scenes-generators-completion-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный автор develop от b8e900cb24887e1bef8a4a14b044ea4daccdd946, последовательные проверенные FF b291–295, игровой runtime/UI/tests/docs/release, новый отчёт и вопросы в reports, собственный журнал tasks. Разрешены адресные локальные Node/HTTP проверки на Windows по условиям ТЗ, без параллельного Codex. Main, data1–5, cloud/ и frozen demo, реальные сейвы/ресурсы/платежи, живой MQTT и расписания вне объёма. Терминальный статус прекращает мандат.
