@@ -8,3 +8,7 @@ UTC_STARTED: 2027-01-02T02:33:31.360Z
 07C2A_SHA: 0db91f163cecc6a353e694451dbe8ced83bc66ae
 07C2A_TREE: 93c994688751233b6ccb9895eb2eb6d9b105eb4d
 07C2A_TESTS: 402 PASS controlled; exact F5 lost release and terminal pending, b281. Begin property checkpoint.
+07C2_PROPERTY_STATUS: CONTROLLED_PASS_BROWSER_REQUIRED
+07C2_PROPERTY_SHA: 133c6e803261c3f8cf40d8b53e1f407060049c90
+07C2_PROPERTY_TREE: bf24450f11b0bbcec0e8882d422f15d3e07bf649
+07C2_PROPERTY_TESTS: 560 PASS controlled; one treasury+property journal and mixed rev2; native gate required. Battle boundary test follows.
