@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07B3c (02.01.2027, b279): guarded actual rules capture, clock and public records, scoped readback and authority, 589 PASS; no PWA/production. [CLOUD_07B3C_REPORT.md](CLOUD_07B3C_REPORT.md).
+
 - CLOUD-07B3b (02.01.2027, b279): guarded battle intent and addressed result through actual game handlers, 575 PASS; no PWA/production. [CLOUD_07B3B_REPORT.md](CLOUD_07B3B_REPORT.md).
 
 - CLOUD-07B3a (02.01.2027, b279): real party handlers over guarded local compact property fixture, multi-phase grant/return, UID preservation and bounded section envelope; 387 PASS, no PWA/production. [CLOUD_07B3A_REPORT.md](CLOUD_07B3A_REPORT.md).

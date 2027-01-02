@@ -10,9 +10,10 @@ import game_paging as paging
 import game_property as prop
 import game_sections as sections
 import game_battle as battle
+import game_records as records
 
-KINDS={"game.deposit","game.party","game.master.party","game.claim","game.finish","game.stage","game.discard"}|battle.KINDS
-INTENTS={"game.deposit","game.party","game.master.party"}|battle.KINDS
+KINDS={"game.deposit","game.party","game.master.party","game.claim","game.finish","game.stage","game.discard"}|battle.KINDS|records.KINDS
+INTENTS={"game.deposit","game.party","game.master.party"}|battle.KINDS|records.KINDS
 OP_CAP=48
 VIEW_LIMIT=3400
 
@@ -31,6 +32,8 @@ def valid_game_op(op):
         prop.command(op)
     elif op["kind"] in battle.KINDS:
         battle.command(op)
+    elif op["kind"] in records.KINDS:
+        records.command(op)
     else:
         common={"actorId","operationId","fingerprint"}
         if op["kind"]=="game.claim":fields=common
@@ -102,10 +105,10 @@ class GameContract:
     def __init__(self,svc):
         if type(svc.store) is not SQLiteCompactStore or not svc.store.game_fixture:raise ValueError("explicit SQLite game fixture required")
         self.s=svc
-    def configure(self,tx,master_scope,bearer,epoch,bindings,party_rev,views,now,paging_enabled=False,property_domain=False,battle_domain=False):
+    def configure(self,tx,master_scope,bearer,epoch,bindings,party_rev,views,now,paging_enabled=False,property_domain=False,battle_domain=False,records_domain=False):
         s,r,a=self.s._master(tx,{"scope":master_scope,"epoch":epoch},bearer,now)
         pair=self.s._pair(a["campaign"])
-        if type(battle_domain) is not bool or battle_domain and not property_domain or type(property_domain) is not bool or property_domain and not paging_enabled or type(paging_enabled) is not bool or not a["campaign"].startswith("fixture-07b-") or not isinstance(bindings,list) or not isinstance(views,list) or tx.get("game_room",pair) or len(bindings)!=2 or len(views)!=2:reject(409,"conflict")
+        if type(records_domain) is not bool or records_domain and (battle_domain or not property_domain) or type(battle_domain) is not bool or battle_domain and not property_domain or type(property_domain) is not bool or property_domain and not paging_enabled or type(paging_enabled) is not bool or not a["campaign"].startswith("fixture-07b-") or not isinstance(bindings,list) or not isinstance(views,list) or tx.get("game_room",pair) or len(bindings)!=2 or len(views)!=2:reject(409,"conflict")
         p=tx.get("projection",pair)
         if p["revision"] or p["cursor"] or p["counter"]:reject(409,"conflict")
         registry={}
@@ -122,12 +125,12 @@ class GameContract:
         table={x["actorId"]:x["view"] for x in views}
         if set(table)!=set(registry):reject(403,"forbidden")
         for actor,b in registry.items():
-            v=battle.view(table[actor],b,party_rev) if battle_domain else prop.view(table[actor],b,party_rev) if property_domain else check_view(table[actor],b,party_rev,view_limit=paging.MAX_VIEW_BYTES if paging_enabled else VIEW_LIMIT)
+            v=records.view(table[actor],b,party_rev) if records_domain else battle.view(table[actor],b,party_rev) if battle_domain else prop.view(table[actor],b,party_rev) if property_domain else check_view(table[actor],b,party_rev,view_limit=paging.MAX_VIEW_BYTES if paging_enabled else VIEW_LIMIT)
             if {(m["did"],m["hero"]) for m in v["members"]}!={(x["did"],x["heroId"]) for x in registry.values()}:reject(403,"forbidden")
             raw=encode(sections.encode_sections(v) if property_domain else v)
             manifest=encode(paging.manifest(raw.encode(),"initial:"+actor,1,0)) if paging_enabled else ""
             tx.insert("game_view",self.s._row(a["campaign"],actor=actor,view=raw,manifest=manifest,revision=0,cursor=0))
-        tx.insert("game_room",self.s._row(a["campaign"],bindings=encode(registry),active_actor="",active_id="",op_count=0,party_rev=party_rev,paging=int(paging_enabled),property_domain=int(property_domain),battle_domain=int(battle_domain)))
+        tx.insert("game_room",self.s._row(a["campaign"],bindings=encode(registry),active_actor="",active_id="",op_count=0,party_rev=party_rev,paging=int(paging_enabled),property_domain=int(property_domain),battle_domain=int(battle_domain),records_domain=int(records_domain)))
         return {"configured":True,"epoch":a["epoch"],"revision":0}
     def room(self,tx,a):
         g=tx.get("game_room",self.s._pair(a["campaign"]))
@@ -188,7 +191,7 @@ class GameContract:
                     state["partyManifest"]=m
                     if first and "receipt" in payload:
                         op=valid_game_op(payload["receipt"])
-                        if op["scope"]!=s or op["kind"] not in ({"game.deposit","game.party"}|battle.KINDS):reject(403,"forbidden")
+                        if op["scope"]!=s or op["kind"] not in ({"game.deposit","game.party","game.records"}|battle.KINDS):reject(403,"forbidden")
                         _,saved=self.saved(tx,a,op)
                         state["gameReceipt"]=json.loads(saved["reply"]) if saved else {"receipt":None,"phase":"absent"}
                     if first:
@@ -205,7 +208,8 @@ class GameContract:
         if op["scope"]!=s:reject(403,"forbidden")
         if op["kind"] in ("game.party","game.master.party") and not g["property_domain"]:reject(403,"forbidden")
         if op["kind"] in battle.KINDS and not g["battle_domain"] or g["battle_domain"] and op["kind"] in ("game.deposit","game.party","game.master.party"):reject(403,"forbidden")
-        if (op["kind"] in ("game.deposit","game.party") or op["kind"] in battle.KINDS)!=(b is not None):reject(403,"forbidden")
+        if op["kind"] in records.KINDS and not g["records_domain"] or g["records_domain"] and op["kind"] in ({"game.deposit","game.party","game.master.party"}|battle.KINDS):reject(403,"forbidden")
+        if (op["kind"] in ("game.deposit","game.party","game.records") or op["kind"] in battle.KINDS)!=(b is not None):reject(403,"forbidden")
         k,old=self.saved(tx,a,op)
         if action=="receipt":return json.loads(old["reply"]) if old else {"receipt":None,"phase":"absent"}
         if action!="submit":reject(404,"unavailable")
@@ -223,7 +227,7 @@ class GameContract:
         targetkey=(*pair,q["actorId"],q["operationId"]);target=tx.get("game_op",targetkey)
         if not target or target["fingerprint"]!=q["fingerprint"]:reject(409,"id_collision")
         original=json.loads(target["operation"]);
-        if original["kind"]=="game.master.party":
+        if original["kind"] in ("game.master.party","game.master.records"):
             if q["actorId"]!=r["actor"]:reject(403,"forbidden")
         else:self.actor_live(tx,a,g,q["actorId"],now)
         if op["kind"]=="game.claim":
@@ -257,7 +261,7 @@ class GameContract:
             self.insert(tx,a,g,op,phase,reply)
             return reply
         newp={**p,"revision":p["revision"]+1,"cursor":p["cursor"]+1}
-        newparty=None if g["battle_domain"] else g["party_rev"]+1
+        newparty=None if g["battle_domain"] or g["records_domain"] else g["party_rev"]+1
         registry=json.loads(g["bindings"]);views={};raws={};manifests={}
         if bool(g["paging"])!=("manifests" in q):reject(400,"invalid")
         for x in q.get("views",q.get("manifests")):
@@ -271,17 +275,18 @@ class GameContract:
             if g["paging"]:
                 m=x["manifest"];raw,v=paging.assemble(tx,pair,actor,q["claimId"],m,now)
                 if m["generation"]==json.loads(tx.get("game_view",(*pair,actor))["manifest"])["generation"]:reject(409,"conflict")
-                if g["battle_domain"]:
+                if g["battle_domain"] or g["records_domain"]:
                     v=sections.decode_sections(v)
                     if newparty is None:newparty=natural(v.get("rev"))
                     if newparty<g["party_rev"] or newparty>g["party_rev"]+8:reject(409,"conflict")
-                    views[actor]=battle.view(v,registry[actor],newparty,expected,previous)
+                    views[actor]=(records.view if g["records_domain"] else battle.view)(v,registry[actor],newparty,expected,previous)
                 else:
                     views[actor]=prop.view(sections.decode_sections(v),registry[actor],newparty,expected,previous) if g["property_domain"] else check_view(v,registry[actor],newparty,expected,previous,paging.MAX_VIEW_BYTES)
                 raws[actor]=raw.decode();manifests[actor]=m
             else:
                 views[actor]=check_view(x["view"],registry[actor],newparty,expected,previous)
                 raws[actor]=encode(views[actor])
+        if g["records_domain"] and any(len({encode(v[k]) for v in views.values()})!=1 for k in ("campaignRules","publicRecords","clock")):reject(409,"conflict")
         if set(views)!=set(registry) or len({v["money"] for v in views.values()})!=1 or g["paging"] and (len({m["seq"] for m in manifests.values()})!=1 or len({m["expiresAt"] for m in manifests.values()})!=1):reject(400,"invalid")
         # No client can create an applied outcome. Master publishes the exact
         # game receipt and two scoped views in one compact transaction.

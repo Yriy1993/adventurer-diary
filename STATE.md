@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-07B3c / b279 без bump** (02.01.2027): synthetic actual campaign rules, clock, public notes/chronicle paths PASS, 589 targeted checks. Guest local rules/private notes preserved; scope/foreign edit/stale denied; 07C runtime remains separate. [CLOUD_07B3C_REPORT.md](CLOUD_07B3C_REPORT.md).
+
 **CLOUD-07B3b / b279 без bump** (02.01.2027): synthetic actual battle path PASS (575 checks): real armor cast/debit/GM and target receipt/effect, full NPC, selected turn, stale refusal/refund, individually hidden stats and automation OFF. Initial hero presence controlled setup only. 07B3c next; runtime/main unchanged. [CLOUD_07B3B_REPORT.md](CLOUD_07B3B_REPORT.md).
 
 **CLOUD-07B3a / b279 без bump** (02.01.2027): synthetic actual property path PASS (387 checks): item UID deposit/move to transport, request/approval/recipient ack or rollback, refusal, scoped hidden data; >20 KiB view through bounded compressed sections/atomic generation. 07B3b/c and 07C after checkpoint, no runtime/main changes. [CLOUD_07B3A_REPORT.md](CLOUD_07B3A_REPORT.md).

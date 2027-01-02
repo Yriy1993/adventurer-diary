@@ -1,0 +1,21 @@
+# CLOUD-07B3c (02.01.2027, b279) — PASS, isolated records path
+
+## What is actually connected
+
+One opt-in SQLite fixture domain using the same game.intent/claim/stage/finish/receipt and bounded page/section machinery as 07B3a/b, not a second protocol. GM+2 independent synthetic VM profiles, no app code changed. Master-only rules capture and clock, public note create by player, denial of another player's edit, master chronicle create.
+
+| Path | Game authority and persistent result | Projection |
+|---|---|---|
+| GM rules capture from changed local table configuration | Actual app6 netRulesCapture, existing rulesData/rulesRev, canonical save with journal identity and expected rules snapshot. Only exact saved fingerprint/data and increased revision permit publish. | Both scoped guests receive same rules; actual syncCampaignHero/campaignData and rulesFor return campaign values, local table unchanged. |
+| GM clockInit, clockAdvance (5 minutes) | Actual party hostCommand/clockHost/clockForecast/clockCommit, authoritative party receipt + same canonical save. | Actual clockPublic/partyGuestMessage, matching elapsed time, private forecast fields absent. |
+| A creates public note; B attempts edit | Actual publicApply command/author/revision checks, canonical publicReceipts and publicData, exact result (foreign edit denied). | publicNormalize/publicWireData, only public rows + origin's own receipt; cache uses actual onlCampaignSave test seam, reload reads real onlCampaignList. |
+| GM creates chronicle | Actual publicApply master path, same saved record and revision; role derived from compact authenticated session, not payload. | Both guests read same public chronicle. |
+| Local notes/local rules | No wire field. Personal notes and guest local table remain intact. | Never publish personal notes or raw local hero/room. |
+
+Rules and records revisions are distinct from cloud projection revision and party revision. Same public data/rules/clock required across both staged views, no mixed generation. Actor-bound command, id, revision, fingerprint/claim/lease and immutable result; wrong hero, player attempts master operation, stale revision rejected. Before/after canonical commit and server lost final response recovery tested for rules and note, restart loads exact persisted game result; no extra entry on replay. Existing cache is not asserted atomic with hero save across keys: view reapplication uses revision-based existing sync; browser crash/concurrent tabs unproven. No money or item debit in this domain. Journal not evicted within bounded fixture lifetime. Public editor draft UI/wire submission not connected, fixture outbox supplies immutable command; actual publicApply and readback are verified. No automatic time proposals/votes/rest/maintenance, custom rule editor actions, broad records editing/delete, large records corpus or hidden/private note sync. These remain unconnected. All tested public entries deliberately fictional.
+
+## Tests
+
+10 new JS assertions, 575 prior targeted regressions, plus 4 Node financial guard tests = **589 PASS**, 0 final FAIL. Suite: node tools/test-cloud-07b3c.cjs; test-cloud-07b3b.cjs, test-cloud-07b3a.cjs, test-cloud-07b1.cjs, test-cloud-07b2.cjs, test-cloud-07a.cjs, test-b190-party.js, test-b270-maintenance-network.js, test-b272-remaining-network.js, test-b275-battle-restart.js; node --test cloud/test.mjs and cloud/test-financial-guard.mjs; cloud/yandex python -m unittest test_financial_admission test_compact test_game_integration_boundary test_financial_reconciliation test_financial_guard test_bootstrap; python tools/test_release_guard.py. Actual Node VM + guarded Python SQLite IPC, not HTTP/browser. No live MQTT/YDB. Chromium executable absent; SKIP.
+
+Metrics separate campaigns: rules 16 attempts (15 normal+1 recovery), clock 22, note/denial+authority tests 26 (25+1 recovery), chronicle 15. Maximum serialized request 3948, response 4535 bytes. Synthetic reserve max 5.2 ₽ per scenario, **not billing**. Unchanged 05F guard/caps and explicit synthetic verified inclusion/resume. Larger nonempty scoped payload proven in 3a, not all-domain runtime. No real cloud, saves, data1–5, main or runtime change. 07C remains a separate integration gate.

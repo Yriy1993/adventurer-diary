@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07B3c — 2 января 2027, b279
+
+PASS in isolated fixture: actual rules capture and hero sync, GM clock, public note/chronicle author permissions; 589 targeted checks. Existing runtime integration 07C remains a separate gate; no production. [Report](CLOUD_07B3C_REPORT.md).
+
 ## CLOUD-07B3b — 2 января 2027, b279
 
 Representative Armor, full NPC, turn, targeted receipt and scope/automation PASS (575 checks) in local controlled game fixture. Actual runtime transport/identity and full cloud presence still not connected; 07B3c before 07C. [CLOUD_07B3B_REPORT.md](CLOUD_07B3B_REPORT.md).
