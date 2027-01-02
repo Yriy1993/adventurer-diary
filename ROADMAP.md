@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07B3a — 2 января 2027, b279
+
+Local representative party/property paths PASS; bounded sectioned scoped view >20 KiB, transport and return/ack, 387 checks. Continue 07B3b after checkpoint. Other camp/transport/item routes and actual runtime not claimed. [CLOUD_07B3A_REPORT.md](CLOUD_07B3A_REPORT.md).
+
 ## CLOUD-07B-2 — 2 января 2027, b279
 
 07B-1/2 synthetic local treasury PASS (367 targeted), bounded scoped generation+atomic terminal result, 429/receipt recovery and synthetic reconciliation. 07B-3 only new approved task: remaining domain paths after review of local GM journal/queue and transport boundaries; 07C UI and actual browser separately. Production fail closed, no real endpoint or main. Preserve known unknown-absent/stale/concurrent queue blockers, 12 KiB view limit, native validation, real billing and physical stop gates. [CLOUD_07B2_REPORT.md](CLOUD_07B2_REPORT.md).

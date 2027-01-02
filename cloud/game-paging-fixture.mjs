@@ -2,6 +2,7 @@
 // over the same compact gateway and existing operation envelopes.
 import {createHash} from 'node:crypto';
 import {CloudError,canonical,copy,operation,equalScope,natural} from './contract.mjs';
+import {encodeSections,decodeSections} from './game-sections-fixture.mjs';
 export const PAGE_BYTES=768, MAX_PAGES=16, MAX_VIEW_BYTES=PAGE_BYTES*MAX_PAGES, TTL=60;
 const fail=(code,msg)=>{throw new CloudError(code,msg);};
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -9,12 +10,12 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 // boolean, string, null and object/array command envelopes.
 const ascii=x=>canonical(x).replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
 export const fingerprint=x=>sha(Buffer.from(ascii(x)));
-export function planPagedFinish(finish,claim,{seq=1,expiresAt=claim.claimAt+TTL,batchSize=4}={}){
+export function planPagedFinish(finish,claim,{seq=1,expiresAt=claim.claimAt+TTL,batchSize=4,sections=false}={}){
   if(!Number.isInteger(batchSize)||batchSize<1||batchSize>4||!Number.isSafeInteger(seq)||seq<1||seq>32||!Number.isSafeInteger(expiresAt)||expiresAt<=claim.claimAt)fail('invalid','stage expiry/seq');
   const q=finish.payload,common={actorId:q.actorId,operationId:q.operationId,fingerprint:q.fingerprint,claimId:q.claimId};
   const manifests=[],stage=[],discard=[];
   for(const {actorId,view} of q.views){
-    const raw=Buffer.from(canonical(view),'utf8'),generation='g:'+fingerprint([q.claimId,actorId,seq]);
+    const raw=Buffer.from(canonical(sections?encodeSections(view):view),'utf8'),generation='g:'+fingerprint([q.claimId,actorId,seq]);
     if(raw.length<1||raw.length>MAX_VIEW_BYTES)fail('invalid','bounded view size');
     const m={generation,seq,expiresAt,bytes:raw.length,pages:Math.ceil(raw.length/PAGE_BYTES),sha256:sha(raw)};
     manifests.push({actorId,manifest:m});
@@ -64,7 +65,7 @@ export class PageAssembler {
     if(this.failed||this.parts.size!==this.manifest.pages)fail('conflict','incomplete generation');
     const raw=Buffer.concat(Array.from({length:this.manifest.pages},(_,i)=>this.parts.get(i)));
     if(raw.length!==this.manifest.bytes||sha(raw)!==this.manifest.sha256){this.failed=true;this.parts.clear();fail('invalid','checksum');}
-    const view=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));const safe=copy(view);
+    const view=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));const safe=copy(view?.format==='party-sections-v1'?decodeSections(view):view);
     return {...copy(this.snapshot),state:{mode:'synthetic-game-fixture',party:safe}};
   }
 }

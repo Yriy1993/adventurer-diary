@@ -13,12 +13,21 @@ const same=(a,b)=>canonical(wire(a))===canonical(wire(b));
 function cmdValid(c){
   return c&&Object.keys(c).sort().join(',')==='hero,id,kind,qty,type'&&c.type==='deposit'&&c.kind==='money'&&Number.isSafeInteger(c.qty)&&c.qty>0&&synth(c.hero);
 }
+function partyValid(c,master=false){
+  if(!c||!c.id||(!master&&!synth(c.hero)))return false;
+  if(['approve','reject'].includes(c.type))return typeof c.request==='string';
+  if(c.type==='move')return c.kind==='item'&&Number.isSafeInteger(c.qty)&&c.qty>0&&[c.storage,c.to,c.item].every(x=>typeof x==='string');
+  if(master)return false;
+  if(c.type==='withdraw')return ['money','item'].includes(c.kind)&&Number.isSafeInteger(c.qty)&&c.qty>0&&typeof c.storage==='string'&&(c.kind==='money'||typeof c.item==='string');
+  if(c.type==='deposit')return cmdValid(c)||c.kind==='item'&&Number.isSafeInteger(c.qty)&&c.qty>0&&typeof c.item==='string'&&typeof c.storage==='string'&&!!c.bundle;
+  return c.type==='deliveryAck'&&typeof c.hold==='string'&&typeof c.received==='boolean';
+}
 function stored(storage,D){
   const raw=storage.getItem(D.KEY);
   if(!raw)fail('storage','canonical save missing');
   return JSON.parse(raw);
 }
-export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
+export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors,property=false}){
   if(fixtureOnly!==true||!synth(scope.campaignId)||actors.length!==2)fail('forbidden','fixture only');
   function live(){
     if(D.net?.online?.state?.active||D.S.rooms.length!==1||D.S.chars.some(c=>!synth(c.id))||D.S.gm.combat.length)fail('forbidden','isolated host only; second transport closed');
@@ -34,7 +43,7 @@ export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
     const row=(r.cloud07bDispatch||[]).find(x=>x.op.id===claim.intent.id&&x.op.scope.actorId===claim.intent.scope.actorId);
     if(!row)return null;
     if(!same(row.op,claim.intent)||row.fp!==claim.intentFingerprint||row.claimId!==claim.claimId)fail('id_collision','journal identity');
-    const a=actors.find(x=>x.actorId===row.op.scope.actorId);
+    const a=row.op.kind==='game.master.party'?{did:"@master"}:actors.find(x=>x.actorId===row.op.scope.actorId);
     const rc=r.party.receipts.find(x=>x.id===row.op.id&&x.did===a.did);
     if(!rc||r.party.rev!==row.partyBefore+1)fail('conflict','canonical receipt or revision unavailable');
     return {r,row,rc};
@@ -52,10 +61,16 @@ export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
   }
   return Object.freeze({
     initialViews(){return views(live(),null);},
+    prepareMaster(command,baseRevision,createdAt){
+      const r=live(),op=operation({scope,id:command.id,epoch,baseRevision,createdAt,kind:'game.master.party',payload:{command:wire(command)}});
+      if(!property||!partyValid(command,true)||(r.cloud07bMasterOut||[]).length>=16||r.cloud07bMasterOut?.some(x=>!x.ack))fail('conflict','master queue');
+      const old=D.cp(D.S);r.cloud07bMasterOut=(r.cloud07bMasterOut||[]).concat([{op,ack:false}]);
+      if(!D.save()){D.S=old;fail('storage','master intent not saved');}return op;
+    },
     dispatch(claim){
-      const op=operation(claim.intent),r=live(),a=actors.find(a=>a.actorId===op.scope.actorId);
-      if(claim.phase!=='claimed'||op.kind!=='game.deposit'||op.epoch!==epoch||op.scope.campaignId!==scope.campaignId||op.scope.accountRef!==scope.accountRef||op.scope.providerId!==scope.providerId||
-        !a||!cmdValid(op.payload.command)||op.payload.command.hero!==a.heroId||op.payload.command.id!==op.id||
+      const op=operation(claim.intent),r=live(),master=op.kind==='game.master.party',a=master&&equalScope(op.scope,scope)?{did:'@master'}:actors.find(a=>a.actorId===op.scope.actorId);
+      if(claim.phase!=='claimed'||!(op.kind==='game.deposit'||property&&['game.party','game.master.party'].includes(op.kind))||op.epoch!==epoch||op.scope.campaignId!==scope.campaignId||op.scope.accountRef!==scope.accountRef||op.scope.providerId!==scope.providerId||
+        !a||!(property?partyValid(op.payload.command,master):cmdValid(op.payload.command))||!master&&op.payload.command.hero!==a.heroId||master&&!r.cloud07bMasterOut?.some(x=>!x.ack&&same(x.op,op))||op.payload.command.id!==op.id||
         fingerprint(op)!==claim.intentFingerprint||!claim.claimId)
         fail('forbidden','invalid claimed intent');
       const old=durableRow(claim);if(old)return outbound(claim);
@@ -81,7 +96,7 @@ export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
       const old=row.paging;
       if(!old||renew){
         if(renew&&(!old||renew.seq!==old.seq+1||!Number.isSafeInteger(renew.expiresAt)||renew.expiresAt<=old.expiresAt))fail('invalid','explicit new generation');
-        const next=renew||{seq:1,expiresAt:claim.claimAt+TTL};
+        const next={...(renew||{seq:1,expiresAt:claim.claimAt+TTL}),sections:property};
         const plan=planPagedFinish(finish,claim,next),previous=D.cp(D.S);row.paging=wire(next);
         if(!D.save()){D.S=previous;fail('storage','stage plan save failed');}
         return plan;
@@ -94,18 +109,18 @@ export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
       if(finishReply?.phase!=='terminal'||finishReply?.operationId!==finish.id||finishReply.fingerprint!==fingerprint(finish)||verifyReceipt(finishReply.receipt,finish).status!=='applied'||
          !same(finishReply.gameResult,finish.payload.result))fail('conflict','not exact terminal server result');
       const previous=D.cp(D.S),r=live(),row=r.cloud07bDispatch.find(x=>x.claimId===claim.claimId);
-      row.ack=true;
+      row.ack=true;if(row.op.kind==='game.master.party'){const local=r.cloud07bMasterOut.find(x=>same(x.op,row.op));if(!local)fail('conflict','master intent missing');local.ack=true;}
       if(!D.save()){D.S=previous;fail('storage','ack save failed');}
       return true;
     }
   });
 }
-export function gamePlayerFixture({fixtureOnly,D,storage,scope,epoch,actor,room,initialPartyRevision}){
+export function gamePlayerFixture({fixtureOnly,D,storage,scope,epoch,actor,room,initialPartyRevision,property=false}){
   if(fixtureOnly!==true||!synth(scope.campaignId)||scope.actorId!==actor.actorId||!synth(actor.heroId)||D.S.rooms.length||D.S.chars.length!==1||D.S.chars[0].id!==actor.heroId)fail('forbidden','isolated player only');
   const box=new DurableOutbox(storage,scope,{limit:16});
   const local=()=>D.partyTest.local(room,false);
   const c=()=>D.campaignHero(room);
-  const pending=()=>local()?.out?.find(x=>x.status==='pending'&&cmdValid(x.command));
+  const pending=()=>local()?.out?.find(x=>x.status==='pending'&&(property?partyValid(x.command):cmdValid(x.command)));
   function ingest(snapshot){
     if(!equalScope(snapshot.scope,scope)||snapshot.epoch!==epoch||snapshot.state?.mode!=='synthetic-game-fixture')fail('forbidden','scope');
     const v=snapshot.state.party;
@@ -125,9 +140,13 @@ export function gamePlayerFixture({fixtureOnly,D,storage,scope,epoch,actor,room,
       if(pending()||box.pending().length||!D.partyTest.queue(room,c(),{type:'deposit',kind:'money',qty}))fail('conflict','cannot reserve');
       return this.recoverOperation();
     },
+    prepareCommand(command){
+      if(!property||pending()||box.pending().length||!D.partyTest.queue(room,c(),wire(command)))fail('conflict','cannot reserve');
+      return this.recoverOperation();
+    },
     recoverOperation(){
       const row=pending();if(!row)fail('conflict','no canonical queued command');
-      const op=operation({scope,id:row.command.id,epoch,baseRevision:local().view.rev-initialPartyRevision,kind:'game.deposit',payload:{command:wire(row.command)},createdAt:row.at});
+      const op=operation({scope,id:row.command.id,epoch,baseRevision:local().view.rev-initialPartyRevision,kind:property&&!cmdValid(row.command)?'game.party':'game.deposit',payload:{command:wire(row.command)},createdAt:row.at});
       // Queue debit and intent ID already persisted by the game, so death
       // before this redundant transport enqueue is recoverable from that row.
       box.enqueue(op);return op;

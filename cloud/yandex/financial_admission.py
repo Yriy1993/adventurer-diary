@@ -55,10 +55,10 @@ class FinancialAdmissionService(LagFinancialService):
             return result.get("phase") in ("pending","claimed","terminal","staged","discarded")
         return super()._durable_receipt_observed(result)
 
-    def configure_game_fixture(self,operator_key,master_scope,bearer,epoch,bindings,party_rev,views,paging_enabled=False):
+    def configure_game_fixture(self,operator_key,master_scope,bearer,epoch,bindings,party_rev,views,paging_enabled=False,property_domain=False):
         if not self.game_fixture or not isinstance(operator_key,bytes) or not hmac.compare_digest(hashlib.sha256(operator_key).digest(),self.__operator_digest):
             reject(403,"forbidden")
-        return self.store.transact(lambda tx:self.game.configure(tx,master_scope,bearer,epoch,bindings,party_rev,views,self._now(),paging_enabled),tag="game-configure")
+        return self.store.transact(lambda tx:self.game.configure(tx,master_scope,bearer,epoch,bindings,party_rev,views,self._now(),paging_enabled,property_domain),tag="game-configure")
 
     def _game(self,tx,action,s,r,a,payload,now):
         if self.game_fixture:

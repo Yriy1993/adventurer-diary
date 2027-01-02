@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07B3a (02.01.2027, b279): real party handlers over guarded local compact property fixture, multi-phase grant/return, UID preservation and bounded section envelope; 387 PASS, no PWA/production. [CLOUD_07B3A_REPORT.md](CLOUD_07B3A_REPORT.md).
+
 - CLOUD-07B-2 (02.01.2027, b279 без bump): scoped manifest/paging, staged generation exact cleanup and atomic commit, bounded 05F reconciliation, 367 PASS; GM+2 treasury fixture, no live/PWA/main changes. [CLOUD_07B2_REPORT.md](CLOUD_07B2_REPORT.md).
 
 - CLOUD-07B-1 (02.01.2027, b279 без bump): вариант A, isolated actual treasury handler + compact game intent/claim/finish, durable same-save dispatch, receipt-first and 05F guard; 328 PASS. [CLOUD_07B1_REPORT.md](CLOUD_07B1_REPORT.md).

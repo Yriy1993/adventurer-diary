@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-07B3a / b279 без bump** (02.01.2027): synthetic actual property path PASS (387 checks): item UID deposit/move to transport, request/approval/recipient ack or rollback, refusal, scoped hidden data; >20 KiB view through bounded compressed sections/atomic generation. 07B3b/c and 07C after checkpoint, no runtime/main changes. [CLOUD_07B3A_REPORT.md](CLOUD_07B3A_REPORT.md).
+
 **CLOUD-07B-2 / b279 без bump** (02.01.2027): локальная scoped generation paging (768 bytes/page, 16 pages, 4/RPC), SHA/expiry/atomic publish, two real treasury deposits through existing handlers and 05F guard; 367 targeted PASS (72 checks 07B-1/2), 429→synthetic reconciliation/resume PASS. 07B-3/07C отдельно, no runtime/main changes. [CLOUD_07B2_REPORT.md](CLOUD_07B2_REPORT.md).
 
 **CLOUD-07B-1 / b279 без bump** (02.01.2027): synthetic treasury deposit through real party handlers and route-bound compact gateway; durable in-save GM dispatch pointer + game receipt, exact transport/result distinction, scope and atomic result+views. 328 PASS (33 новых). 07B-2 paging после checkpoint; unknown absent financial latch сохраняется, production/main unchanged. [CLOUD_07B1_REPORT.md](CLOUD_07B1_REPORT.md).
