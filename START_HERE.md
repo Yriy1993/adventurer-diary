@@ -1,3 +1,10 @@
+# Начало работы с проектом — b290
+
+Срез кода: develop b290 `441880d989915963bdb0289b3135d62fe2732fc2`, main b275 `7034b7855d88022cf36abd779d1448f4aaca5335`. b290 — адресный технический PASS, не ручная приёмка. Полный UI, живой MQTT, настоящий облачный провайдер и реальные сейвы не проверены. Отчёт: [Codex b290](https://github.com/Yriy1993/adventurer-diary/blob/c062cdd457797bf8daa077dfcac680e1bddd3ad3/reports/CODEX_b290_integrate_property_scenes.md); [Дот b285–289](https://github.com/Yriy1993/adventurer-diary/blob/904f012d4cfa6a9e16c90423984beaafc2a0bc60/reports/DOT_b285_b289_mechanics.md).
+
+Юра — владелец, ведущий и тестировщик. Savage Worlds Deluxe, русский язык, vanilla JS PWA. Источник истины — GitHub develop. Перед работой сверить HEAD, STATE, ROADMAP, PROJECT_INSTRUCTIONS, HISTORY и очередь tasks. Дот и Codex получают задания через LATEST, ручной старт; main только по явному разрешению. Следующие этапы: согласовать остаточные вопросы сцен/ловушек/наград/генераторов, адресный UI gate, облачный бой. Подробный актуальный backlog в ROADMAP. 
+
+## Исторический материал (не текущая инструкция)
 # Переход на новый аккаунт — b192
 
 Актуальное название проекта: «Блокнот приключенца» / Adventurer's Notebook (b241). Текущий статус develop, main и проверок см. в STATE.md. Ниже сохранена история предыдущего перехода; архив TEST не является текущим ТЗ. Для свежего статуса читай STATE.md.
