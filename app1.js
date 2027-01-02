@@ -41,6 +41,7 @@
   var undoStack = [], saveTimer = null;
 
   D.save = function () {
+    if(window.SW_CLOUD_RUNTIME&&!window.SW_CLOUD_RUNTIME.canonicalWrite())return false;
     // b188: commit before returning; only the visual indicator is delayed.
     clearTimeout(saveTimer);
     var ok = true;
@@ -553,8 +554,8 @@
   };
   D.load = function () {
     try {
-      var raw = localStorage.getItem(D.KEY) || localStorage.getItem('swdeluxe.v6') ||
-        localStorage.getItem('swdeluxe.v5') || localStorage.getItem('swdeluxe.v4');
+      var raw = localStorage.getItem(D.KEY);
+      if(!window.SW_CLOUD_RUNTIME)raw=raw||localStorage.getItem('swdeluxe.v6')||localStorage.getItem('swdeluxe.v5')||localStorage.getItem('swdeluxe.v4');
       if (!raw) return false;
       var d = JSON.parse(raw);
       if (Array.isArray(d.chars)) {

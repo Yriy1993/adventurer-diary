@@ -35,6 +35,7 @@
     },120);
   });
   function write(fn,barrier){
+    if(window.SW_CLOUD_RUNTIME&&!window.SW_CLOUD_RUNTIME.canonicalWrite())return false;
     var before=cp(D.S),out,pocketChanged=0;
     try{out=fn();if(out===false){D.S=before;return false;}reconcileWounds();if(D.pocketNeedsReconcile&&(D.S.chars||[]).some(D.pocketNeedsReconcile))pocketChanged=D.pocketReconcileAll();D.smiteReconcileAll271?.();localStorage.setItem(D.KEY,JSON.stringify(D.S));}
     catch(e){D.S=before;console.warn('Party storage:',e);return false;}

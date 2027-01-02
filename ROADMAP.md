@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07C1a — 2 января 2027, b280
+
+Controlled boundary PASS, actual browser REQUIRED. Local loopback authenticated isolated profiles and writer ownership, no legacy transport/real saves. Next one treasury runtime path only. [Report](CLOUD_07C1A_REPORT.md).
+
 ## CLOUD-07C — BLOCKED, 2 января 2027, b279
 
 Actual guarded local HTTP PASS; not PWA. Before 08: create explicit isolated browser campaign/session and local single-writer transport owner, shared canonical dispatch journal and multi-domain scoped projection; browser codec without fixture imports, then real UI regression. Keep production off. [Boundary report](CLOUD_07C_BOUNDARY_REPORT.md).

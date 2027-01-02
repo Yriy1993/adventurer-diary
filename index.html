@@ -185,7 +185,7 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '279';
+  var BUILD = '280';
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
@@ -290,10 +290,11 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
         chain=chain.then(function(){say('Загружаем <b style="color:var(--g2)">'+esc(f)+'</b>…');return load(f).then(function(){n++;bar(58+38*n/list.length)})});
       });
       chain.then(function(){
+        if(window.SW_CLOUD_RUNTIME){window.SW_CLOUD_RUNTIME.mount(window.SW);return;}
         setTimeout(function(){
           var bo=document.getElementById('boot');
           var ok=window.SW&&window.SW.views&&window.SW.tabs&&bo&&bo.style.display==='none';
-          if(ok){bar(100);if(navigator.serviceWorker&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(function(){});return}
+          if(ok){bar(100);if(!window.SW_CLOUD_RUNTIME&&navigator.serviceWorker&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(function(){});return}
           var mods=[];
           if(!window.SW)mods.push('ядро SW не создано');
           else{
@@ -317,6 +318,8 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
     say('<div class="diag"><h3>⚠ Открыто с диска</h3><p>Запустите <code>start.bat</code> и откройте <code>http://localhost:8000</code>.</p><div class="dbtns"><a class="dbtn gold" href="http://localhost:8000/index.html">Перейти</a></div></div>');
     bar(100);return;
   }
+  if(window.SW_DEMO_REQUIRED&&!window.SW_DEMO_BOOT){say('Локальное демо не авторизовано.');return;}
+  if(window.SW_DEMO_BOOT){window.SW_DEMO_BOOT.then(function(){boot();}).catch(function(){});return;}
   guard().then(function(r){if(!r)boot()});
 })();
 </script>

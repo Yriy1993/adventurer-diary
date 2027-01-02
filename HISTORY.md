@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07C1a (02.01.2027, b280): isolated local bootstrap/ownership and fail-closed save/transport boundary; 226 controlled checks PASS, actual browser pending. [CLOUD_07C1A_REPORT.md](CLOUD_07C1A_REPORT.md).
+
 - CLOUD-07C boundary (02.01.2027, b279): real private loopback HTTP and cross-domain/guard tests, 16 additional PASS; runtime integration BLOCKED, no bump or production. [CLOUD_07C_BOUNDARY_REPORT.md](CLOUD_07C_BOUNDARY_REPORT.md).
 
 - CLOUD-07B3c (02.01.2027, b279): guarded actual rules capture, clock and public records, scoped readback and authority, 589 PASS; no PWA/production. [CLOUD_07B3C_REPORT.md](CLOUD_07B3C_REPORT.md).

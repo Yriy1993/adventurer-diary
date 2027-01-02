@@ -618,7 +618,7 @@
     window.addEventListener('online', paint);
     window.addEventListener('offline', paint);
     paint();
-    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+    if (window.SW_CLOUD_RUNTIME || !('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
     navigator.serviceWorker.register('./sw.js')
       .then(function () { return navigator.serviceWorker.ready; })
       .then(function () { ready = true; paint(); })
@@ -651,15 +651,15 @@
     D.save();
   }
   try {
-    var had = D.load();
-    if (location.hash && /[#&]p=/.test(location.hash)) {
+    var had = window.SW_CLOUD_RUNTIME ? window.SW_CLOUD_RUNTIME.initialize(D) : D.load();
+    if (!window.SW_CLOUD_RUNTIME && location.hash && /[#&]p=/.test(location.hash)) {
       var m = /[#&]p=([A-Za-z0-9\-_]+)/.exec(location.hash);
       if (m) {
         D.qrApply(m[1]);
         try { history.replaceState(null, '', location.pathname); } catch (e) { }
       }
     }
-    if (!had && !D.S.chars.length) seed();
+    if (!window.SW_CLOUD_RUNTIME && !had && !D.S.chars.length) seed();
     /* одноразовая очистка (идемпотентна): дубли описания от прежней записи параметров и повторяющиеся точные фрагменты */
     (function cleanGearDup() {
       var changed = false;

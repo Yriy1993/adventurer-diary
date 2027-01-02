@@ -8,6 +8,9 @@
 (function () {
   'use strict';
   var SW = (window.SW = window.SW || {});
+  // Cloud runtime has a separate authenticated owner. No MQTT/WebRTC peer
+  // or automatic session restoration is created in this mode.
+  if(window.SW_CLOUD_RUNTIME)return;
   var RTC = window.RTCPeerConnection || window.webkitRTCPeerConnection || null;
 
   var st = { role: '', name: '', tab: 'host', useStun: false, invite: '', answer: '', peers: {} };
