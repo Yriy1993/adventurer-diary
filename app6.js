@@ -3099,6 +3099,20 @@
   function localRoundRoom(){var g=D.S.gm;if(!g.initiative&&!g.battleRound)return null;g.id='';return g;}
   function roundRoomFor(e){var id=battleRoomOf(e);return id?netRoomGet(id):localRoundRoom();}
   function roundRows(r){return D.S.gm.combat.filter(function(e){return battleRoomOf(e)===r.id;});}
+  function battleLootLive293(r){
+    var out=[],add=a=>{if(a&&!out.some(x=>x.did===a.did))out.push(a);};
+    for(var e of roundRows(r)){
+      if(e.netRef){var m=(r.players||[]).find(x=>x.did===e.netRef.did&&x.heroId===e.netRef.heroId&&!x.kicked);if(m&&Number(m.build)>=287)add({did:m.did,hero:m.heroId,name:m.heroName||m.name||e.name||'Герой',default293:!e.dead});}
+      else if(e.npcRef&&e.side==='hero'){var n=npcFind(r,e.npcRef.npcId),c=n&&npcLocalSheet(n);if(c&&c.locked&&!n.summon)add({did:'npc:'+c.id,hero:c.id,name:c.name||e.name,npc293:true,default293:false});}
+    }
+    for(var m of r.players||[])if(!m.kicked&&m.heroId&&Number(m.build)>=287&&m.battleExit?.epoch===r.battleEpoch&&m.battleExit.heroId===m.heroId)add({did:m.did,hero:m.heroId,name:m.heroName||m.name||'Герой',default293:false});
+    return out;
+  }
+  D.battleLootCandidates293=function(r){if(window.SW_CLOUD_RUNTIME||!r||!r.battleEpoch)return [];var live=battleLootLive293(r),seen=r.lootSeen293?.epoch===r.battleEpoch?r.lootSeen293.people:[];for(var a of seen||[])if(!live.some(x=>x.did===a.did))live.push({...a,default293:false});return live.slice(0,60);};
+  D.battleLootFoes293=function(r){return window.SW_CLOUD_RUNTIME||!r?[]:roundRows(r).filter(e=>e.side==='foe'&&!npcFind(r,e.npcRef?.npcId)?.summon).map(e=>({id:e.id,mid:e.mid||'',name:e.name||'Противник'}));};
+  D.battleLootButton293=function(){var r=roundRoom();return !window.SW_CLOUD_RUNTIME&&r&&r.id&&r.battleEpoch&&roundRows(r).length?'<button class="btn bo sm" data-a="battleLootOpen293">Назначить добычу</button>':'';};
+  A.battleLootOpen293=function(){var r=roundRoom();if(r&&r.id&&!D.netIsGuest())D.battleLootOpen293?.(r);};
+
   D.mobilityOwnCard266=function(e){
     return !!(e&&roundRoomFor(e)?.battleRound?.mobilitySolo266?.includes(e.id));
   };
@@ -3185,6 +3199,7 @@
     (D.S.rooms||[]).concat(localRoundRoom()?[localRoundRoom()]:[]).forEach(function(r){
       var rows=roundRows(r);if(!rows.length){if(r.battleRound&&r.battleEpoch)r.battleEndedEpoch=r.battleEpoch;delete r.battleRound;delete r.battleTime263;delete r.battleDeck;delete r.battleShuffle;delete r.initiative;delete r.battleEpoch;closePeaceRequests249(r);return;}
       if(!r.battleEpoch)r.battleEpoch=D.uid();
+      if(!window.SW_CLOUD_RUNTIME&&r.id)r.lootSeen293={epoch:r.battleEpoch,people:D.battleLootCandidates293(r)};
       rows.forEach(function(e){
         if(!e.netRef&&!e.wild&&!e.dead&&!roundAlive(e)){e.dead=true;e.autoDead=true;}
         // b247 could persist an old summon counter after resetting the turn
