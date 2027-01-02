@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07B-1 — 2 января 2027, b279
+
+Изолированное внесение денег PASS (328 checks). Game fixture same canonical save / compact transaction, no PWA import. 07B-2 bounded scoped paging + финансовая остановка/возврат после synthetic confirmed reconciliation; 07B-3 и 07C отдельно. Unknown absent и реальные native/storage/issuer/physical cost gates остаются ограничениями. [CLOUD_07B1_REPORT.md](CLOUD_07B1_REPORT.md).
+
 ## CLOUD-07A — 2 января 2027, b279
 
 Local scoped projection and binding PASS; 07B BLOCKED, compact service counter-only, требуется согласованный transactional GM journal + scoped cloud intent/result/projection, bounded transport и financial proof. Рекомендация — не переносить игровые правила на сервер; GM сохраняет авторитет. UI и b280 только после PASS 07B. 07C/08/09/06E-2 отдельно; main b275. [CLOUD_07A_REPORT.md](CLOUD_07A_REPORT.md).

@@ -289,6 +289,12 @@ class FinancialCompactService(CompactService):
         # concurrent reservation from already unknown commit.
         self._latch(tx,r,"unresolved_operation")
 
+    def _validate_operation(self,payload):
+        return validate_op(payload)
+
+    def _durable_receipt_observed(self,result):
+        return result.get("receipt") is not None
+
     def _reserve(self,tx,action,raw,bearer,authorize,id,mode):
         r=self._guard(tx); now=self._now()
         if now<r["last_now"]:
@@ -328,7 +334,7 @@ class FinancialCompactService(CompactService):
             authorize(tx,action,b,bearer,now)
             keys=self._scope(tx,action,b,bearer,now)
             if action=="submit":
-                op=validate_op(b["payload"])
+                op=self._validate_operation(b["payload"])
                 matching=[x for x in rows if x["campaign"]==keys[0] and x["actor"]==keys[1] and x["op_id"]==op["id"] and x["state"] in ("unknown","reserved")]
                 if matching:
                     self._duplicate_inflight(tx,r,matching)
@@ -384,9 +390,9 @@ class FinancialCompactService(CompactService):
                 result=self._action(tx,action,b,bearer,now)
                 return result
             result=self.store.transact(work,readonly=action in READ_ACTIONS,tag=action)
-            if mode=="recovery" and action=="receipt" and result.get("receipt") is not None:
+            if mode=="recovery" and action=="receipt" and self._durable_receipt_observed(result):
                 # Existing _game checks exact op fingerprint and authenticated scope.
-                b=parse(raw); op=validate_op(b["payload"])
+                b=parse(raw); op=self._validate_operation(b["payload"])
                 self.store.transact(lambda tx:self._confirm_receipt(tx,op),tag="receipt-confirm")
             response=(200,result)
         except UnknownCommit:state="unknown"; response=(503,{"error":"unknown_commit"})

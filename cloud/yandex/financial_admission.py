@@ -13,6 +13,7 @@ from bootstrap import Profile, SigningKeys, MAX_JWT
 from financial_guard import FinancialBootstrapService, RECOVERY_ACTIONS, MAX_RECOVERY, minimum_reserve, TARIFF
 from financial_reconciliation import LagFinancialService
 from server import response, parse, encode, reject, Fault, fingerprint
+from game_contract import GameContract, KINDS, valid_game_op
 
 CONTRACT_VERSION=1
 NORMAL_ACTIONS=frozenset(("issue","preview","join","verify","refresh","revoke_invite",
@@ -25,16 +26,41 @@ class FinancialAdmissionService(LagFinancialService):
     """Route-bound fixture account. Legacy CompactService with the same account
     and original key cannot reopen this authority; no automatic migration.
     """
-    def __init__(self,store,account,server_key,deadline,operator_campaign,*,policy,operator_key,clock=None):
+    def __init__(self,store,account,server_key,deadline,operator_campaign,*,policy,operator_key,clock=None,game_fixture=False):
         if (not isinstance(operator_key,bytes) or len(operator_key)!=32 or
                 operator_key==server_key):
             raise ValueError("independent local operator key required")
         self.__operator_digest=hashlib.sha256(operator_key).digest()
+        self.game_fixture=game_fixture is True
+        self.game=None
         super().__init__(store,account,server_key,deadline,operator_campaign,policy=policy,clock=clock)
+        if self.game_fixture:self.game=GameContract(self)
 
     def _key_identity(self,server_key):
         # Durable account authority binding, key never returned or stored.
-        return hashlib.sha256(b"financial-admission-fixture-v1\0"+server_key+self.__operator_digest).hexdigest()
+        return hashlib.sha256(b"financial-admission-fixture-v1\0"+server_key+self.__operator_digest+(b"\0game07b" if self.game_fixture else b"")).hexdigest()
+
+    def _validate_operation(self,payload):
+        if self.game_fixture and isinstance(payload,dict) and payload.get("kind") in KINDS:
+            return valid_game_op(payload)
+        return super()._validate_operation(payload)
+
+    def _durable_receipt_observed(self,result):
+        # Exact pending/claimed readback resolves uncertainty about transport
+        # storage, NOT game execution. No new game result is manufactured.
+        if self.game_fixture and result.get("mode")=="synthetic-game-fixture":
+            return result.get("phase") in ("pending","claimed","terminal")
+        return super()._durable_receipt_observed(result)
+
+    def configure_game_fixture(self,operator_key,master_scope,bearer,epoch,bindings,party_rev,views):
+        if not self.game_fixture or not isinstance(operator_key,bytes) or not hmac.compare_digest(hashlib.sha256(operator_key).digest(),self.__operator_digest):
+            reject(403,"forbidden")
+        return self.store.transact(lambda tx:self.game.configure(tx,master_scope,bearer,epoch,bindings,party_rev,views,self._now()),tag="game-configure")
+
+    def _game(self,tx,action,s,r,a,payload,now):
+        if self.game_fixture:
+            return self.game.action(tx,action,s,r,a,payload,now)
+        return super()._game(tx,action,s,r,a,payload,now)
 
     def _duplicate_inflight(self,tx,r,matching):
         # A concurrent duplicate cannot fence out the original admitted work.

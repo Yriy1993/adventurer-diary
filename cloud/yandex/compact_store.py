@@ -36,13 +36,20 @@ TABLES = {
     "receipt": Table(AC+("actor","op_id"), AC+("actor","op_id","fingerprint","status","reason","epoch","operation_epoch"), ("revision",)),
     "event": Table(AC+("cursor",), AC+("epoch","event_type"), ("cursor","revision","counter")),
 }
+# Separate opt-in fixture tables in the SAME compact transaction. Not included
+# in the default/native schema; no automatic production migration.
+GAME_TABLES = {
+    "game_room": Table(AC, AC+("bindings","active_actor","active_id"), ("op_count","party_rev")),
+    "game_op": Table(AC+("actor","op_id"), AC+("actor","op_id","fingerprint","operation","phase","reply"), ()),
+    "game_view": Table(AC+("actor",), AC+("actor","view"), ("revision","cursor")),
+}
 EVENT_PAGE = 32
 
 
 def table_spec(table):
-    if table not in TABLES:
-        raise ValueError("unknown table")
-    return TABLES[table]
+    if table in TABLES:return TABLES[table]
+    if table in GAME_TABLES:return GAME_TABLES[table]
+    raise ValueError("unknown table")
 
 
 def logical_bytes(row):
@@ -59,9 +66,9 @@ def ident(field):
     return chr(96)+field+chr(96)
 
 
-def ddl(native=True):
+def ddl(native=True,game_fixture=False):
     queries = []
-    for table,t in TABLES.items():
+    for table,t in {**TABLES,**(GAME_TABLES if game_fixture else {})}.items():
         cols = ", ".join(f"{ident(k)} {t.type(k) if native else ('TEXT' if k in t.text else 'INTEGER')} NOT NULL" for k in t.fields)
         queries.append(f"CREATE TABLE {' ' if native else 'IF NOT EXISTS '}{name(table)} ({cols}, PRIMARY KEY ({', '.join(map(ident,t.keys))}));".replace("TABLE  ","TABLE "))
     return "\n".join(queries)+"\n"
@@ -232,14 +239,15 @@ class SQLiteCompactStore:
     A read transaction uses BEGIN, with a mutation guard on every write.
     Fault injection only in tests; no data or SQL parameters in metrics.
     """
-    def __init__(self,path):
+    def __init__(self,path,*,game_fixture=False):
+        self.game_fixture=game_fixture is True
         self.path=path
         self.metrics=[]
         self._lock=threading.Lock()
         self.fail_before=None
         self.unknown_after=None
         with sqlite3.connect(path) as con:
-            con.executescript(ddl(False))
+            con.executescript(ddl(False,self.game_fixture))
 
     def transact(self,fn,readonly=False,tag=""):
         con=sqlite3.connect(self.path,timeout=5,isolation_level=None)

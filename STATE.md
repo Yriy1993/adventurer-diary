@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-07B-1 / b279 без bump** (02.01.2027): synthetic treasury deposit through real party handlers and route-bound compact gateway; durable in-save GM dispatch pointer + game receipt, exact transport/result distinction, scope and atomic result+views. 328 PASS (33 новых). 07B-2 paging после checkpoint; unknown absent financial latch сохраняется, production/main unchanged. [CLOUD_07B1_REPORT.md](CLOUD_07B1_REPORT.md).
+
 **CLOUD-07A / b279 без bump** (02.01.2027): локальная карта путей и synthetic read-only scoped projection + explicit hero binding PASS; 19 новых JS + 2 boundary tests, 337 адресных PASS. 07B BLOCKED: компактная authority поддерживает только counter, требуется согласовать durable GM intent/result + scoped projection contract; 07C не начат, main b275. [Отчёт](CLOUD_07A_REPORT.md).
 
 **b279 — интеграция** (02.01.2027, BUILD 279, CACHE swdeluxe279). Локальный мастер облака CLOUD-06C/D/E-1 и выбор «На себя» в первом окне сил объединены в develop. В мастере доступны только демонстрационные сценарии. Main остаётся на b275.
