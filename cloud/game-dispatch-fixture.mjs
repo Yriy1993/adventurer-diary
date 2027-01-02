@@ -4,6 +4,7 @@
 // in the very same setItem performed by party.js write(); no separate GM key.
 import {CloudError,canonical,copy,operation,equalScope,receipt as verifyReceipt} from './contract.mjs';
 import {DurableOutbox} from './outbox.mjs';
+import {fingerprint,planPagedFinish,TTL} from './game-paging-fixture.mjs';
 const fail=(code,msg)=>{throw new CloudError(code,msg);};
 const wire=v=>copy(JSON.parse(JSON.stringify(v)));
 const synth=v=>typeof v==='string'&&v.startsWith('fixture-07b-');
@@ -55,7 +56,7 @@ export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
       const op=operation(claim.intent),r=live(),a=actors.find(a=>a.actorId===op.scope.actorId);
       if(claim.phase!=='claimed'||op.kind!=='game.deposit'||op.epoch!==epoch||op.scope.campaignId!==scope.campaignId||op.scope.accountRef!==scope.accountRef||op.scope.providerId!==scope.providerId||
         !a||!cmdValid(op.payload.command)||op.payload.command.hero!==a.heroId||op.payload.command.id!==op.id||
-        !/^[0-9a-f]{64}$/.test(claim.intentFingerprint)||!claim.claimId)
+        fingerprint(op)!==claim.intentFingerprint||!claim.claimId)
         fail('forbidden','invalid claimed intent');
       const old=durableRow(claim);if(old)return outbound(claim);
       const durable=findRoom(stored(storage,D),scope.campaignId);
@@ -75,9 +76,22 @@ export function gameMasterFixture({fixtureOnly,D,storage,scope,epoch,actors}){
       return outbound(claim);
     },
     recover:outbound,
+    stagePlan(claim,renew=null){
+      const finish=outbound(claim),r=live(),row=r.cloud07bDispatch.find(x=>x.claimId===claim.claimId);
+      const old=row.paging;
+      if(!old||renew){
+        if(renew&&(!old||renew.seq!==old.seq+1||!Number.isSafeInteger(renew.expiresAt)||renew.expiresAt<=old.expiresAt))fail('invalid','explicit new generation');
+        const next=renew||{seq:1,expiresAt:claim.claimAt+TTL};
+        const plan=planPagedFinish(finish,claim,next),previous=D.cp(D.S);row.paging=wire(next);
+        if(!D.save()){D.S=previous;fail('storage','stage plan save failed');}
+        return plan;
+      }
+      return planPagedFinish(finish,claim,old);
+    },
     confirm(claim,finishReply){
-      const finish=outbound(claim);
-      if(finishReply?.phase!=='terminal'||finishReply?.operationId!==finish.id||verifyReceipt(finishReply.receipt,finish).status!=='applied'||
+      const original=outbound(claim),row0=live().cloud07bDispatch.find(x=>x.claimId===claim.claimId);
+      const finish=row0.paging?planPagedFinish(original,claim,row0.paging).finish:original;
+      if(finishReply?.phase!=='terminal'||finishReply?.operationId!==finish.id||finishReply.fingerprint!==fingerprint(finish)||verifyReceipt(finishReply.receipt,finish).status!=='applied'||
          !same(finishReply.gameResult,finish.payload.result))fail('conflict','not exact terminal server result');
       const previous=D.cp(D.S),r=live(),row=r.cloud07bDispatch.find(x=>x.claimId===claim.claimId);
       row.ack=true;
@@ -119,7 +133,7 @@ export function gamePlayerFixture({fixtureOnly,D,storage,scope,epoch,actor,room,
       box.enqueue(op);return op;
     },
     applyTerminal(op,reply,snapshot){
-      if(reply?.phase!=='terminal'||reply.operationId!==op.id||!reply.gameResult)fail('conflict','not a game receipt');
+      if(reply?.phase!=='terminal'||reply.operationId!==op.id||reply.fingerprint!==fingerprint(op)||!reply.gameResult)fail('conflict','not a game receipt');
       const r=verifyReceipt(reply.receipt,op);
       if((r.status==='applied')!==reply.gameResult.ok||snapshot.revision!==r.revision||
          !snapshot.state.party.receipts.some(x=>x.id===op.id&&x.did===actor.did&&same(x.result,reply.gameResult)))fail('conflict','receipt/view mismatch');

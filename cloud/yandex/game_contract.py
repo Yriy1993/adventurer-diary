@@ -6,8 +6,9 @@ import json
 from server import encode, fingerprint, natural, scope, valid_id, reject, MAX_SAFE
 from invite_sessions import _exact
 from compact_store import SQLiteCompactStore
+import game_paging as paging
 
-KINDS={"game.deposit","game.claim","game.finish"}
+KINDS={"game.deposit","game.claim","game.finish","game.stage","game.discard"}
 OP_CAP=48
 VIEW_LIMIT=3400
 
@@ -23,24 +24,41 @@ def valid_game_op(op):
         if c["id"]!=op["id"] or c["type"]!="deposit" or c["kind"]!="money" or not 1<=natural(c["qty"])<=MAX_SAFE:reject(400,"invalid")
         valid_id(c["hero"])
     else:
-        _exact(p,{"actorId","operationId","fingerprint"} if op["kind"]=="game.claim" else {"actorId","operationId","fingerprint","claimId","result","views"})
+        common={"actorId","operationId","fingerprint"}
+        if op["kind"]=="game.claim":fields=common
+        elif op["kind"]=="game.finish":
+            fields=common|{"claimId","result"}|({"manifests"} if isinstance(p,dict) and "manifests" in p else {"views"})
+        else:
+            fields=common|{"claimId","recipient","manifest"}|({"pages"} if op["kind"]=="game.stage" and isinstance(p,dict) and "pages" in p else {"index","chunk"} if op["kind"]=="game.stage" else set())
+        _exact(p,fields)
         for k in ("actorId","operationId"):valid_id(p[k])
         if not isinstance(p["fingerprint"],str) or len(p["fingerprint"])!=64 or any(x not in "0123456789abcdef" for x in p["fingerprint"]):reject(400,"invalid")
+        if op["kind"]!="game.claim":valid_id(p["claimId"])
         if op["kind"]=="game.finish":
-            valid_id(p["claimId"]);check_result(p["result"])
-            if not isinstance(p["views"],list) or len(p["views"])!=2:reject(400,"invalid")
+            check_result(p["result"]);items=p.get("views",p.get("manifests"))
+            if not isinstance(items,list) or len(items)!=2:reject(400,"invalid")
+        elif op["kind"] in ("game.stage","game.discard"):
+            valid_id(p["recipient"]);paging.validate_manifest(p["manifest"])
+            if op["kind"]=="game.stage":
+                pages=p.get("pages",[{"index":p.get("index"),"chunk":p.get("chunk")}])
+                if not isinstance(pages,list) or not 1<=len(pages)<=4:reject(400,"invalid")
+                seen=set()
+                for page in pages:
+                    _exact(page,{"index","chunk"});paging.decode_page(p["manifest"],page["index"],page["chunk"])
+                    if page["index"] in seen:reject(400,"invalid")
+                    seen.add(page["index"])
     return op
 
 def check_result(r):
     _exact(r,{"ok","why","status"})
     if type(r["ok"]) is not bool or not isinstance(r["why"],str) or len(r["why"])>200 or r["status"]!=("applied" if r["ok"] else "rejected"):reject(400,"invalid")
 
-def check_view(v,b,party_rev,expected=None,previous=None):
+def check_view(v,b,party_rev,expected=None,previous=None,view_limit=VIEW_LIMIT):
     """Existing party wire, fixture bounded; exact identity and own receipt.
     No full room/hero/GM state can appear as top-level or nested extra fields
     in the bounded treasury fixture. The GM is the trusted projection author.
     """
-    if not isinstance(v,dict) or len(encode(v).encode())>VIEW_LIMIT or v.get("type")!="view" or v.get("me")!=b["did"] or v.get("rev")!=party_rev:reject(400,"invalid")
+    if not isinstance(v,dict) or len(encode(v).encode())>view_limit or v.get("type")!="view" or v.get("me")!=b["did"] or v.get("rev")!=party_rev:reject(400,"invalid")
     natural(v.get("money"))
     # Treasury-only fixture, no inventory, vehicles, camps, private material or
     # other unimplemented domains sent; the rest of the stable empty view is
@@ -76,10 +94,10 @@ class GameContract:
     def __init__(self,svc):
         if type(svc.store) is not SQLiteCompactStore or not svc.store.game_fixture:raise ValueError("explicit SQLite game fixture required")
         self.s=svc
-    def configure(self,tx,master_scope,bearer,epoch,bindings,party_rev,views,now):
+    def configure(self,tx,master_scope,bearer,epoch,bindings,party_rev,views,now,paging_enabled=False):
         s,r,a=self.s._master(tx,{"scope":master_scope,"epoch":epoch},bearer,now)
         pair=self.s._pair(a["campaign"])
-        if tx.get("game_room",pair) or len(bindings)!=2 or len(views)!=2:reject(409,"conflict")
+        if type(paging_enabled) is not bool or not a["campaign"].startswith("fixture-07b-") or not isinstance(bindings,list) or not isinstance(views,list) or tx.get("game_room",pair) or len(bindings)!=2 or len(views)!=2:reject(409,"conflict")
         p=tx.get("projection",pair)
         if p["revision"] or p["cursor"] or p["counter"]:reject(409,"conflict")
         registry={}
@@ -87,17 +105,21 @@ class GameContract:
         for b in bindings:
             _exact(b,{"sessionId","did","heroId"})
             for k in b:valid_id(b[k])
+            if not b["did"].startswith("fixture-07b-") or not b["heroId"].startswith("fixture-07b-"):reject(403,"forbidden")
             target=self.s._by_id(tx,a["campaign"],b["sessionId"])
             if target["session_role"]!="player" or target["revoked"] or now>=target["expires"] or target["actor"] in registry:reject(403,"forbidden")
             if any(x["did"]==b["did"] or x["heroId"]==b["heroId"] for x in registry.values()):reject(409,"conflict")
             registry[target["actor"]]=dict(b)
+        for x in views:_exact(x,{"actorId","view"})
         table={x["actorId"]:x["view"] for x in views}
         if set(table)!=set(registry):reject(403,"forbidden")
         for actor,b in registry.items():
-            v=check_view(table[actor],b,party_rev)
+            v=check_view(table[actor],b,party_rev,view_limit=paging.MAX_VIEW_BYTES if paging_enabled else VIEW_LIMIT)
             if {(m["did"],m["hero"]) for m in v["members"]}!={(x["did"],x["heroId"]) for x in registry.values()}:reject(403,"forbidden")
-            tx.insert("game_view",self.s._row(a["campaign"],actor=actor,view=encode(v),revision=0,cursor=0))
-        tx.insert("game_room",self.s._row(a["campaign"],bindings=encode(registry),active_actor="",active_id="",op_count=0,party_rev=party_rev))
+            raw=encode(v)
+            manifest=encode(paging.manifest(raw.encode(),"initial:"+actor,1,0)) if paging_enabled else ""
+            tx.insert("game_view",self.s._row(a["campaign"],actor=actor,view=raw,manifest=manifest,revision=0,cursor=0))
+        tx.insert("game_room",self.s._row(a["campaign"],bindings=encode(registry),active_actor="",active_id="",op_count=0,party_rev=party_rev,paging=int(paging_enabled)))
         return {"configured":True,"epoch":a["epoch"],"revision":0}
     def room(self,tx,a):
         g=tx.get("game_room",self.s._pair(a["campaign"]))
@@ -134,18 +156,37 @@ class GameContract:
         if r["session_role"]=="player":b=self.binding(g,r)
         else:self.master(r,a,now);b=None
         if action in ("read","state","events","watch"):
-            if action in ("read","state") and payload is not None:reject(400,"invalid")
+            if action in ("read","state") and payload is not None and not (b and g["paging"] and action=="read"):reject(400,"invalid")
             if action in ("events","watch"):natural(payload)
             if action=="watch":return {"type":"invalidate","scope":s,"epoch":a["epoch"],"eventCursor":p["cursor"],"changed":payload!=p["cursor"]}
             state={"mode":"synthetic-game-fixture"}
             if b:
                 view=tx.get("game_view",(*pair,r["actor"]))
                 if view["revision"]!=p["revision"] or view["cursor"]!=p["cursor"]:reject(503,"unavailable")
-                state["party"]=json.loads(view["view"])
+                if g["paging"]:
+                    m=json.loads(view["manifest"])
+                    first=isinstance(payload,dict) and set(payload)=={"first"} and payload["first"] is True
+                    if payload is not None and action=="read" and not first:
+                        batch="indices" in payload if isinstance(payload,dict) else False
+                        _exact(payload,{"generation","indices"} if batch else {"generation","index"})
+                        indices=payload["indices"] if batch else [payload["index"]]
+                        if not isinstance(indices,list) or not 1<=len(indices)<=4 or any(type(i) is not int or not 0<=i<m["pages"] for i in indices) or len(set(indices))!=len(indices):reject(400,"invalid")
+                        if payload["generation"]!=m["generation"]:reject(409,"conflict")
+                        base={"scope":s,"epoch":a["epoch"],"revision":p["revision"],"eventCursor":p["cursor"],"manifest":m}
+                        pages=[{"index":i,"chunk":paging.piece(view["view"].encode(),i)} for i in indices]
+                        result={**base,"type":"game-pages","pages":pages} if batch else {**base,"type":"game-page",**pages[0]}
+                        if len(encode(result).encode())>8192:reject(400,"invalid")
+                        return result
+                    state["partyManifest"]=m
+                    if first:
+                        base={"scope":s,"epoch":a["epoch"],"revision":p["revision"],"eventCursor":p["cursor"],"manifest":m}
+                        state["firstPages"]={**base,"type":"game-pages","pages":[{"index":i,"chunk":paging.piece(view["view"].encode(),i)} for i in range(min(4,m["pages"]))]}
+                else:state["party"]=json.loads(view["view"])
             elif g["active_actor"]:
                 pending=tx.get("game_op",(*pair,g["active_actor"],g["active_id"]))
                 state["pending"]={"operation":json.loads(pending["operation"]),"fingerprint":pending["fingerprint"],"phase":pending["phase"]}
             snapshot={"scope":s,"epoch":a["epoch"],"revision":p["revision"],"eventCursor":p["cursor"],"state":state}
+            if len(encode(snapshot).encode())>8192:reject(400,"invalid")
             return {"scope":s,"events":[],"eventCursor":p["cursor"],"reset":True,"snapshot":snapshot} if action=="events" else snapshot
         op=valid_game_op(payload)
         if op["scope"]!=s:reject(403,"forbidden")
@@ -169,23 +210,54 @@ class GameContract:
         original=json.loads(target["operation"]);self.actor_live(tx,a,g,q["actorId"],now)
         if op["kind"]=="game.claim":
             if target["phase"]!="pending":reject(409,"conflict")
-            reply=self.response(op,"claimed",intent=original,intentFingerprint=target["fingerprint"],claimId=op["id"],partyRevision=g["party_rev"])
+            reply=self.response(op,"claimed",intent=original,intentFingerprint=target["fingerprint"],claimId=op["id"],partyRevision=g["party_rev"],claimAt=now)
             self.insert(tx,a,g,op,"claimed",reply)
             tx.update("game_op",targetkey,{"phase":"claimed","reply":encode(self.response(original,"claimed",claimId=op["id"]))})
             return reply
         claim=tx.get("game_op",(*pair,r["actor"],q["claimId"]))
         if target["phase"]!="claimed" or not claim or claim["phase"]!="claimed" or json.loads(claim["reply"])["intentFingerprint"]!=target["fingerprint"]:reject(409,"conflict")
+        if op["kind"] in ("game.stage","game.discard"):
+            if not g["paging"] or q["recipient"] not in json.loads(g["bindings"]):reject(403,"forbidden")
+            self.actor_live(tx,a,g,q["recipient"],now)
+            if op["kind"]=="game.stage":
+                # All recipients share a claim-level generation sequence. If
+                # a recipient had never staged, it may join the explicitly
+                # renewed generation after the other recipient's exact discard.
+                first_seq=1
+                for peer in json.loads(g["bindings"]):
+                    if peer==q["recipient"]:continue
+                    other=tx.get("game_stage",(*pair,peer))
+                    if other:
+                        if other["claim_id"]!=q["claimId"] or other["seq"]>q["manifest"]["seq"] or other["manifest"] and other["seq"]!=q["manifest"]["seq"]:reject(409,"conflict")
+                        if other["seq"]==q["manifest"]["seq"]:first_seq=other["seq"]
+                for page in q.get("pages",[{"index":q.get("index"),"chunk":q.get("chunk")}]):
+                    paging.stage(tx,self.s,pair,q["recipient"],q["claimId"],q["manifest"],page["index"],page["chunk"],now,self.s.deadline,first_seq)
+                phase="staged"
+            else:
+                paging.discard(tx,pair,q["recipient"],q["claimId"],q["manifest"],now);phase="discarded"
+            reply=self.response(op,phase)
+            self.insert(tx,a,g,op,phase,reply)
+            return reply
         newp={**p,"revision":p["revision"]+1,"cursor":p["cursor"]+1}
         newparty=g["party_rev"]+1
-        registry=json.loads(g["bindings"]);views={}
-        for x in q["views"]:
-            _exact(x,{"actorId","view"})
+        registry=json.loads(g["bindings"]);views={};raws={};manifests={}
+        if bool(g["paging"])!=("manifests" in q):reject(400,"invalid")
+        for x in q.get("views",q.get("manifests")):
+            _exact(x,{"actorId","manifest"} if g["paging"] else {"actorId","view"})
             actor=x["actorId"]
             if actor not in registry or actor in views:reject(403,"forbidden")
+            self.actor_live(tx,a,g,actor,now)
             expected={"id":original["id"],"result":q["result"]} if actor==q["actorId"] else None
             previous=json.loads(tx.get("game_view",(*pair,actor))["view"])
-            views[actor]=check_view(x["view"],registry[actor],newparty,expected,previous)
-        if set(views)!=set(registry) or len({v["money"] for v in views.values()})!=1:reject(400,"invalid")
+            if g["paging"]:
+                m=x["manifest"];raw,v=paging.assemble(tx,pair,actor,q["claimId"],m,now)
+                if m["generation"]==json.loads(tx.get("game_view",(*pair,actor))["manifest"])["generation"]:reject(409,"conflict")
+                views[actor]=check_view(v,registry[actor],newparty,expected,previous,paging.MAX_VIEW_BYTES)
+                raws[actor]=raw.decode();manifests[actor]=m
+            else:
+                views[actor]=check_view(x["view"],registry[actor],newparty,expected,previous)
+                raws[actor]=encode(views[actor])
+        if set(views)!=set(registry) or len({v["money"] for v in views.values()})!=1 or g["paging"] and (len({m["seq"] for m in manifests.values()})!=1 or len({m["expiresAt"] for m in manifests.values()})!=1):reject(400,"invalid")
         # No client can create an applied outcome. Master publishes the exact
         # game receipt and two scoped views in one compact transaction.
         terminal=self.response(original,"terminal",self.receipt(original,a,newp,q["result"]),gameResult=q["result"],partyRevision=newparty)
@@ -193,7 +265,9 @@ class GameContract:
         self.insert(tx,a,g,op,"terminal",finish)
         tx.update("game_op",targetkey,{"phase":"terminal","reply":encode(terminal)})
         tx.update("game_op",(*pair,r["actor"],q["claimId"]),{"phase":"finished"})
-        for actor,v in views.items():tx.update("game_view",(*pair,actor),{"view":encode(v),"revision":newp["revision"],"cursor":newp["cursor"]})
+        for actor,v in views.items():
+            tx.update("game_view",(*pair,actor),{"view":raws[actor],"manifest":encode(manifests[actor]) if g["paging"] else "","revision":newp["revision"],"cursor":newp["cursor"]})
+            if g["paging"]:paging.cleanup_published(tx,pair,actor,manifests[actor])
         tx.update("projection",pair,{"revision":newp["revision"],"cursor":newp["cursor"]})
         tx.update("game_room",pair,{"active_actor":"","active_id":"","party_rev":newparty})
         return finish

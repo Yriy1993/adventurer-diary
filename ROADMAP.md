@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07B-2 — 2 января 2027, b279
+
+07B-1/2 synthetic local treasury PASS (367 targeted), bounded scoped generation+atomic terminal result, 429/receipt recovery and synthetic reconciliation. 07B-3 only new approved task: remaining domain paths after review of local GM journal/queue and transport boundaries; 07C UI and actual browser separately. Production fail closed, no real endpoint or main. Preserve known unknown-absent/stale/concurrent queue blockers, 12 KiB view limit, native validation, real billing and physical stop gates. [CLOUD_07B2_REPORT.md](CLOUD_07B2_REPORT.md).
+
 ## CLOUD-07B-1 — 2 января 2027, b279
 
 Изолированное внесение денег PASS (328 checks). Game fixture same canonical save / compact transaction, no PWA import. 07B-2 bounded scoped paging + финансовая остановка/возврат после synthetic confirmed reconciliation; 07B-3 и 07C отдельно. Unknown absent и реальные native/storage/issuer/physical cost gates остаются ограничениями. [CLOUD_07B1_REPORT.md](CLOUD_07B1_REPORT.md).

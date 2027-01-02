@@ -14,6 +14,7 @@ from financial_guard import FinancialBootstrapService, RECOVERY_ACTIONS, MAX_REC
 from financial_reconciliation import LagFinancialService
 from server import response, parse, encode, reject, Fault, fingerprint
 from game_contract import GameContract, KINDS, valid_game_op
+from compact_store import SQLiteCompactStore
 
 CONTRACT_VERSION=1
 NORMAL_ACTIONS=frozenset(("issue","preview","join","verify","refresh","revoke_invite",
@@ -32,6 +33,8 @@ class FinancialAdmissionService(LagFinancialService):
             raise ValueError("independent local operator key required")
         self.__operator_digest=hashlib.sha256(operator_key).digest()
         self.game_fixture=game_fixture is True
+        if self.game_fixture and (type(store) is not SQLiteCompactStore or not store.game_fixture):
+            raise ValueError("explicit SQLite game fixture required")
         self.game=None
         super().__init__(store,account,server_key,deadline,operator_campaign,policy=policy,clock=clock)
         if self.game_fixture:self.game=GameContract(self)
@@ -49,13 +52,13 @@ class FinancialAdmissionService(LagFinancialService):
         # Exact pending/claimed readback resolves uncertainty about transport
         # storage, NOT game execution. No new game result is manufactured.
         if self.game_fixture and result.get("mode")=="synthetic-game-fixture":
-            return result.get("phase") in ("pending","claimed","terminal")
+            return result.get("phase") in ("pending","claimed","terminal","staged","discarded")
         return super()._durable_receipt_observed(result)
 
-    def configure_game_fixture(self,operator_key,master_scope,bearer,epoch,bindings,party_rev,views):
+    def configure_game_fixture(self,operator_key,master_scope,bearer,epoch,bindings,party_rev,views,paging_enabled=False):
         if not self.game_fixture or not isinstance(operator_key,bytes) or not hmac.compare_digest(hashlib.sha256(operator_key).digest(),self.__operator_digest):
             reject(403,"forbidden")
-        return self.store.transact(lambda tx:self.game.configure(tx,master_scope,bearer,epoch,bindings,party_rev,views,self._now()),tag="game-configure")
+        return self.store.transact(lambda tx:self.game.configure(tx,master_scope,bearer,epoch,bindings,party_rev,views,self._now(),paging_enabled),tag="game-configure")
 
     def _game(self,tx,action,s,r,a,payload,now):
         if self.game_fixture:

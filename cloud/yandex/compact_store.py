@@ -39,9 +39,11 @@ TABLES = {
 # Separate opt-in fixture tables in the SAME compact transaction. Not included
 # in the default/native schema; no automatic production migration.
 GAME_TABLES = {
-    "game_room": Table(AC, AC+("bindings","active_actor","active_id"), ("op_count","party_rev")),
+    "game_room": Table(AC, AC+("bindings","active_actor","active_id"), ("op_count","party_rev","paging")),
     "game_op": Table(AC+("actor","op_id"), AC+("actor","op_id","fingerprint","operation","phase","reply"), ()),
-    "game_view": Table(AC+("actor",), AC+("actor","view"), ("revision","cursor")),
+    "game_view": Table(AC+("actor",), AC+("actor","view","manifest"), ("revision","cursor")),
+    "game_stage": Table(AC+("recipient",), AC+("recipient","claim_id","manifest"), ("seq","expires")),
+    "game_page": Table(AC+("recipient","page_index"), AC+("recipient","chunk"), ("page_index",)),
 }
 EVENT_PAGE = 32
 
@@ -201,6 +203,13 @@ class Transaction:
 
     def update(self, table, key, values):
         self._query(*self._update(table,key,values))
+
+    def delete(self,table,key):
+        """Exact bounded fixture cleanup; no table/range deletion."""
+        if self.readonly or table not in ("game_page","game_stage"):raise ValueError("invalid delete")
+        t=table_spec(table);p=self._keys(table,key)
+        where=" AND ".join(f"{ident(k)}=$k_{k}" for k in t.keys)
+        self._query(table,f"DELETE FROM {name(table)} WHERE {where};",p,"delete")
 
     def mutate_many(self, changes):
         """Up to four independent, full-PK writes in one YQL. No COMMIT, no

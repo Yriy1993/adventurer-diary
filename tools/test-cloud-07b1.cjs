@@ -46,6 +46,7 @@ function bridge(){
  const state=await ok('gm','read');
  const claimOp={protocol:1,scope:ids.master,id:'claim-a',epoch:ids.epoch,baseRevision:0,kind:'game.claim',payload:{actorId:op.scope.actorId,operationId:op.id,fingerprint:state.state.pending.fingerprint},createdAt:op.createdAt};
  const claim=await ok('gm','submit',claimOp);check('GM claim carries exact unchanged intent',()=>assert.deepEqual(claim.intent,op));
+ const normalNet=GM.D.net.online;GM.D.net.online={state:{active:true,role:'host'}};assert.throws(()=>M.dispatch(claim));GM.D.net.online=normalNet;check('second transport active prevents any GM fixture execution',()=>assert.equal(GM.D.S.rooms[0].party.money,40));
  // Independent local startup after original host save, injected setItem before/after.
  let H=boot(GM.store,fault);assert(H.D.load());GM=H;M=gm();
  fault.before=GM.D.KEY;assert.throws(()=>M.dispatch(claim));
