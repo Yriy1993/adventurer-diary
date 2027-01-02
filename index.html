@@ -185,7 +185,8 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
 <script>
 (function () {
   'use strict';
-  var BUILD = '283';
+  var BUILD = '284';
+  if(window.SW_DEMO_REQUIRED) BUILD='281'; // frozen local demo asset contract
   var BM = document.getElementById('bm'), BAR = document.getElementById('lbar');
   var ERRORS = [];
   window.SW_BOOT_ERRORS = ERRORS; window.SW_BUILD = BUILD;
@@ -197,7 +198,8 @@ background:linear-gradient(165deg,rgba(46,25,21,.94),rgba(14,37,35,.94));padding
   window.addEventListener('error', function (e) {
     if (e && e.message) { var f = (e.filename || '').split('/').pop() || '?'; ERRORS.push(f + ': ' + e.message + (e.lineno ? ' (строка ' + e.lineno + ')' : '')); }
   }, true);
-  var CORE = ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','cloud-connect.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js','ui-create.js','pako.min.js','jsQR.min.js','campaign-public.js','./net.js','party.js'];
+  var CORE = ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','cloud-connect.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js','ui-create.js','pako.min.js','jsQR.min.js','campaign-public.js','./net.js','party.js','generators.js'];
+  if(window.SW_DEMO_REQUIRED) CORE=CORE.filter(function(f){return f!=='generators.js';});
   var PATCHES = [];
   var OLD = ['data.js','app.js'];
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}

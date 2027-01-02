@@ -1,10 +1,10 @@
-var CACHE = 'swdeluxe283';
+var CACHE = 'swdeluxe284';
 var SHELL = [
   './index.html', './reset.html', './manifest.webmanifest',
   './style.css', './style-add.css', './icon.svg', './icon-192.png', './icon-512.png',
   './data1.js','./data2.js','./data3.js','./data4.js','./data5.js',
   './app1.js','./app2.js','./app3.js','./app4.js','./app5.js','./cloud-connect.js','./app6.js','./app7.js',
-  './ui-layout-editor.js', './ui-dock.js', './ui-create.js', './pako.min.js', './jsQR.min.js', './campaign-public.js', './net.js','./party.js',
+  './ui-layout-editor.js', './ui-dock.js', './ui-create.js', './pako.min.js', './jsQR.min.js', './campaign-public.js', './net.js','./party.js','./generators.js',
   './cloud/runtime-boundary.js','./cloud/runtime-game.mjs','./cloud/runtime-paging.mjs','./cloud/contract.mjs','./cloud/finance.mjs','./cloud/session.mjs','./cloud/outbox.mjs','./cloud/mock-provider.mjs','./cloud/financial-guard.mjs','./cloud/financial-demo.mjs', './cloud/financial-fixtures.mjs','./cloud/provisioning-wizard.mjs','./cloud/provisioning-fixtures.mjs'
 ];
 self.addEventListener('install', function (e) {

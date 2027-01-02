@@ -651,7 +651,7 @@
         return '<button data-a="archpick" data-id="' + i + '"><span style="font-size:26px">' + a.e + '</span>' +
           '<b>' + esc(a.n) + '</b><small>' + esc(a.c) + ' · запечён</small></button>';
       }).join('') +
-      '<button data-a="archpick" data-id="-1"><span style="font-size:26px">✎</span><b>Пустой</b><small>по правилам создания</small></button></div>',
+      '<button data-a="archpick" data-id="-1"><span style="font-size:26px">✎</span><b>Пустой</b><small>по правилам создания</small></button>'+(!window.SW_CLOUD_RUNTIME&&D.generator284?'<button data-a="generatorOpen284" data-id="npc"><span style="font-size:26px">✎</span><b>Генератор</b><small>локальный черновик</small></button>':'')+'</div>',
       '<button class="btn bh" data-a="mclose">Отмена</button>'));
   };
   D.folderModal = function () {
@@ -726,6 +726,14 @@
     D.ui.v = 'editor'; D.ui.id = c.id; D.ui.tab = ix >= 0 ? 'main' : 'build';
     D.save(); D.SND.play('ok'); D.render(); window.scrollTo(0, 0);
     if (ix >= 0) D.toast('Типаж готов и запечён: дальше только развитие', 'ok');
+  };
+  D.openGeneratedDraft284=function(profile){
+    if(window.SW_CLOUD_RUNTIME||D.netIsGuest?.()||!D.generatorApplyHero284)return false;
+    var c=D.mk();c.rulesSig=D.rulesSig();
+    if(!D.generatorApplyHero284(c,profile))return false;
+    D.S.chars.unshift(c);
+    if(!D.save()){D.S.chars=D.S.chars.filter(x=>x!==c);return false;}
+    D.mc();D.ui.v='editor';D.ui.id=c.id;D.ui.tab='build';D.render();window.scrollTo?.(0,0);return true;
   };
   A.dup = function (id) {
     var o = D.get(id);

@@ -54,6 +54,10 @@ class ReleaseGuardTest(unittest.TestCase):
         if n >= 280:
             shell |= guard.DEMO_280_RUNTIME
             for name in guard.DEMO_280_RUNTIME:self.write(name,"synthetic local client")
+        if n >= 284:
+            core |= guard.GEN_284_RUNTIME
+            shell |= guard.GEN_284_RUNTIME
+            for name in guard.GEN_284_RUNTIME: self.write(name,"synthetic local generator")
         marker=" SW_DEMO_REQUIRED; SW_DEMO_BOOT;" if n>=280 else ""
         self.write("index.html", f"var BUILD = '{n}'; var CORE = {array(core)}; var PATCHES = [];"+marker)
         self.write("sw.js", f"var CACHE = 'swdeluxe{n}'; var SHELL = {array(shell)};")
@@ -70,6 +74,16 @@ class ReleaseGuardTest(unittest.TestCase):
 
     def test_positive_b265(self):
         self.assertEqual(self.errors(), [])
+
+    def test_b284_generator_exact_dependency(self):
+        self.build(284);self.commit()
+        self.assertEqual(self.errors(),[])
+        (self.repo/"generators.js").unlink();self.commit()
+        self.assertTrue(any("generators" in e for e in self.errors()))
+
+    def test_b283_forbids_generator(self):
+        self.build(283);self.write("generators.js","synthetic");self.commit()
+        self.assertTrue(any("earlier build" in e for e in self.errors()))
 
     def test_positive_b268_runtime_cloud_module(self):
         self.build(268)

@@ -10,6 +10,7 @@ const finance=['contract','finance','session','outbox','mock-provider','financia
 assert(finance.every(x=>assets.includes(x)));
 const build=text('index.html').match(/var BUILD = '(\d+)'/)?.[1];
 assert(build&&Number(build)>=276&&(!process.env.SELFTEST_BUILD||build===process.env.SELFTEST_BUILD));
+if(Number(build)>=284){assert(assets.includes('generators.js'));finance.push('generators.js');}
 assert(text('sw.js').includes("var CACHE = 'swdeluxe"+build+"'"));
 async function mock(scope){
   const origin=new URL(scope).origin, handlers={},storage=new Map(),addCalls=[];

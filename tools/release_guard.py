@@ -34,7 +34,8 @@ FINANCE_RUNTIME = frozenset({
 FINANCE_277_RUNTIME = FINANCE_RUNTIME | {"cloud/financial-fixtures.mjs"}
 WIZARD_RUNTIME = frozenset({"cloud/provisioning-wizard.mjs","cloud/provisioning-fixtures.mjs"})
 DEMO_280_RUNTIME = frozenset({"cloud/runtime-boundary.js","cloud/runtime-game.mjs","cloud/runtime-paging.mjs"})
-OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME | WIZARD_RUNTIME | DEMO_280_RUNTIME
+GEN_284_RUNTIME = frozenset({"generators.js"})
+OPTIONAL_RUNTIME = GEN_284_RUNTIME | frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME | WIZARD_RUNTIME | DEMO_280_RUNTIME
 USER_DOCS = frozenset({"README.md", "LICENSE", "DISCLAIMER.md", "HISTORY.md", ".gitignore"})
 REQUIRED = RUNTIME | {"README.md", "LICENSE", "DISCLAIMER.md"}
 ALLOW = RUNTIME | OPTIONAL_RUNTIME | USER_DOCS
@@ -137,6 +138,11 @@ def inspect(repo, ref):
             errors.append("loader/manifest dependencies missing from service-worker SHELL")
         if build is not None and build >= 266 and not ("cloud-connect.js" in core and "cloud-connect.js" in shell):
             errors.append("b266+ requires cloud-connect.js in loader and precache")
+        if build is not None and build >= 284:
+            if not GEN_284_RUNTIME <= core or not GEN_284_RUNTIME <= shell or not GEN_284_RUNTIME <= present:
+                errors.append("b284+ requires local generators in loader and precache")
+        elif GEN_284_RUNTIME & present:
+            errors.append("b284 generators present in earlier build")
         if build is not None and build >= 276:
             required_finance = FINANCE_277_RUNTIME if build >= 277 else FINANCE_RUNTIME
             if (FINANCE_277_RUNTIME - required_finance) & present:
