@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-07C2-B/property / b281** (02.01.2027): controlled actual treasury+property integration PASS (560 checks), shared canonical journal and scoped revision, item UID/modification, transport move, request/approval/refusal/delivery exact receipt; actual browser required. Battle gate next; no live resources/main. [CLOUD_07C2_PROPERTY_REPORT.md](CLOUD_07C2_PROPERTY_REPORT.md).
+
 **CLOUD-07C2-A / b281** (02.01.2027): reconnect/F5 controlled PASS; 402 checks, actual server holder retry bounded/typed, no legacy storage touches or duplicate debit, 13+15/52 rev2. Native b281 browser gate pending. [CLOUD_07C2A_REPORT.md](CLOUD_07C2A_REPORT.md).
 
 **CLOUD-07C1b / b280 — BROWSER_REQUIRED / BLOCKED** (02.01.2027): actual app treasury controls + guarded local HTTP + canonical journal/outbox PASS in controlled VM/DOM (529 targeted checks incl. release projection). 13+15/52, exact receipt/crash/fiscal guards. Native browser, F5/cross-tab and desktop/mobile independent Codex validation required; production/main unchanged. [CLOUD_07C1B_REPORT.md](CLOUD_07C1B_REPORT.md).

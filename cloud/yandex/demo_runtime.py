@@ -15,6 +15,7 @@ from financial_admission import FinancialAdmissionService, FinancialGateway
 from financial_reconciliation import LagPolicy
 from financial_guard import calendar, TARIFF
 from server import encode, Fault, fingerprint
+from game_sections import decode_sections
 
 ROOT=Path(__file__).resolve().parents[2]
 MAX_BODY=8192
@@ -29,7 +30,8 @@ def eq(a,b):return isinstance(a,str) and isinstance(b,str) and hmac.compare_dige
 def exact(o,keys):return isinstance(o,dict) and set(o)==set(keys)
 
 class DemoAuthority:
-    def __init__(self,directory,clock=None,initial_money=40):
+    def __init__(self,directory,clock=None,initial_money=40,domain="treasury",property_access="steward",seed_stock=False,seed_request=False):
+        require(domain in ("treasury","property") and property_access in ("free","steward") and type(seed_stock) is bool and type(seed_request) is bool and (not seed_request or seed_stock and property_access=="steward"),400,"runtime domain");self.domain=domain;self.property_access=property_access;self.seed_stock=seed_stock;self.seed_request=seed_request
         require(initial_money in (40,2**53-2),400,"synthetic seed");self.initial_money=initial_money
         self.clock=clock or (lambda:int(time.time()));self.start=self.clock();self.deadline=self.start+600
         self.cookie_name=COOKIE_PREFIX+secrets.token_hex(8);self.mu=threading.RLock();self.key=secrets.token_bytes(32);self.operator=secrets.token_bytes(32)
@@ -108,7 +110,7 @@ class DemoAuthority:
         return p
     def describe(self,p):
         c=p["cred"]
-        return {"mode":"synthetic-loopback-07c1","namespace":p["namespace"],"role":p["role"],"scope":c["scope"],"epoch":self.master["epoch"],"did":p["did"],"heroId":p["heroId"],"masterDid":self.master_did,"code":"DEMO07C1","initialMoney":self.initial_money,"csrf":p["csrf"],"expiresIn":min(self.deadline,c["expiresAt"])-self.clock(),"members":[{"did":x["did"],"heroId":x["heroId"],**({"actorId":self.players[i]["scope"]["actorId"]} if p["role"]=="gm" else {})} for i,x in enumerate(self.bindings)]}
+        return {"mode":"synthetic-loopback-07c1","namespace":p["namespace"],"role":p["role"],"scope":c["scope"],"epoch":self.master["epoch"],"did":p["did"],"heroId":p["heroId"],"masterDid":self.master_did,"code":"DEMO07C1","domain":self.domain,"propertyAccess":self.property_access,"seedStock":self.seed_stock,"seedRequest":self.seed_request,"initialMoney":self.initial_money,"csrf":p["csrf"],"expiresIn":min(self.deadline,c["expiresAt"])-self.clock(),"members":[{"did":x["did"],"heroId":x["heroId"],**({"actorId":self.players[i]["scope"]["actorId"]} if p["role"]=="gm" else {})} for i,x in enumerate(self.bindings)]}
     def csrf(self,p,value):require(eq(p["csrf"],value),403,"csrf")
     def claim(self,p):
         with self.mu:
@@ -128,14 +130,18 @@ class DemoAuthority:
             return {"released":True}
     def configure(self,p,payload):
         require(p["role"]=="gm" and exact(payload,{"partyRevision","views"}),403,"master configuration")
-        require(payload["partyRevision"]==0 and isinstance(payload["views"],list) and len(payload["views"])==2,400,"initial projection")
-        require(all(isinstance(x,dict) and isinstance(x.get("view"),dict) and x["view"].get("money")==self.initial_money for x in payload["views"]),400,"initial treasury")
+        require(type(payload["partyRevision"]) is int and (payload["partyRevision"]==0 if self.domain=="treasury" else 0<=payload["partyRevision"]<=8) and isinstance(payload["views"],list) and len(payload["views"])==2,400,"initial projection")
         fp=fingerprint(payload)
+        if self.domain=="property":
+            require(all(exact(x,{"actorId","view"}) for x in payload["views"]),400,"section views")
+            try:payload={**payload,"views":[{"actorId":x["actorId"],"view":decode_sections(x["view"])} for x in payload["views"]]}
+            except Fault as e:raise Rejected(e.status,e.code)
+        require(all(isinstance(x,dict) and isinstance(x.get("view"),dict) and x["view"].get("money")==self.initial_money for x in payload["views"]),400,"initial treasury")
         if self.configured:
             require(fp==self.config_fingerprint,409,"already configured")
             return {"configured":True,"epoch":self.master["epoch"],"revision":0}
         try:
-            result=self.service.configure_game_fixture(self.operator,self.master["scope"],self.master["token"],self.master["epoch"],self.bindings,payload["partyRevision"],payload["views"],True,False)
+            result=self.service.configure_game_fixture(self.operator,self.master["scope"],self.master["token"],self.master["epoch"],self.bindings,payload["partyRevision"],payload["views"],True,self.domain=="property")
         except Fault as e:raise Rejected(e.status,e.code)
         self.configured=True;self.config_fingerprint=fp
         return result
@@ -241,10 +247,10 @@ def server(auth,port=0):
     return ThreadingHTTPServer(("127.0.0.1",port),Handler)
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument("--synthetic-loopback",action="store_true");args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument("--synthetic-loopback",action="store_true");parser.add_argument("--treasury-only",action="store_true",help="prior narrow demo profile");args=parser.parse_args()
     if not args.synthetic_loopback:parser.error("explicit --synthetic-loopback required")
     with tempfile.TemporaryDirectory(prefix="adventurer-demo-") as directory:
-        a=DemoAuthority(directory);s=server(a)
+        a=DemoAuthority(directory,domain="treasury" if args.treasury_only else "property");s=server(a)
         print(f"LOCAL ONLY: http://127.0.0.1:{s.server_port}/demo/",flush=True)
         for code,i in a.codes.items():print("one-time local invitation",("GM","Player A","Player B")[i],code,flush=True)
         print("Private local terminal: reconcile | revoke 1 | revoke 2 | metrics | quit",flush=True)

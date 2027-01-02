@@ -16,3 +16,15 @@ p=new PageAssembler(s,peer,'e');assert.throws(()=>p.addBatch({...batches[0],revi
 p=new PageAssembler(s,peer,'e');const bad=structuredClone(batches[0]);bad.pages[0].chunk=(bad.pages[0].chunk[0]==='A'?'B':'A')+bad.pages[0].chunk.slice(1);p.addBatch(bad);for(const batch of batches.slice(1))p.addBatch(batch);await assert.rejects(p.complete());check('tampered payload rejected by WebCrypto hash',()=>assert(p.failed));
 let rejected=false;try{await planPagedFinish({...op,payload:{...op.payload,views:[{actorId:'p1',view:{type:'view',note:'x'.repeat(13000)}}]}},claim);}catch(e){rejected=e.code==='invalid';}check('oversize rejected before unbounded page plan',()=>assert(rejected));
 console.log(count+' PASS browser-compatible codec (Node WebCrypto execution)');
+import {createRequire} from 'node:module';
+import {encodeSections,decodeSections} from '../cloud/runtime-paging.mjs';
+import {encodeSections as oldEncode,decodeSections as oldDecode} from '../cloud/game-sections-fixture.mjs';
+const pako=createRequire(import.meta.url)('../pako.min.js');
+const stockView={type:'view',rev:1,me:'player',money:40,storages:Array.from({length:24},(_,i)=>({id:'s'+i,items:[{id:'item'+i,bundle:{root:{uid:'uid'+i,qty:1,ov:{note:('Вымышленная отметка '+i+' · ').repeat(16)}}}}]})),log:[],receipts:[],requests:[],reserved:[],holds:[]};
+assert(new TextEncoder().encode(JSON.stringify(stockView)).length>12288);
+const packet=await encodeSections(stockView,pako);
+check('bounded browser pako sections roundtrip exact nonempty >12 KiB view with Node proof',()=>assert.deepEqual(oldDecode(packet),stockView));
+const restored=await decodeSections(oldEncode(stockView),pako);check('browser accepts existing canonical proof compressed sections',()=>assert.deepEqual(restored,stockView));
+let badSection=structuredClone(packet);badSection.sections[0].sha256='0'.repeat(64);let tampered=false;try{await decodeSections(badSection,pako);}catch(e){tampered=e.code==='invalid';}check('section checksum tamper refused',()=>assert(tampered));
+const bomb=structuredClone(packet);bomb.sections[0].data=Buffer.from(pako.deflate(new Uint8Array(13000))).toString('base64');bomb.sections[0].bytes=100;let cap=false;try{await decodeSections(bomb,pako);}catch(e){cap=e.code==='invalid';}check('streaming inflate rejects section expanding beyond declared bounded bytes',()=>assert(cap));
+console.log(count+' PASS including browser-compatible property section codec');

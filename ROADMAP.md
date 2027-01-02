@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07C2-B/property — 2 января 2027, b281
+
+Controlled actual treasury + property shared revision PASS. Explicit local runtime only. Native browser gate prepared; battle integration boundary next; no live resources. [Report](CLOUD_07C2_PROPERTY_REPORT.md).
+
 ## CLOUD-07C2-A — 2 января 2027, b281
 
 Controlled reconnect/F5 PASS, native b281 required. Continue domain integration sequentially; no live cloud. [Report](CLOUD_07C2A_REPORT.md).

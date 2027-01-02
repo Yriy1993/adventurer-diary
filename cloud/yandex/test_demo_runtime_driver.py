@@ -11,7 +11,7 @@ class FaultAuthority(DemoAuthority):
         return super().rpc(p,x,recovery)
 def main():
     with tempfile.TemporaryDirectory() as d:
-        clock=[int(time.time())];a=FaultAuthority(d,lambda:clock[0],initial_money=2**53-2 if "--overflow" in sys.argv else 40);s=server(a)
+        clock=[int(time.time())];a=FaultAuthority(d,lambda:clock[0],initial_money=2**53-2 if "--overflow" in sys.argv else 40,domain="property" if "--property" in sys.argv else "treasury",property_access="free" if "--property-free" in sys.argv else "steward",seed_stock="--seed-stock" in sys.argv,seed_request="--seed-request" in sys.argv);s=server(a)
         t=threading.Thread(target=s.serve_forever,daemon=True);t.start()
         print(json.dumps({"origin":f"http://127.0.0.1:{s.server_port}","codes":list(a.codes)}),flush=True)
         try:

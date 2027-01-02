@@ -6,7 +6,7 @@
  const MODE='synthetic-loopback-07c1',KEY='swdeluxe.v17',id=x=>typeof x==='string'&&/^[A-Za-z0-9_.:-]{1,128}$/.test(x);
  const blocked=()=>{throw new Error('Demo writer fenced');};
  function validate(p){
-  if(!p||p.mode!==MODE||!['gm','player'].includes(p.role)||!p.scope||!id(p.scope.actorId)||!id(p.scope.campaignId)||!p.scope.campaignId.startsWith('fixture-07b-')||!id(p.scope.accountRef)||!id(p.scope.providerId)||!id(p.epoch)||!id(p.masterDid)||!id(p.did)||p.namespace!=='demo07c1:'+p.scope.campaignId+':'+p.scope.actorId||p.code!=='DEMO07C1'||![40,Number.MAX_SAFE_INTEGER-1].includes(p.initialMoney)||typeof p.csrf!=='string'||p.csrf.length<32||!Number.isInteger(p.expiresIn)||p.expiresIn<=0||!Array.isArray(p.members)||p.members.length!==2||p.members.some(m=>!id(m.did)||!id(m.heroId))||new Set(p.members.map(m=>m.did)).size!==2||new Set(p.members.map(m=>m.heroId)).size!==2)blocked();
+  if(!p||p.mode!==MODE||!['gm','player'].includes(p.role)||!p.scope||!id(p.scope.actorId)||!id(p.scope.campaignId)||!p.scope.campaignId.startsWith('fixture-07b-')||!id(p.scope.accountRef)||!id(p.scope.providerId)||!id(p.epoch)||!id(p.masterDid)||!id(p.did)||p.namespace!=='demo07c1:'+p.scope.campaignId+':'+p.scope.actorId||p.code!=='DEMO07C1'||!['treasury','property'].includes(p.domain)||!['free','steward'].includes(p.propertyAccess)||typeof p.seedStock!=='boolean'||typeof p.seedRequest!=='boolean'||![40,Number.MAX_SAFE_INTEGER-1].includes(p.initialMoney)||typeof p.csrf!=='string'||p.csrf.length<32||!Number.isInteger(p.expiresIn)||p.expiresIn<=0||!Array.isArray(p.members)||p.members.length!==2||p.members.some(m=>!id(m.did)||!id(m.heroId))||new Set(p.members.map(m=>m.did)).size!==2||new Set(p.members.map(m=>m.heroId)).size!==2)blocked();
   if(p.role==='gm'?(p.did!==p.masterDid||p.heroId!==null||p.members.some(m=>!id(m.actorId))):(p.heroId==null||p.members.filter(m=>m.did===p.did&&m.heroId===p.heroId).length!==1))blocked();
   return Object.freeze({...p,scope:Object.freeze({...p.scope}),members:Object.freeze(p.members.map(m=>Object.freeze({...m})))});
  }
@@ -162,7 +162,7 @@
     async mount(D){if(!owned()||!initialized||mounted){fence();blocked();}mounted=true;
      try{
       const mod=await import('./runtime-game.mjs');if(!owned())blocked();
-      return mod.mountTreasury({D,root:w,runtime,transact,setUIAllowed:f=>{uiAllowed=f;}});
+      return mod.mountCampaign({D,root:w,runtime,transact,setUIAllowed:f=>{uiAllowed=f;}});
      }catch(e){fence('Локальный игровой режим заблокирован: '+e.message);throw e;}
     },
     request

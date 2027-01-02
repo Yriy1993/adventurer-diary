@@ -5,7 +5,7 @@ const {parseHTML}=require('linkedom'),{webcrypto}=require('node:crypto');
 const {start,facade,rawMatches}=require('../cloud/runtime-boundary.js');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const scopes=[0,1,2].map(i=>({providerId:'yandex',accountRef:'account-a',campaignId:'fixture-07b-demo',actorId:'actor-'+i}));
-const profiles=scopes.map((scope,i)=>({mode:'synthetic-loopback-07c1',namespace:'demo07c1:'+scope.campaignId+':'+scope.actorId,role:i===0?'gm':'player',scope,epoch:'epoch-1',did:i===0?'fixture-07b-gm':'fixture-07b-did-'+i,heroId:i===0?null:'fixture-07b-hero-'+i,masterDid:'fixture-07b-gm',code:'DEMO07C1',initialMoney:40,csrf:'x'.repeat(40),expiresIn:600,members:[1,2].map(j=>({did:'fixture-07b-did-'+j,heroId:'fixture-07b-hero-'+j,...(i===0?{actorId:'actor-'+j}:{})}))}));
+const profiles=scopes.map((scope,i)=>({mode:'synthetic-loopback-07c1',namespace:'demo07c1:'+scope.campaignId+':'+scope.actorId,role:i===0?'gm':'player',scope,epoch:'epoch-1',did:i===0?'fixture-07b-gm':'fixture-07b-did-'+i,heroId:i===0?null:'fixture-07b-hero-'+i,masterDid:'fixture-07b-gm',code:'DEMO07C1',domain:'treasury',propertyAccess:'steward',seedStock:false,seedRequest:false,initialMoney:40,csrf:'x'.repeat(40),expiresIn:600,members:[1,2].map(j=>({did:'fixture-07b-did-'+j,heroId:'fixture-07b-hero-'+j,...(i===0?{actorId:'actor-'+j}:{})}))}));
 const globalStorage=new Map([['swdeluxe.v17','REAL-SAVE-SENTINEL'],['swdeluxe.v6','REAL-LEGACY-SENTINEL'],['sw.net.session','REAL-NET-SENTINEL']]);
 const touches=[],locks=new Set(),holders=new Map();let seq=0,now=1,checks=0;
 const check=(name,f)=>{f();checks++;console.log('PASS '+name);};
