@@ -20,6 +20,7 @@ def main():
                 try:
                     if x["command"]=="reconcile":
                         clock[0]+=10;r=a.reconcile()
+                    elif x["command"]=="advance":clock[0]+=int(x["seconds"]);r=True
                     elif x["command"]=="fault":a.fault=x;r=True
                     elif x["command"]=="restart":a.store,a.service,a.gate=a.open_gateway();r=True
                     elif x["command"]=="metrics":

@@ -17,7 +17,7 @@ export function mountTreasury({D,root,runtime,transact,setUIAllowed}){
  let busy=false,status='Только синтетическая казна. Обновите подтверждённый снимок.',quota=false,stopped=false,dispatchPermission=null,viewPermission=null;
  const room=()=>gm?D.S.rooms[0]:guestRoom();
  const hero=()=>D.S.chars[0];
- function guestRoom(){const c=hero();return {code:p.code,roomId:scope.campaignId,masterDid:p.masterDid,name:'Синтетическая казна',masterBuild:280,rulesData:c.campaign.data,rulesRev:c.campaign.rev,rulesHave:c.campaign.rev};}
+ function guestRoom(){const c=hero();return {code:p.code,roomId:scope.campaignId,masterDid:p.masterDid,name:'Синтетическая казна',masterBuild:281,rulesData:c.campaign.data,rulesRev:c.campaign.rev,rulesHave:c.campaign.rev};}
  const local=()=>gm?null:party.local(room());
  const journal=()=>room().cloudRuntime;
  const pending=()=>local()?.out?.find(x=>x.cloudOp);
@@ -99,7 +99,10 @@ export function mountTreasury({D,root,runtime,transact,setUIAllowed}){
  }
  function statusError(r){
   if(r.status===429){quota=true;fail('quota','Финансовая пауза. После явного reconcile в локальной консоли нажмите «Обновить».');}
-  if(r.status!==200)fail(r.status===409?'conflict':'unavailable','Запрос не подтверждён: HTTP '+r.status);
+  if(r.status===401){runtime.stop('Сессия истекла или доступ отозван. Войдите заново.','login');fail('forbidden','Сессия недействительна.');}
+  if(r.status===409)fail('conflict','Конфликт версии, аренды или состояния; повтор закрыт.');
+  if(r.status===403)fail('forbidden','Нет полномочий для этой операции.');
+  if(r.status!==200)fail('unavailable','Запрос не подтверждён: HTTP '+r.status);
   return r.data;
  }
  function verifyHead(s){if(!equalScope(s?.scope,scope)||s.epoch!==epoch||s.state?.mode!=='synthetic-game-fixture'||!Number.isSafeInteger(s.revision)||!Number.isSafeInteger(s.eventCursor))fail('forbidden','scope/revision');return s;}

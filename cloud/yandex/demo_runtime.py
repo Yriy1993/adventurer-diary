@@ -21,7 +21,7 @@ MAX_BODY=8192
 HOLDER_TTL=15
 COOKIE_PREFIX="sw_demo07c1_"
 class Rejected(Exception):
-    def __init__(self,status,reason):self.status=status;self.reason=reason
+    def __init__(self,status,reason,retry_after=None):self.status=status;self.reason=reason;self.retry_after=retry_after
 def require(ok,status=403,reason="forbidden"):
     if not ok:raise Rejected(status,reason)
 def token():return secrets.token_urlsafe(32)
@@ -103,7 +103,8 @@ class DemoAuthority:
             cookie=token();p["webSession"]=cookie;p["csrf"]=token();self.sessions[cookie]=p
             return cookie
     def profile_for(self,cookie):
-        p=self.sessions.get(cookie);require(p and not p["revoked"] and self.clock()<min(self.deadline,p["cred"]["expiresAt"]),401,"expired session")
+        p=self.sessions.get(cookie);require(p,401,"session_required")
+        require(not p["revoked"],401,"session_revoked");require(self.clock()<min(self.deadline,p["cred"]["expiresAt"]),401,"session_expired")
         return p
     def describe(self,p):
         c=p["cred"]
@@ -111,11 +112,12 @@ class DemoAuthority:
     def csrf(self,p,value):require(eq(p["csrf"],value),403,"csrf")
     def claim(self,p):
         with self.mu:
-            now=self.clock();require(not p["holder"] or now>=p["until"],409,"writer occupied")
+            now=self.clock()
+            if p["holder"] and now<p["until"]:raise Rejected(409,"writer_occupied",min(HOLDER_TTL,p["until"]-now))
             p["holder"]=token();p["until"]=min(now+HOLDER_TTL,self.deadline,p["cred"]["expiresAt"])
             return {"holder":p["holder"],"expiresIn":p["until"]-now}
     def ownership(self,p,holder):
-        require(eq(p["holder"],holder) and self.clock()<p["until"],409,"writer expired")
+        require(eq(p["holder"],holder) and self.clock()<p["until"],409,"writer_expired")
     def renew(self,p,holder):
         with self.mu:
             self.ownership(p,holder);now=self.clock();p["until"]=min(now+HOLDER_TTL,self.deadline,p["cred"]["expiresAt"])
@@ -162,18 +164,22 @@ def server(auth,port=0):
             try:c.load(self.headers.get("Cookie",""))
             except Exception:raise Rejected(401,"session")
             return c[auth.cookie_name].value if auth.cookie_name in c else None
-        def send_bytes(self,status,b,mime="application/json",cookie=None):
+        def send_bytes(self,status,b,mime="application/json",cookie=None,retry_after=None):
             self.send_response(status);self.send_header("Content-Type",mime);self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff");self.send_header("Referrer-Policy","no-referrer")
             self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; base-uri 'none'")
+            if retry_after is not None:self.send_header("Retry-After",str(retry_after))
             if cookie:self.send_header("Set-Cookie",f"{auth.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/demo/; Max-Age=600")
-            self.send_header("Content-Length",str(len(b)));self.end_headers()
-            if self.command!="HEAD":self.wfile.write(b)
-        def json(self,status,o,cookie=None):
+            self.send_header("Content-Length",str(len(b)))
+            try:
+                self.end_headers()
+                if self.command!="HEAD":self.wfile.write(b)
+            except (BrokenPipeError,ConnectionResetError):pass
+        def json(self,status,o,cookie=None,retry_after=None):
             body=encode(o).encode()
             if self.path in ("/demo/rpc","/demo/recovery"):
                 with auth.mu:auth.http_rpc_metrics.append((getattr(self,"body_size",0),len(body),status))
-            self.send_bytes(status,body,"application/json",cookie)
+            self.send_bytes(status,body,"application/json",cookie,retry_after)
         def read_body(self):
             require(self.headers.get("Origin")==f"http://127.0.0.1:{self.server.server_port}",403,"origin")
             require(self.headers.get("Content-Type")=="application/json" and not self.headers.get("Transfer-Encoding"),400,"body")
@@ -201,12 +207,12 @@ def server(auth,port=0):
                     require("SW_DEMO_REQUIRED" in data and "runtime-boundary.js" in data,503,"entry")
                     self.send_bytes(200,data.encode(),"text/html; charset=utf-8");return
                 asset_path,sep,query=self.path.partition("?")
-                require(not sep or re.fullmatch(r"(?:t=[0-9]{1,20}|v=280-[0-9]{1,20})",query),404,"asset query")
+                require(not sep or re.fullmatch(r"(?:t=[0-9]{1,20}|v=281-[0-9]{1,20})",query),404,"asset query")
                 file=asset_path.removeprefix("/demo/")
                 require(self.path.startswith("/demo/") and file in ASSETS,404,"asset")
                 body=(ROOT/file).read_bytes();mime="text/javascript" if file.endswith((".js",".mjs")) else "text/css" if file.endswith(".css") else "image/svg+xml" if file.endswith(".svg") else "image/png"
                 self.send_bytes(200,body,mime)
-            except Rejected as e:self.json(e.status,{"error":e.reason})
+            except Rejected as e:self.json(e.status,{"error":e.reason,**({"retryAfter":e.retry_after} if e.retry_after is not None else {})},retry_after=e.retry_after)
             except Exception:self.json(503,{"error":"unavailable"})
         def do_POST(self):
             try:
@@ -230,7 +236,7 @@ def server(auth,port=0):
                     if self.path in ("/demo/rpc","/demo/recovery"):
                         status,data=auth.rpc(p,x,self.path.endswith("recovery"));self.json(status,data);return
                     raise Rejected(404,"unavailable")
-            except Rejected as e:self.json(e.status,{"error":e.reason})
+            except Rejected as e:self.json(e.status,{"error":e.reason,**({"retryAfter":e.retry_after} if e.retry_after is not None else {})},retry_after=e.retry_after)
             except Exception:self.json(503,{"error":"unavailable"})
     return ThreadingHTTPServer(("127.0.0.1",port),Handler)
 

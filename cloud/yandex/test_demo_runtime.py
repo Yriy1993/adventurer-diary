@@ -44,7 +44,7 @@ class DemoRuntimeTests(unittest.TestCase):
         self.assertIn("worker-src 'none'",next(v for k,v in h if k.lower()=="content-security-policy"))
         self.assertEqual(self.call("app?demo=1",cookie=c)[0],404)
         self.assertEqual(self.call("app1.js?t=123",cookie=c)[0],200)
-        self.assertEqual(self.call("app1.js?v=280-123",cookie=c)[0],200)
+        self.assertEqual(self.call("app1.js?v=281-123",cookie=c)[0],200)
         self.assertEqual(self.call("app1.js?bad=1",cookie=c)[0],404)
         self.assertEqual(self.call("reset.html",cookie=c)[0],404)
         self.assertEqual(self.call("sw.js",cookie=c)[0],404)
@@ -62,7 +62,10 @@ class DemoRuntimeTests(unittest.TestCase):
     def test_holder_expiry_replay_reload_and_profiles(self):
         c,p,h=self.own(0);c2,p2,h2=self.own(1);c3,p3,h3=self.own(2)
         self.assertEqual(len({p["namespace"],p2["namespace"],p3["namespace"]}),3)
-        self.assertEqual(self.call("claim",{},c,p["csrf"])[0],409)
+        st,body,hdr=self.call("claim",{},c,p["csrf"]);self.assertEqual(st,409)
+        self.assertEqual(json.loads(body),{"error":"writer_occupied","retryAfter":15})
+        self.assertEqual(next(v for k,v in hdr if k.lower()=="retry-after"),"15")
+        self.assertEqual(self.call("renew",{},c,p["csrf"],h)[0],200)
         self.assertEqual(self.call("renew",{},c,p["csrf"],h2)[0],409)
         self.assertEqual(self.call("renew",{},c,p["csrf"],h)[0],200)
         self.assertEqual(self.call("release",{},c,p["csrf"],h)[0],200)
@@ -80,7 +83,7 @@ class DemoRuntimeTests(unittest.TestCase):
         self.assertEqual(self.call("rpc",{},g,gm["csrf"],gh)[0],400)
         # Local web session is immediately revoked independent of billing.
         self.a.revoke(1)
-        self.assertEqual(self.call("renew",{},c,p["csrf"],h)[0],401)
+        st,body,_=self.call("renew",{},c,p["csrf"],h);self.assertEqual(st,401);self.assertEqual(json.loads(body)["error"],"session_revoked")
         self.now=self.a.deadline
         self.assertEqual(self.call("session",{},g)[0],401)
     def test_bound_and_method(self):

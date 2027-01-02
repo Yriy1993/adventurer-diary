@@ -25,9 +25,9 @@ async function scenario(fn,overflow=false){
   const cookie=await login(i),{document,Event}=parseHTML(read('index.html')),events={},browserTimers=new Map(),storage={getItem:k=>{touches.push(k);return store.get(k)??null;},setItem:(k,v)=>{touches.push(k);if(fault.effect&&k.endsWith(':local:swdeluxe.v17')){const r=JSON.parse(v).rooms?.[0],j=r?.cloudRuntime?.rows?.find(x=>x.effect&&!x.steps);if(j&&r.party.receipts.some(x=>x.id===j.op.id)){const f=fault.effect;fault.effect=null;if(f==='before')throw Error('before GM commit');store.set(k,String(v));throw Error('after GM commit');}}if(fault.before&&k.endsWith(':local:swdeluxe.v17')){fault.before=false;throw Error('before write');}store.set(k,String(v));if(fault.after&&k.endsWith(':local:swdeluxe.v17')){fault.after=false;throw Error('after write');}},removeItem:k=>{touches.push(k);store.delete(k);}};
   const navigator={onLine:true,mediaDevices:null,clipboard:{writeText:async()=>{}},userAgent:'controlled VM',locks:{request(name,opt,fn){if(locks.has(name))return Promise.resolve(fn(null));locks.add(name);return Promise.resolve(fn({name})).finally(()=>locks.delete(name));}}};
   const u=new URL(origin+'/demo/app');
-  const w={document,localStorage:storage,sessionStorage:storage,isSecureContext:true,location:u,navigator,performance,crypto:webcrypto,SW_BUILD:'280',scrollTo(){},scrollY:0,innerWidth:390,matchMedia:()=>({matches:false,addEventListener(){}}),
-   addEventListener:(k,fn)=>(events[k]??=[]).push(fn),setTimeout:(fn,ms)=>{browserTimers.set(++serial,{fn,ms});return serial;},clearTimeout:id=>browserTimers.delete(id),
-   fetch:async(url,opt)=>fetch(origin+url,{...opt,headers:{...opt.headers,Origin:origin,Cookie:cookie}})};
+  const w={document,localStorage:storage,sessionStorage:storage,isSecureContext:true,location:u,navigator,performance,crypto:webcrypto,SW_BUILD:'281',scrollTo(){},scrollY:0,innerWidth:390,matchMedia:()=>({matches:false,addEventListener(){}}),
+   addEventListener:(k,fn)=>(events[k]??=[]).push(fn),setTimeout:(fn,ms)=>{const id=++serial;browserTimers.set(id,{fn,ms});if(fault.fastRetry&&ms>=15000&&ms<=16000){setImmediate(async()=>{if(browserTimers.has(id)){browserTimers.delete(id);await b.call({command:'advance',seconds:16});fn();}});}return id;},clearTimeout:id=>browserTimers.delete(id),
+   fetch:async(url,opt)=>{if(url==='/demo/release'&&fault.dropRelease)throw Error('lost release');return fetch(origin+url,{...opt,headers:{...opt.headers,Origin:origin,Cookie:cookie}});}};
   const ctx=vm.createContext({window:w,document,navigator,location:u,history:{replaceState(){}},TextEncoder,TextDecoder,console:{warn(){},log(){},error(){}},URL,Event,btoa,atob,crypto:webcrypto,setTimeout:()=>++serial,clearTimeout(){},setInterval:()=>++serial,clearInterval(){},requestAnimationFrame:()=>1,cancelAnimationFrame(){},getComputedStyle:()=>({getPropertyValue:()=>''}),fetch(){throw Error('non-runtime fetch');},WebSocket(){throw Error('MQTT forbidden');}});
   Object.defineProperties(ctx,{localStorage:{get:()=>w.localStorage},sessionStorage:{get:()=>w.sessionStorage}});
   const rt=await start(w);for(const f of files)vm.runInContext(read(f),ctx,{filename:f});
@@ -170,5 +170,20 @@ async function scenario(fn,overflow=false){
   check('actual master rejects overflowing treasury and existing receipt returns money once',()=>{assert.equal(G.saved().rooms[0].party.money,initial);assert.equal(G.saved().rooms[0].party.receipts[0].result.ok,false);assert.equal(A.saved().chars[0].money,20);assert(!A.row());assert.equal(A.saved().partyLocal[0].cloudLastResult.status,'rejected');});
   await C.rec();await A.sync();check('repeated rejected receipt cannot refund twice',()=>assert.equal(A.saved().chars[0].money,20));
  },true);
+ // Actual HTTP 409 caused by dropped release at F5. Retry waits for the
+ // real holder expiry; controlled clock advances only the test service.
+ await scenario(async C=>{
+  let G=await C.make(0),A=await C.make(1),B=await C.make(2);
+  await C.rec();await G.sync();await C.rec();await A.sync();await B.sync();await C.rec();await A.deposit(7);
+  const old=A.row().cloudOp;A.fault.dropRelease=true;await A.close();
+  A=await C.make(1,{fastRetry:true});
+  check('lost release + F5 automatically reacquires only after real 409 holder expiry',()=>{assert.equal(A.row().cloudPhase,'submitted');assert.deepEqual(A.row().cloudOp,old);assert.equal(A.saved().chars[0].money,13);assert(A.rt.owned());});
+  await G.close();await B.close();G=await C.make(0);B=await C.make(2);
+  await C.rec();await G.sync();if(G.saved().rooms[0].cloudRuntime.confirmedRevision===0){await C.rec();await G.sync();}
+  await C.rec();await A.sync();await B.sync();await C.rec();await B.deposit(5);await C.rec();await G.sync();if(G.saved().rooms[0].cloudRuntime.confirmedRevision===1){await C.rec();await G.sync();}
+  await C.rec();await A.sync();await B.sync();const terminal=B.saved().partyLocal[0].cloudLastResult;
+  B.fault.dropRelease=true;await B.close();B=await C.make(2,{fastRetry:true});
+  check('terminal F5 after dropped release preserves revision 2 and exact receipt',()=>{assert.equal(B.rev(),'2');assert.deepEqual(B.saved().partyLocal[0].cloudLastResult,terminal);assert.equal(B.saved().chars[0].money,15);assert.equal(A.saved().chars[0].money,13);assert.equal(G.saved().rooms[0].party.money,52);assert.equal(G.saved().rooms[0].party.receipts.length,2);});
+ });
  console.log('TOTAL '+count+' PASS runtime treasury controlled (not real browser)');
 })().catch(e=>{console.error(e);process.exitCode=1;});

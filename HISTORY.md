@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07C2-A (02.01.2027, b281): bounded reconnect only for known old server lease, native lock retained; 402 PASS controlled. [CLOUD_07C2A_REPORT.md](CLOUD_07C2A_REPORT.md).
+
 - CLOUD-07C1b (02.01.2027, b280): actual treasury UI/handlers over isolated guarded loopback, immutable same-save intent/result, fault/429 checks; 529 PASS controlled, BROWSER_REQUIRED/BLOCKED. [CLOUD_07C1B_REPORT.md](CLOUD_07C1B_REPORT.md).
 
 - CLOUD-07C1a (02.01.2027, b280): isolated local bootstrap/ownership and fail-closed save/transport boundary; 226 controlled checks PASS, actual browser pending. [CLOUD_07C1A_REPORT.md](CLOUD_07C1A_REPORT.md).
