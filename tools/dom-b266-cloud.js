@@ -53,7 +53,7 @@ click('netopen');click('nettab','tr:cloud');
 check('ordinary network entry opens Cloud host without real connected',has('#cloud266-panel')&&text().includes('Облако пока не настроено')&&!text().includes('Демо: Подключено')&&!has('[data-a="cloudissue266"]'));
 click('cloudprovider266','cloudflare');check('Cloudflare explicitly future',text().includes('Cloudflare пока недоступен'));
 click('cloudprovider266','yandex');click('cloudsetup266');
-check('official browser console link, setup not a fake login',has('a[href="https://console.yandex.cloud/"][rel="noopener noreferrer"]')&&text().includes('не даёт прав управления Cloud'));
+check('local wizard placeholder, no fake login',has('#cloud-wizard278')&&text().includes('Демонстрационный режим'));
 click('cloudstart266');click('cloudissue266');let ticket=code();
 check('real QR SVG and demo code only after local start',/^SWCLOUD1:DEMO:[0-9a-f]{24}$/.test(ticket)&&has('#cloud266-panel .qrwrap svg'));
 let frame=qrFrame();check('existing QR encoder and jsQR decoder round-trip exact cloud code',jsQR(frame.data,frame.width,frame.height).data===ticket);

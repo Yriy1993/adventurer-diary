@@ -1,5 +1,17 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**b279 — интеграция** (02.01.2027, BUILD 279, CACHE swdeluxe279). Локальный мастер облака CLOUD-06C/D/E-1 и выбор «На себя» в первом окне сил объединены в develop. В мастере доступны только демонстрационные сценарии. Main остаётся на b275.
+
+**CLOUD-06E-1 / b278** (02.01.2027): synthetic lifecycle PASS, 498 адресных проверок, 0 FAIL; actual Chromium 320/390/1280 SKIP exit 77 (нет executable); controlled SW and 46-blob release projection PASS. Main b275, production disabled, real cloud/user data unchanged. [CLOUD_06E1_REPORT.md](CLOUD_06E1_REPORT.md).
+
+**CLOUD-06D / b278** (02.01.2027, BUILD 278, CACHE swdeluxe278): GM-only wizard на sanitized 06C fixtures, пять шагов, local consent/recovery/cleanup, отдельный namespace, no real provider. 71 PASS, визуальная проверка отдельно. Main b275. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
+
+**CLOUD-06C / b277 без bump** (02.01.2027): mock lifecycle, readback-only recovery, synthetic pause/resume, immutable full cleanup plan/consent/closure/receipts. 77 PASS (23 новых). Sanitized fixture contract v1 для 06D, no real calls. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).
+
+**CLOUD-06B / b277 без bump** (02.01.2027): isolated mock provisioning PASS: typed bounded DAG, preflight/digest approval, durable journal/independent provider claim, readback-first retries, cancellation and scoped rollback. 425 targeted PASS (54 новых, включая реальный отдельный процесс/локальный crash); actual provider/production/UI excluded. Main b275, финансовые модули и runtime неизменны. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).
+
+**CLOUD-06A / b277 без bump** (02.01.2027): documented local provisioning design PASS; official browser/yc auth, bounded manifest/permissions/cost/approval, IAM separation and physical stop/native proof blockers. Никаких account calls; production disabled. 06B only after checkpoint. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).
+
 **CLOUD-05G / b277** (02.01.2027, BUILD 277, CACHE swdeluxe277): GM-only локальный интерфейс финансового контракта 05F; точные static fixtures, billed/observed/estimate/unavailable раздельно, бюджет/пороги/резерв только демо, explicit pause/recovery/resume без replay. 457 адресных PASS, включая 44-file release projection; Chromium 390/1280 и native offline SKIP. Production disabled, main b275, реальные ресурсы и игровая механика без изменений. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).
 
 **CLOUD-05F / b276 без bump** (02.01.2027): единый fixture-only financial admission, bound account/independent operator stop, exact row/transaction contract SQLite + native SDK recorder (не live), concurrent multi-instance/receipt-first/crash recovery, GM-only contract v1 и static fixtures. 346 PASS (35 новых). Production disabled, 05A defaults/batch OFF/main b275/runtime/ресурсы неизменны. 05G после checkpoint. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).

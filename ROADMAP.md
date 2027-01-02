@@ -1,5 +1,29 @@
 # Дорожная карта — b215 и далее
 
+## Интеграция b279 — 2 января 2027
+
+Объединены CLOUD-06C/D/E-1 и улучшенный выбор цели сил. Ручная приёмка и решение о стабильном выпуске остаются отдельным этапом. Реальный этап 06E-2 требует отдельного задания.
+
+## CLOUD-06E-1 — 2 января 2027, b278
+
+Local end-to-end synthetic PASS (498 checks); Chromium visual SKIP; b278 only develop. Реальный провайдер не активирован. 06E-2 только отдельное ТЗ: реальный least privilege/issuer, native/authoritative billing/physical stop/pre-admission cost proof и отдельное согласие, no automatic transition. [CLOUD_06E1_REPORT.md](CLOUD_06E1_REPORT.md).
+
+## CLOUD-06D — 2 января 2027, b278
+
+Local GM-only wizard PASS (71 адресная проверка), sanitized 06C fixture adapter, no actual provider auth or deployment. 06E-1 local end-to-end proof после checkpoint, 06E-2 отдельно. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
+
+## CLOUD-06C — 2 января 2027, b277 без bump
+
+Local lifecycle PASS: диагностика, readback-only, pause/stop/resume, separately confirmed full cleanup. 06D wizard только на fixture contract v1 после checkpoint; actual deployment/physical/native gates remain blocked. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).
+
+## CLOUD-06B — 2 января 2027, b277 без bump
+
+Local design+mock PASS (425 targeted tests, 54 новых). 06A/B checkpoints; real provisioning/production по-прежнему BLOCKED. Следующий ограниченный пакет CLOUD-06C: явный recovery/cleanup contract, exact ownership/readback и безопасный partial/full lifecycle отдельно; реальные операции только при отдельном утверждённом ТЗ и proof prerequisites. 06D wizard later; no auto transition. Main b275. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).
+
+## CLOUD-06A — 2 января 2027, b277 без bump
+
+Документирован безопасный local provisioning: официальный browser/yc init, отдельный folder/SA, bounded plan/confirmation, no real calls. Gateway HTTP JWT only; native isolation/physical stop/issuer/actual costs still need proof. 06B mock после checkpoint, 06C recovery/cleanup и 06D wizard только отдельным ТЗ. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).
+
 ## CLOUD-05G — 2 января 2027, b277
 
 Локальные 05F/G PASS; b277 UI использует реальные по структуре, но полностью вымышленные серверные проекции. Production fail closed, main b275. Следующий ограниченный пакет CLOUD-06: проект provisioning для отдельного тестового окружения (без создания ресурсов), IAM/identity, account scope, реальные доказательства cutoff и счётчиков/атрибуции, bounded costs и физическая остановка ingress до admission, native transaction/isolation proof plan и тарифная калибровка. 50 ₽ ориентир, не гарантированный PAYG cap. Только после отдельного ТЗ; не начинать автоматически. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).

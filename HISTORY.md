@@ -1,5 +1,17 @@
 # HISTORY.md — полная история волн
 
+- b279 (02.01.2027) — объединены локальный мастер облака b278 и интерфейс выбора целей сил. Для поддержанных самоприменений адресат подтверждается в первом окне. Облачный мастер выполняет демонстрационные сценарии.
+
+- CLOUD-06E-1 (02.01.2027, b278 без второго bump): 498 targeted PASS, actual browser SKIP, synthetic mock/UI lifecycle, PWA/release projection and finance/QR regressions; no live provider. [CLOUD_06E1_REPORT.md](CLOUD_06E1_REPORT.md).
+
+- CLOUD-06D (02.01.2027, b278): пятишаговый мастер «Облако», локальные имитации и явное согласие, F5 безопасен, 2 client ESM precache/allowlist; 71 PASS. [CLOUD_06D_REPORT.md](CLOUD_06D_REPORT.md).
+
+- CLOUD-06C (02.01.2027, b277 без bump): separated mock lifecycle, explicit reapproval for full cleanup, readback/ownership/ingress checks; 77 PASS, sanitized fixtures. [CLOUD_06C_REPORT.md](CLOUD_06C_REPORT.md).
+
+- CLOUD-06B (02.01.2027, b277 без bump): изолированный fixture-only provisioning protocol, dry-run, explicit consent, durable fencing/idempotency/recovery, exact ownership and partial rollback, 425 PASS (54 новых), no real calls. [CLOUD_06B_REPORT.md](CLOUD_06B_REPORT.md).
+
+- CLOUD-06A (02.01.2027, b277 без bump): official docs, bounded provisioning design, least privilege and approval, financial unknowns/physical stop prerequisites; real deployment disabled. [CLOUD_06A_REPORT.md](CLOUD_06A_REPORT.md).
+
 - CLOUD-05G (02.01.2027, b277): финансовая вкладка мастера на exact 05F synthetic v1, раздельные источник/время/coverage/cutoff, unknown not zero, validated demo controls, receipt-only recovery, новый изолированный namespace, 8 precached ESM и release guard. 457 targeted PASS; Chromium SKIP; main b275. [CLOUD_05G_REPORT.md](CLOUD_05G_REPORT.md).
 
 - CLOUD-05F (02.01.2027, b276): isolated route-bound 05A/05E ledger, shared point/range row adapter SQLite/native SDK recorder, atomic route authority, independent stop and GM v1 projection/static fixtures; 346 PASS (35 новых). Native live/production SKIP, main b275/runtime unchanged. [CLOUD_05F_REPORT.md](CLOUD_05F_REPORT.md).

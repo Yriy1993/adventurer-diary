@@ -2664,3 +2664,14 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 @media(max-width:440px){.fin276{padding:7px}.fin276-summary,.fin276-metrics,.fin276-quotas{gap:4px}.fin276-row{padding:5px}.fin276-actions button{flex-basis:100%}.fin276-body>.fin276-row{flex-direction:column;gap:3px}}
 
 .fin277-thresholds{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fin277-thresholds input{width:3.5em;min-width:0;flex:0 1 3.5em}.fin276-row>span{min-width:0;overflow-wrap:anywhere}
+
+/* b278 wizard: existing cloud card and buttons, mobile-first */
+.wiz278{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;line-height:1.35}
+.wiz278 h5{font-size:.94em;margin:8px 0}.wiz278-step{font-weight:600;margin:6px 0;color:var(--fa,#c5a15b)}
+.wiz278-disclaimer{margin:4px 0}.wiz278-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.wiz278-actions{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0;min-width:0}
+.wiz278-actions .btn,.wiz278>a.btn{flex:1 1 125px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
+.wiz278 input,.wiz278 select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:3px 0 7px}
+.wiz278-list{padding-left:19px;margin:5px 0;min-width:0}.wiz278-list li{padding:3px 0;overflow-wrap:anywhere}.wiz278-list small{display:block;opacity:.85}
+.wiz278 details{min-width:0}.wiz278 details summary{cursor:pointer;padding:5px 0}
+@media(max-width:440px){.wiz278{padding:7px}.wiz278-grid{grid-template-columns:minmax(0,1fr)}.wiz278-actions .btn{flex-basis:100%}}
