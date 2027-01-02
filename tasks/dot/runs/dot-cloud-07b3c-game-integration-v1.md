@@ -8,3 +8,7 @@ UTC_STARTED: 2027-01-02T01:20:27.921Z
 07B3A_SHA: c9cd0bae5538c157ee61acc398f2206f650bd9e3
 07B3A_TREE: 7e79c02009316264607681da37ee1cbbe29e2f02
 07B3A_TESTS: 387 PASS (20 new); scoped property and phased delivery fixture; b279. Begin 07B3b.
+07B3B_STATUS: PASS
+07B3B_SHA: 3f60a9b604824c2e72bbbcd294e3aa5106a275f9
+07B3B_TREE: d2ca57b35f35cff33a70918ef0c17c45cb6a0fb8
+07B3B_TESTS: 575 PASS (17 new); addressed armor, battle turn, durable receipts; b279. Begin 07B3c.
