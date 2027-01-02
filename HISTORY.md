@@ -1,5 +1,8 @@
 # HISTORY.md — полная история волн
 
+- b282 (02.01.2027): география, исследуемые места и добыча, размещение/сопровождение полных NPC. Используется существующее имущество, доступ по месту, резервы, квитанции. Скрытые группы не передаются до открытия. 30 новых контролируемых проверок; живой MQTT не проводился.
+
+
 - CLOUD-07C2 battle gate (02.01.2027, b281): BLOCKED on missing actual cloud hero presence/revision/transport-neutral dispatch; records not started. [Boundary](CLOUD_07C2_BATTLE_BOUNDARY.md).
 
 - CLOUD-07C2-B/property (02.01.2027, b281): unified actual treasury and property runtime, bounded browser pako sections and HTTP, 560 controlled PASS; native browser REQUIRED. [CLOUD_07C2_PROPERTY_REPORT.md](CLOUD_07C2_PROPERTY_REPORT.md).

@@ -1,5 +1,8 @@
 # Дорожная карта — b215 и далее
 
+**b282 A:** базовая иерархия мест, наследование видимости, обычная и скрытая добыча, подтверждение Внимания, сопровождение полных NPC реализованы. Отдельно: повтор за фишку с надёжным адресным расходом, простой NPC без листа, политика повторного скрытия опубликованных мест; ручная браузерная проверка.
+
+
 ## CLOUD-07C2 battle — BLOCKED, b281
 
 Before extending runtime: authenticated hero presence + acknowledged revision, transport-neutral battle dispatch, composite domain-specific validators over one scoped generation. Independent b281 native property gate first; records not started. [Boundary](CLOUD_07C2_BATTLE_BOUNDARY.md).

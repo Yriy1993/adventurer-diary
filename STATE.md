@@ -1,5 +1,8 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**b282 — места (A)** (02.01.2027): география с вложенными местами в существующем журнале лагерей; наследование видимости, переход без времени, размещение и сопровождение полных NPC, приватные черновики добычи и раскрытие через подтверждённое Внимание, обычная выдача с квитанциями. Повтор за фишку и размещение простых статблоков — отдельное решение; cloud b281 закрыт для новых операций.
+
+
 **CLOUD-07C2 — BLOCKED, b281** (02.01.2027): A/property controlled PASS 560; battle blocked on authenticated hero presence/acknowledged revision and transport-neutral battle authority, records not started. New native gate SKIP/BROWSER_REQUIRED. Safe property checkpoint retained. [CLOUD_07C2_BATTLE_BOUNDARY.md](CLOUD_07C2_BATTLE_BOUNDARY.md).
 
 **CLOUD-07C2-B/property / b281** (02.01.2027): controlled actual treasury+property integration PASS (560 checks), shared canonical journal and scoped revision, item UID/modification, transport move, request/approval/refusal/delivery exact receipt; actual browser required. Battle gate next; no live resources/main. [CLOUD_07C2_PROPERTY_REPORT.md](CLOUD_07C2_PROPERTY_REPORT.md).
