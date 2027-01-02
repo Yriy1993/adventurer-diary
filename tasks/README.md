@@ -201,3 +201,6 @@ Savage Worlds Deluxe, не SWADE; vanilla JS и мобильный интерф�
 
 ## Временное исключение — CLOUD-07B-1/2 (02.01.2027)
 Только dot-cloud-07b12-durable-game-contract-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик develop от b190999abc57baf93e90c7b7cb70fcf9d0347403, последовательные проверенные FF checkpoints, новый отчёт reports и собственный журнал tasks. Main, data1–5, реальные сейвы, реальные облачные ресурсы/платежи, живой MQTT, Codex и расписания вне объёма. Терминальный статус прекращает мандат.
+
+## Временное исключение — CLOUD-07B-3/07C (02.01.2027)
+Только dot-cloud-07b3c-game-integration-v1, READY/IN_PROGRESS, ручной старт Юры: Дот единственный разработчик develop от beacdea2e41b814bee874e6a509a2f69205ad68e, последовательные проверенные FF checkpoints, адресные cloud/runtime/UI/tests/docs/release, новый отчёт reports и собственный журнал tasks разрешены. Main, data1–5, реальные сейвы, реальные облачные ресурсы/платежи, живой MQTT, Codex и расписания вне объёма. Терминальный статус прекращает мандат.
