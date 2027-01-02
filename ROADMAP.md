@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07A — 2 января 2027, b279
+
+Local scoped projection and binding PASS; 07B BLOCKED, compact service counter-only, требуется согласованный transactional GM journal + scoped cloud intent/result/projection, bounded transport и financial proof. Рекомендация — не переносить игровые правила на сервер; GM сохраняет авторитет. UI и b280 только после PASS 07B. 07C/08/09/06E-2 отдельно; main b275. [CLOUD_07A_REPORT.md](CLOUD_07A_REPORT.md).
+
 ## Интеграция b279 — 2 января 2027
 
 Объединены CLOUD-06C/D/E-1 и улучшенный выбор цели сил. Ручная приёмка и решение о стабильном выпуске остаются отдельным этапом. Реальный этап 06E-2 требует отдельного задания.
