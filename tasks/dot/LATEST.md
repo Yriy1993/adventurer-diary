@@ -1,9 +1,9 @@
 # Очередь
 STATUS: READY
-TASK_ID: dot-cloud-06cde-local-wizard-v1
-TASK_FILE: tasks/dot/TASK_dot-cloud-06cde-local-wizard-v1.md
-BASE_SHA: 16baee5b1881ef3177a1ec04f6540b80f9596de8
-TARGET_BUILD: 278
+TASK_ID: dot-cloud-07abc-game-integration-v1
+TASK_FILE: tasks/dot/TASK_dot-cloud-07abc-game-integration-v1.md
+BASE_SHA: 91f431f05b683701cd2d423aca5fce20fe8b117b
+TARGET_BUILD: 280
 APPROVED_BY: Юра (02.01.2027)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт. 06C/D/E-1, локальный recovery/wizard/checks; параллельно Codex read-only.
+Ручной старт. Последовательные 07A/B/C, локальная интеграция, без реальных ресурсов.
