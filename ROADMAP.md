@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07C2 battle — BLOCKED, b281
+
+Before extending runtime: authenticated hero presence + acknowledged revision, transport-neutral battle dispatch, composite domain-specific validators over one scoped generation. Independent b281 native property gate first; records not started. [Boundary](CLOUD_07C2_BATTLE_BOUNDARY.md).
+
 ## CLOUD-07C2-B/property — 2 января 2027, b281
 
 Controlled actual treasury + property shared revision PASS. Explicit local runtime only. Native browser gate prepared; battle integration boundary next; no live resources. [Report](CLOUD_07C2_PROPERTY_REPORT.md).

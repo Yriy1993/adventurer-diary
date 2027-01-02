@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07C2 battle gate (02.01.2027, b281): BLOCKED on missing actual cloud hero presence/revision/transport-neutral dispatch; records not started. [Boundary](CLOUD_07C2_BATTLE_BOUNDARY.md).
+
 - CLOUD-07C2-B/property (02.01.2027, b281): unified actual treasury and property runtime, bounded browser pako sections and HTTP, 560 controlled PASS; native browser REQUIRED. [CLOUD_07C2_PROPERTY_REPORT.md](CLOUD_07C2_PROPERTY_REPORT.md).
 
 - CLOUD-07C2-A (02.01.2027, b281): bounded reconnect only for known old server lease, native lock retained; 402 PASS controlled. [CLOUD_07C2A_REPORT.md](CLOUD_07C2A_REPORT.md).
