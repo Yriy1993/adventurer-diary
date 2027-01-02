@@ -39,7 +39,7 @@ TABLES = {
 # Separate opt-in fixture tables in the SAME compact transaction. Not included
 # in the default/native schema; no automatic production migration.
 GAME_TABLES = {
-    "game_room": Table(AC, AC+("bindings","active_actor","active_id"), ("op_count","party_rev","paging","property_domain")),
+    "game_room": Table(AC, AC+("bindings","active_actor","active_id"), ("op_count","party_rev","paging","property_domain","battle_domain")),
     "game_op": Table(AC+("actor","op_id"), AC+("actor","op_id","fingerprint","operation","phase","reply"), ()),
     "game_view": Table(AC+("actor",), AC+("actor","view","manifest"), ("revision","cursor")),
     "game_stage": Table(AC+("recipient",), AC+("recipient","claim_id","manifest"), ("seq","expires")),

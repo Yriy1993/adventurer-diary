@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07B3b — 2 января 2027, b279
+
+Representative Armor, full NPC, turn, targeted receipt and scope/automation PASS (575 checks) in local controlled game fixture. Actual runtime transport/identity and full cloud presence still not connected; 07B3c before 07C. [CLOUD_07B3B_REPORT.md](CLOUD_07B3B_REPORT.md).
+
 ## CLOUD-07B3a — 2 января 2027, b279
 
 Local representative party/property paths PASS; bounded sectioned scoped view >20 KiB, transport and return/ack, 387 checks. Continue 07B3b after checkpoint. Other camp/transport/item routes and actual runtime not claimed. [CLOUD_07B3A_REPORT.md](CLOUD_07B3A_REPORT.md).

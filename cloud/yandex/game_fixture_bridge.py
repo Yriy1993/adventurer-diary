@@ -68,13 +68,13 @@ class GameHarness(Harness):
         return {"source":evidence["source"],"accepted":accepted,"observed":obs,"resume":status,"attempts":len(self.rows()),"gross":gross,"state":data}
     def identities(self):
         return {"epoch":self.master["epoch"],"master":self.master["scope"],"players":[{"scope":x["scope"],"sessionId":x["sessionId"]} for x in self.players]}
-    def configure(self,bindings,party_rev,views,paging_enabled=False,property_domain=False):
-        return self.service.configure_game_fixture(self.operator,self.master["scope"],self.master["token"],self.master["epoch"],bindings,party_rev,views,paging_enabled,property_domain)
+    def configure(self,bindings,party_rev,views,paging_enabled=False,property_domain=False,battle_domain=False):
+        return self.service.configure_game_fixture(self.operator,self.master["scope"],self.master["token"],self.master["epoch"],bindings,party_rev,views,paging_enabled,property_domain,battle_domain)
     def request(self,x):
         command=x["command"]
         if command=="identity":return self.identities()
         if command=="time":return self.now
-        if command=="configure":return self.configure(x["bindings"],x["partyRevision"],x["views"],x.get("paging",False),x.get("property",False))
+        if command=="configure":return self.configure(x["bindings"],x["partyRevision"],x["views"],x.get("paging",False),x.get("property",False),x.get("battle",False))
         if command=="reconcile":return self.reconcile_fixture()
         if command=="restart":self.restart();return True
         if command=="advance":self.advance_all(x.get("seconds",1));return True

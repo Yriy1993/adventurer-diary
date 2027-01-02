@@ -34,7 +34,7 @@ def command(op):
     else:reject(400,"invalid")
     return c
 
-def view(v,b,party_rev,expected=None,previous=None):
+def view(v,b,party_rev,expected=None,previous=None,allow_battle=False):
     if not isinstance(v,dict) or len(encode(v).encode())>MAX_DECODED or not set(v)<=FIELDS or v.get("type")!="view" or v.get("me")!=b["did"] or v.get("rev")!=party_rev:reject(400,"invalid")
     natural(v.get("money"));natural(v.get("reservedMoney"))
     if v.get("mode") not in ("free","steward") or not isinstance(v.get("members"),list) or len(v["members"])!=2:reject(400,"invalid")
@@ -42,7 +42,7 @@ def view(v,b,party_rev,expected=None,previous=None):
     if previous is not None and v["members"]!=previous["members"]:reject(400,"invalid")
     for k,cap in (("storages",30),("requests",180),("holds",100),("reserved",100),("receipts",1),("log",80),("locations",51),("presence",300),("vehicleSites",100)):
         if not isinstance(v.get(k),list) or len(v[k])>cap:reject(400,"invalid")
-    if any(v.get(k,[]) for k in ("maintenance270","lightAreas272","wrecks240","restPlans","restBindings","restShares")) or v.get("clock") is not None:reject(400,"invalid")
+    if any(v.get(k,[]) for k in (("lightAreas272","wrecks240","restPlans","restBindings","restShares") if allow_battle else ("maintenance270","lightAreas272","wrecks240","restPlans","restBindings","restShares"))) or v.get("clock") is not None:reject(400,"invalid")
     ids=set()
     for st in v["storages"]:
         if not isinstance(st,dict) or st.get("id") in ids or not isinstance(st.get("items"),list) or len(st["items"])>100:reject(400,"invalid")
