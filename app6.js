@@ -2449,6 +2449,24 @@
     if(row.powerKind==='effect')D.maintenanceBeginHost270(r,row,e);
     if(row.powerId==='smite'&&row.maintenance270)row.maintenance270.recordKind='smite';
     row.delivery={did:p.did,heroId:p.heroId,woundStamp257:Number(p.build)>=257?D.woundStamp257(D.roomWoundClock257(r),Number(p.build)>=263):undefined};return true;}
+  // Called only inside the authoritative party write. Addressed prevalidated
+  // game damage reuses the established incoming/receipt/soak path without
+  // requiring an active round or creating a combatant.
+  D.trapDamage285=function(r,event,targets,damage,ap){
+    if(window.SW_CLOUD_RUNTIME||!r||!automation(r).damage||!damageNumbers(damage,ap)||!Array.isArray(targets)||targets.length>30||damageRows(r).filter(x=>x.status==='pending').length+targets.length>100)return null;
+    var plan=[];
+    for(var t of targets){
+      var p=(r.players||[]).find(m=>m.did===t.did&&m.heroId===t.hero&&!m.kicked&&Number(m.build)>=285);
+      if(!p||!D.netHeroStats(p.heroStats)?.locked||!p.heroRights?.wo||!p.heroRights?.sh)return null;
+      var active=r.battleRound&&netBattleEntry(r,p),e=active?damageTarget(r,active.id):peaceTarget249(r,'master','peace-p:'+p.did+':'+p.heroId);
+      if(!e||!e.netRef)return null;
+      var req=event+':'+p.did;
+      if(damageRows(r).some(x=>x.requestId===req))return null;
+      plan.push({e,row:{id:D.uid(),requestId:req,did:'master',heroId:'master',sender:'Мастер',target:e.id,name:e.name,damage,ap,mode:'auto',epoch:active?r.battleEpoch:peaceEpoch249(r),peace249:!active,status:'pending',at:Date.now()}});
+    }
+    for(var x of plan){if(!damageDeliver(r,x.row,x.e))throw Error('Trap addressed damage delivery changed');appendDamage(r,damageRows(r),x.row);}
+    return plan.map(x=>x.row.id);
+  };
   D.netBattleDamageResult=function(r,did,v){var row=damageRows(r).find(function(x){return x.id===v.id&&x.status==='pending'&&x.delivery&&x.delivery.did===did&&x.delivery.heroId===v.heroId;});if(!row||['applied','rejected'].indexOf(v.result)<0)return false;if(row.powerId==='smite'&&row.powerKind==='effect'&&v.result==='applied'){if(typeof v.smiteUid271!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(v.smiteUid271))return false;row.note=v.smiteUid271;if(row.maintenance270){row.maintenance270.smiteUid271=v.smiteUid271;row.maintenance270.recordKind='smite';}}row.status=v.result;row.finished=Date.now();if(v.result==='applied'&&row.powerKind==='heal'&&D.isHealingPower(row.powerId)&&Number.isInteger(v.healedWounds257)&&v.healedWounds257>=0&&v.healedWounds257<=2)row.effect253='Исцелено ран: '+v.healedWounds257;if(v.result==='applied'&&(!row.powerKind||row.powerKind==='attack'))row.effect253=v.penetrated===true?'Урон применён':'Урон не пробил Стойкость';if(v.result==='rejected'&&row.powerKind==='heal'&&D.healReasonText251(v.healReason251))row.healReason251=v.healReason251;if(v.result==='applied'&&v.penetrated===true&&row.powerKind!=='heal'&&row.powerKind!=='manual'&&row.powerKind!=='effect'){var e=D.S.gm.combat.find(function(x){return x.id===row.target&&battleRoomOf(x)===r.id;});if(e)grantBattleStat(r,e,row.did,'tgh');}delete row.delivery;
     if(row.maintenance270){if(row.status==='applied'){maintenanceActivated270(r,row);if(row.powerId==='smite'&&(r.players||[]).find(p=>p.did===did&&p.heroId===v.heroId)?.heroStats?.smiteEnded271?.includes(row.id))maintenanceEnd270(r,row,'weaponUnavailable271');}else maintenanceEnd270(r,row,'rejected');}
     if(v.result==='applied'&&v.concentration270&&Number((r.players||[]).find(p=>p.did===did)?.build)>=270){

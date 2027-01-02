@@ -12,8 +12,9 @@ function prefix(html,marker){
 }
 (async()=>{
  let n=0;function check(x,f){assert.ok(f(),x);console.log('PASS '+x);n++;}
+ const expected=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/var BUILD = '(\d+)'/)[1];
  const own=prefix(fs.readFileSync(path.join(root,'index.html'),'utf8'),false);
- check('ordinary loader b284 includes separate local generator',()=>own.build==='284'&&own.files.includes('generators.js'));
+ check('ordinary loader current build includes separate local generator',()=>own.build===expected&&own.files.includes('generators.js'));
  const proc=spawn('python',['test_demo_runtime_driver.py','--property'],{cwd:path.join(root,'cloud/yandex'),env:process.env,stdio:['pipe','pipe','inherit']});
  const line=readline.createInterface({input:proc.stdout})[Symbol.asyncIterator]();
  try{
@@ -26,7 +27,7 @@ function prefix(html,marker){
    check('explicit demo loader stays b281 and excludes new generator',()=>demo.build==='281'&&!demo.files.includes('generators.js')&&demo.files.length===own.files.length-1);
    const statuses=await Promise.all(demo.files.map(async f=>[f,(await request(f.replace(/^\.\//,'')+'?v=281-123')).status]));
    check('every actual b281 demo loader asset HTTP 200 on existing allowlist',()=>statuses.every(([f,s])=>s===200));
-   const forbidden=await request('generators.js?v=281-123'),wrong=await request('party.js?v=284-123');
+   const forbidden=await request('generators.js?v=281-123'),wrong=await request('party.js?v='+expected+'-123');
    check('frozen cloud asset restrictions and new-generator exclusion retained',()=>forbidden.status===404&&wrong.status===404);
  }finally{proc.stdin.end();}
  console.log(n+' b284 demo loader checks passed');
