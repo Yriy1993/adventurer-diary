@@ -1975,7 +1975,7 @@
       var c=npcLocalSheet(n),live=npcLive(r,n.id),e=live||n.fighter;
       // Do not publish private master NPCs simply because they exist in a campaign.
       // Guests see only already published friendly fighters or their assigned ally.
-      if(e.dead||!masterView&&!(live&&r.battleVisible&&!live.battleHidden&&!live.battleNameHidden||n.ownerDid===did&&allyOwner(r,n,e)))return;
+      if(e.dead||!masterView&&D.geoNpcHidden286?.(r,n)||!masterView&&!(live&&r.battleVisible&&!live.battleHidden&&!live.battleNameHidden||n.ownerDid===did&&allyOwner(r,n,e)))return;
       var id='peace-n:'+n.id;if(id.length>80)return;
       rows.push(Object.assign({},e,{id:id,name:String(c?.name||e.name).slice(0,80),npcRef:{roomId:r.id,npcId:n.id},_peaceLive:live||(!c?n.fighter:null)}));
     });
@@ -5901,6 +5901,7 @@
     D.save();npcCompose=null;A.netnoticereturn();D.render(true);D.netRefresh();D.toast('NPC сохранён','ok');
   };
   function npcAddToCombat(r,n){
+    if(D.geoNpcHidden286?.(r,n))return false;
     var id=n.id;if(npcLive(r,id))return false;
     var e=npcSnapshot(n.fighter);e.id=D.uid();e.npcRef={roomId:r.id,npcId:id};if(n.heroId){var c=npcLocalSheet(n);if(c){e.card=D.cp(c.res.card||null);n.lastCard=D.cp(e.card);}}D.S.gm.combat.push(e);alignAllyTurn(e);return true;
   }
@@ -5912,7 +5913,7 @@
     for(var row of rows){
       if(row.kind==='npc'){
         var n=npcFind(r,row.id),live=n&&npcLive(r,n.id),c=n&&npcLocalSheet(n);
-        if(!n||seen.has(n.id)||n.fighter.dead||live?.dead||n.summon||n.heroId&&(!c||!npcEligible(c))||c&&c.res?.dead)return null;
+        if(!n||D.geoNpcHidden286?.(r,n)||seen.has(n.id)||n.fighter.dead||live?.dead||n.summon||n.heroId&&(!c||!npcEligible(c))||c&&c.res?.dead)return null;
         seen.add(n.id);plan.push({record:n,live:!!live});
       }else if(row.kind==='catalog'){
         var m=D.mon(row.id);if(!m||!Number.isInteger(row.qty)||row.qty<1||row.qty>20||!['hero','foe','neutral'].includes(row.side)||typeof row.wild!=='boolean'||typeof row.name!=='string'||row.name.length>80)return null;

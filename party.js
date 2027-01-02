@@ -71,6 +71,11 @@
     }return rows;
   }
   function publicGeo282(p,id){var chain=geoPath282(p,id);return !!chain&&chain.every(z=>!z.hidden);}
+  function geoReachable286(p,id){return !!geoPath282(p,id)?.every(z=>!z.closed286);}
+  function geoNpcHidden286(p,site){return !!geo282(p,site)&&!publicGeo282(p,site);}
+  function npcPrivate286(p,did,hero){return arr(p.npcPrivacy286).some(a=>a.did===did&&a.hero===hero&&!a.visible);}
+  function npcShown286(p,did,hero){return arr(p.npcPrivacy286).some(a=>a.did===did&&a.hero===hero&&a.visible);}
+  D.geoNpcHidden286=function(r,n){var p=party(r),did=n.heroId?'npc:'+n.heroId:'statnpc:'+n.id,hero=n.heroId||n.id;return geoNpcHidden286(p,present(p,did,hero))||npcPrivate286(p,did,hero);};
   function geoLabel282(p,z){var chain=z.geo282&&geoPath282(p,z.id);return chain?chain.map(x=>x.name).join(' / '):z.name;}
   function geoSpec282(p,cmd,old){
     var name=typeof cmd.name==='string'?cmd.name.trim():'',kind=typeof cmd.kind282==='string'?cmd.kind282.trim():'',parent=cmd.parent282||'';
@@ -164,7 +169,7 @@
   }
   function siteLabel(p,site){var x=locations(p).find(function(x){return x.id===site;});return x?geoLabel282(p,x):'Неизвестное место (восстановление)';}
   function stockContainsUid(p,b){var ids=new Set(allRows(b).map(function(x){return x.uid;}));return arr(p.storages).concat(arr(p.wrecks240)).some(function(st){return (st.shell&&allRows(st.shell).some(function(x){return ids.has(x.uid);}))||arr(st.items).some(function(e){return allRows(e.bundle).some(function(x){return ids.has(x.uid);});});})||arr(p.holds).some(function(h){return h.bundle&&allRows(h.bundle).some(function(x){return ids.has(x.uid);})||arr(h.bundles).some(function(b){return allRows(b).some(function(x){return ids.has(x.uid);});});});}
-  function personalSite(p,did,hero,site){return p.storages.find(function(st){return st.kind==='site'&&st.owner&&st.owner.did===did&&st.owner.hero===hero&&st.site===site;});}
+  function personalSite(p,did,hero,site){return p.storages.find(function(st){return st.kind==='site'&&!st.claim286&&st.owner&&st.owner.did===did&&st.owner.hero===hero&&st.site===site;});}
   function member(r,did){return arr(r.players).find(function(p){return p&&p.did===did;});}
   function actorName(r,did){
     if(did===MASTER)return 'Ведущий';
@@ -304,7 +309,7 @@
     c.ut=now();return true;
   }
   D.partyTest={blank:blank,party:party,usage:usage,fits:fits,validBundle:validBundle,makeBundle:makeBundle,extract:extract,place:place,write:write};
-  function log(p,r,did,action,kind,amount,b,other,label,actorLabel,privateDid){var row={id:uid(),at:now(),actor:actorLabel||actorName(r,did),action:action,kind:kind,qty:amount,name:kind==='money'?'Казна':b?itemName(b):label||'',other:other?actorName(r,other):''};if(privateDid){row.privateDid=privateDid;row.privateActor=did;}p.log.push(row);}
+  function log(p,r,did,action,kind,amount,b,other,label,actorLabel,privateDid){if(!privateDid&&String(did).startsWith('npc:')&&npcPrivate286(p,did,did.slice(4)))privateDid=did;var row={id:uid(),at:now(),actor:actorLabel||actorName(r,did),action:action,kind:kind,qty:amount,name:kind==='money'?'Казна':b?itemName(b):label||'',other:other?actorName(r,other):''};if(privateDid){row.privateDid=privateDid;row.privateActor=did;}p.log.push(row);}
   function logVisible(l,did){return !l.privateDid||did===MASTER||l.privateDid===did||l.privateActor===did;}
   function requestVisible(q,p,did){return q.masterPrivate?did===MASTER||did===q.did:!q.hidden||did===q.did||manager(p,did);}
   function result(ok,why,status){return {ok:ok,why:why||'',status:status||(ok?'applied':'rejected')};}
@@ -567,7 +572,7 @@
     var target=member(r,q.did);if(!target||target.heroId!==q.hero||!canReserve(p,r,q)||q.kind==='item'&&oldInstanceClient(target,findStock(p,q.storage,q.item)?.bundle))return false;
     var h={id:uid(),request:q.id,did:q.did,hero:q.hero,kind:q.kind,qty:q.qty,storage:q.storage||'chest',at:now(),actor:actor};
     if(q.kind==='money')p.money-=q.qty;else{var st=chest(p,q.storage),s=findStock(p,q.storage,q.item),whole=q.qty===s.bundle.root.qty;
-      h.bundle=cp(s.bundle);if(Number(target.build)>=208)h.stableUid=true;if(st.kind==='site'){h.stableUid=true;if(!st.sharedSite218){h.hidden=true;h.masterPrivate=true;}}if(whole)st.items.splice(st.items.indexOf(s),1);else{h.bundle.root=splitRec(s.bundle.root,rootDef(s.bundle),q.qty);h.bundle.flat=[];}}
+      h.bundle=cp(s.bundle);if(Number(target.build)>=208)h.stableUid=true;if(st.kind==='site'){h.stableUid=true;if(!st.sharedSite218||st.claim286){h.hidden=true;h.masterPrivate=true;}}if(whole)st.items.splice(st.items.indexOf(s),1);else{h.bundle.root=splitRec(s.bundle.root,rootDef(s.bundle),q.qty);h.bundle.flat=[];}}
     p.holds.push(h);q.status='delivery';q.delivery=h.id;log(p,r,actor,'Выдача ожидает получения',q.kind,q.qty,h.bundle,q.did,null,null,h.masterPrivate?q.did:null);return true;
   }
   function safeMoney(n,delta){return nonnegative(n)&&Number.isSafeInteger(delta)&&nonnegative(n+delta);}
@@ -645,7 +650,7 @@
     if(!addStock(r,p,b,x))return false;return x;
   }
   function destroyStore(r,p,cmd,did){
-    var st=chest(p,cmd.storage);if(!st||st.returning||storeBusy(p,st.id)||cmd.confirm!==true||!Array.isArray(cmd.plan)||cmd.plan.length!==st.items.length)return result(false,'Есть незавершённые операции или состав хранилища изменился');
+    var st=chest(p,cmd.storage);if(!st||st.claim286||st.returning||storeBusy(p,st.id)||cmd.confirm!==true||!Array.isArray(cmd.plan)||cmd.plan.length!==st.items.length)return result(false,'Есть незавершённые операции или состав хранилища изменился');
     var draft=cp(p),source=chest(draft,st.id),logs=[];if(fullStore(source)&&!fullCount(draft,source.id)&&!chest(draft,'chest')&&starter(draft).enabled)draft.storages.push(newStarter(draft));if(new Set(cmd.plan.map(function(x){return x.item;})).size!==st.items.length)return result(false,'План спасения неполный');
     for(var i=0;i<cmd.plan.length;i++){var line=cmd.plan[i],e=findStock(draft,source.id,line.item);if(!e||line.qty!==e.bundle.root.qty)return result(false,'Состав хранилища изменился');
       var b=e.bundle;if(line.to==='destroy'){source.items.splice(source.items.indexOf(e),1);logs.push(['Уничтожено в '+source.name,b]);}
@@ -978,10 +983,50 @@
   function geoDrafts282(p){return arr(p.discovery282);}
   function geoActivate282(p,r,g){
     if(g.opened||!publicGeo282(p,g.site))return false;
-    var st=p.storages.find(z=>z.kind==='site'&&z.sharedSite218&&z.site===g.site&&z.discovery282);
+    var st=p.storages.find(z=>z.kind==='site'&&z.sharedSite218&&z.site===g.site&&z.discovery282&&!z.claim286);
     if(!st){if(p.storages.length>=30)return false;st={id:uid(),kind:'site',name:'Добыча · '+siteLabel(p,g.site),site:g.site,sharedSite218:true,discovery282:true,kg:null,caps:{xs:null,s:null,m:null,l:null,xl:null},items:[]};p.storages.push(st);}
     for(var b of g.bundles){if(stockContainsUid(p,b)||!addStock(r,p,st,b))return false;}
     g.bundles=[];g.opened=true;return true;
+  }
+  function geoClaim286(p,r,g,attempt){
+    if(g.opened||!g.hidden||!g.private286||!g.accessStep286||attempt.step!==g.accessStep286||attempt.action==='look'||attempt.status!=='success'||p.storages.length>=30||!publicGeo282(p,g.site))return false;
+    var m=member(r,attempt.did);if(!m||m.heroId!==attempt.hero||m.kicked)return false;
+    var st={id:uid(),kind:'site',name:'Личный тайник · '+siteLabel(p,g.site),site:g.site,sharedSite218:true,discovery282:true,claim286:g.id,owner:{did:attempt.did,hero:attempt.hero},ownerHidden:true,access:'private',kg:null,caps:{xs:null,s:null,m:null,l:null,xl:null},items:[]};
+    p.storages.push(st);for(var b of g.bundles){if(stockContainsUid(p,b)||!addStock(r,p,st,b))return false;}
+    g.bundles=[];g.opened=true;g.claim286={did:attempt.did,hero:attempt.hero,storage:st.id,attempt:attempt.id};return true;
+  }
+  function geoGroupReveal286(p,r,attempt){
+    if(attempt.status!=='success'||!attempt.step)return true;
+    var groups=arr(p.geoGroups286).filter(g=>g.source===attempt.site&&g.step===attempt.step),ids=new Set(groups.flatMap(g=>g.sites));
+    if(!ids.size)return true;
+    // Explicit members of a group are disclosed together; a secret ancestor
+    // must independently be approved or part of the same group.
+    for(var id of ids){var chain=geoPath282(p,id);if(!chain||chain.some(z=>z.hidden&&!ids.has(z.id)))return false;}
+    for(var z of arr(p.locations))if(ids.has(z.id))z.hidden=false;
+    return geoOpenOrdinary282(p,r);
+  }
+  var geoCommands286=new Set(['geoAccess286','geoGroup286','geoNpcReveal286']);
+  function geoHost286(p,r,did,cmd){
+    if(window.SW_CLOUD_RUNTIME||did!==MASTER||cmd.expected!==p.rev)return result(false,'Только ведущий и актуальная ревизия');
+    if(cmd.type==='geoAccess286'){
+      var z=geo282(p,cmd.site);if(!z||typeof cmd.closed!=='boolean'||!publicGeo282(p,z.id))return result(false,'Место ещё неизвестно');
+      z.closed286=cmd.closed;return result(true);
+    }
+    if(cmd.type==='geoGroup286'){
+      var z=geo282(p,cmd.site),cfg=z&&checkConfig285(p,z.id);
+      if(!z||!cfg.steps.some(a=>a.id===cmd.step)||!Array.isArray(cmd.sites)||cmd.sites.length>50||new Set(cmd.sites).size!==cmd.sites.length||cmd.sites.some(id=>!geo282(p,id)||id===z.id))return result(false,'Проверьте источник, проверку и места');
+      var rows=arr(p.geoGroups286).filter(a=>a.source!==z.id||a.step!==cmd.step);
+      if(rows.length>=100)return result(false,'Лимит групп');
+      if(cmd.sites.length)rows.push({source:z.id,step:cmd.step,sites:cmd.sites.slice()});
+      p.geoGroups286=rows;return result(true);
+    }
+    if(cmd.type==='geoNpcReveal286'){
+      var stat=cmd.stat===true,n=stat&&statNpc284(r,cmd.npc),c=!stat&&D.get(cmd.npc),hero=stat?n?.id:c?.id,d=stat?'statnpc:'+hero:'npc:'+hero;
+      var rec=stat?n:arr(r.npcs).find(x=>x.heroId===hero);
+      if(!hero||!stat&&placeRoom(c)!==r||typeof cmd.visible!=='boolean'||!cmd.visible&&rec&&(rec.ownerDid||arr(D.S.gm.combat).some(e=>e.npcRef?.roomId===r.id&&e.npcRef.npcId===rec.id))||cmd.visible&&geoNpcHidden286(p,present(p,d,hero)))return result(false,'NPC либо место недоступны');
+      p.npcPrivacy286=arr(p.npcPrivacy286).filter(a=>a.did!==d||a.hero!==hero).concat([{did:d,hero,visible:cmd.visible}]);return result(true);
+    }
+    return result(false,'Неизвестная команда');
   }
   function geoOpenOrdinary282(p,r){
     for(var g of geoDrafts282(p))if(!g.hidden&&!g.opened&&publicGeo282(p,g.site)&&!geoActivate282(p,r,g))return false;
@@ -1016,7 +1061,13 @@
       if((stat?(!n||statBusy284(r,n.id)):(!c||placeRoom(c)!==r||npcBusy282(draft,r,c.id)))||cmd.did&&(!target||target.kicked||target.heroId!==cmd.targetHero||presenceBusy(draft,target.did)))return result(false,'NPC или сопровождаемый герой недоступен');
       var site=cmd.did?present(draft,target.did,target.heroId):cmd.site;
       var nid=stat?n.id:c.id,actor=(stat?'statnpc:':'npc:')+nid;
-      if(!mayEnter(draft,site)||!stat&&(!knownCamp220(draft,site,actor,nid)||geo282(draft,site)&&!publicGeo282(draft,site)))return result(false,'Место недоступно для NPC');
+      if(!mayEnter(draft,site)||!geoReachable286(draft,site))return result(false,'Место недоступно для NPC');
+      if(geoNpcHidden286(draft,site)){
+        var rec=stat?n:arr(r.npcs).find(x=>x.heroId===c.id);
+        if(rec&&(rec.ownerDid||arr(D.S.gm.combat).some(e=>e.npcRef?.roomId===r.id&&e.npcRef.npcId===rec.id)))return result(false,'Сначала уберите NPC из открытого порядка/сопровождения');
+        // A newly hidden placement is private until a separate explicit reveal.
+        draft.npcPrivacy286=arr(draft.npcPrivacy286).filter(a=>a.did!==actor||a.hero!==nid).concat([{did:actor,hero:nid,visible:false}]);
+      }else if(!stat&&!knownCamp220(draft,site,actor,nid))return result(false,'Место недоступно для NPC');
       changePresence218(draft,r,actor,nid,site,false);
       draft.follow282=arr(draft.follow282).filter(f=>f.npc!==nid||!!f.stat!==stat);
       if(cmd.did)draft.follow282.push({npc:nid,did:target.did,hero:target.heroId,...(stat?{stat:true}:{})});
@@ -1027,7 +1078,7 @@
       var g=cmd.group&&geoDrafts282(draft).find(a=>a.id===cmd.group&&a.site===z.id&&!a.opened&&a.hidden===cmd.hidden);
       if(cmd.group&&!g)return result(false,'Группа уже раскрыта или недоступна');
       if(g){if(g.bundles.length>=30)return result(false,'Лимит группы');g.bundles.push(b);}
-      else{g={id:uid(),site:z.id,name:cmd.name.trim(),hidden:cmd.hidden,opened:false,bundles:[b]};draft.discovery282=geoDrafts282(draft).concat([g]);}
+      else{if(cmd.private286===true&&(!cmd.hidden||!checkConfig285(draft,z.id).steps.some(a=>a.id===cmd.accessStep286&&!a.hidden)))return result(false,'Для личного тайника выберите открытый этап полного доступа');g={id:uid(),site:z.id,name:cmd.name.trim(),hidden:cmd.hidden,opened:false,bundles:[b],...(cmd.private286===true?{private286:true,accessStep286:cmd.accessStep286}:{})};draft.discovery282=geoDrafts282(draft).concat([g]);}
       if(!g.hidden&&publicGeo282(draft,z.id)&&!geoActivate282(draft,r,g))return result(false,'Добыча не помещается');
     }else if(cmd.type==='geoReveal282'||cmd.type==='geoJudge282'){
       if(!z?.explore282||!publicGeo282(draft,z.id))return result(false,'Сначала откройте место');
@@ -1037,6 +1088,7 @@
         if(!a||!user||user.kicked||user.heroId!==a.hero||present(draft,a.did,a.hero)!==z.id||typeof cmd.success!=='boolean'||cmd.success&&!g)return result(false,'Попытка/группа недоступна');
         a.status=cmd.success?'success':'failed';
       }else if(!g)return result(false,'Группа уже открыта или отсутствует');
+      if(g?.private286)return result(false,'Личный тайник требует полного доступа героя');
       if(g&&(cmd.type==='geoReveal282'||cmd.success)&&!geoActivate282(draft,r,g))return result(false,'Нет места в существующем журнале имущества');
     }else return result(false,'Неизвестная операция');
     Object.assign(p,draft);return result(true);
@@ -1147,7 +1199,7 @@
     if(window.SW_CLOUD_RUNTIME||!loc||cmd.expected!==p.rev)return result(false,'Проверка недоступна или изменились данные');
     if(cmd.type==='checkConfig285'){
       if(!master||rows.some(a=>a.site===loc.id&&a.status==='pending'))return result(false,'Только ведущий; завершите текущую проверку');
-      var spec=checkConfigValid285(p,loc.id,cmd.free,cmd.steps);if(!spec)return result(false,'Проверьте параметры, порядок и условия');var trap=trapConfig285(p,loc.id);if(trap?.enabled&&[trap.trigger,trap.disarm,trap.detect].filter(a=>a&&a!=='look').some(k=>!spec.steps.some(a=>a.id===k)))return result(false,'Этап связан с ловушкой');
+      var spec=checkConfigValid285(p,loc.id,cmd.free,cmd.steps);if(!spec)return result(false,'Проверьте параметры, порядок и условия');if(arr(p.geoGroups286).some(g=>g.source===loc.id&&!spec.steps.some(a=>a.id===g.step))||geoDrafts282(p).some(g=>g.site===loc.id&&!g.opened&&g.private286&&!spec.steps.some(a=>a.id===g.accessStep286&&!a.hidden)))return result(false,'Этап связан с группой или тайником');var trap=trapConfig285(p,loc.id);if(trap?.enabled&&[trap.trigger,trap.disarm,trap.detect].filter(a=>a&&a!=='look').some(k=>!spec.steps.some(a=>a.id===k)))return result(false,'Этап связан с ловушкой');
       p.checkConfigs285=arr(p.checkConfigs285).filter(a=>a.site!==loc.id).concat([spec]);return result(true);
     }
     if(cmd.type==='checkTry285'){
@@ -1176,7 +1228,8 @@
     // Validate prospective reveal BEFORE queueing damage. Any late failure
     // rolls back the entire host write, including the damage journal.
     if(!trapFire285(draft,r,a))return result(false,'Журнал эффектов заполнен');
-    if(g){if(!geoActivate282(draft,r,g))throw Error('Check loot cannot be materialised');a.group=g.id;}
+    if(!geoGroupReveal286(draft,r,a))throw Error('Discovery group cannot be materialised');
+    if(g){if(g.private286?!geoClaim286(draft,r,g,a):!geoActivate282(draft,r,g))throw Error('Check loot cannot be materialised');a.group=g.id;}
     Object.assign(p,draft);return result(true);
   }
   var geoCommands282=new Set(['geoCreate282','geoEdit282','geoFollow282','geoLoot282','geoReveal282','geoSearch282','geoJudge282']);
@@ -1281,6 +1334,7 @@
     }
     if(!master&&(!validId(cmd.hero)||m.heroId!==cmd.hero||m.kicked))return result(false,'Откройте актуального персонажа кампании');
     if(!master&&(blockedPlace243.has(cmd.type)||cmd.type==='withdraw'&&chest(p,cmd.storage)?.kind==='site')&&pcBattle243(r,did,cmd.hero))return result(false,'Герой участвует в бою; лавка и места недоступны');
+    if(geoCommands286.has(cmd.type))return geoHost286(p,r,did,cmd);
     if(trapCommands285.has(cmd.type))return trapHost285(p,r,did,cmd);
     if(checkCommands285.has(cmd.type))return checkHost285(p,r,did,cmd);
     if(geoCommands282.has(cmd.type))return geoHost282(p,r,did,cmd);
@@ -1382,7 +1436,7 @@
       }
       if(cmd.type==='campEdit'){var loc=arr(p.locations).find(function(z){return z.id===cmd.site;}),spec=campSpec(cmd.spec);if(!master||!loc||loc.geo282||loc.status==='packed'||!spec||spec.permanent!==!!loc.permanent)return result(false,'Только мастер, тип места не меняет его статус');Object.assign(loc,spec,{status:loc.status||'active'});log(p,r,did,'План места изменён','site',1,null,null,loc.name);return result(true);}
       if(cmd.type==='campNpcEnter'){
-        var c=master&&D.get(cmd.npc),npc=c&&placeRoom(c);if(!c||npc!==r||!knownCamp220(p,cmd.site,'npc:'+c.id,c.id)||presenceBusy(p,'npc:'+c.id))return result(false,'NPC или место недоступны');
+        var c=master&&D.get(cmd.npc),npc=c&&placeRoom(c);if(!c||npc!==r||!knownCamp220(p,cmd.site,'npc:'+c.id,c.id)||!geoReachable286(p,cmd.site)||presenceBusy(p,'npc:'+c.id))return result(false,'NPC или место недоступны');
         changePresence218(p,r,'npc:'+c.id,c.id,cmd.site,false);log(p,r,did,'NPC перешёл в место','site',1,null,null,siteLabel(p,cmd.site),c.name);return result(true);
       }
       if(cmd.type==='campVehicle'){
@@ -1425,7 +1479,7 @@
         var site={id:uid(),name:cmd.name.trim()};p.locations=arr(p.locations).concat([site]);log(p,r,did,'Создано место','site',1,null,null,site.name);return result(true);
       }
       if(cmd.type==='siteEnter'){
-        if(master||!knownCamp220(p,cmd.site,did,cmd.hero)||p.holds.some(function(h){return h.did===did;})||p.requests.some(function(q){return q.did===did&&['pending','delivery'].includes(q.status);})||p.storages.some(function(st){return storeEscort223(st)?.did===did&&storeBusy(p,st.id);}))return result(false,'Место недоступно или есть незавершённые выдачи');
+        if(master||!knownCamp220(p,cmd.site,did,cmd.hero)||!geoReachable286(p,cmd.site)||p.holds.some(function(h){return h.did===did;})||p.requests.some(function(q){return q.did===did&&['pending','delivery'].includes(q.status);})||p.storages.some(function(st){return storeEscort223(st)?.did===did&&storeBusy(p,st.id);}))return result(false,'Место недоступно или есть незавершённые выдачи');
         changePresence218(p,r,did,cmd.hero,cmd.site,false);log(p,r,did,'Перешёл в место','site',1,null,null,siteLabel(p,cmd.site));return result(true);
       }
       if(cmd.type==='storeLocate'){
@@ -1536,8 +1590,8 @@
       if(p.requests.filter(function(q){return q.status==='pending'||q.status==='delivery';}).length>=100)return result(false,'Очередь запросов заполнена');
       if(kind==='item'&&oldInstanceClient(to,findStock(p,rq.storage,rq.item)?.bundle))return result(false,'Для изменённого экземпляра требуется b207 у получателя');
       if(!canReserve(p,r,rq))return result(false,'Недостаточно имущества в сундуке');
-      rq.name=kind==='money'?'Казна':itemName(findStock(p,rq.storage,rq.item).bundle);p.requests.push(rq);
-      if(cmd.type==='grant'||p.mode==='free'||manager(p,did)){if(!reserve(p,r,rq,did)){p.requests.pop();return result(false,'Недостаточно имущества');}return result(true,'','delivery');}
+      var claim=kind==='item'&&chest(p,rq.storage)?.claim286;if(claim){rq.hidden=true;rq.masterPrivate=true;}rq.name=kind==='money'?'Казна':itemName(findStock(p,rq.storage,rq.item).bundle);p.requests.push(rq);
+      if(claim||cmd.type==='grant'||p.mode==='free'||manager(p,did)){if(!reserve(p,r,rq,did)){p.requests.pop();return result(false,'Недостаточно имущества');}return result(true,'','delivery');}
       log(p,r,did,'Запрос на получение',kind,cmd.qty,kind==='item'?findStock(p,rq.storage,rq.item).bundle:null);return result(true,'','pending');
     }
     return result(false,'Неизвестная операция');
@@ -1549,7 +1603,7 @@
     // Never evict receipts: a old retry must remain idempotent. Local quota
     // failure stops the mutation rather than accepting an unrecorded command.
     var ret=write(function(){var live=hostRoom(id);if(!live)return false;var s=ensure(live),res=applyHost(s,live,did,cmd);if(res.ok)reconcileStarter(live,s);s.receipts.push({did:did,id:cmd.id,result:res,at:now()});s.rev++;return res;});
-    if(ret===false)return null;if(ret.ok&&['preparedLaunch283','preparedLoot283'].includes(cmd.type)){campPublish220(hostRoom(id),did);if(cmd.type==='preparedLaunch283'&&api()?.battleChanged)api().battleChanged();}if(ret.ok&&(checkCommands285.has(cmd.type)||trapCommands285.has(cmd.type))){campPublish220(hostRoom(id),did);if(['checkJudge285','trapDamage285','trapLaunch285'].includes(cmd.type)&&api()?.battleChanged)api().battleChanged();if(cmd.type==='checkTry285')say('Запрос проверки: '+actorName(hostRoom(id),did));if(cmd.type==='checkJudge285'){var e=trapEvents285(party(hostRoom(id))).find(x=>x.attempt===cmd.attempt);if(e)say(e.signal||'Сработала ловушка');}}if(ret.ok&&geoCommands282.has(cmd.type)){campPublish220(hostRoom(id),did);if(cmd.type==='geoSearch282')say('Запрос проверки Внимания: '+actorName(hostRoom(id),did));}if(ret.ok&&['maintenance270','clockAdvance','clockCommit','clockCancel','campMake','campEdit','campClose','campAbandon','campNpcEnter','siteEnter','campKnowledge220','campRetire225','campRemoteCargo238','wreckDestroy240','wreckEnter240','wreckExit240','wreckTake240','wreckMaster240','campVehicle','campStockMove218','campStoreMove221','campLeaveBatch243','campRename243','battlePlaceSelect243','siteLeave','campCollect','storeLocate','storeEscort223','addVehicle','purchaseVehicle','addStore','purchaseStore','loanStore','withdraw','deposit','purchase','move','deliveryAck'].includes(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&['maintenance270','sceneSet','sceneRules','sceneException','sceneJoinOrder'].includes(cmd.type)&&api()&&api().battleChanged)api().battleChanged();if(ret.ok&&ret.status==='pending'&&did!==MASTER&&cmd.type!=='maintenance270'){var live=hostRoom(id),q=party(live).requests.find(function(x){return x.op===cmd.id&&x.did===did&&x.status==='pending';});if(q&&D.requestToastOnce)notifyPartyRequest(live,q,true);else if(!party(live).steward||cmd.type==='returnStore'||cmd.type==='purchaseVehicle')say('Новый запрос имущества: '+actorName(r,did));}
+    if(ret===false)return null;if(ret.ok&&['preparedLaunch283','preparedLoot283'].includes(cmd.type)){campPublish220(hostRoom(id),did);if(cmd.type==='preparedLaunch283'&&api()?.battleChanged)api().battleChanged();}if(ret.ok&&(checkCommands285.has(cmd.type)||trapCommands285.has(cmd.type))){campPublish220(hostRoom(id),did);if(['checkJudge285','trapDamage285','trapLaunch285'].includes(cmd.type)&&api()?.battleChanged)api().battleChanged();if(cmd.type==='checkTry285')say('Запрос проверки: '+actorName(hostRoom(id),did));if(cmd.type==='checkJudge285'){var e=trapEvents285(party(hostRoom(id))).find(x=>x.attempt===cmd.attempt);if(e)say(e.signal||'Сработала ловушка');}}if(ret.ok&&geoCommands286.has(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&geoCommands282.has(cmd.type)){campPublish220(hostRoom(id),did);if(cmd.type==='geoSearch282')say('Запрос проверки Внимания: '+actorName(hostRoom(id),did));}if(ret.ok&&['maintenance270','clockAdvance','clockCommit','clockCancel','campMake','campEdit','campClose','campAbandon','campNpcEnter','siteEnter','campKnowledge220','campRetire225','campRemoteCargo238','wreckDestroy240','wreckEnter240','wreckExit240','wreckTake240','wreckMaster240','campVehicle','campStockMove218','campStoreMove221','campLeaveBatch243','campRename243','battlePlaceSelect243','siteLeave','campCollect','storeLocate','storeEscort223','addVehicle','purchaseVehicle','addStore','purchaseStore','loanStore','withdraw','deposit','purchase','move','deliveryAck'].includes(cmd.type))campPublish220(hostRoom(id),did);if(ret.ok&&['maintenance270','sceneSet','sceneRules','sceneException','sceneJoinOrder'].includes(cmd.type)&&api()&&api().battleChanged)api().battleChanged();if(ret.ok&&ret.status==='pending'&&did!==MASTER&&cmd.type!=='maintenance270'){var live=hostRoom(id),q=party(live).requests.find(function(x){return x.op===cmd.id&&x.did===did&&x.status==='pending';});if(q&&D.requestToastOnce)notifyPartyRequest(live,q,true);else if(!party(live).steward||cmd.type==='returnStore'||cmd.type==='purchaseVehicle')say('Новый запрос имущества: '+actorName(r,did));}
     return ret;
   }
   function receiveNpcStock(r,p,c,req){
@@ -1591,7 +1645,7 @@
           })){why='Запрос уже ожидает решения или очередь заполнена';return false;}
           var item=kind==='item'&&findStock(p,req.storage,req.item);
           p.requests.push(Object.assign(req,{id:uid(),actor:did,name:item?itemName(item.bundle):'Казна',
-            at:now(),status:'pending',why:''}));
+            at:now(),status:'pending',why:'',...(npcPrivate286(p,did,h.id)?{masterPrivate:true,masterOnly:true,hidden:true}:{})}));
           status='pending';p.rev++;
           log(p,room,did,'Запрос на получение',kind,q,item?item.bundle:null,null,null,h.name+' (NPC)');
           return true;
@@ -1610,7 +1664,7 @@
   function view(r,did,ids,offset){
     var p=party(r),members=arr(r.players).map(function(m){return {did:m.did,hero:m.heroId||'',name:actorName(r,m.did)};}),visibleLogs=p.log.filter(function(l){return logVisible(l,did)&&(did===MASTER||!arr(p.locations).some(function(z){return (z.hidden||z.geo282&&!publicGeo282(p,z.id))&&!knownCamp220(p,z.id,did,member(r,did)?.heroId)&&l.kind==='site'&&l.name===z.name;}));}),start=Math.max(0,visibleLogs.length-Math.max(0,Number(offset)||0)),logs=visibleLogs.slice(Math.max(0,start-80),start);
     return {type:'view',checks285:checkView285(p,r,did),...(p.search282&&did!==MASTER&&Number(member(r,did)?.build)>=282&&Number(member(r,did)?.build)<285?{search282:geoAttempts282(p).filter(a=>a.did===did&&a.hero===member(r,did)?.heroId&&publicGeo282(p,a.site)).map(a=>({site:a.site,status:a.status}))}:{}),lightAreas272:did===MASTER||Number(member(r,did)?.build)>=272?D.lightAreasHost272?.(r):undefined,maintenance270:did===MASTER||Number(member(r,did)?.build)>=270?D.maintenanceHostView270?.(r,did===MASTER?'master':did):undefined,wrecks240:wreckView240(p,r,did),rev:p.rev,mode:p.mode,steward:p.steward,money:p.money,reservedMoney:heldCash(p),expanded:isExpanded(r),members:members,starter:starter(p),defaults:{containerKg:defaultStoreKg(r,p,'carrier'),gravKg:defaultStoreKg(r,p,'grav')},
-      clock:clockPublic(p.clock,did),battlePlace243:battlePlace243(r),battlePlaceEpoch243:r.battleEpoch||'',battlePlaceRev243:p.rev,scene:scenePublic(p),sceneRevision:p.sceneRevision||0,sceneRules:sceneConfig(p.sceneRules),sceneException:did===MASTER?null:sceneException(p,did,member(r,did)?.heroId),restRules:restConfig(p.restRules),restPlans:restPlans(p).filter(function(z){return did===MASTER||z.did===did;}),restBindings:arr(p.restBindings).filter(function(z){return did===MASTER||z.did===did;}),restShares:arr(p.restShares).filter(function(z){return did===MASTER||z.from===did||z.to===did;}),locations:locations(p).filter(function(z){return did===MASTER||knownCamp220(p,z.id,did,member(r,did)?.heroId)||z.status==='packed'&&!z.hidden;}).map(function(z){if(did===MASTER)return z;var copy=cp(z);delete copy.knownHeroes220;return copy;}),vehicleSites:did===MASTER?arr(p.vehicleSites):arr(p.vehicleSites).filter(function(x){return x.did===did;}),presence:did===MASTER?arr(p.presence):arr(p.presence).filter(function(x){return x.did===did||!String(x.did||'').startsWith('statnpc:')&&Number(member(r,did)?.build)>=220&&x.site!=='field'&&knownCamp220(p,x.site,did,member(r,did)?.heroId);}).map(function(x){return Object.assign({},x,{name:member(r,x.did)?.heroId===x.hero?actorName(r,x.did):x.did==='npc:'+x.hero&&placeRoom(D.get(x.hero))===r?(D.get(x.hero)||{}).name||'NPC':'Участник'});}),storages:p.storages.filter(function(s){var z=siteRecord(p,storeSite(p,r,s)||'field');if(did!==MASTER&&(s.access==='private'&&!ownsStore(s,did,member(r,did)?.heroId)||z&&(z.hidden||z.geo282&&!publicGeo282(p,z.id))&&!knownCamp220(p,z.id,did,member(r,did)?.heroId)))return false;return s.kind!=='site'||did===MASTER||s.sharedSite218&&Number(member(r,did)?.build)>=218||s.owner&&s.owner.did===did&&member(r,did)?.heroId===s.owner.hero;}).map(function(s){var user=member(r,did),access=storeAccess(p,r,s,did,user&&user.heroId);return {site:s.site,...(s.discovery282?{discovery282:true}:{}),resolvedSite218:storeSite(p,r,s)||'field',campParked221:!!s.campParked221,campTravel221:!!(s.campTravel221||s.carrier),wholeMove221:!s.owner||did===MASTER||s.owner.did===did&&s.owner.hero===user?.heroId,siteName:s.id==='chest'?'Общее хранилище':s.awaitingEscort223?'Ожидает назначения':siteLabel(p,storeSite(p,r,s)||'field'),escortName223:escortName223(r,storeEscort223(s)),purchaseOwner223:escortName223(r,s.campOwner223),ownership:s.ownership,access:s.access,awaitingEscort223:!!s.awaitingEscort223,carrier:s.carrier,accessible:access,id:s.id,name:s.name,kg:s.kg,caps:s.caps,items:access?s.items:[],used:usage(r,p,s),kind:s.kind,sharedSite218:!!s.sharedSite218,slots:s.slots,shell:s.shell,vehicle:s.vehicle,returning:!!s.returning,owner:!s.ownerHidden||did===MASTER||s.owner&&s.owner.did===did||manager(p,did)?s.owner:null};}),
+      clock:clockPublic(p.clock,did),battlePlace243:battlePlace243(r),battlePlaceEpoch243:r.battleEpoch||'',battlePlaceRev243:p.rev,scene:scenePublic(p),sceneRevision:p.sceneRevision||0,sceneRules:sceneConfig(p.sceneRules),sceneException:did===MASTER?null:sceneException(p,did,member(r,did)?.heroId),restRules:restConfig(p.restRules),restPlans:restPlans(p).filter(function(z){return did===MASTER||z.did===did;}),restBindings:arr(p.restBindings).filter(function(z){return did===MASTER||z.did===did;}),restShares:arr(p.restShares).filter(function(z){return did===MASTER||z.from===did||z.to===did;}),locations:locations(p).filter(function(z){return did===MASTER||knownCamp220(p,z.id,did,member(r,did)?.heroId)||z.status==='packed'&&!z.hidden;}).map(function(z){if(did===MASTER)return z;var copy=cp(z);delete copy.knownHeroes220;return copy;}),vehicleSites:did===MASTER?arr(p.vehicleSites):arr(p.vehicleSites).filter(function(x){return x.did===did;}),presence:did===MASTER?arr(p.presence):arr(p.presence).filter(function(x){return x.did===did||(!String(x.did||'').startsWith('statnpc:')||npcShown286(p,x.did,x.hero)&&Number(member(r,did)?.build)>=286)&&!npcPrivate286(p,x.did,x.hero)&&Number(member(r,did)?.build)>=220&&x.site!=='field'&&knownCamp220(p,x.site,did,member(r,did)?.heroId);}).map(function(x){return Object.assign({},x,{name:member(r,x.did)?.heroId===x.hero?actorName(r,x.did):x.did==='npc:'+x.hero&&placeRoom(D.get(x.hero))===r?(D.get(x.hero)||{}).name||'NPC':x.did==='statnpc:'+x.hero&&npcShown286(p,x.did,x.hero)?statNpc284(r,x.hero)?.fighter.name||'NPC':'Участник'});}),storages:p.storages.filter(function(s){var z=siteRecord(p,storeSite(p,r,s)||'field');if(did!==MASTER&&(s.owner&&npcPrivate286(p,s.owner.did,s.owner.hero)||storeEscort223(s)&&npcPrivate286(p,storeEscort223(s).did,storeEscort223(s).hero)||s.access==='private'&&!ownsStore(s,did,member(r,did)?.heroId)||z&&(z.hidden||z.geo282&&!publicGeo282(p,z.id))&&!knownCamp220(p,z.id,did,member(r,did)?.heroId)))return false;return s.kind!=='site'||did===MASTER||s.sharedSite218&&Number(member(r,did)?.build)>=218||s.owner&&s.owner.did===did&&member(r,did)?.heroId===s.owner.hero;}).map(function(s){var user=member(r,did),access=storeAccess(p,r,s,did,user&&user.heroId);return {site:s.site,...(s.discovery282?{discovery282:true}:{}),...(s.claim286?{claim286:true}:{}),resolvedSite218:storeSite(p,r,s)||'field',campParked221:!!s.campParked221,campTravel221:!!(s.campTravel221||s.carrier),wholeMove221:!s.owner||did===MASTER||s.owner.did===did&&s.owner.hero===user?.heroId,siteName:s.id==='chest'?'Общее хранилище':s.awaitingEscort223?'Ожидает назначения':siteLabel(p,storeSite(p,r,s)||'field'),escortName223:escortName223(r,storeEscort223(s)),purchaseOwner223:escortName223(r,s.campOwner223),ownership:s.ownership,access:s.access,awaitingEscort223:!!s.awaitingEscort223,carrier:s.carrier,accessible:access,id:s.id,name:s.name,kg:s.kg,caps:s.caps,items:access?s.items:[],used:usage(r,p,s),kind:s.kind,sharedSite218:!!s.sharedSite218,slots:s.slots,shell:s.shell,vehicle:s.vehicle,returning:!!s.returning,owner:!s.ownerHidden||did===MASTER||s.owner&&s.owner.did===did||manager(p,did)?s.owner:null};}),
       requests:p.requests.filter(function(q){return requestVisible(q,p,did)&&(q.status==='pending'||q.status==='delivery');}).concat(p.requests.filter(function(q){return requestVisible(q,p,did)&&(q.status==='applied'||q.status==='rejected');}).slice(-80)),
       holds:p.holds.filter(function(h){return h.did===did;}),reserved:p.holds.filter(function(h){return h.masterPrivate?did===MASTER||did===h.did:!h.hidden||h.did===did||manager(p,did);}).map(function(h){return {id:h.id,kind:h.kind,storage:h.storage,qty:h.qty,name:h.kind==='item'||h.kind==='container'?itemName(h.bundle):['shop','garage','campCollect'].includes(h.kind)?h.label:'Казна',did:h.did};}),
       receipts:p.receipts.filter(function(x){return x.did===did&&arr(ids).indexOf(x.id)>=0;}),log:logs,logCount:visibleLogs.length,logOffset:Math.max(0,Number(offset)||0),me:did};
@@ -2322,10 +2376,10 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   }
   function geoHeroHtml282(x){
     if(window.SW_CLOUD_RUNTIME)return '';
-    var z=geo282(x.p,x.site),rows=arr(x.p.locations).filter(a=>a.geo282),out='<details class="party-panel"><summary>Города, области и вложенные места · '+rows.length+'</summary>'+rows.map(a=>'<div class="row"><span class="rm">'+esc(geoLabel282(x.p,a))+' · '+esc(a.kind282)+'</span>'+btn('campEnter218','Перейти',a.id,'',!x.ready||x.site===a.id)+(!x.r?btn('geoEditOpen282','Изменить',a.id):'')+'</div>').join('')+(!x.r?btn('geoEditOpen282','Создать место',''):'')+'</details>';
-    if(x.r&&(x.npc||Number(x.r.masterBuild)>=282)){
+    var z=geo282(x.p,x.site),rows=arr(x.p.locations).filter(a=>a.geo282),out='<details class="party-panel"><summary>Города, области и вложенные места · '+rows.length+'</summary>'+rows.map(a=>'<div class="row"><span class="rm">'+esc(geoLabel282(x.p,a))+' · '+esc(a.kind282)+'</span>'+btn('campEnter218','Перейти',a.id,'',!x.ready||x.site===a.id||!geoReachable286(x.p,a.id))+(!x.r?btn('geoEditOpen282','Изменить',a.id):'')+'</div>').join('')+(!x.r?btn('geoEditOpen282','Создать место',''):'')+'</details>';
+    if(z&&x.r&&(x.npc||Number(x.r.masterBuild)>=282)){
       var loot=arr(x.p.storages).filter(st=>st.site===z.id&&st.sharedSite218&&st.accessible!==false&&st.discovery282);
-      out+=loot.map(st=>'<div class="party-panel"><h4>Открытая добыча</h4>'+st.items.map(e=>'<div class="row"><span class="rm">'+esc(itemName(e.bundle))+' ×'+e.bundle.root.qty+'</span>'+inp('geo-take-'+e.id,1,1,e.bundle.root.qty)+btn('geoTake282','Получить / запросить',e.id,'data-store="'+esc(st.id)+'"',!x.ready)+'</div>').join('')+'</div>').join('');
+      out+=loot.map(st=>'<div class="party-panel"><h4>'+(st.claim286?'Личный тайник':'Открытая добыча')+'</h4>'+st.items.map(e=>'<div class="row"><span class="rm">'+esc(itemName(e.bundle))+' ×'+e.bundle.root.qty+'</span>'+inp('geo-take-'+e.id,1,1,e.bundle.root.qty)+btn('geoTake282','Получить / запросить',e.id,'data-store="'+esc(st.id)+'"',!x.ready)+'</div>').join('')+'</div>').join('');
 
       if(x.npc)return out;
       if(Number(x.r.masterBuild)>=285&&z){
@@ -2340,13 +2394,13 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   function geoMasterHtml282(r){
     if(window.SW_CLOUD_RUNTIME)return '';
     var p=party(r),rows=arr(p.locations).filter(z=>z.geo282);
-    return '<details class="party-panel"><summary>Города, области, исследуемые места · '+rows.length+'</summary>'+btn('geoEditOpen282','Создать место','','data-master="1"')+rows.map(z=>'<div class="party-panel"><b>'+esc(geoLabel282(p,z))+'</b><p class="sub">'+esc(z.kind282)+' · '+(publicGeo282(p,z.id)?'Открыто':'Скрыто')+'</p>'+btn('geoEditOpen282','Изменить',z.id,'data-master="1"')+btn('checkOpen285','Проверки',z.id)+(z.explore282?btn('geoLootOpen282','Добыча',z.id):'')+'</div>').join('')+'<h4>Полные NPC: место / сопровождение</h4>'+arr(D.S.chars).filter(c=>placeRoom(c)===r).map(c=>{var f=arr(p.follow282).find(a=>!a.stat&&a.npc===c.id);return '<div class="party-panel"><b>'+esc(c.name)+'</b>'+options(locations(p).filter(z=>knownCamp220(p,z.id,'npc:'+c.id,c.id)).map(z=>['site:'+z.id,geoLabel282(p,z)]).concat(arr(r.players).filter(m=>m.heroId&&!m.kicked).map(m=>['did:'+m.did,'Следовать за '+actorName(r,m.did)])),'geo-npc-'+c.id,f?'did:'+f.did:'site:'+present(p,'npc:'+c.id,c.id))+btn('geoFollowSave282','Назначить',c.id)+'</div>';}).join('')+'<h4>Статблоки NPC · местоположение только ведущему</h4>'+arr(r.npcs).filter(n=>statNpc284(r,n.id)).map(n=>{var f=arr(p.follow282).find(a=>a.stat&&a.npc===n.id);return '<div class="party-panel"><b>'+esc(n.fighter.name)+'</b>'+options(locations(p).filter(z=>mayEnter(p,z.id)).map(z=>['site:'+z.id,geoLabel282(p,z)]).concat(arr(r.players).filter(m=>m.heroId&&!m.kicked).map(m=>['did:'+m.did,'Следовать за '+actorName(r,m.did)])),'geo-stat-'+n.id,f?'did:'+f.did:'site:'+present(p,'statnpc:'+n.id,n.id))+btn('geoFollowSave282','Назначить',n.id,'data-stat="1"')+'</div>';}).join('')+'</details>';
+    return '<details class="party-panel"><summary>Города, области, исследуемые места · '+rows.length+'</summary>'+btn('geoEditOpen282','Создать место','','data-master="1"')+rows.map(z=>'<div class="party-panel"><b>'+esc(geoLabel282(p,z))+'</b><p class="sub">'+esc(z.kind282)+' · '+(publicGeo282(p,z.id)?geoReachable286(p,z.id)?'Открыто':'Известно · закрыто':'Скрыто')+'</p>'+btn('geoEditOpen282','Изменить',z.id,'data-master="1"')+btn('checkOpen285','Проверки',z.id)+(publicGeo282(p,z.id)?btn('geoAccess286',z.closed286?'Открыть доступ':'Закрыть доступ',z.id,'data-closed="'+(z.closed286?'0':'1')+'"'):'')+(z.explore282?btn('geoLootOpen282','Добыча',z.id):'')+'</div>').join('')+'<h4>Полные NPC: место / сопровождение</h4>'+arr(D.S.chars).filter(c=>placeRoom(c)===r).map(c=>{var f=arr(p.follow282).find(a=>!a.stat&&a.npc===c.id);return '<div class="party-panel"><b>'+esc(c.name)+'</b>'+options(locations(p).filter(z=>mayEnter(p,z.id)).map(z=>['site:'+z.id,geoLabel282(p,z)]).concat(arr(r.players).filter(m=>m.heroId&&!m.kicked).map(m=>['did:'+m.did,'Следовать за '+actorName(r,m.did)])),'geo-npc-'+c.id,f?'did:'+f.did:'site:'+present(p,'npc:'+c.id,c.id))+btn('geoFollowSave282','Назначить',c.id)+btn('geoNpcReveal286',npcPrivate286(p,'npc:'+c.id,c.id)?'Показать':'Скрыть размещение',c.id,'data-visible="'+(npcPrivate286(p,'npc:'+c.id,c.id)?'1':'0')+'"')+'</div>';}).join('')+'<h4>Статблоки NPC · местоположение только ведущему</h4>'+arr(r.npcs).filter(n=>statNpc284(r,n.id)).map(n=>{var f=arr(p.follow282).find(a=>a.stat&&a.npc===n.id);return '<div class="party-panel"><b>'+esc(n.fighter.name)+'</b>'+options(locations(p).filter(z=>mayEnter(p,z.id)).map(z=>['site:'+z.id,geoLabel282(p,z)]).concat(arr(r.players).filter(m=>m.heroId&&!m.kicked).map(m=>['did:'+m.did,'Следовать за '+actorName(r,m.did)])),'geo-stat-'+n.id,f?'did:'+f.did:'site:'+present(p,'statnpc:'+n.id,n.id))+btn('geoFollowSave282','Назначить',n.id,'data-stat="1"')+btn('geoNpcReveal286',npcShown286(p,'statnpc:'+n.id,n.id)?'Скрыть размещение':'Показать',n.id,'data-stat="1" data-visible="'+(npcShown286(p,'statnpc:'+n.id,n.id)?'0':'1')+'"')+'</div>';}).join('')+'</details>';
   }
   D.geoNpcRemoved284=function(r,n){
     if(window.SW_CLOUD_RUNTIME||!r||!n||n.heroId)return;
     var p=party(r),did='statnpc:'+n.id,old=present(p,did,n.id);
     if(!arr(p.presence).some(a=>a.did===did)&&!arr(p.follow282).some(f=>f.stat&&f.npc===n.id))return;
-    p.presence=arr(p.presence).filter(a=>a.did!==did);p.follow282=arr(p.follow282).filter(f=>!f.stat||f.npc!==n.id);
+    p.npcPrivacy286=arr(p.npcPrivacy286).filter(a=>a.did!==did);p.presence=arr(p.presence).filter(a=>a.did!==did);p.follow282=arr(p.follow282).filter(f=>!f.stat||f.npc!==n.id);
     retireCamp218(p,r,old,false);p.rev++;
   };
   A.geoEditOpen282=function(id,el){if(window.SW_CLOUD_RUNTIME)return;var master=el?.dataset?.master==='1',r=master&&hostRoom(D.ui.campMasterRoom),x=!master&&campContext(D.cur()),p=r?party(r):x&&!x.r&&x.p;if(!p||master&&!canHost())return;var z=id&&geo282(p,id);if(id&&!z)return;
@@ -2361,7 +2415,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
   A.geoSearch282=function(id){var x=campContext(D.cur());if(!x?.r||x.npc||!x.ready||window.SW_CLOUD_RUNTIME)return;campRun(x,{type:'geoSearch282',site:id});D.render(true);};
   function geoLootHtml282(r,z){
     var p=party(r),groups=geoDrafts282(p).filter(g=>g.site===z.id),attempts=geoAttempts282(p).filter(a=>a.site===z.id&&a.status==='pending');
-    return '<p class="sub">Никаких покупок. Скрытая группа не отправляется игрокам до раскрытия. Для собственного предмета сначала создайте определение в обычном редакторе лавки.</p><label class="fld">Название группы<input id="geo-loot-name282" maxlength="100" value="Находка"></label><label class="fld">Предмет'+options(D.GEAR().map(g=>[g.id,g.n]),'geo-loot-item282','')+'</label><label class="fld">Количество '+inp('geo-loot-qty282',1,1,100)+'</label><label class="tg"><input type="checkbox" id="geo-loot-hidden282" checked> Скрытая группа</label>'+options([['','Новая группа']].concat(groups.filter(g=>!g.opened&&g.hidden).map(g=>[g.id,'Дополнить: '+g.name])),'geo-loot-group282','')+btn('geoLootAdd282','Добавить',z.id)+(!window.SW_CLOUD_RUNTIME&&D.generator284?btn('generatorOpen284','Генератор добычи','treasure','data-source="discovery" data-room="'+esc(r.id)+'" data-site="'+esc(z.id)+'"'):'')+groups.map(g=>'<div class="row"><span class="rm">'+esc(g.name)+' · '+(g.opened?'Раскрыто':g.bundles.map(b=>esc(itemName(b))+' ×'+b.root.qty).join(', '))+'</span>'+(!g.opened?btn('geoReveal282','Открыть всем',g.id,'data-site="'+esc(z.id)+'"',!publicGeo282(p,z.id)):'')+'</div>').join('')+attempts.map(a=>'<div class="party-panel"><b>'+esc(actorName(r,a.did))+' · Внимание</b>'+options([['','Выберите группу']].concat(groups.filter(g=>!g.opened).map(g=>[g.id,g.name])),'geo-result-'+a.id,'')+btn('geoJudge282','Успех',a.id,'data-site="'+esc(z.id)+'" data-success="1"')+btn('geoJudge282','Неудача',a.id,'data-site="'+esc(z.id)+'"')+'</div>').join('');
+    return '<p class="sub">Никаких покупок. Скрытая группа не отправляется игрокам до раскрытия. Для собственного предмета сначала создайте определение в обычном редакторе лавки.</p><label class="fld">Название группы<input id="geo-loot-name282" maxlength="100" value="Находка"></label><label class="fld">Предмет'+options(D.GEAR().map(g=>[g.id,g.n]),'geo-loot-item282','')+'</label><label class="fld">Количество '+inp('geo-loot-qty282',1,1,100)+'</label><label class="tg"><input type="checkbox" id="geo-loot-hidden282" checked> Скрытая группа</label><label class="tg"><input type="checkbox" id="geo-loot-private286"> Личный тайник (после полного доступа)</label>'+options([['','Этап полного доступа']].concat(checkConfig285(p,z.id).steps.filter(a=>!a.hidden).map(a=>[a.id,a.name])),'geo-loot-access286','')+options([['','Новая группа']].concat(groups.filter(g=>!g.opened&&g.hidden).map(g=>[g.id,'Дополнить: '+g.name])),'geo-loot-group282','')+btn('geoLootAdd282','Добавить',z.id)+(!window.SW_CLOUD_RUNTIME&&D.generator284?btn('generatorOpen284','Генератор добычи','treasure','data-source="discovery" data-room="'+esc(r.id)+'" data-site="'+esc(z.id)+'"'):'')+groups.map(g=>'<div class="row"><span class="rm">'+esc(g.name)+' · '+(g.opened?(g.claim286?'Личный тайник выдан':'Раскрыто'):g.bundles.map(b=>esc(itemName(b))+' ×'+b.root.qty).join(', '))+'</span>'+(!g.opened&&!g.private286?btn('geoReveal282','Открыть всем',g.id,'data-site="'+esc(z.id)+'"',!publicGeo282(p,z.id)):'')+'</div>').join('')+attempts.map(a=>'<div class="party-panel"><b>'+esc(actorName(r,a.did))+' · Внимание</b>'+options([['','Выберите группу']].concat(groups.filter(g=>!g.opened).map(g=>[g.id,g.name])),'geo-result-'+a.id,'')+btn('geoJudge282','Успех',a.id,'data-site="'+esc(z.id)+'" data-success="1"')+btn('geoJudge282','Неудача',a.id,'data-site="'+esc(z.id)+'"')+'</div>').join('');
   }
   A.geoLootOpen282=function(id){var r=hostRoom(D.ui.campMasterRoom),z=r&&geo282(party(r),id);if(!z?.explore282||!canHost()||window.SW_CLOUD_RUNTIME)return;D.partyHostModal(D.mh('Добыча · '+z.name,geoLootHtml282(r,z),btn('campMasterOpen','Назад',r.id,'data-back="1"')),true);};
   function geoLootCmd282(cmd){var r=hostRoom(D.ui.campMasterRoom);if(!r||!canHost()||window.SW_CLOUD_RUNTIME)return;var ret=hostCommand(r,MASTER,Object.assign({id:uid(),expected:party(r).rev},cmd));say(ret?.ok?'Сохранено':ret?.why||'Операция недоступна',ret?.ok?'ok':'err');if(ret?.ok)A.geoLootOpen282(cmd.site);}
@@ -2372,13 +2426,13 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     var it=document.getElementById('geo-loot-item282'),q=document.getElementById('geo-loot-qty282'),n=document.getElementById('geo-loot-name282');
     if(!it||!q||!n)return false;it.value=p.item;q.value=String(p.qty);n.value=(p.description||D.gd(p.item).n).slice(0,100);return true;
   };
-  A.geoLootAdd282=function(id){geoLootCmd282({type:'geoLoot282',site:id,group:val('geo-loot-group282'),name:val('geo-loot-name282'),item:val('geo-loot-item282'),qty:qty('geo-loot-qty282'),hidden:D.chk('geo-loot-hidden282')});};
+  A.geoLootAdd282=function(id){geoLootCmd282({type:'geoLoot282',site:id,group:val('geo-loot-group282'),name:val('geo-loot-name282'),item:val('geo-loot-item282'),qty:qty('geo-loot-qty282'),hidden:D.chk('geo-loot-hidden282'),private286:D.chk('geo-loot-private286'),accessStep286:val('geo-loot-access286')});};
   A.geoReveal282=function(id,el){geoLootCmd282({type:'geoReveal282',group:id,site:el.dataset.site});};
   A.geoJudge282=function(id,el){geoLootCmd282({type:'geoJudge282',site:el.dataset.site,attempt:id,success:el.dataset.success==='1',group:val('geo-result-'+id)});};
   function checkMasterHtml285(r,z){
     var p=party(r),cfg=checkConfig285(p,z.id),steps=cfg.steps,rows=checkRows285(p).filter(a=>a.site===z.id),pending=rows.filter(a=>a.status==='pending'),u=D.ui.checkEdit285;
     var edit=u&&u.site===z.id?u.steps:steps,params=D.AT.map(a=>['attr:'+a.id,a.n]).concat(D.SS.map(a=>[a.id,a.n]));
-    return '<p class="sub">Сложности и скрытые этапы видны только ведущему. Физические броски подтверждает ведущий.</p><label class="fld">Бесплатно на проверку'+inp('check-free285',u?.free??cfg.free,0,20)+'</label><div class="compact-grid285">'+edit.map((a,i)=>'<details class="party-panel"><summary>'+esc(a.name||'Новый этап')+'</summary><label class="fld">Название<input id="check-name-'+i+'" value="'+esc(a.name)+'" maxlength="100"></label>'+options(params,'check-param-'+i,a.param)+'<label class="fld">Сложность'+inp('check-dc-'+i,a.dc,1,1000)+'</label><label class="fld">Модификатор'+inp('check-mod-'+i,a.mod,-100,100)+'</label><label class="fld">Попытки (-1 = общие)'+inp('check-allow-'+i,a.free??-1,-1,20)+'</label><label class="tg"><input type="checkbox" id="check-hide-'+i+'"'+(a.hidden?' checked':'')+'> Скрытый осмотр</label>'+options([['','Без условия']].concat(edit.slice(0,i).map(z=>[z.id,z.name])),'check-after-'+i,a.after)+options([['success','После успеха'],['failure','После неудачи']],'check-when-'+i,a.when)+btn('checkMove285','↑',String(i),'data-dir="-1"',i===0)+btn('checkMove285','↓',String(i),'data-dir="1"',i===edit.length-1)+btn('checkDelete285','Удалить',String(i))+'</details>').join('')+'</div>'+btn('checkAdd285','Добавить этап',z.id,'',edit.length>=20)+btn('checkSave285','Сохранить',z.id,'',pending.length>0)+checkJournalHtml285(r,z)+trapHtml285(r,z);
+    return '<p class="sub">Сложности и скрытые этапы видны только ведущему. Физические броски подтверждает ведущий.</p><label class="fld">Бесплатно на проверку'+inp('check-free285',u?.free??cfg.free,0,20)+'</label><div class="compact-grid285">'+edit.map((a,i)=>'<details class="party-panel"><summary>'+esc(a.name||'Новый этап')+'</summary><label class="fld">Название<input id="check-name-'+i+'" value="'+esc(a.name)+'" maxlength="100"></label>'+options(params,'check-param-'+i,a.param)+'<label class="fld">Сложность'+inp('check-dc-'+i,a.dc,1,1000)+'</label><label class="fld">Модификатор'+inp('check-mod-'+i,a.mod,-100,100)+'</label><label class="fld">Попытки (-1 = общие)'+inp('check-allow-'+i,a.free??-1,-1,20)+'</label><label class="tg"><input type="checkbox" id="check-hide-'+i+'"'+(a.hidden?' checked':'')+'> Скрытый осмотр</label>'+options([['','Без условия']].concat(edit.slice(0,i).map(z=>[z.id,z.name])),'check-after-'+i,a.after)+options([['success','После успеха'],['failure','После неудачи']],'check-when-'+i,a.when)+btn('checkMove285','↑',String(i),'data-dir="-1"',i===0)+btn('checkMove285','↓',String(i),'data-dir="1"',i===edit.length-1)+btn('checkDelete285','Удалить',String(i))+'</details>').join('')+'</div>'+btn('checkAdd285','Добавить этап',z.id,'',edit.length>=20)+btn('checkSave285','Сохранить',z.id,'',pending.length>0)+checkJournalHtml285(r,z)+trapHtml285(r,z)+geoGroupHtml286(r,z);
   }
   function checkJournalHtml285(r,z){
     var p=party(r),steps=checkConfig285(p,z.id).steps,rows=checkRows285(p).filter(a=>a.site===z.id),pending=rows.filter(a=>a.status==='pending');
@@ -2398,6 +2452,13 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     var ret=hostCommand(x.r,MASTER,{type:'trapConfig285',id:uid(),expected:x.u.rev,site:x.z.id,trap:t});say(ret?.ok?'Ловушка сохранена':ret?.why||'Не сохранено',ret?.ok?'ok':'err');if(ret?.ok)A.checkOpen285(x.z.id);};
   A.trapApply285=function(id){var x=checkEditor285(),e=x&&trapEvents285(party(x.r)).find(a=>a.id===id);if(!e)return;var ret=hostCommand(x.r,MASTER,{type:'trapDamage285',id:uid(),expected:party(x.r).rev,site:x.z.id,event:id,damage:Number(val('trap-total-'+id)),saved:e.save?e.targets.filter(t=>D.chk('trap-saved-'+id+'-'+t.did)).map(t=>t.did):[]});say(ret?.ok?'Урон передан':ret?.why||'Не передан',ret?.ok?'ok':'err');if(ret?.ok)A.checkOpen285(x.z.id);};
   A.trapLaunch285=function(id){var x=checkEditor285();if(!x)return;var ret=hostCommand(x.r,MASTER,{type:'trapLaunch285',id:uid(),expected:party(x.r).rev,site:x.z.id,event:id});say(ret?.ok?'Сцена подготовлена, выберите карты':ret?.why||'Запуск недоступен',ret?.ok?'ok':'err');if(ret?.ok)A.checkOpen285(x.z.id);};
+  function geoGroupHtml286(r,z){
+    var p=party(r),cfg=checkConfig285(p,z.id),groups=arr(p.geoGroups286).filter(a=>a.source===z.id);
+    return '<details class="party-panel"><summary>Группы обнаружения</summary><p class="sub">Успех выбранной проверки открывает перечисленные места всем. Независимые скрытые тайники остаются скрыты.</p>'+cfg.steps.map(a=>'<details class="party-panel"><summary>'+esc(a.name)+'</summary>'+arr(p.locations).filter(q=>q.geo282&&q.id!==z.id).map(q=>'<label class="tg"><input type="checkbox" id="group-'+esc(a.id)+'-'+esc(q.id)+'"'+(groups.find(g=>g.step===a.id)?.sites.includes(q.id)?' checked':'')+'> '+esc(geoLabel282(p,q))+'</label>').join('')+btn('geoGroupSave286','Сохранить группу',a.id)+'</details>').join('')+'</details>';
+  }
+  A.geoGroupSave286=function(id){var x=checkEditor285();if(!x)return;var sites=arr(party(x.r).locations).filter(z=>z.geo282&&z.id!==x.z.id&&D.chk('group-'+id+'-'+z.id)).map(z=>z.id),res=hostCommand(x.r,MASTER,{type:'geoGroup286',id:uid(),site:x.z.id,expected:x.u.rev,step:id,sites});say(res?.ok?'Группа сохранена':res?.why||'Не сохранено',res?.ok?'ok':'err');if(res?.ok)A.checkOpen285(x.z.id);};
+  A.geoAccess286=function(id,el){campMasterCmd({type:'geoAccess286',site:id,closed:el.dataset.closed==='1'});};
+  A.geoNpcReveal286=function(id,el){campMasterCmd({type:'geoNpcReveal286',npc:id,stat:el.dataset.stat==='1',visible:el.dataset.visible==='1'});};
   function checkEditor285(){var u=D.ui.checkEdit285,r=u&&hostRoom(u.room),z=r&&geo282(party(r),u.site);return !!z&&canHost()&&!window.SW_CLOUD_RUNTIME?{u,r,z}:null;}
   function checkRead285(x){var u=x.u;u.free=Number(val('check-free285'));u.steps=u.steps.map((a,i)=>({id:a.id,name:val('check-name-'+i),param:val('check-param-'+i),dc:Number(val('check-dc-'+i)),mod:Number(val('check-mod-'+i)),free:Number(val('check-allow-'+i))===-1?null:Number(val('check-allow-'+i)),hidden:D.chk('check-hide-'+i),after:val('check-after-'+i),when:val('check-when-'+i)}));}
   function checkRender285(x){D.partyHostModal(D.mh('Проверки · '+esc(x.z.name),checkMasterHtml285(x.r,x.z),btn('campMasterOpen','Назад',x.r.id,'data-back="1"')),true);}
