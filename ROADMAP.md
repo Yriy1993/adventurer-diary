@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07C1b — 2 января 2027, b280, BROWSER_REQUIRED/BLOCKED
+
+Controlled actual treasury UI + HTTP PASS; independent browser validation of isolated namespace, real Web Locks/F5/cross-tab and three profiles before adding other domains. 07C2/08 not started; production off. [Report and manual protocol](CLOUD_07C1B_REPORT.md).
+
 ## CLOUD-07C1a — 2 января 2027, b280
 
 Controlled boundary PASS, actual browser REQUIRED. Local loopback authenticated isolated profiles and writer ownership, no legacy transport/real saves. Next one treasury runtime path only. [Report](CLOUD_07C1A_REPORT.md).

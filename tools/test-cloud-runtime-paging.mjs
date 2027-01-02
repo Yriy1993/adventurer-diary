@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {planPagedFinish,PageAssembler,fingerprint} from '../cloud/runtime-paging.mjs';
+import {planPagedFinish as nodePlan,fingerprint as nodeFingerprint} from '../cloud/game-paging-fixture.mjs';
+const scope={providerId:'yandex',accountRef:'a',campaignId:'fixture-07b-codec',actorId:'gm'},peer={...scope,actorId:'p1'},peer2={...scope,actorId:'p2'};
+const op={protocol:1,scope,id:'finish:c',epoch:'e',baseRevision:0,kind:'game.finish',createdAt:1,payload:{actorId:peer.actorId,operationId:'x',fingerprint:'a'.repeat(64),claimId:'c',result:{ok:true,why:'',status:'applied'},views:[{actorId:peer.actorId,view:{type:'view',rev:1,note:'Только вымышленная запись 🎲'.repeat(80)}},{actorId:peer2.actorId,view:{type:'view',rev:1,note:'empty'}}]}};
+const claim={claimAt:1};
+let count=0;const check=(n,f)=>{f();count++;console.log('PASS '+n);};
+const a=await planPagedFinish(op,claim),b=nodePlan(op,claim);
+check('browser WebCrypto plan bytes/manifests/stage/finish equal existing Node fixture',()=>assert.deepEqual(a,b));
+const f=await fingerprint(op);check('canonical fingerprint exact',()=>assert.equal(f,nodeFingerprint(op)));
+const m=a.manifests[0].manifest,s={scope:peer,epoch:'e',revision:1,eventCursor:1,state:{mode:'synthetic-game-fixture',partyManifest:m}};
+const batches=a.stage.filter(x=>x.payload.recipient===peer.actorId).map(x=>({type:'game-pages',scope:peer,epoch:'e',revision:1,eventCursor:1,manifest:m,pages:x.payload.pages}));
+let p=new PageAssembler(s,peer,'e');for(const batch of batches)p.addBatch(batch);const result=await p.complete();
+check('bounded assembly roundtrips actual Unicode view across batches',()=>assert.deepEqual(result.state.party,op.payload.views[0].view));
+p=new PageAssembler(s,peer,'e');assert.throws(()=>p.addBatch({...batches[0],revision:2}));await assert.rejects(p.complete());check('mixed revision discarded',()=>assert(p.failed));
+p=new PageAssembler(s,peer,'e');const bad=structuredClone(batches[0]);bad.pages[0].chunk=(bad.pages[0].chunk[0]==='A'?'B':'A')+bad.pages[0].chunk.slice(1);p.addBatch(bad);for(const batch of batches.slice(1))p.addBatch(batch);await assert.rejects(p.complete());check('tampered payload rejected by WebCrypto hash',()=>assert(p.failed));
+let rejected=false;try{await planPagedFinish({...op,payload:{...op.payload,views:[{actorId:'p1',view:{type:'view',note:'x'.repeat(13000)}}]}},claim);}catch(e){rejected=e.code==='invalid';}check('oversize rejected before unbounded page plan',()=>assert(rejected));
+console.log(count+' PASS browser-compatible codec (Node WebCrypto execution)');

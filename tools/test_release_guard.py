@@ -51,7 +51,11 @@ class ReleaseGuardTest(unittest.TestCase):
             for name in guard.WIZARD_RUNTIME:
                 self.write(name, "synthetic browser ESM")
             self.write("app6.js", "import('./cloud/financial-demo.mjs');import('./cloud/provisioning-wizard.mjs')")
-        self.write("index.html", f"var BUILD = '{n}'; var CORE = {array(core)}; var PATCHES = [];")
+        if n >= 280:
+            shell |= guard.DEMO_280_RUNTIME
+            for name in guard.DEMO_280_RUNTIME:self.write(name,"synthetic local client")
+        marker=" SW_DEMO_REQUIRED; SW_DEMO_BOOT;" if n>=280 else ""
+        self.write("index.html", f"var BUILD = '{n}'; var CORE = {array(core)}; var PATCHES = [];"+marker)
         self.write("sw.js", f"var CACHE = 'swdeluxe{n}'; var SHELL = {array(shell)};")
         self.write("manifest.webmanifest", json.dumps({"start_url":"./index.html","icons":[{"src":"icon.svg"}]}))
         self.write("README.md", "[Legal](DISCLAIMER.md)")
@@ -100,6 +104,19 @@ class ReleaseGuardTest(unittest.TestCase):
         self.write("cloud/provisioning-wizard.mjs", "import {x} from './provisioning-fixtures.mjs'")
         self.commit()
         self.assertEqual(self.errors(), [])
+
+    def test_positive_b280_local_client(self):
+        self.build(280);self.commit();self.assertEqual(self.errors(), [])
+    def test_b280_requires_client_precache(self):
+        self.build(280);(self.repo/"cloud/runtime-game.mjs").unlink();self.commit()
+        self.assertTrue(any("b280+" in e for e in self.errors()))
+    def test_b280_rejects_unapproved_runtime_import_and_backend(self):
+        self.build(280);self.write("cloud/runtime-game.mjs","import x from 'node:crypto';");self.write("cloud/yandex/demo_runtime.py","synthetic server");self.commit()
+        self.assertTrue(any("unapproved b280" in e for e in self.errors()))
+        self.assertTrue(any("cloud/yandex/demo_runtime.py" in e for e in self.errors()))
+    def test_b279_rejects_b280_client(self):
+        self.build(279);self.write("cloud/runtime-game.mjs","synthetic client");self.commit()
+        self.assertTrue(any("approved only for b280" in e for e in self.errors()))
 
     def test_b278_requires_wizard_fixture(self):
         self.build(278)

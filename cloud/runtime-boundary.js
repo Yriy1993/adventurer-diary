@@ -6,7 +6,7 @@
  const MODE='synthetic-loopback-07c1',KEY='swdeluxe.v17',id=x=>typeof x==='string'&&/^[A-Za-z0-9_.:-]{1,128}$/.test(x);
  const blocked=()=>{throw new Error('Demo writer fenced');};
  function validate(p){
-  if(!p||p.mode!==MODE||!['gm','player'].includes(p.role)||!p.scope||!id(p.scope.actorId)||!id(p.scope.campaignId)||!p.scope.campaignId.startsWith('fixture-07b-')||!id(p.scope.accountRef)||!id(p.scope.providerId)||!id(p.epoch)||!id(p.masterDid)||!id(p.did)||p.namespace!=='demo07c1:'+p.scope.campaignId+':'+p.scope.actorId||p.code!=='DEMO07C1'||typeof p.csrf!=='string'||p.csrf.length<32||!Number.isInteger(p.expiresIn)||p.expiresIn<=0||!Array.isArray(p.members)||p.members.length!==2||p.members.some(m=>!id(m.did)||!id(m.heroId))||new Set(p.members.map(m=>m.did)).size!==2||new Set(p.members.map(m=>m.heroId)).size!==2)blocked();
+  if(!p||p.mode!==MODE||!['gm','player'].includes(p.role)||!p.scope||!id(p.scope.actorId)||!id(p.scope.campaignId)||!p.scope.campaignId.startsWith('fixture-07b-')||!id(p.scope.accountRef)||!id(p.scope.providerId)||!id(p.epoch)||!id(p.masterDid)||!id(p.did)||p.namespace!=='demo07c1:'+p.scope.campaignId+':'+p.scope.actorId||p.code!=='DEMO07C1'||![40,Number.MAX_SAFE_INTEGER-1].includes(p.initialMoney)||typeof p.csrf!=='string'||p.csrf.length<32||!Number.isInteger(p.expiresIn)||p.expiresIn<=0||!Array.isArray(p.members)||p.members.length!==2||p.members.some(m=>!id(m.did)||!id(m.heroId))||new Set(p.members.map(m=>m.did)).size!==2||new Set(p.members.map(m=>m.heroId)).size!==2)blocked();
   if(p.role==='gm'?(p.did!==p.masterDid||p.heroId!==null||p.members.some(m=>!id(m.actorId))):(p.heroId==null||p.members.filter(m=>m.did===p.did&&m.heroId===p.heroId).length!==1))blocked();
   return Object.freeze({...p,scope:Object.freeze({...p.scope}),members:Object.freeze(p.members.map(m=>Object.freeze({...m})))});
  }
@@ -28,17 +28,22 @@
   // The actual server supplies this script only on the authenticated /demo/app
   // document. No URL switch can activate the normal app.
   if(w.location.protocol!=='http:'||w.location.hostname!=='127.0.0.1'||w.location.pathname!=='/demo/app'||w.location.hash||w.location.search||!w.isSecureContext||!w.navigator.locks?.request)blocked();
-  let active=false,held=false,releaseLock,lease=0,holder=null,timer=null,permit=0,initialized=false,stopped=false,p=null;
+  let active=false,held=false,releaseLock,lease=0,holder=null,timer=null,permit=0,initialized=false,mounted=false,stopped=false,p=null,uiAllowed=()=>false;
   const mono=()=>w.performance.now(), wall=()=>Date.now();
   let wallLease=0;
   const owned=()=>held&&active&&!stopped&&mono()<lease&&wall()<wallLease;
   const canonicalWrite=()=>owned()&&permit>0;
   function show(msg){const e=w.document.getElementById('boot');if(e){e.style.display='';const b=w.document.getElementById('bm');if(b)b.textContent=msg;}const status=w.document.getElementById('net');if(status)status.textContent=msg;}
   const request=async(path,data={},withOwner=false)=>{
+   if(!['session','claim','renew','release','configure','rpc','recovery'].includes(path))blocked();
    const headers={'Content-Type':'application/json'};if(p)headers['X-Demo-CSRF']=p.csrf;if(withOwner){if(!holder)blocked();headers['X-Demo-Holder']=holder;}
    const b=JSON.stringify(data);if(new TextEncoder().encode(b).length>8192)blocked();
    const res=await w.fetch('/demo/'+path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers,body:b});
-   const raw=await res.text();if(new TextEncoder().encode(raw).length>8192)blocked();
+   const len=res.headers?.get('Content-Length');if(len!==null&&len!==undefined&&(!/^\d+$/.test(len)||Number(len)>8192))blocked();
+   const reader=res.body?.getReader();if(!reader)blocked();let size=0;const chunks=[];
+   try{while(true){const item=await reader.read();if(item.done)break;if(!(item.value instanceof Uint8Array)||size+item.value.length>8192){await reader.cancel();blocked();}chunks.push(item.value);size+=item.value.length;}}finally{reader.releaseLock();}
+   const all=new Uint8Array(size);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.length;}
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(all);
    let json;try{json=JSON.parse(raw);}catch{blocked();}
    return {status:res.status,data:json};
   };
@@ -81,6 +86,7 @@
       for(const event of ['pagehide','freeze'])w.addEventListener(event,()=>fence(),{capture:true});
       w.addEventListener('pageshow',e=>{if(e.persisted)fence();},{capture:true});
       w.document.addEventListener('visibilitychange',()=>{if(!owned())fence();});
+      w.document.addEventListener('freeze',()=>fence(),{capture:true});
       w.addEventListener('offline',()=>fence('Нет связи. Сохранение и транспорт остановлены.'));
       timer=w.setTimeout(heartbeat,4000);
       // The Web Locks callback remains pending for the full writer lifecycle.
@@ -88,6 +94,11 @@
      }catch(e){fence();reject(e);}
     }).catch(reject);
    });
+   function transact(fn){
+    if(!owned()||!initialized||permit!==0||typeof fn!=='function')blocked();
+    permit++;
+    try{const out=fn();if(out&&typeof out.then==='function')blocked();return out;}finally{permit--;}
+   }
    const runtime=Object.freeze({
     mode:MODE,profile:p,owned,canonicalWrite,stop:fence,legacyAllowed:()=>false,
     initialize(D){
@@ -108,15 +119,19 @@
       initialized=true;return true;
      }finally{permit--;}
     },
-    // Stage A has no game mutation path. Stage B registers only treasury.
-    mount(D){if(!owned()||!initialized){fence();blocked();}const view=w.document.getElementById('view');if(view){view.innerHTML='<h2>Локальный облачный стенд</h2><p>Синтетический профиль. Игровые операции пока закрыты.</p><button id="demo-stop">Отключиться</button>';w.document.getElementById('demo-stop').addEventListener('click',()=>fence());}const top=w.document.getElementById('top');if(top)top.inert=true;},
+    async mount(D){if(!owned()||!initialized||mounted){fence();blocked();}mounted=true;
+     try{
+      const mod=await import('./runtime-game.mjs');if(!owned())blocked();
+      return mod.mountTreasury({D,root:w,runtime,transact,setUIAllowed:f=>{uiAllowed=f;}});
+     }catch(e){fence('Локальный игровой режим заблокирован: '+e.message);throw e;}
+    },
     request
    });
    // Non-writable marker, only after successful authenticated bootstrap/lock.
    Object.defineProperty(w,'SW_CLOUD_RUNTIME',{value:runtime,writable:false,configurable:false});
    // Block mutation/UI events until the explicit scoped screen has mounted.
    for(const event of ['click','dblclick','change','input','keydown','submit','drop','paste']){
-    w.document.addEventListener(event,e=>{if(e.target?.id==='demo-stop'&&owned())return;e.preventDefault();e.stopImmediatePropagation();},{capture:true});
+    w.document.addEventListener(event,e=>{if(owned()&&uiAllowed(e))return;e.preventDefault();e.stopImmediatePropagation();},{capture:true});
    }
    return runtime;
   }catch(e){fence('Локальное демо не открыто: '+(e.message||'ошибка владения'));throw e;}

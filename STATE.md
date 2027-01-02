@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-07C1b / b280 — BROWSER_REQUIRED / BLOCKED** (02.01.2027): actual app treasury controls + guarded local HTTP + canonical journal/outbox PASS in controlled VM/DOM (529 targeted checks incl. release projection). 13+15/52, exact receipt/crash/fiscal guards. Native browser, F5/cross-tab and desktop/mobile independent Codex validation required; production/main unchanged. [CLOUD_07C1B_REPORT.md](CLOUD_07C1B_REPORT.md).
+
 **CLOUD-07C1a / b280** (02.01.2027): isolated browser runtime boundary implemented and controlled PASS (226 checks). Explicit local bootstrap, role-scoped namespace, Web Locks owner and enclosed canonical save gate; real HTTP auth/lease tests. Actual browser REQUIRED; game paths closed until next substage. [CLOUD_07C1A_REPORT.md](CLOUD_07C1A_REPORT.md).
 
 **CLOUD-07C / b279 — BLOCKED** (02.01.2027): 07B3a/b/c PASS; actual guarded loopback HTTP 16 additional checks PASS, 605 total checks. Actual PWA integration blocked on transport ownership/canonical multi-domain journal and isolated save/single-writer fence. Runtime/main unchanged; do not begin 08. [CLOUD_07C_BOUNDARY_REPORT.md](CLOUD_07C_BOUNDARY_REPORT.md).

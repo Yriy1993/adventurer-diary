@@ -12,7 +12,7 @@
   function key(r){return D.campaignKey(r);}
   function now(){return Date.now();}
   function uid(){return D.uid()+'-'+Math.random().toString(36).slice(2,10);}
-  function api(){return D.net&&D.net.online;}
+  function api(){return D.campaignTransport?D.campaignTransport():D.net&&D.net.online;}
   function say(s,k){if(D.toast)D.toast(s,k||'i');}
   function campInputFocused(){
     var el=document.activeElement;
@@ -157,7 +157,7 @@
   function npcRoom(c){if(!canHost()||!c||c.campaign&&c.campaign.key||!Array.isArray(c.ge))return null;
     var matches=arr(D.S.rooms).filter(function(r){return arr(r.npcs).some(function(n){return n&&n.fighter&&n.heroId===c.id;});});return (c.hostCampaign&&matches.find(function(r){return r.id===c.hostCampaign.roomId;}))||(matches.length===1?matches[0]:null);}
   function placeRoom(c){var r=npcRoom(c);if(r)return r;if(!canHost()||!c||c.campaign&&c.campaign.key||!c.hostCampaign||!Array.isArray(c.ge))return null;return hostRoom(c.hostCampaign.roomId);}
-  function hostActive(r){var a=api();return a&&a.state&&a.state.active&&a.state.role==='host'&&D.net.state.room===r.id;}
+  function hostActive(r){var a=api();return a&&a.state&&a.state.active&&a.state.role==='host'&&D.net?.state.room===r.id;}
   function isExpanded(r){return !!(r.rulesData&&r.rulesData.rules&&r.rulesData.rules.setting&&r.rulesData.rules.setting.carryRules);}
   function sizeOf(it){return SIZES.indexOf(it&&it.sz)>=0?it.sz:'m';}
   function defOf(b,id){return arr(b.defs).find(function(d){return d.id===id;});}
@@ -1249,6 +1249,7 @@
     return result(false,'Неизвестная операция');
   }
   function hostCommand(r,did,cmd){
+    if(window.SW_CLOUD_RUNTIME&&(!window.SW_CLOUD_RUNTIME.canonicalWrite()||!api()?.allowHostCommand?.(r,did,cmd)))return null;
     if(!r||!obj(cmd)||!validId(cmd.id)||!validId(cmd.type)||!cleanJSON(cmd,0)||JSON.stringify(cmd).length>65000)return result(false,'Некорректная команда');
     var id=r.id,p=party(r),prior=p.receipts.find(function(v){return v.did===did&&v.id===cmd.id;});if(prior)return prior.result;
     // Never evict receipts: a old retry must remain idempotent. Local quota
@@ -1487,6 +1488,7 @@
     for(var i=0;i<bs.length;i++){var b=bs[i],sz=sizeOf(rootDef(b));if(!fitUsed(r,st,b,u,v.expanded))return false;u[sz]+=b.root.qty;u.kg+=weight(r,b);u.count++;}return true;
   }
   function queue(r,c,cmd){
+    if(window.SW_CLOUD_RUNTIME){if(!window.SW_CLOUD_RUNTIME.canonicalWrite()||!api()?.allowQueue?.(r,c,cmd))return false;cmd={type:'deposit',kind:'money',qty:cmd.qty};}
     if(!localReady(r,c)){say('Нет актуального снимка или герой ещё не подтверждён мастером','err');return false;}
     if((blockedPlace243.has(cmd.type)||cmd.type==='withdraw'&&chest(local(r,false)?.view||{},cmd.storage)?.kind==='site')&&blockPC243(c))return false;
     var why='Операция не сохранена: перепроверьте количество и место';
@@ -1526,14 +1528,17 @@
         if(cmd.kind==='money'){if(!positive(cmd.qty)||!moneyAdd(h,-cmd.qty))return false;}
         else{var x=extract(h,cmd.item,cmd.qty,cmd.split===true);if(!x.bundle){why=x.why;return false;}if(Number(r.masterBuild)<207&&hasInstanceEdits(x.bundle)){why='Для изменённого экземпляра требуется b207 у мастера';return false;}cmd.bundle=x.bundle;if(cmd.split){var old=D.netGearRows(h).find(function(z){return z.g.uid===cmd.item;});if(old)restore=cp(old.g);}var st=l.view&&l.view.storages.find(function(z){return z.id===(cmd.storage||'chest');}),sz=sizeOf(rootDef(x.bundle));if(!cachedFits(r,l.view,st,[x.bundle])){why='В сундуке нет свободного места';return false;}}
       }
-      l.out.push({command:cmd,at:now(),status:'pending',cost:cost,restore:restore});return true;
+      var row={command:cmd,at:now(),status:'pending',cost:cost,restore:restore};
+      if(window.SW_CLOUD_RUNTIME){row.cloudOp=api().makeOperation(l,cmd,row.at);row.cloudPhase='new';}
+      l.out.push(row);return true;
     });
     if(!done){say(why,'err');return false;}
     if(api()&&api().heroChanged)api().heroChanged();D.partyTick(true);repaint();return true;
   }
   function validView(v,did){return obj(v)&&(!v.wrecks240||Array.isArray(v.wrecks240)&&v.wrecks240.length<=30&&v.wrecks240.every(w=>obj(w)&&validId(w.id)&&typeof w.name==='string'&&validId(w.site)&&typeof w.permanent==='boolean'&&Array.isArray(w.people)&&w.people.length<=300&&w.people.every(a=>validId(a.did)&&validId(a.hero)&&typeof a.name==='string')&&wreckSourceValid240(w.items)))&&(!v.scene||sceneValid(v.scene))&&(!v.sceneException||sceneExceptionValid(v.sceneException)&&v.sceneException.did===did)&&restViewValid(v,did)&&v.type==='view'&&v.me===did&&(!v.clock||clockValid(v.clock))&&nonnegative(v.rev)&&nonnegative(v.money)&&Array.isArray(v.members)&&v.members.length<=300&&Array.isArray(v.storages)&&v.storages.length<=30&&v.storages.every(function(s){return obj(s)&&validId(s.id)&&obj(s.caps)&&obj(s.used)&&(!s.vehicle||obj(s.vehicle)&&s.vehicle.id===s.id&&typeof s.vehicle.name==='string'&&nonnegative(s.vehicle.rev)&&nonnegative(s.vehicle.speed)&&nonnegative(s.vehicle.wounds)&&Array.isArray(s.vehicle.crits)&&s.vehicle.crits.every(function(c){return typeof c==='string';}))&&Array.isArray(s.items)&&s.items.every(function(e){return obj(e)&&validId(e.id)&&validBundle(e.bundle);});})&&Array.isArray(v.holds)&&v.holds.every(function(h){return obj(h)&&validId(h.id)&&h.did===did&&validId(h.hero)&&positive(h.qty)&&(h.kind==='money'||['item','container'].includes(h.kind)&&validBundle(h.bundle)||['shop','campCollect'].includes(h.kind)&&Array.isArray(h.bundles)&&h.bundles.length<=100&&h.bundles.every(validBundle)||h.kind==='garage'&&(['add','edit','delete'].includes(h.action)||h.action==='wreckDestroy240'&&validId(h.wreck)&&validId(h.vehicle)&&typeof h.expected==='string'&&typeof h.salvageStamp==='string'&&remoteCargoPlanValid238(h.plan)||h.action==='campCargo238'&&validId(h.site)&&validId(h.vehicle)&&typeof h.expected==='string'&&h.expected.length<=40&&typeof h.destroyVehicle==='boolean'&&remoteCargoPlanValid238(h.plan)));})&&['receipts','requests','reserved','log'].every(function(k){return Array.isArray(v[k]);})&&['free','steward'].includes(v.mode);}
   var viewSaveError=Object.create(null);
-  D.partyGuestMessage=function(r,v){
+  D.partyGuestMessage=function(r,v,cloudMeta){
+    if(window.SW_CLOUD_RUNTIME&&(!window.SW_CLOUD_RUNTIME.canonicalWrite()||!api()?.allowView?.(r,v,cloudMeta)))return false;
     var a=api();if(!a||!connected(r)||!validView(v,a.selfDid())||v.lightAreas272!==undefined&&!validLightAreas272(v.lightAreas272)||v.maintenance270!==undefined&&!maintenanceViewValid270(v.maintenance270,r.roomId))return;
     var old=local(r,false),past=old&&old.view;
     if(past&&past.rev>v.rev)return;
@@ -1587,13 +1592,15 @@
       var hc=cForLoad(r);if(hc&&v.clock&&Number(r.masterBuild)>=210){var sync=clockApplyHero(hc,v.clock,v.restRules,{scene:v.scene,rules:v.sceneRules,exception:v.sceneException});if(Number(r.masterBuild)>=214&&D.sceneRoundContext){var rc=D.sceneRoundContext(hc);if(rc&&rc.active&&waterRound(hc,rc.epoch,rc.round,{scene:v.scene,rules:v.sceneRules,exception:v.sceneException},false)){personal=true;notices.push('Погружение: ожидает проверка Выносливости');}}if(Number(r.masterBuild)>=213){arr(v.restBindings).forEach(function(b){if(b.did!==v.me||b.hero!==hc.id||b.status!=='accepted'||b.clockId!==v.clock.id||!nonnegative(b.at)||b.at>v.clock.elapsed)return;var ss=restState(hc);if(ss.receipts.includes(b.id))return;var row=wounds(hc,null).rows.find(function(z){return z.id===b.wound;});if(!row||woundAge(row,v.clock)!==null)return;row.at=b.at;row.clockId=b.clockId;ss.receipts.push(b.id);restLog(hc,v.clock,'Мастер подтвердил возраст старой раны',b.id);personal=true;notices.push('Возраст старой раны подтверждён мастером');});if(prev){arr(v.restShares).forEach(function(q){var last=arr(prev.restShares).find(function(z){return z.id===q.id;});if(!last&&q.to===v.me&&q.status==='pending')notices.push('Новый запрос поделиться припасами');if(last&&last.status!==q.status&&q.from===v.me)notices.push(q.status==='accepted'?'Участник согласился поделиться':'Участник отказался делиться');});}}if(sync.changed)personal=true;if(sync.notice)notices.push(sync.notice);}
       if(prev&&cForLoad(r)&&carriedShared(r,prev,v.me,cForLoad(r).id)!==carriedShared(r,v,v.me,cForLoad(r).id))personal=true;
       if(hc&&v.maintenance270!==undefined&&v.rev>=(l.maintenanceBattleRev270||0))personal=maintenanceSyncView270(r,hc,l,v,notices)||personal;
-      l.view=cp(v);l.seenAt=now();if(hc&&v.maintenance270!==undefined&&v.rev>=(l.maintenanceBattleRev270||0))personal=maintenanceAuto270(hc,l,notices)||personal;return true;
+      l.view=cp(v);l.seenAt=now();if(window.SW_CLOUD_RUNTIME){l.cloudRevision=cloudMeta.revision;if(cloudMeta.terminal)l.cloudLastResult=cp(cloudMeta.terminal);}
+      if(hc&&v.maintenance270!==undefined&&v.rev>=(l.maintenanceBattleRev270||0))personal=maintenanceAuto270(hc,l,notices)||personal;return true;
     },false);
     if(!ok){if(!viewSaveError[key(r)])say('Не удалось сохранить снимок имущества; повторим при связи','err');viewSaveError[key(r)]=true;return;}delete viewSaveError[key(r)];
     if(personal&&D.netCommandBarrier)D.netCommandBarrier();if(personal&&a.heroChanged)a.heroChanged();notices.forEach(function(n){say(n);});pendingNotices.forEach(function(q){if(D.requestToastOnce)notifyPartyRequest(r,q,false);else say('Новый запрос имущества: '+q.name);});var shown=D.ui.partyShownReady,cur=D.cur(),ready=!!cur&&(D.ui.tab==='camp'?!!campContext(cur)?.ready:!!(localReady(r,cur)&&(D.ui.tab!=='shop'||Number(r.masterBuild)>=192))),readyChanged=shown&&cur&&shown.hero===cur.id&&shown.key===key(r)&&shown.ready!==ready;if(!past||past.rev!==v.rev||past.logOffset!==v.logOffset||past.expanded!==v.expanded||JSON.stringify(past.members)!==JSON.stringify(v.members)||personal||notices.length||readyChanged)repaint();if(prevSceneChanged(past,v)&&D.ui.v==='editor'&&D.ui.tab==='cmb'&&D.cur())D.render(true);if(prevSceneChanged(past,v)&&D.ui.v==='gm')D.render(true);if(personal||notices.length)D.partyTick(true);const hc=cForLoad(r),req=hc&&arr(v.maintenance270).find(x=>x.caster&&x.sourceHero===hc.id&&x.request==='pending'&&!arr(past?.maintenance270).some(y=>y.id===x.id&&y.request==='pending'));if(req)D.maintenanceRequestPrompt270?.(hc,req);clockRefreshOverlay215(r);
   };
   var sentAt=0,pollAt=0,inflight=false,lastSid=-1,garageSentAt=0,garageSentSig='';
   D.partyTick=function(force){
+    if(window.SW_CLOUD_RUNTIME)return; // explicit bounded runtime sync, no legacy polling
     var a=api();if(!a||!a.state||a.state.role!=='guest'||!a.partySend||!a.campaigns)return;
     var r=a.campaigns().find(function(x){return x.code===a.state.code&&x.masterDid===a.state.masterDid;});if(!connected(r))return;
     if(lastSid!==a.state.sid){lastSid=a.state.sid;sentAt=pollAt=garageSentAt=0;garageSentSig='';inflight=false;}
@@ -1610,6 +1617,20 @@
     if(!data)return;inflight=true;var sid=a.state.sid;Promise.resolve(a.partySend(r.masterDid,data)).catch(function(){return false;}).then(function(ok){if(lastSid===sid){inflight=false;if(!ok&&data.garage)garageSentAt=0;}});
   };
   function recover(r,id){var ok=write(function(){var l=local(r,false),o=l&&l.out.find(function(x){return x.command.id===id&&x.status==='refund';});if(!o||!refund(r,o))return false;l.out.splice(l.out.indexOf(o),1);return true;});say(ok?'Имущество возвращено':'Нет места для возврата',ok?'ok':'err');if(ok&&api()&&api().heroChanged)api().heroChanged();repaint();}
+  // Actual runtime entry points for the only approved operation. Ownership and
+  // permitted phase are additionally checked by the cloud transaction gate.
+  if(window.SW_CLOUD_RUNTIME)D.partyRuntime=Object.freeze({
+    local:function(r){return local(r,false);},
+    view:function(r,did,ids){return view(r,did,ids||[],0);},
+    validView:validView,
+    hostDeposit:function(r,did,cmd){return hostCommand(r,did,cmd);},
+    treasuryHtml:function(r,c,host,confirmedMoney){
+      var v=host?view(r,MASTER,[],0):local(r,false)?.view;
+      if(!v)return '<p class="sub">Нет подтверждённого снимка казны.</p>';
+      if(host&&Number.isSafeInteger(confirmedMoney)){v=cp(v);v.money=confirmedMoney;}
+      return board(v,c,r,host,false);
+    }
+  });
   D.partyTest.local=local;D.partyTest.queue=queue;D.partyTest.refund=refund;D.partyTest.validView=validView;
   function btn(a,label,id,extra,disabled){return '<button type="button" class="btn bo sm" data-a="'+a+'" data-id="'+esc(id||'')+'" '+(extra||'')+(disabled?' disabled':'')+'>'+esc(label)+'</button>';}
   function inp(id,n,min,max){return '<input type="number" id="'+esc(id)+'" value="'+esc(String(n))+'" min="'+(min==null?0:min)+'"'+(max==null?'':' max="'+max+'"')+' step="1" style="width:108px;max-width:100%;min-width:0">';}

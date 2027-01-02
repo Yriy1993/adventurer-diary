@@ -8,6 +8,8 @@
 (function () {
   'use strict';
   var SW = (window.SW = window.SW || {});
+  // Shared campaign transport boundary; cloud is not an MQTT peer.
+  SW.campaignTransport=function(){return window.SW_CLOUD_RUNTIME?(SW.cloudCampaignTransport||null):(SW.net&&SW.net.online);};
   // Cloud runtime has a separate authenticated owner. No MQTT/WebRTC peer
   // or automatic session restoration is created in this mode.
   if(window.SW_CLOUD_RUNTIME)return;

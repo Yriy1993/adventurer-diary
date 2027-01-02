@@ -33,7 +33,8 @@ FINANCE_RUNTIME = frozenset({
 })
 FINANCE_277_RUNTIME = FINANCE_RUNTIME | {"cloud/financial-fixtures.mjs"}
 WIZARD_RUNTIME = frozenset({"cloud/provisioning-wizard.mjs","cloud/provisioning-fixtures.mjs"})
-OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME | WIZARD_RUNTIME
+DEMO_280_RUNTIME = frozenset({"cloud/runtime-boundary.js","cloud/runtime-game.mjs","cloud/runtime-paging.mjs"})
+OPTIONAL_RUNTIME = frozenset({"cloud-connect.js"}) | FINANCE_277_RUNTIME | WIZARD_RUNTIME | DEMO_280_RUNTIME
 USER_DOCS = frozenset({"README.md", "LICENSE", "DISCLAIMER.md", "HISTORY.md", ".gitignore"})
 REQUIRED = RUNTIME | {"README.md", "LICENSE", "DISCLAIMER.md"}
 ALLOW = RUNTIME | OPTIONAL_RUNTIME | USER_DOCS
@@ -169,6 +170,23 @@ def inspect(repo, ref):
                         errors.append("unapproved wizard ESM import")
         elif WIZARD_RUNTIME & present:
             errors.append("wizard modules are approved only for b278+")
+        if build is not None and build >= 280:
+            if not DEMO_280_RUNTIME <= shell or not DEMO_280_RUNTIME <= present:
+                errors.append("b280+ local demo client modules missing from release projection or SHELL")
+            if DEMO_280_RUNTIME & (core | patches):
+                errors.append("local demo client must not load in ordinary CORE/PATCHES")
+            if "SW_DEMO_REQUIRED" not in index or "SW_DEMO_BOOT" not in index:
+                errors.append("b280+ explicit local bootstrap gate missing")
+            allowed_demo=DEMO_280_RUNTIME|{"cloud/contract.mjs"}
+            for path in sorted(DEMO_280_RUNTIME & present):
+                source=contents[path].decode("utf-8-sig")
+                imports=re.findall(r"""\bfrom\s+['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)""",source)
+                for a,b in imports:
+                    target=a or b
+                    if not target.startswith("./") or "cloud/"+target.removeprefix("./") not in allowed_demo:
+                        errors.append("unapproved b280 local demo client import")
+        elif DEMO_280_RUNTIME & present:
+            errors.append("local demo client modules are approved only for b280+")
 
     except (KeyError, TypeError, ValueError, UnicodeError, AttributeError):
         # Never echo arbitrary content from candidate files.

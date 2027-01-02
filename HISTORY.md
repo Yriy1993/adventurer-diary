@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07C1b (02.01.2027, b280): actual treasury UI/handlers over isolated guarded loopback, immutable same-save intent/result, fault/429 checks; 529 PASS controlled, BROWSER_REQUIRED/BLOCKED. [CLOUD_07C1B_REPORT.md](CLOUD_07C1B_REPORT.md).
+
 - CLOUD-07C1a (02.01.2027, b280): isolated local bootstrap/ownership and fail-closed save/transport boundary; 226 controlled checks PASS, actual browser pending. [CLOUD_07C1A_REPORT.md](CLOUD_07C1A_REPORT.md).
 
 - CLOUD-07C boundary (02.01.2027, b279): real private loopback HTTP and cross-domain/guard tests, 16 additional PASS; runtime integration BLOCKED, no bump or production. [CLOUD_07C_BOUNDARY_REPORT.md](CLOUD_07C_BOUNDARY_REPORT.md).

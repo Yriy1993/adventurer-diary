@@ -74,8 +74,10 @@ class DemoRuntimeTests(unittest.TestCase):
         self.assertEqual(self.call("claim",{},c,p["csrf"])[0],200)
     def test_revocation_no_game_route_or_control(self):
         c,p,h=self.own(1);g,gm,gh=self.own(0)
-        for path in ("rpc","configure","reconcile","operator_stop","v1/rpc"):
+        for path in ("reconcile","operator_stop","v1/rpc"):
             self.assertEqual(self.call(path,{},g,gm["csrf"],gh)[0],404)
+        self.assertEqual(self.call("configure",{},c,p["csrf"],h)[0],403)
+        self.assertEqual(self.call("rpc",{},g,gm["csrf"],gh)[0],400)
         # Local web session is immediately revoked independent of billing.
         self.a.revoke(1)
         self.assertEqual(self.call("renew",{},c,p["csrf"],h)[0],401)

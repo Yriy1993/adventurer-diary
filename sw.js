@@ -5,7 +5,7 @@ var SHELL = [
   './data1.js','./data2.js','./data3.js','./data4.js','./data5.js',
   './app1.js','./app2.js','./app3.js','./app4.js','./app5.js','./cloud-connect.js','./app6.js','./app7.js',
   './ui-layout-editor.js', './ui-dock.js', './ui-create.js', './pako.min.js', './jsQR.min.js', './campaign-public.js', './net.js','./party.js',
-  './cloud/runtime-boundary.js','./cloud/contract.mjs','./cloud/finance.mjs','./cloud/session.mjs','./cloud/outbox.mjs','./cloud/mock-provider.mjs','./cloud/financial-guard.mjs','./cloud/financial-demo.mjs', './cloud/financial-fixtures.mjs','./cloud/provisioning-wizard.mjs','./cloud/provisioning-fixtures.mjs'
+  './cloud/runtime-boundary.js','./cloud/runtime-game.mjs','./cloud/runtime-paging.mjs','./cloud/contract.mjs','./cloud/finance.mjs','./cloud/session.mjs','./cloud/outbox.mjs','./cloud/mock-provider.mjs','./cloud/financial-guard.mjs','./cloud/financial-demo.mjs', './cloud/financial-fixtures.mjs','./cloud/provisioning-wizard.mjs','./cloud/provisioning-fixtures.mjs'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(

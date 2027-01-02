@@ -14,12 +14,12 @@ from compact_store import SQLiteCompactStore
 from financial_admission import FinancialAdmissionService, FinancialGateway
 from financial_reconciliation import LagPolicy
 from financial_guard import calendar, TARIFF
-from server import encode
+from server import encode, Fault, fingerprint
 
 ROOT=Path(__file__).resolve().parents[2]
 MAX_BODY=8192
 HOLDER_TTL=15
-COOKIE="sw_demo07c1"
+COOKIE_PREFIX="sw_demo07c1_"
 class Rejected(Exception):
     def __init__(self,status,reason):self.status=status;self.reason=reason
 def require(ok,status=403,reason="forbidden"):
@@ -29,13 +29,14 @@ def eq(a,b):return isinstance(a,str) and isinstance(b,str) and hmac.compare_dige
 def exact(o,keys):return isinstance(o,dict) and set(o)==set(keys)
 
 class DemoAuthority:
-    def __init__(self,directory,clock=None):
+    def __init__(self,directory,clock=None,initial_money=40):
+        require(initial_money in (40,2**53-2),400,"synthetic seed");self.initial_money=initial_money
         self.clock=clock or (lambda:int(time.time()));self.start=self.clock();self.deadline=self.start+600
-        self.mu=threading.RLock();self.key=secrets.token_bytes(32);self.operator=secrets.token_bytes(32)
+        self.cookie_name=COOKIE_PREFIX+secrets.token_hex(8);self.mu=threading.RLock();self.key=secrets.token_bytes(32);self.operator=secrets.token_bytes(32)
         self.campaign="fixture-07b-"+secrets.token_hex(8);self.master_did="fixture-07b-gm-"+secrets.token_hex(6)
         self.profile=Profile("fixture-profile","account-a","https://financial.example.invalid")
         self.keys=SigningKeys();self.policy=LagPolicy(fixture_only=True)
-        self.path=str(Path(directory)/"demo.sqlite");self.sequence=0;self.metrics=[];self.sessions={};self.codes={}
+        self.path=str(Path(directory)/"demo.sqlite");self.sequence=0;self.metrics=[];self.http_rpc_metrics=[];self.sessions={};self.codes={}
         self.store,self.service,self.gate=self.open_gateway()
         self.master=self.gate.private_master_fixture(self.campaign,"Синтетическая казна",lifetime=600)
         self.reconcile()
@@ -53,7 +54,7 @@ class DemoAuthority:
             p["namespace"]="demo07c1:"+self.campaign+":"+p["cred"]["scope"]["actorId"]
             p["webSession"]=None;p["holder"]=None;p["until"]=0;p["revoked"]=False
             self.codes[token()]=index
-        self.configured=False
+        self.configured=False;self.config_fingerprint=None
         # Initial fixture cost evidence is synthetic; further runs require
         # explicit local operator reconciliation, not browser controls.
         self.reconcile()
@@ -106,7 +107,7 @@ class DemoAuthority:
         return p
     def describe(self,p):
         c=p["cred"]
-        return {"mode":"synthetic-loopback-07c1","namespace":p["namespace"],"role":p["role"],"scope":c["scope"],"epoch":self.master["epoch"],"did":p["did"],"heroId":p["heroId"],"masterDid":self.master_did,"code":"DEMO07C1","csrf":p["csrf"],"expiresIn":min(self.deadline,c["expiresAt"])-self.clock(),"members":[{"did":x["did"],"heroId":x["heroId"],**({"actorId":self.players[i]["scope"]["actorId"]} if p["role"]=="gm" else {})} for i,x in enumerate(self.bindings)]}
+        return {"mode":"synthetic-loopback-07c1","namespace":p["namespace"],"role":p["role"],"scope":c["scope"],"epoch":self.master["epoch"],"did":p["did"],"heroId":p["heroId"],"masterDid":self.master_did,"code":"DEMO07C1","initialMoney":self.initial_money,"csrf":p["csrf"],"expiresIn":min(self.deadline,c["expiresAt"])-self.clock(),"members":[{"did":x["did"],"heroId":x["heroId"],**({"actorId":self.players[i]["scope"]["actorId"]} if p["role"]=="gm" else {})} for i,x in enumerate(self.bindings)]}
     def csrf(self,p,value):require(eq(p["csrf"],value),403,"csrf")
     def claim(self,p):
         with self.mu:
@@ -123,6 +124,26 @@ class DemoAuthority:
         with self.mu:
             self.ownership(p,holder);p["holder"]=None;p["until"]=0
             return {"released":True}
+    def configure(self,p,payload):
+        require(p["role"]=="gm" and exact(payload,{"partyRevision","views"}),403,"master configuration")
+        require(payload["partyRevision"]==0 and isinstance(payload["views"],list) and len(payload["views"])==2,400,"initial projection")
+        require(all(isinstance(x,dict) and isinstance(x.get("view"),dict) and x["view"].get("money")==self.initial_money for x in payload["views"]),400,"initial treasury")
+        fp=fingerprint(payload)
+        if self.configured:
+            require(fp==self.config_fingerprint,409,"already configured")
+            return {"configured":True,"epoch":self.master["epoch"],"revision":0}
+        try:
+            result=self.service.configure_game_fixture(self.operator,self.master["scope"],self.master["token"],self.master["epoch"],self.bindings,payload["partyRevision"],payload["views"],True,False)
+        except Fault as e:raise Rejected(e.status,e.code)
+        self.configured=True;self.config_fingerprint=fp
+        return result
+    def rpc(self,p,x,recovery=False):
+        require(exact(x,{"action","payload"}) and x["action"] in ("read","receipt","submit"),400,"rpc")
+        require(not recovery or x["action"]=="receipt",403,"recovery")
+        c=p["cred"]
+        # The authenticated server-held actor supplies scope, never a request parameter.
+        # Payload operation scope still goes through the actual gateway validation.
+        return self.gateway(c,x["action"],{"scope":c["scope"],"payload":x["payload"]},"/v1/recovery" if recovery else "/v1/rpc")
     def revoke(self,idx):
         with self.mu:
             p=self.profiles[idx];p["revoked"]=True;p["holder"]=None;p["until"]=0
@@ -140,22 +161,32 @@ def server(auth,port=0):
             c=SimpleCookie()
             try:c.load(self.headers.get("Cookie",""))
             except Exception:raise Rejected(401,"session")
-            return c[COOKIE].value if COOKIE in c else None
+            return c[auth.cookie_name].value if auth.cookie_name in c else None
         def send_bytes(self,status,b,mime="application/json",cookie=None):
             self.send_response(status);self.send_header("Content-Type",mime);self.send_header("Cache-Control","no-store")
             self.send_header("X-Content-Type-Options","nosniff");self.send_header("Referrer-Policy","no-referrer")
             self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; base-uri 'none'")
-            if cookie:self.send_header("Set-Cookie",f"{COOKIE}={cookie}; HttpOnly; SameSite=Strict; Path=/demo/; Max-Age=600")
+            if cookie:self.send_header("Set-Cookie",f"{auth.cookie_name}={cookie}; HttpOnly; SameSite=Strict; Path=/demo/; Max-Age=600")
             self.send_header("Content-Length",str(len(b)));self.end_headers()
             if self.command!="HEAD":self.wfile.write(b)
-        def json(self,status,o,cookie=None):self.send_bytes(status,encode(o).encode(),"application/json",cookie)
+        def json(self,status,o,cookie=None):
+            body=encode(o).encode()
+            if self.path in ("/demo/rpc","/demo/recovery"):
+                with auth.mu:auth.http_rpc_metrics.append((getattr(self,"body_size",0),len(body),status))
+            self.send_bytes(status,body,"application/json",cookie)
         def read_body(self):
             require(self.headers.get("Origin")==f"http://127.0.0.1:{self.server.server_port}",403,"origin")
             require(self.headers.get("Content-Type")=="application/json" and not self.headers.get("Transfer-Encoding"),400,"body")
             try:n=int(self.headers.get("Content-Length",""))
             except ValueError:n=-1
-            require(0<n<=MAX_BODY,400,"body")
-            try:return json.loads(self.rfile.read(n))
+            self.body_size=max(0,min(n,MAX_BODY+1));require(0<n<=MAX_BODY,400,"body")
+            def no_duplicate(pairs):
+                d={}
+                for k,v in pairs:
+                    if k in d:raise ValueError("duplicate key")
+                    d[k]=v
+                return d
+            try:return json.loads(self.rfile.read(n),object_pairs_hook=no_duplicate,parse_constant=lambda _:(_ for _ in ()).throw(ValueError("constant")))
             except Exception:raise Rejected(400,"json")
         def do_HEAD(self):self.do_GET()
         def do_GET(self):
@@ -194,6 +225,10 @@ def server(auth,port=0):
                     if self.path in ("/demo/renew","/demo/release"):
                         require(exact(x,set()),400,"request")
                         self.json(200,auth.renew(p,holder) if self.path.endswith("renew") else auth.release(p,holder));return
+                    if self.path=="/demo/configure":
+                        self.json(200,auth.configure(p,x));return
+                    if self.path in ("/demo/rpc","/demo/recovery"):
+                        status,data=auth.rpc(p,x,self.path.endswith("recovery"));self.json(status,data);return
                     raise Rejected(404,"unavailable")
             except Rejected as e:self.json(e.status,{"error":e.reason})
             except Exception:self.json(503,{"error":"unavailable"})
@@ -214,7 +249,7 @@ def main():
                 if cmd=="quit":break
                 if cmd=="reconcile":print(a.reconcile(),flush=True)
                 elif cmd in ("revoke 1","revoke 2"):print(a.revoke(int(cmd[-1])),flush=True)
-                elif cmd=="metrics":print({"wireCalls":len(a.metrics),"attempts":len(a.rows()),"maxRequest":max((x[0] for x in a.metrics),default=0),"maxResponse":max((x[1] for x in a.metrics),default=0)},flush=True)
+                elif cmd=="metrics":print({"wireCalls":len(a.metrics),"httpRPC":len(a.http_rpc_metrics),"maxHTTPBody":max((x[0] for x in a.http_rpc_metrics),default=0),"maxHTTPResponse":max((x[1] for x in a.http_rpc_metrics),default=0),"attempts":len(a.rows()),"maxRequest":max((x[0] for x in a.metrics),default=0),"maxResponse":max((x[1] for x in a.metrics),default=0)},flush=True)
         except (EOFError,KeyboardInterrupt):pass
         finally:s.shutdown();s.server_close();thread.join()
 if __name__=="__main__":main()

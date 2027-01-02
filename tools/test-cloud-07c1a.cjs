@@ -5,7 +5,7 @@ const {parseHTML}=require('linkedom'),{webcrypto}=require('node:crypto');
 const {start,facade,rawMatches}=require('../cloud/runtime-boundary.js');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const scopes=[0,1,2].map(i=>({providerId:'yandex',accountRef:'account-a',campaignId:'fixture-07b-demo',actorId:'actor-'+i}));
-const profiles=scopes.map((scope,i)=>({mode:'synthetic-loopback-07c1',namespace:'demo07c1:'+scope.campaignId+':'+scope.actorId,role:i===0?'gm':'player',scope,epoch:'epoch-1',did:i===0?'fixture-07b-gm':'fixture-07b-did-'+i,heroId:i===0?null:'fixture-07b-hero-'+i,masterDid:'fixture-07b-gm',code:'DEMO07C1',csrf:'x'.repeat(40),expiresIn:600,members:[1,2].map(j=>({did:'fixture-07b-did-'+j,heroId:'fixture-07b-hero-'+j,...(i===0?{actorId:'actor-'+j}:{})}))}));
+const profiles=scopes.map((scope,i)=>({mode:'synthetic-loopback-07c1',namespace:'demo07c1:'+scope.campaignId+':'+scope.actorId,role:i===0?'gm':'player',scope,epoch:'epoch-1',did:i===0?'fixture-07b-gm':'fixture-07b-did-'+i,heroId:i===0?null:'fixture-07b-hero-'+i,masterDid:'fixture-07b-gm',code:'DEMO07C1',initialMoney:40,csrf:'x'.repeat(40),expiresIn:600,members:[1,2].map(j=>({did:'fixture-07b-did-'+j,heroId:'fixture-07b-hero-'+j,...(i===0?{actorId:'actor-'+j}:{})}))}));
 const globalStorage=new Map([['swdeluxe.v17','REAL-SAVE-SENTINEL'],['swdeluxe.v6','REAL-LEGACY-SENTINEL'],['sw.net.session','REAL-NET-SENTINEL']]);
 const touches=[],locks=new Set(),holders=new Map();let seq=0,now=1,checks=0;
 const check=(name,f)=>{f();checks++;console.log('PASS '+name);};
@@ -14,7 +14,7 @@ function browser(i,opts={}){
  const nav={onLine:true,mediaDevices:null,clipboard:{writeText:async()=>{}},userAgent:'controlled VM',locks:{request(name,o,cb){assert.deepEqual(o,{mode:'exclusive',ifAvailable:true});if(locks.has(name))return Promise.resolve(cb(null));locks.add(name);return Promise.resolve(cb({name})).finally(()=>locks.delete(name));}}};
  const w={document,localStorage:storage,sessionStorage:storage,location:{protocol:'http:',hostname:'127.0.0.1',pathname:'/demo/app',hash:'',search:'',origin:'http://127.0.0.1:12345',href:'http://127.0.0.1:12345/demo/app'},isSecureContext:true,navigator:nav,performance:{now:()=>now},crypto:webcrypto,SW_BUILD:'280',scrollTo(){},scrollY:0,innerWidth:390,matchMedia:()=>({matches:false,addEventListener(){}}),
   addEventListener:(k,fn)=>(events[k]??=[]).push(fn),setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq;},clearTimeout:id=>timers.delete(id),
-  fetch:async(url,opt)=>{const a=url.split('/').at(-1),headers=opt.headers;let status=200,data={};if(a==='session'){data=p;if(opts.badSession)status=401;}else if(a==='claim'){if(holders.has(i)){status=409;}else{const h='holder-'+String(++seq).padStart(40,'0');holders.set(i,h);data={holder:h,expiresIn:15};}}else if(a==='release'){if(headers['X-Demo-Holder']===holders.get(i))holders.delete(i);data={released:true};}else if(a==='renew'){if(headers['X-Demo-Holder']!==holders.get(i))status=409;data={expiresIn:15};}else status=404;return {status,text:async()=>JSON.stringify(data)};}
+  fetch:async(url,opt)=>{const a=url.split('/').at(-1),headers=opt.headers;let status=200,data={};if(a==='session'){data=p;if(opts.badSession)status=401;}else if(a==='claim'){if(holders.has(i)){status=409;}else{const h='holder-'+String(++seq).padStart(40,'0');holders.set(i,h);data={holder:h,expiresIn:15};}}else if(a==='release'){if(headers['X-Demo-Holder']===holders.get(i))holders.delete(i);data={released:true};}else if(a==='renew'){if(headers['X-Demo-Holder']!==holders.get(i))status=409;data={expiresIn:15};}else status=404;return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});}
  };
  if(opts.noLocks)delete nav.locks;
  if(opts.wrongOrigin)w.location.hostname='localhost';
@@ -23,7 +23,7 @@ function browser(i,opts={}){
   fetch:()=>{throw Error('legacy network forbidden')},WebSocket:function(){throw Error('legacy MQTT forbidden')},getComputedStyle:()=>({getPropertyValue:()=>''})};
  Object.defineProperties(c,{localStorage:{get:()=>w.localStorage},sessionStorage:{get:()=>w.sessionStorage}});const ctx=vm.createContext(c);
  function load(f){vm.runInContext(read(f),ctx,{filename:f});}
- return {w,ctx,document,load,timers,events,fire(k,e={}){for(const fn of events[k]||[])fn(e);},async open(){return start(w);},async boot(){const r=await start(w);for(const f of ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','cloud-connect.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js','ui-create.js','pako.min.js','jsQR.min.js','campaign-public.js','net.js','party.js'])load(f);r.mount(w.SW);return {r,D:w.SW};}};
+ return {w,ctx,document,load,timers,events,fire(k,e={}){for(const fn of events[k]||[])fn(e);},async open(){return start(w);},async boot(){const r=await start(w);for(const f of ['data1.js','data2.js','data3.js','data4.js','data5.js','app1.js','app2.js','app3.js','app4.js','app5.js','cloud-connect.js','app6.js','app7.js','ui-layout-editor.js','ui-dock.js','ui-create.js','pako.min.js','jsQR.min.js','campaign-public.js','net.js','party.js'])load(f);await r.mount(w.SW);return {r,D:w.SW};}};
 }
 (async()=>{
  for(const option of ['badSession','wrongOrigin','noLocks']){
