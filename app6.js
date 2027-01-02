@@ -3320,6 +3320,7 @@
   D.netRoundFinish=function(r,force){
     if(!r||!force&&(pendingReactions(r).length||roundRows(r).some(e=>shockPending260(r,e))))return false;
     var rows=roundRows(r);if(!rows.length&&!r.battleRound)return false;
+    if(r.battleRound)D.lootBattleFinish287?.(r,rows,r.battleEpoch);
     r.battleEndedEpoch=r.battleEpoch||null;
     maintenanceLeaveBattle270(r);
     if(force)pendingReactions(r).forEach(function(row){if(row.rule==='concentration270')maintenanceResolveConcentration270(r,row,-10000,'master');else closeReaction(row,'cancelled','master','Бой завершён принудительно');});
@@ -3381,7 +3382,7 @@
     if(!D.inventoryCommit(function(){return D.netRoundFinish(r,requests.length>0);})){
       D.toast('Завершение боя не сохранено','err');return;
     }
-    D.mc();D.render(true);D.netRefresh();D.toast('Сетевой бой завершён','ok');
+    D.mc();D.render(true);D.netRefresh();D.toast('Сетевой бой завершён','ok');D.lootOpenAfterBattle287?.(r);
   };
   A.netbattleleave=function(){var c=D.cur(),p=c&&personalBattle(c),api=netOnlApi();if(!p||!p.e||!p.b||!p.b.fresh)return;D.conf('Выйти из боя?','Герой и его союзники выйдут из порядка хода. Кампания останется подключённой. Мастер сможет снова добавить героя.','Выйти',function(){var now=personalBattle(c);if(!now||!now.e||!now.b||!now.b.fresh||now.b.data.battleEpoch!==p.b.data.battleEpoch)return;api.battleCommand({type:'leaveBattle',target:now.e.id,heroId:c.id,epoch:now.b.data.battleEpoch});});};
   D.roundFocus243=function(){var r=roundRoom(),q=r?.battleRound;return q?.phase==='active'?roundDisplay(r,roundRows(r)).find(e=>D.netRoundActive(e)&&summonTurnReady(q,e))?.name||'':!r?D.S.gm.combat[D.S.gm.turn||0]?.name||'':'';};
