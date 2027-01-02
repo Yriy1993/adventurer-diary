@@ -91,7 +91,7 @@
       rows.push({id:a.id,kind:a.kind,name:a.name.trim(),note:a.note,price:a.price,source});
     }
     if(['night','food'].some(k=>rows.filter(a=>a.kind===k).length>1))return null;
-    return {description:x.description,npcIdea:x.npcIdea,services:rows};
+    if(x.level294!==undefined&&!['economy','standard','premium'].includes(x.level294)||x.theme294!==undefined&&!['neutral','ancient','fantasy','firearms','modern','sci'].includes(x.theme294))return null;return {description:x.description,npcIdea:x.npcIdea,services:rows,...(x.level294?{level294:x.level294}:{}),...(x.theme294?{theme294:x.theme294}:{})};
   }
   D.placeServiceSpec289=placeServiceSpec289;
   function placeFields289(spec){
@@ -2666,11 +2666,11 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     retireCamp218(p,r,old,false);p.rev++;
   };
   function geoServiceEditHtml289(z){
-    var a=z.place289;return '<details class="party-panel"'+(a?' open':'')+'><summary>Описание и услуги</summary><label class="tg"><input type="checkbox" id="geo289-enabled"'+(a?' checked':'')+'> Настраиваемое заведение</label><label class="fld">Описание для игроков<textarea id="geo289-description" maxlength="1000">'+esc(a?.description||'')+'</textarea></label><label class="fld">Идея NPC (только ведущему, не создаётся автоматически)<input id="geo289-npcIdea" maxlength="200" value="'+esc(a?.npcIdea||'')+'"></label>'+placeServiceHtml289(a,'geo289-')+btn('geoServiceAdd289','Добавить услугу','')+'</details>';
+    var a=z.place289;return '<details class="party-panel"'+(a?' open':'')+'><summary>Описание и услуги</summary><label class="tg"><input type="checkbox" id="geo289-enabled"'+(a?' checked':'')+'> Настраиваемое заведение</label><label class="fld">Описание для игроков<textarea id="geo289-description" maxlength="1000">'+esc(a?.description||'')+'</textarea></label><label class="fld">Идея NPC (только ведущему, не создаётся автоматически)<input id="geo289-npcIdea" maxlength="200" value="'+esc(a?.npcIdea||'')+'"></label>'+(a?.level294?'<label class="fld">Уровень заведения'+options([['economy','Эконом'],['standard','Обычное'],['premium','Высокий']], 'geo289-level',a.level294)+'</label>':'')+placeServiceHtml289(a,'geo289-')+btn('geoServiceAdd289','Добавить услугу','')+'</details>';
   }
   function geoRead289(t){
     var z=t.draft;Object.assign(z,{name:val('geo-name282'),kind282:val('geo-kind282'),parent282:val('geo-parent282'),hidden:D.chk('geo-hidden282'),explore282:D.chk('geo-explore282')});
-    if(D.chk('geo289-enabled')||z.place289){var a=z.place289||{services:[]};a.description=val('geo289-description');a.npcIdea=val('geo289-npcIdea');a.services=arr(a.services).map((s,i)=>({...s,kind:val('geo289-kind-'+i),name:val('geo289-name-'+i),note:val('geo289-note-'+i),price:val('geo289-price-'+i)===''?null:Number(val('geo289-price-'+i))}));z.place289=a;}
+    if(D.chk('geo289-enabled')||z.place289){var a=z.place289||{services:[]};a.description=val('geo289-description');a.npcIdea=val('geo289-npcIdea');if(document.getElementById('geo289-level'))a.level294=val('geo289-level');a.services=arr(a.services).map((s,i)=>({...s,kind:val('geo289-kind-'+i),name:val('geo289-name-'+i),note:val('geo289-note-'+i),price:val('geo289-price-'+i)===''?null:Number(val('geo289-price-'+i))}));z.place289=a;}
     return z;
   }
   function geoRender289(t){var r=t.room&&hostRoom(t.room),c=!r&&D.cur(),x=c&&campContext(c),p=r?party(r):x?.p;if(!p)return;D.modal(D.mh('Место',geoFields282(p,t.draft,!!r),btn('geoEditSave282','Сохранить','')+btn('mclose','Отмена','')));}
@@ -2680,7 +2680,7 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     if(window.SW_CLOUD_RUNTIME||!D.generator284?.valid('place',p))return false;
     var r=rid&&hostRoom(rid),x=!rid&&campContext(D.cur()),state=r?party(r):x&&!x.r&&x.p;
     if(!state||rid&&!canHost())return false;if(r)D.ui.campMasterRoom=r.id;
-    var spec=placeServiceSpec289({description:p.description,npcIdea:p.npcIdea,services:p.services289});if(!spec)return false;
+    var spec=placeServiceSpec289({description:p.description,npcIdea:p.npcIdea,services:p.services289,level294:p.level294,theme294:p.theme294});if(!spec)return false;
     D.ui.geo282={id:'',room:r?.id,hero:x?.c?.id,rev:state.rev,draft:{name:p.title,kind282:p.kind,parent282:'',hidden:false,explore282:false,place289:spec}};
     geoRender289(D.ui.geo282);return true;
   };

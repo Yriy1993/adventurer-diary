@@ -23,7 +23,7 @@
       // b189: jointpw is legacy data only. Keep the old format/signature for saved heroes and campaigns.
       restMode:'narrative', springHours:24, springMinutes:5, nightMode:'distance',nightNear:5,nightFar:10,electricBase:'',wetElectric:2,immersedElectric:4,waterMinutes:1,waterRounds:1,fixedAspect:'', loadMult: 2.5, pockets: 3, beltBase:4, carrySchema:208, gravKg:150, humanEdge: true, setting: {}, sp: {}, carrierOv: {}, jointpw: []
     },
-    pf: { sound: true, soundVolume: 38, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
+    pf: { ...(!window.SW_CLOUD_RUNTIME&&!window.SW_DEMO_REQUIRED?{generatorPrices294:{}}:{}), sound: true, soundVolume: 38, sort: 'manual', chip: 'all', tabOrder: ['main', 'cmb', 'bag', 'veh', 'build', 'res', 'nt', 'shop', 'camp'] }
   };
   D.ui = {
     v: 'list', id: null, tab: 'main', q: '', sel: [], pop: null, cf: null,
