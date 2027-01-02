@@ -1,0 +1,40 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {boot,setupGM,clone}=require('./cloud-game-vm.cjs');
+const ids={master:{campaignId:'s283'}},actors=[{did:'P1',heroId:'h1'},{did:'P2',heroId:'h2'}];let H=setupGM(ids,actors,40),D=H.D;
+const r=()=>D.S.rooms[0],p=()=>r().party,view=did=>D.partyTest.view(r(),did,[],0);
+r().players.forEach(a=>a.build=283);r().rulesData.rules.setting.carryRules=false;D.save();
+let i=0,n=0;const cmd=(type,fields={},did='@master',hero)=>D.partyTest.hostCommand(r(),did,{id:'scene-'+(++i),type,expected:p().rev,...(hero?{hero}:{}),...fields});function test(name,fn){assert.ok(fn(),name);console.log('PASS '+name);n++;}
+const create={name:'Место сцены',kind282:'Руины',hidden:false,explore:true};
+assert(cmd('geoCreate282',create).ok);const site=p().locations[0].id;
+const c=D.norm(D.mk());c.id='fullNPC';c.name='Полный NPC';c.locked=true;D.S.chars.push(c);
+r().npcs=[{id:'full',heroId:c.id,fighter:D.gmMake(c.name,'','',true,c.id)}];
+const m=D.MONS()[0];assert(m);const draft={title:'СЕКРЕТ-ШАБЛОН',description:'СЕКРЕТ-ОПИСАНИЕ',reward:'СЕКРЕТ-НАГРАДА',money:42,site,scene:{rev:0,name:'Условия',light:-2,weather:'Дождь',surface:'Камень'},actors:[{kind:'npc',id:'full'},{kind:'catalog',id:m.id,qty:2,side:'foe',wild:false,name:'Статист'}],loot:[{id:'dagger',qty:2}]};
+test('guest forged template denied',()=>!cmd('preparedSave283',{draft,template:''},'P1','h1').ok);
+test('draft save uses actual scene validation, not a game operation',()=>cmd('preparedSave283',{draft,template:''}).ok&&p().prepared283.length===1&&D.S.gm.combat.length===0&&p().money===40&&p().storages.length===1);
+let t=p().prepared283[0];const tid=t.id;
+test('draft absent from both guest snapshots',()=>!JSON.stringify(view('P1')).includes('СЕКРЕТ')&&!JSON.stringify(view('P2')).includes(tid));
+test('invalid duplicate unique NPC and impossible quantities refused',()=>!cmd('preparedSave283',{template:tid,draft:{...draft,actors:[draft.actors[0],draft.actors[0]]}}).ok&&!cmd('preparedSave283',{template:tid,draft:{...draft,loot:[{id:'dagger',qty:0}]}}).ok&&p().prepared283[0].rev===1);
+test('edit template and stale launch denied',()=>cmd('preparedSave283',{template:tid,draft:{...draft,title:'СЕКРЕТ-ШАБЛОН 2'}}).ok&&!cmd('preparedLaunch283',{template:tid,templateRev:1}).ok);
+test('master UI reuses scene fields and actual catalogue',()=>D.preparedTest283.listHtml(r()).includes('Подготовленные сцены')&&D.preparedTest283.editorHtml(r(),p().prepared283[0]).includes('prep-scene-light')&&D.preparedTest283.editorHtml(r(),p().prepared283[0]).includes(m.n));
+const existing=D.gmMake('Существующий','',m.id,false,'');existing.card={r:'A',s:'s'};D.S.gm.combat.push(existing);D.S.gm.turn=0;
+r().battleRound={phase:'active',rev:1,number:1};const before=JSON.stringify(D.S.gm.combat);
+test('active battle refuses launch without changing order or scene',()=>!cmd('preparedLaunch283',{template:tid,templateRev:2}).ok&&JSON.stringify(D.S.gm.combat)===before&&!p().scene);
+delete r().battleRound;
+let launch={id:'exact-launch283',type:'preparedLaunch283',template:tid,templateRev:2,expected:p().rev};
+test('explicit launch creates two catalog instances and references existing NPC',()=>D.partyTest.hostCommand(r(),'@master',launch).ok&&r().npcs.length===3&&D.S.gm.combat.length===4&&D.S.gm.combat[0].id===existing.id&&D.S.gm.combat[0].card.r==='A'&&D.S.gm.turn===0&&!r().battleRound&&p().preparedRuns283.length===1);
+let run=p().preparedRuns283[0],runid=run.id,itemUid=run.bundles[0].root.uid;
+test('launch preserves original template, freezes instance bundles and no cash/debit/grant',()=>p().prepared283[0].loot[0].qty===2&&run.bundles[0].root.qty===2&&p().money===40&&p().storages.length===1&&p().holds.length===0&&p().scene.light===-2&&p().scene.weather==='Дождь');
+test('launch replay exact receipt, no double instances',()=>D.partyTest.hostCommand(r(),'@master',launch).ok&&r().npcs.length===3&&p().preparedRuns283.length===1);
+test('draft edits do not mutate launched instance',()=>cmd('preparedSave283',{template:tid,draft:{...draft,title:'Новая редакция',loot:[{id:'rope',qty:1}]}}).ok&&p().preparedRuns283[0].title==='СЕКРЕТ-ШАБЛОН 2'&&p().preparedRuns283[0].bundles[0].root.uid===itemUid);
+test('second explicit launch refused while prior actors remain in order',()=>!cmd('preparedLaunch283',{template:tid,templateRev:3}).ok&&p().preparedRuns283.length===1);
+test('unique NPC dead refuses new launch, no resurrection',()=>{D.S.gm.combat=D.S.gm.combat.filter(e=>!e.npcRef);r().npcs.find(n=>n.id==='full').fighter.dead=true;return !cmd('preparedLaunch283',{template:tid,templateRev:3}).ok&&r().npcs.length===3&&p().preparedRuns283.length===1;});
+test('guest cannot publish reward items and cannot see launch private note',()=>!cmd('preparedLoot283',{run:runid},'P1','h1').ok&&!JSON.stringify(view('P1')).includes('СЕКРЕТ-ОПИСАНИЕ'));
+test('explicit separate loot placement uses existing ledger and stable bundles',()=>cmd('preparedLoot283',{run:runid}).ok&&p().preparedRuns283[0].lootReleased&&p().preparedRuns283[0].bundles.length===0&&p().storages.find(s=>s.site===site).items[0].bundle.root.uid===itemUid&&p().money===40);
+test('repeat loot publication cannot generate new items',()=>!cmd('preparedLoot283',{run:runid}).ok&&p().storages.flatMap(s=>s.items).filter(e=>e.bundle.root.uid===itemUid).length===1);
+test('loot then uses existing access: no claim from different site',()=>{const s=p().storages.find(s=>s.site===site),e=s.items[0];assert(!cmd('withdraw',{storage:s.id,item:e.id,kind:'item',qty:2},'P1','h1').ok);assert(cmd('siteEnter',{site},'P1','h1').ok);return cmd('withdraw',{storage:s.id,item:e.id,kind:'item',qty:2},'P1','h1').ok&&p().holds[0].bundle.root.uid===itemUid;});
+test('F5 retains template, exact run, reserved reward',()=>{D.save();H=boot(H.store);D=H.D;D.load();return p().prepared283[0].title==='Новая редакция'&&p().preparedRuns283[0].lootReleased&&p().holds[0].bundle.root.uid===itemUid&&r().npcs.length===3;});
+// Actual store selector mode: render existing shop and route its real purchase action
+// into an unsaved draft, not into masterBuy; no mocked economic handler.
+test('existing shop import is draft-only and exposes no buy button label',()=>{D.ui.campMasterRoom=r().id;D.partyHostModal=h=>H.modals.push(h);D.act.preparedEdit283('');D.act.preparedShop283();H.field('party-master-shop','');const html=H.modals.at(-1),cash=p().money,stock=JSON.stringify(p().storages);assert(html.includes('В черновик')&&html.includes('Поиск по названию')&&!html.includes('>Купить</button>'));assert(D.partyMasterShopBuy('rope',2,false));return D.ui.prepared283.draft.loot[0].qty===2&&p().money===cash&&JSON.stringify(p().storages)===stock;});
+console.log(n+' b283 scene checks passed');

@@ -5875,6 +5875,36 @@
     var id=n.id;if(npcLive(r,id))return false;
     var e=npcSnapshot(n.fighter);e.id=D.uid();e.npcRef={roomId:r.id,npcId:id};if(n.heroId){var c=npcLocalSheet(n);if(c){e.card=D.cp(c.res.card||null);n.lastCard=D.cp(e.card);}}D.S.gm.combat.push(e);alignAllyTurn(e);return true;
   }
+  // Prepared scene uses the same catalogue constructor, NPC record and
+  // order insertion as the ordinary master editor. No cards/round are started.
+  D.preparedRosterPlan283=function(r,rows){
+    if(window.SW_CLOUD_RUNTIME||!r||!Array.isArray(rows)||rows.length>30||r.battleRound||r.initiative||D.S.gm.battleRound||D.S.gm.initiative)return null;
+    var plan=[],seen=new Set(),fresh=0,existing=D.S.gm.combat;
+    for(var row of rows){
+      if(row.kind==='npc'){
+        var n=npcFind(r,row.id),live=n&&npcLive(r,n.id),c=n&&npcLocalSheet(n);
+        if(!n||seen.has(n.id)||n.fighter.dead||live?.dead||n.summon||n.heroId&&(!c||!npcEligible(c))||c&&c.res?.dead)return null;
+        seen.add(n.id);plan.push({record:n,live:!!live});
+      }else if(row.kind==='catalog'){
+        var m=D.mon(row.id);if(!m||!Number.isInteger(row.qty)||row.qty<1||row.qty>20||!['hero','foe','neutral'].includes(row.side)||typeof row.wild!=='boolean'||typeof row.name!=='string'||row.name.length>80)return null;
+        for(var i=0;i<row.qty;i++){
+          var e=D.gmMake(row.name||m.n,'',m.id,row.wild,'');e.side=row.side;
+          plan.push({record:{id:D.uid(),fighter:npcSnapshot(e)},fresh:true});fresh++;
+        }
+      }else return null;
+    }
+    if(fresh+npcList(r).length>200||existing.length+plan.filter(a=>!a.live).length>120)return null;
+    return plan;
+  };
+  D.preparedRosterApply283=function(r,plan){
+    if(window.SW_CLOUD_RUNTIME||!Array.isArray(plan))return false;
+    var existing=D.S.gm.combat.slice(),turn=D.S.gm.turn,added=[];
+    plan.forEach(a=>{if(a.fresh)r.npcs=npcList(r).concat([a.record]);if(!a.live){if(!npcAddToCombat(r,a.record))throw Error('Prepared NPC insertion changed');added.push(npcLive(r,a.record.id));}});
+    // alignAllyTurn may cluster during insertion; do not reorder any prior
+    // combatants or change the current pointer when preparing a scene.
+    D.S.gm.combat=existing.concat(added);D.S.gm.turn=turn;
+    return plan.map(a=>a.record.id);
+  };
   D.netAllyJoin=function(r,did,v){var n=npcFind(r,v.target),e=n&&(npcLive(r,n.id)||n.fighter),p=allyOwner(r,n,e);if(!p||p.did!==did||v.token!==n.ownerToken||v.heroId!==p.heroId||e.dead||n.summon&&Number(p.build)>=217&&!netBattleEntry(r,p))return 'denied';return npcLive(r,n.id)||npcAddToCombat(r,n)?'applied':'denied';};
   A.netnpcadd=function(id,el){var r=npcRoomFrom(el),n=npcFind(r,id);if(!n||!npcAddToCombat(r,n))return;
     D.save();netParent=null;D.mc();D.ui.v='gm';D.ui.gmTab='combat';D.render(true);D.toast('NPC добавлен в бой','ok');

@@ -10345,16 +10345,16 @@ A.mn = function (id) {
     return 'other';
   }
   function shopRow(g, c) {
-    var master=D.partyMasterShopRendering===true,br = D.brief(g), params = D.gst(br && br === g.note ? Object.assign({}, g, { note: '' }) : g, c);
+    var master=D.partyMasterShopRendering===true,pick=master&&D.preparedShopMode283?.(),br = D.brief(g), params = D.gst(br && br === g.note ? Object.assign({}, g, { note: '' }) : g, c);
     var bought = creationShop(c) ? (c.ge || []).concat(c.ground || []).reduce(function (n,x) { return n + (x && x.id === g.id && !x.free ? (x.qty || 0) : 0); },0) : 0;
     return '<div class="gr2"><div class="gm2"><b>' + esc(g.n) + '</b>' + D.tagHtml(g) + ' <span class="tag">' + D.sizeName(g.sz) + '</span>' +
       (br ? '<small>' + esc(br) + '</small>' : '') +
       '<small style="color:var(--fa)">' + esc(params) + '</small>' +
       (bought ? '<small class="creation-bought">Куплено: ' + bought + '</small>' : '') + '</div>' +
-      '<div class="shop-quantity"><button class="btn bo xs" data-a="shopqty" data-id="'+esc(g.id)+'" data-n="-1" aria-label="Уменьшить количество">−</button><span class="shop-qty-value">'+shopQty(g.id)+'</span><button class="btn bo xs" data-a="shopqty" data-id="'+esc(g.id)+'" data-n="1" aria-label="Увеличить количество">+</button><span class="gs shop-total">'+D.mn((g.p||0)*shopQty(g.id))+'</span>'+(g.military?'<small class="sub">военное</small>':'')+'</div>' +
-      '<button class="btn bo sm" data-a="shopbuy" data-id="' + g.id + '">Купить</button>' +
+      '<div class="shop-quantity"><button class="btn bo xs" data-a="shopqty" data-id="'+esc(g.id)+'" data-n="-1" aria-label="Уменьшить количество">−</button><span class="shop-qty-value">'+shopQty(g.id)+'</span><button class="btn bo xs" data-a="shopqty" data-id="'+esc(g.id)+'" data-n="1" aria-label="Увеличить количество">+</button><span class="gs shop-total">'+(pick?'Без покупки':D.mn((g.p||0)*shopQty(g.id)))+'</span>'+(g.military?'<small class="sub">военное</small>':'')+'</div>' +
+      '<button class="btn bo sm" data-a="shopbuy" data-id="' + g.id + '">'+(pick?'В черновик':'Купить')+'</button>' +
       (bought ? '<button class="btn bo sm" data-a="draftreturnid" data-id="' + esc(g.id) + '">Вернуть 1</button>' : '') +
-      '<button class="btn bh sm" data-a="shopfree" data-id="' + g.id + '">Нашёл</button>' +
+      (pick?'':'<button class="btn bh sm" data-a="shopfree" data-id="' + g.id + '">Нашёл</button>') +
       '<button class="btn bh sm" data-a="shopinfo" data-id="' + g.id + '">Описание</button>' + (master?'<button class="ib" data-a="editshop" data-id="'+esc(g.id)+'" title="Каталожная копия">'+ic('edit')+'</button>':
       /* R39e: код предмета прямо из лавки — экземпляра в инвентаре ещё нет, поэтому A.shopshare, а не A.itemshare */
       '<button class="ib" data-a="shopshare" data-id="' + g.id + '" title="Поделиться кодом предмета">' + ic('share') + '</button>' +
