@@ -1,9 +1,9 @@
 # Очередь
 STATUS: READY
-TASK_ID: codex-b284-local-cloud-property-fix-v1
-TASK_FILE: tasks/codex/TASK_codex-b284-local-cloud-property-fix-v1.md
-BASE_SHA: c50ebc253fed1634e2ed6793a8a99269ee66bd7e
-TARGET_BUILD: 284
+TASK_ID: codex-b290-integrate-property-scenes-v1
+TASK_FILE: tasks/codex/TASK_codex-b290-integrate-property-scenes-v1.md
+BASE_SHA: 73bbb35703ce193753ee647ee42b039a29681dfe
+TARGET_BUILD: 290
 APPROVED_BY: Юра (02.01.2027)
 ROLE: AUDIT_AND_DEVELOP
-Ручной старт, Medium, локальное адресное исправление, без публикации кода.
+Ручной старт, Medium, адресная интеграция.
