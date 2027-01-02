@@ -1,5 +1,7 @@
 # HISTORY.md — полная история волн
 
+- CLOUD-07C boundary (02.01.2027, b279): real private loopback HTTP and cross-domain/guard tests, 16 additional PASS; runtime integration BLOCKED, no bump or production. [CLOUD_07C_BOUNDARY_REPORT.md](CLOUD_07C_BOUNDARY_REPORT.md).
+
 - CLOUD-07B3c (02.01.2027, b279): guarded actual rules capture, clock and public records, scoped readback and authority, 589 PASS; no PWA/production. [CLOUD_07B3C_REPORT.md](CLOUD_07B3C_REPORT.md).
 
 - CLOUD-07B3b (02.01.2027, b279): guarded battle intent and addressed result through actual game handlers, 575 PASS; no PWA/production. [CLOUD_07B3B_REPORT.md](CLOUD_07B3B_REPORT.md).

@@ -1,5 +1,9 @@
 # Дорожная карта — b215 и далее
 
+## CLOUD-07C — BLOCKED, 2 января 2027, b279
+
+Actual guarded local HTTP PASS; not PWA. Before 08: create explicit isolated browser campaign/session and local single-writer transport owner, shared canonical dispatch journal and multi-domain scoped projection; browser codec without fixture imports, then real UI regression. Keep production off. [Boundary report](CLOUD_07C_BOUNDARY_REPORT.md).
+
 ## CLOUD-07B3c — 2 января 2027, b279
 
 PASS in isolated fixture: actual rules capture and hero sync, GM clock, public note/chronicle author permissions; 589 targeted checks. Existing runtime integration 07C remains a separate gate; no production. [Report](CLOUD_07B3C_REPORT.md).

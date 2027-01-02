@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{spawn}=req
 const {boot,setupGM,setupPlayer,guestTransport,clone}=require('./cloud-game-vm.cjs');
 const root=path.resolve(__dirname,'..');
 function bridge(){
- const child=spawn('python',['game_fixture_bridge.py'],{cwd:path.join(root,'cloud/yandex'),env:process.env,stdio:['pipe','pipe','inherit']});
+ const child=spawn('python',[process.env.GAME_FIXTURE_HTTP==='1'?'game_fixture_http.py':'game_fixture_bridge.py'],{cwd:path.join(root,'cloud/yandex'),env:process.env,stdio:['pipe','pipe','inherit']});
  const line=readline.createInterface({input:child.stdout})[Symbol.asyncIterator]();
  return {async call(x){child.stdin.write(JSON.stringify(x)+'\n');const r=await line.next();assert(!r.done);const v=JSON.parse(r.value);if(!v.ok)throw Error(JSON.stringify(v));return v.result;},close(){child.stdin.end();}};
 }

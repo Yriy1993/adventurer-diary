@@ -1,5 +1,7 @@
 # STATE.md — «Блокнот приключенца» (Deluxe) · файл работника
 
+**CLOUD-07C / b279 — BLOCKED** (02.01.2027): 07B3a/b/c PASS; actual guarded loopback HTTP 16 additional checks PASS, 605 total checks. Actual PWA integration blocked on transport ownership/canonical multi-domain journal and isolated save/single-writer fence. Runtime/main unchanged; do not begin 08. [CLOUD_07C_BOUNDARY_REPORT.md](CLOUD_07C_BOUNDARY_REPORT.md).
+
 **CLOUD-07B3c / b279 без bump** (02.01.2027): synthetic actual campaign rules, clock, public notes/chronicle paths PASS, 589 targeted checks. Guest local rules/private notes preserved; scope/foreign edit/stale denied; 07C runtime remains separate. [CLOUD_07B3C_REPORT.md](CLOUD_07B3C_REPORT.md).
 
 **CLOUD-07B3b / b279 без bump** (02.01.2027): synthetic actual battle path PASS (575 checks): real armor cast/debit/GM and target receipt/effect, full NPC, selected turn, stale refusal/refund, individually hidden stats and automation OFF. Initial hero presence controlled setup only. 07B3c next; runtime/main unchanged. [CLOUD_07B3B_REPORT.md](CLOUD_07B3B_REPORT.md).
