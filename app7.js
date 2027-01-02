@@ -11343,7 +11343,8 @@ A.mn = function (id) {
   function sync(s){
     var r=rows(s),wrap=s._b211Choice;if(!wrap||!wrap.isConnected){if(s.nextElementSibling&&s.nextElementSibling.classList.contains('choice211'))s.nextElementSibling.remove();wrap=document.createElement('span');wrap.className='choice211';s.after(wrap);s._b211Choice=wrap;s.classList.add('choice211-source');}
     var stamp=JSON.stringify([r,s.selectedIndex]);if(wrap._stamp===stamp)return;wrap._stamp=stamp;wrap.replaceChildren();
-    if(r.length<=3&&r.every(function(x){return x.label.length<=38;})){
+    // The local cloud runtime admits only choices bound to the inline source select.
+    if(s.dataset.cloudMove==='1'||r.length<=3&&r.every(function(x){return x.label.length<=38;})){
       r.forEach(function(x){var b=button(x.label,function(){choose(s,x.i);},x.disabled);b.dataset.choiceIndex=x.i;b.setAttribute('aria-pressed',String(s.selectedIndex===x.i));wrap.append(b);});
     }else{
       var b=button((r[s.selectedIndex]?r[s.selectedIndex].label:'Выберите')+' ▾',function(){open(s,b);},s.disabled);b.classList.add('choice211-open');b.setAttribute('aria-haspopup','dialog');wrap.append(b);

@@ -30,37 +30,70 @@ async function run(){
   await again(G,()=>G.evaluate(()=>window.SW.S.rooms[0].cloudRuntime.configured));await s.reconcile();await sync(A);await sync(B);
   for(const page of [G,A,B])assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'native overflow');
   console.log('PASS native 1280/390/320 and initial scoped profiles');
+  const seedReceipts=(await host()).receipts.map(x=>x.id);
   assert.equal((await local(A)).money,20);assert.equal((await local(B)).money,20);assert.equal((await host()).money,40);
   await s.reconcile();await A.locator('#party-money').fill('7');await A.locator('[data-a="partyDeposit"][data-kind="money"]').click();await A.waitForFunction(()=>window.SW.S.partyLocal[0].out[0]?.cloudPhase==='submitted');
   const op=(await local(A)).out[0].cloudOp;assert.equal((await local(A)).money,13);
-  const second=await A.context().newPage();await second.goto(s.url+'app');await second.getByText('Профиль занят другой вкладкой').waitFor({timeout:10000});assert.equal(await second.evaluate(()=>!!window.SW_CLOUD_RUNTIME),false);await second.close();
+  const second=await A.context().newPage();await second.goto(s.url+'app');await second.locator('#bm').filter({hasText:'Профиль занят другой вкладкой'}).waitFor({timeout:10000});assert.equal(await second.evaluate(()=>!!window.SW_CLOUD_RUNTIME),false);await second.close();
   assert((await A.evaluate(async()=>await navigator.locks.query())).held.length>=1);
   // Drop release before server sees it; native browser must wait for actual
   // holder expiry with no manual second F5 and no new operation.
-  await A.route('**/demo/release',route=>route.abort());await A.reload();await A.locator('#demo-status').waitFor({timeout:30000});await A.unroute('**/demo/release');
+  const started=Date.now();await A.route('**/demo/release',route=>route.abort());await A.reload();await A.locator('#demo-status').waitFor({timeout:30000});await A.unroute('**/demo/release');
   assert.deepEqual((await local(A)).out[0].cloudOp,op);assert.equal((await local(A)).money,13);
-  console.log('PASS native dropped release, automatic F5 and true second Web Lock');
+  console.log('PASS native dropped release, automatic F5 and true second Web Lock, ms='+ (Date.now()-started));
   await again(G,async()=>(await host()).rev===1);await s.reconcile();await sync(A);await sync(B);
   assert.equal((await local(A)).revision,1);assert.equal((await local(B)).revision,1);
   const container=(await local(B)).view.storages.find(x=>!x.vehicle),uid='fixture-07b-item-'+await B.evaluate(()=>window.SW_CLOUD_RUNTIME.profile.did);
-  let dropped=false;
+  let dropped=false,acceptedStatus=null,submits=0;
+  B.on('request',req=>{
+   if(new URL(req.url()).pathname==='/demo/rpc'&&req.postDataJSON()?.action==='submit')submits++;
+  });
   await B.route('**/demo/rpc',async route=>{
    let payload;try{payload=route.request().postDataJSON();}catch{}
-   if(!dropped&&payload?.action==='submit'&&payload.payload?.kind===(treasury?'game.deposit':'game.party')){dropped=true;if(!before)await route.fetch();await route.abort();return;}await route.continue();
+   if(!dropped&&payload?.action==='submit'&&payload.payload?.kind===(treasury?'game.deposit':'game.party')){dropped=true;if(!before)acceptedStatus=(await route.fetch()).status();await route.abort();return;}await route.continue();
   });
   await s.reconcile();
   if(treasury){await B.locator('#party-money').fill('5');await B.locator('[data-a="partyDeposit"][data-kind="money"]').click();}
-  else{await B.locator('[data-a="partyMode"][data-v="personal"]').click();await B.locator('[data-cloud-move]').selectOption('party:'+container.id);}
+  else{
+   await B.locator('[data-a="partyMode"][data-v="personal"]').click();
+   const select=B.locator('[data-cloud-move][data-id="'+uid+'"]');
+   const option=await select.evaluate((el,dest)=>[...el.options].findIndex(x=>x.value===dest),'party:'+container.id);
+   assert(option>0);assert.equal(await select.isVisible(),false);
+   const choices=B.locator('[data-cloud-move][data-id="'+uid+'"] + .choice211');
+   assert.equal(await choices.locator('[data-choice-index="0"]').isDisabled(),true);
+   await choices.locator('[data-choice-index="'+option+'"]').click();
+  }
   await B.waitForFunction(()=>window.SW.S.partyLocal[0].out[0]?.cloudPhase==='attempted');
   await B.waitForFunction(()=>!document.getElementById('demo-sync').disabled);assert(dropped);await B.unroute('**/demo/rpc');
-  const opB=(await local(B)).out[0].cloudOp;await sync(B);
-  if(before){assert.equal((await local(B)).out[0].cloudPhase,'fenced');assert.deepEqual((await local(B)).out[0].cloudOp,opB);assert.equal((await host()).rev,1);console.log('PASS native loss before submit, absent receipt fenced');return;}
+  const opB=(await local(B)).out[0].cloudOp;
+  assert.equal(submits,1);assert.equal(acceptedStatus,before?null:200);
+  if(!treasury){
+   const command=opB.payload.command;
+   assert.equal(command.bundle.root.uid,uid);assert.equal(command.qty,1);
+   assert.equal(command.hero,await B.evaluate(()=>window.SW_CLOUD_RUNTIME.profile.heroId));
+   await B.reload();await B.locator('#demo-status').waitFor({timeout:30000});
+   assert.deepEqual((await local(B)).out[0].cloudOp,opB);
+   assert.equal((await local(B)).out[0].cloudPhase,'attempted');
+   assert.equal(submits,1);
+  }
+  if(before){
+   await B.locator('#demo-sync').click();
+   await B.waitForFunction(()=>window.SW.S.partyLocal[0].out[0]?.cloudPhase==='fenced');
+   assert.deepEqual((await local(B)).out[0].cloudOp,opB);
+   assert.equal((await host()).rev,1);assert.equal(await B.locator('#demo-sync').isDisabled(),true);
+   assert.equal(submits,1);
+   console.log('PASS native loss before submit, absent receipt fenced');return;
+  }
+  await sync(B);
   assert.deepEqual((await local(B)).out[0].cloudOp,opB);
   await again(G,async()=>(await host()).rev===2);await s.reconcile();await sync(A);await sync(B);
   const h=await host(),a=await local(A),b=await local(B);assert.equal(a.revision,2);assert.equal(b.revision,2);assert(!b.out.length);assert.equal(a.money,13);
   if(treasury){assert.equal(b.money,15);assert.equal(h.money,52);}
-  else{assert.equal(b.money,20);assert.equal(h.money,47);assert(!b.ge.some(x=>x.uid===uid));assert.equal(h.storages.flatMap(x=>x.items).filter(x=>x.bundle.root.uid===uid).length,1);assert(!JSON.stringify(a.view).includes('PRIVATE-'));}
-  assert.equal(h.journal.length,2);assert(h.journal.every(x=>x.done));assert.equal(websockets.length,0);assert.equal(outside.length,0);
+  else{assert.equal(b.money,20);assert.equal(h.money,47);assert(!b.ge.some(x=>x.uid===uid));const items=h.storages.flatMap(x=>x.items).filter(x=>x.bundle.root.uid===uid);assert.equal(items.length,1);assert.equal(items[0].bundle.root.qty,1);assert.equal(b.view.storages.flatMap(x=>x.items).filter(x=>x.bundle.root.uid===uid).length,1);assert(!JSON.stringify(a.view).includes('PRIVATE-'));}
+  assert.deepEqual(h.receipts.map(x=>x.id).sort(),[...seedReceipts,op.id,opB.id].sort());
+  assert.deepEqual([a.receipt.id,a.receipt.revision,b.receipt.id,b.receipt.revision],[op.id,1,opB.id,2]);
+  assert(!JSON.stringify(a.view).includes(opB.id)&&!JSON.stringify(b.view).includes(op.id));
+  assert.equal(submits,1);assert.equal(h.journal.length,2);assert(h.journal.every(x=>x.done));assert.equal(websockets.length,0);assert.equal(outside.length,0);
   for(const page of [G,A,B])assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'native mixed view overflow');
   console.log('PASS native mixed or treasury scenario, exact source receipt recovery after response loss, confirmed rev2; no external transport');
  }finally{for(const context of contexts)await context.close().catch(()=>{});if(s)await s.close();await browser.close();}

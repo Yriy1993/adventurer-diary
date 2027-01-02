@@ -111,7 +111,7 @@ export function mountCampaign({D,root,runtime,transact,setUIAllowed}){
   const treasury=box.querySelector('.party-treasury215');if(property){
    const target=docs.getElementById('demo-existing-board');if(gm)target.id='party-host-board';
    for(const el of box.querySelectorAll('button')){const a=el.dataset.a,allowed=['partyMode','partyStoreToggle','partyStoreBack215','partyLogToggle','partyDetails'].includes(a)||!gm&&['partyDeposit','partyWithdraw'].includes(a)&&el.dataset.kind==='item'||!gm&&a==='partyDeposit'&&el.dataset.kind==='money'||gm&&['partyStockMove','partyDecision'].includes(a);if(!allowed)el.remove();else if(['partyDeposit','partyWithdraw','partyStockMove','partyDecision'].includes(a)&&(row||busy||quota||stopped))el.disabled=true;}
-   for(const el of box.querySelectorAll('select')){if(!gm&&el.dataset.c==='slot'&&Array.from(el.options||[]).some(o=>o.value.startsWith('party:')&&o.value!=='party:loan')){for(const o of Array.from(el.options))if(!o.value.startsWith('party:')||o.value==='party:loan')o.remove();for(const o of Array.from(el.options))o.removeAttribute('selected');el.insertAdjacentHTML('afterbegin','<option value="" selected>Переместить в общее хранилище</option>');el.dataset.cloudMove='1';if(row||busy||quota||stopped)el.disabled=true;}else el.remove();}
+   for(const el of box.querySelectorAll('select')){if(!gm&&el.dataset.c==='slot'&&Array.from(el.options||[]).some(o=>o.value.startsWith('party:')&&o.value!=='party:loan')){for(const o of Array.from(el.options))if(!o.value.startsWith('party:')||o.value==='party:loan')o.remove();for(const o of Array.from(el.options))o.removeAttribute('selected');el.insertAdjacentHTML('afterbegin','<option value="" selected disabled>Переместить в общее хранилище</option>');el.dataset.cloudMove='1';if(row||busy||quota||stopped)el.disabled=true;}else el.remove();}
    for(const input of box.querySelectorAll('input'))if(input.id!=='party-money'&&!input.id.startsWith('party-q-'))input.remove();
    for(const el of box.querySelectorAll('.party-admin215,.party-inline215,.camp-escort-line243'))el.remove();
    for(const label of box.querySelectorAll('label'))if(!label.querySelector('input,select,button'))label.remove();
@@ -135,12 +135,23 @@ export function mountCampaign({D,root,runtime,transact,setUIAllowed}){
  // Only existing deposit action, amount field, and explicit local sync/stop
  // are interactive; no rest, combat, import/reset or generic editor handler.
  const inBoard=t=>!!t?.closest?.('#demo-existing-board,#party-host-board');
- const routeAllowed=t=>property&&t?.dataset.cloudMove==='1'&&inBoard(t);
+ const routeAllowed=(select,option)=>{
+  if(!property||gm||busy||stopped||quota||pending()||!runtime.owned()||!select?.matches?.('select[data-c="slot"][data-cloud-move="1"]')||select.disabled||!inBoard(select))return false;
+  const dest=option?.value,c=hero();
+  return c?.id===p.heroId&&!!dest?.startsWith('party:')&&dest!=='party:loan'&&!option.disabled&&!option.parentElement?.disabled&&
+   !!local()?.view?.storages.some(s=>s.id===dest.slice(6)&&s.accessible===true)&&
+   D.netGearRows(c).some(({g})=>g.uid===select.dataset.id&&g.qty===1);
+ };
  setUIAllowed(e=>{
   const t=e.target,button=t?.closest?.('button');
   if(['demo-sync','demo-stop'].includes(button?.id))return e.type==='click'||e.type==='keydown';
   if(inBoard(t)&&t?.id&&(t.id==='party-money'||property&&t.id.startsWith('party-q-')))return ['click','input','change','keydown'].includes(e.type);
-  if(property&&routeAllowed(t))return ['click','change','input','keydown'].includes(e.type)&&!t.disabled;
+  if(e.type==='change'&&t?.options&&routeAllowed(t,Array.from(t.options).find(option=>option.value===t.value)))return true;
+  if(button&&!button.disabled&&(e.type==='click'||e.type==='keydown'&&['Enter',' '].includes(e.key))){
+   const choices=button.parentElement,select=choices?.previousElementSibling;
+   if(choices===select?._b211Choice&&button.hasAttribute('data-choice-index')&&
+    routeAllowed(select,select.options[Number(button.dataset.choiceIndex)]))return true;
+  }
   if(property&&t?.closest?.('#md')&&(t.id==='party-move-to'||t.id==='party-move-qty'))return ['click','change','input','keydown'].includes(e.type);
   if(e.type!=='click'||!button||button.disabled)return false;
   if(property&&button.closest('#md'))return ['partyStockMoveDo','partyComposeBack','partyMoveCommit','partyMoveCancel','partyMoveChoice215','mclose'].includes(button.dataset.a);
