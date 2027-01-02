@@ -33,8 +33,31 @@
     treasure:[['item','Предмет из каталога'],['qty','Количество'],['money','Деньги'],['description','Описание находки']]};
   function clone(x){return JSON.parse(JSON.stringify(x));}
   function pick(rows,rng){if(!rows.length)return '';var n=Number((rng||Math.random)());return rows[Math.min(rows.length-1,Math.max(0,Number.isFinite(n)?Math.floor(n*rows.length):0))];}
-  function monsters(ctx){return D.MONS().filter(m=>m&&m.id&&(!ctx.monType||m.t===ctx.monType)&&m.t!=='summon');}
-  function gear(ctx){return D.GEAR().filter(g=>g&&g.id&&!g.spareMag&&(ctx.theme==='neutral'||ctx.theme==='fantasy'&&g.fantasy||g.era===ctx.theme)&&(!ctx.gearCat||g.c===ctx.gearCat));}
+  function monsters(ctx){return D.MONS().filter(m=>m&&m.id&&(!ctx.monType||m.t===ctx.monType)&&m.t!=='summon'&&(!ctx.monSource||(ctx.monSource==='custom')===!!D.isCust(m.id))&&(!ctx.monSearch||m.n.toLowerCase().includes(String(ctx.monSearch).toLowerCase()))&&(!ctx.theme||ctx.theme==='neutral'||!m.era&&!m.fantasy||ctx.theme==='fantasy'&&m.fantasy||m.era===ctx.theme));}
+  function gear(ctx){return D.GEAR().filter(g=>g&&g.id&&!g.spareMag&&(ctx.theme==='neutral'||ctx.theme==='fantasy'&&g.fantasy||g.era===ctx.theme)&&(!ctx.gearCat||g.c===ctx.gearCat)&&(!ctx.priceFilter||Number.isFinite(g.p)&&g.p>=Number(ctx.minPrice)&&g.p<=Number(ctx.maxPrice)));}
+  function rating288(p){
+    var totals={hero:0,foe:0,neutral:0},rows=[p].concat(p.groups288||[]),fighters=[];
+    for(var a of rows){var e=D.gmDraftFighter288(a);if(!e||!Number.isInteger(a.count)||a.count<1||a.count>20||!Object.hasOwn(totals,a.side))return null;totals[a.side]+=D.battleRating(e)*a.count;for(var i=0;i<a.count;i++)fighters.push(e);}
+    return {...totals,difficulty:D.sceneDiff(fighters)};
+  }
+  function target288(ctx,prior,rng){
+    var target=Number(ctx.targetBR);if(!Number.isSafeInteger(target)||target<1||target>10000)return null;
+    var best=[],delta=Infinity;
+    for(var m of monsters(ctx)){
+      var e=D.gmDraftFighter288({mid:m.id,name:m.n,wild:!!prior?.wild,side:prior?.side||'foe'}),br=D.battleRating(e);
+      if(!br)continue;
+      for(var count=1;count<=20;count++){var diff=Math.abs(br*count-target);if(diff<delta){best=[];delta=diff;}if(diff===delta)best.push({mid:m.id,count,rating:br*count});}
+    }
+    return best.length?pick(best,rng):null;
+  }
+  function lootRoll288(ctx,rng){
+    var prob=Number(ctx.probability),min=Number(ctx.minQty),max=Number(ctx.maxQty),draws=Number(ctx.draws);
+    if(!Number.isInteger(prob)||prob<0||prob>100||!Number.isInteger(min)||!Number.isInteger(max)||min<1||max<min||max>100||!Number.isInteger(draws)||draws<1||draws>20)return null;
+    var pool=gear(ctx),out=[];
+    for(var i=0;i<draws;i++){var r=Number((rng||Math.random)());if(!pool.length||prob===0||prob<100&&!(r*100<prob))continue;var g=pick(pool,rng),q=min+Math.floor(Math.max(0,Math.min(.999999999,Number((rng||Math.random)())||0))*(max-min+1));out.push({item:g.id,qty:q});}
+    return out;
+  }
+  function groupValid288(a){return !!a&&!!D.mon(a.mid)&&D.mon(a.mid).t!=='summon'&&typeof a.name==='string'&&a.name.length<=80&&Number.isInteger(a.count)&&a.count>=1&&a.count<=20&&['hero','foe','neutral'].includes(a.side)&&typeof a.wild==='boolean'&&(!a.stats288||!!D.gmStatPatch288(a.stats288));}
   function reroll(mode,field,ctx,prior,rng){
     var t=TABLES[ctx.theme]||TABLES.neutral;
     if(field==='race')return pick(Object.keys(D.RC),rng);
@@ -63,8 +86,8 @@
       if(typeof p[f]!=='string'||p[f].length>(f==='description'?1000:100))return false;
     }
     if(mode==='npc')return !!p.name.trim()&&p.name.length<=80&&Object.hasOwn(D.RC,p.race);
-    if(mode==='treasure')return !!D.GEAR().some(g=>g.id===p.item)&&Number.isSafeInteger(p.qty)&&p.qty>=1&&p.qty<=100&&Number.isSafeInteger(p.money)&&p.money>=0&&p.money<=1000000000;
-    return !!D.mon(p.mid)&&D.mon(p.mid).t!=='summon'&&Number.isInteger(p.count)&&p.count>=1&&p.count<=20&&['hero','foe','neutral'].includes(p.side)&&typeof p.wild==='boolean'&&p.name.length<=80&&(mode!=='encounter'||!!p.title.trim()&&p.weather.length<=120&&p.surface.length<=120&&[0,-1,-2,-4,-6].includes(p.light));
+    if(mode==='treasure')return (p.finds288!==undefined?Array.isArray(p.finds288)&&p.finds288.length<=20&&p.finds288.every(a=>a&&D.GEAR().some(g=>g.id===a.item)&&Number.isSafeInteger(a.qty)&&a.qty>=1&&a.qty<=100):!!D.GEAR().some(g=>g.id===p.item))&&Number.isSafeInteger(p.qty)&&p.qty>=1&&p.qty<=100&&Number.isSafeInteger(p.money)&&p.money>=0&&p.money<=1000000000;
+    return groupValid288(p)&&(!p.groups288||Array.isArray(p.groups288)&&p.groups288.length<=20&&p.groups288.every(groupValid288)&&p.count+p.groups288.reduce((n,a)=>n+a.count,0)<=60)&&(mode!=='encounter'||!!p.title.trim()&&p.weather.length<=120&&p.surface.length<=120&&[0,-1,-2,-4,-6].includes(p.light));
   }
   // Existing blank-sheet creator calls this before saving and opening the
   // normal editor. Only racial start as per existing rules; no allocation.
@@ -89,7 +112,9 @@
     var ctx=z.ctx,p=z.preview,mode=z.mode;
     var filters='<label class="fld">Эпоха / стилистика'+select('gen-theme284',THEMES,ctx.theme)+'</label>';
     if(mode==='creature'||mode==='encounter')filters+='<label class="fld">Тип существа'+select('gen-monType284',[['','Все типы']].concat(D.MTYPES.map(m=>[m.id,m.n])),ctx.monType)+'</label>';
+    if(mode==='creature'||mode==='encounter')filters+='<label class="fld">Каталог'+select('gen-monSource284',[['','Все'],['base','Основной'],['custom','Пользовательский']],ctx.monSource||'')+'</label><label class="fld">Поиск'+input('gen-monSearch284',ctx.monSearch||'')+'</label><label class="fld">Целевой БР группы (0 = без подбора)'+number('gen-targetBR284',ctx.targetBR||0,0,10000)+'</label>'+button('generatorTarget288','Подобрать по БР','')+'<p class="sub">Существа без метки эпохи остаются в каталоге. БР берётся из действующей формулы; число — не гарантия сбалансированного боя.</p>';
     if(mode==='treasure')filters+='<label class="fld">Категория'+select('gen-gearCat284',[['','Все категории']].concat(D.GEAR_CATS),ctx.gearCat)+'</label><label class="fld">Деньги: минимум (вручную)'+number('gen-minMoney284',ctx.minMoney,0,1000000000)+'</label><label class="fld">Максимум'+number('gen-maxMoney284',ctx.maxMoney,0,1000000000)+'</label><p class="sub">Случайное число только из заданного интервала, не таблица вероятностей Deluxe.</p>';
+    if(mode==='treasure')filters+='<details class="party-panel"><summary>Вероятность, количество, цены</summary><label class="fld">Вероятность одной находки, %'+number('gen-probability284',ctx.probability??100,0,100)+'</label><label class="fld">Попытки генерации'+number('gen-draws284',ctx.draws??1,1,20)+'</label><label class="fld">Количество от'+number('gen-minQty284',ctx.minQty??1,1,100)+'</label><label class="fld">Количество до'+number('gen-maxQty284',ctx.maxQty??1,1,100)+'</label><label class="tg"><input id="gen-priceFilter284" type="checkbox"'+(ctx.priceFilter?' checked':'')+'> Фильтр каталоговых цен</label><label class="fld">Цена от'+number('gen-minPrice284',ctx.minPrice??0,0,1000000000)+'</label><label class="fld">Цена до'+number('gen-maxPrice284',ctx.maxPrice??1000000000,0,1000000000)+'</label>'+button('generatorLoot288','Сгенерировать находки','')+'</details>';
     var fields=FIELDS[mode].map(([f,label])=>{
       var id='gen-field-'+f,v=p[f],control;
       if(f==='race')control=select(id,Object.keys(D.RC).map(k=>[k,D.RC[k].n]),v);
@@ -104,24 +129,38 @@
       return '<div class="fld"><label>'+esc(label)+control+'</label>'+(!['count','qty','side','wild','light'].includes(f)?button('generatorReroll284','Перегенерировать',f):'')+'</div>';
     }).join('');
     var choices=sourceChoices(z),m=p.mid&&D.mon(p.mid),g=p.item&&D.gd(p.item),catalogue=m?'<p class="sub">Каталог: '+esc(m.n)+' · Защита '+esc(String(m.par??'—'))+' · Стойкость '+esc(String(m.tgh??'—'))+' · Шаг '+esc(String(m.pace??'—'))+'</p>':g?'<p class="sub">Каталог: '+esc(g.n)+' · '+esc(D.sizeName(g.sz))+' · '+esc(String(g.w??'—'))+' кг</p>':'';
-    return D.mh('Автономные генераторы','<p class="sub">Локальный черновик. Это идеи, не автоматический баланс, проверки, цены или награды. Раса и параметры берутся из действующих редакторов. Количество и сторона задаются вручную.</p>'+(z.source==='discovery'?'':select('gen-mode284',MODES,mode)+button('generatorMode284','Выбрать',''))+filters+button('generatorAll284','Сгенерировать всё','')+button('generatorFilter284','Применить фильтры','')+'<h4>Предпросмотр и правка</h4>'+fields+catalogue+choices,button('generatorBack284','Назад',''));
+    return D.mh('Автономные генераторы','<p class="sub">Локальный черновик. Это идеи, не автоматический баланс, проверки, цены или награды. Раса и параметры берутся из действующих редакторов. Количество и сторона задаются вручную.</p>'+(z.source==='discovery'?'':select('gen-mode284',MODES,mode)+button('generatorMode284','Выбрать',''))+filters+button('generatorAll284','Сгенерировать всё','')+button('generatorFilter284','Применить фильтры','')+'<h4>Предпросмотр и правка</h4><div class="compact-grid285">'+fields+'</div>'+catalogue+rosterHtml288(z)+treasureHtml288(z)+choices,button('generatorBack284','Назад',''));
+  }
+  function rosterHtml288(z){
+    if(!['creature','encounter'].includes(z.mode))return '';
+    var p=z.preview,rows=[p].concat(p.groups288||[]),rating=rating288(p),html='<div class="party-panel"><b>Боевой рейтинг</b><p class="sub">'+(rating?'Союзники '+rating.hero+' · Противники '+rating.foe+' · Нейтральные '+rating.neutral+' · '+esc(rating.difficulty.label):'Уточните параметры')+'</p><div class="compact-grid285">';
+    rows.forEach((a,i)=>{var e=D.gmDraftFighter288(a);html+='<section>'+ (i?'<div class="fg">'+select('gen-group-mid-'+i,[['','Выберите']].concat(monsters(z.ctx).map(m=>[m.id,m.n])),a.mid)+input('gen-group-name-'+i,a.name,80)+number('gen-group-count-'+i,a.count,1,20)+select('gen-group-side-'+i,[['foe','Враг'],['hero','Союзник'],['neutral','Нейтральный']],a.side)+'<label class="tg"><input type="checkbox" id="gen-group-wild-'+i+'"'+(a.wild?' checked':'')+'> ДК</label></div>':'')+(e?D.gmCard(e,i,true):'')+(a.count>1&&z.mode==='encounter'?button('generatorSplit288','Отделить одного',String(i)):'')+(i?button('generatorGroupRemove288','Убрать группу',String(i)):'')+'</section>';});
+    return html+'</div>'+(z.mode==='encounter'?button('generatorGroupAdd288','Добавить группу',''):'')+button('generatorRecalc288','Пересчитать БР','')+'</div>';
+  }
+  function treasureHtml288(z){
+    var rows=z.preview.finds288;if(!Array.isArray(rows))return '';
+    return '<details class="party-panel" open><summary>Предметы по выбранной вероятности · '+rows.length+'</summary><div class="compact-grid285">'+rows.map((a,i)=>'<div class="party-panel">'+select('gen-find-item-'+i,gear(z.ctx).map(g=>[g.id,g.n+' · '+(Number.isFinite(g.p)?D.mn(g.p):'цена не задана')]),a.item)+number('gen-find-qty-'+i,a.qty,1,100)+button('generatorFindRemove288','Убрать',String(i))+'</div>').join('')+'</div>'+button('generatorFindAdd288','Добавить вручную','')+'</details>';
   }
   function sourceChoices(z){
     if(z.mode==='npc')return button('generatorImport284',z.room?'Открыть черновик полного NPC':'Открыть черновик героя','npc');
-    if(z.source==='discovery')return button('generatorImport284','Перенести предмет в редактор добычи','discovery')+'<p class="sub">Деньги и описание не выдаются: их ведёт мастер вручную.</p>';
+    if(z.source==='discovery')return button('generatorImport284','Перенести предмет в редактор добычи','discovery')+'<p class="sub">В редактор переносится выбранный основной предмет; прочие находки, деньги и описание не выдаются.</p>';
     if(z.room)return (z.mode==='creature'?button('generatorImport284','В редактор NPC (один экземпляр)','stat'):'')+button('generatorImport284','В черновик сцены','scene');
     return '<p class="sub">Для импорта в сцену или NPC каталога откройте генератор из кампании ведущего.</p>';
   }
-  function show(z){D.modal(render(z));}
+  function show(z){D.modal(render(z));for(var id of ['gen-field-count','gen-field-wild','gen-field-side','gen-field-mid'].concat((z.preview.groups288||[]).flatMap((a,i)=>['gen-group-count-'+(i+1),'gen-group-wild-'+(i+1),'gen-group-side-'+(i+1),'gen-group-mid-'+(i+1)]))){document.getElementById(id)?.addEventListener?.('change',()=>{pull(z);show(z);});}}
   function pull(z){
-    ['theme','monType','gearCat','minMoney','maxMoney'].forEach(k=>{var el=document.getElementById('gen-'+k+'284');if(el)z.ctx[k]=el.value;});
+    ['theme','monType','gearCat','minMoney','maxMoney','monSource','monSearch','targetBR','probability','draws','minQty','maxQty','minPrice','maxPrice'].forEach(k=>{var el=document.getElementById('gen-'+k+'284');if(el)z.ctx[k]=el.value;});
+    var priorMid=z.preview.mid,price=document.getElementById('gen-priceFilter284');if(price)z.ctx.priceFilter=!!price.checked;
     for(var [f] of FIELDS[z.mode]){var el=document.getElementById('gen-field-'+f);if(!el)continue;z.preview[f]=f==='wild'?!!el.checked:['count','qty','money','light'].includes(f)?Number(el.value):el.value;}
+    if(priorMid!==z.preview.mid)delete z.preview.stats288;
+    (z.preview.groups288||[]).forEach((a,i)=>{var n=i+1,mid=read('gen-group-mid-'+n);if(mid&&mid!==a.mid){a.mid=mid;delete a.stats288;}for(var [k,field] of [['name','name'],['count','count'],['side','side'],['wild','wild']]){var el=document.getElementById('gen-group-'+field+'-'+n);if(el)a[k]=k==='wild'?!!el.checked:k==='count'?Number(el.value):el.value;}});
+    (z.preview.finds288||[]).forEach((a,i)=>{var item=document.getElementById('gen-find-item-'+i),q=document.getElementById('gen-find-qty-'+i);if(item)a.item=item.value;if(q)a.qty=Number(q.value);});
   }
   function take(z,where){
     if(!z||!allowedRoom(z)||window.SW_CLOUD_RUNTIME||!valid(z.mode,z.preview))return false;
     // Explicit import only. Copy the preview so later rerolls cannot alter
     // a draft in another editor.
-    var p=clone(z.preview),ok=false;if(p.mid&&!monsters(z.ctx).some(m=>m.id===p.mid)||p.item&&!gear(z.ctx).some(g=>g.id===p.item))return false;
+    var p=clone(z.preview),ok=false;if(p.mid&&!monsters(z.ctx).some(m=>m.id===p.mid)||(p.groups288||[]).some(a=>!monsters(z.ctx).some(m=>m.id===a.mid))||p.item&&!gear(z.ctx).some(g=>g.id===p.item)||(p.finds288||[]).some(a=>!gear(z.ctx).some(g=>g.id===a.item)))return false;
     if(where==='npc'&&z.mode==='npc')ok=z.room?D.campaignGeneratedDraft284?.(z.room,p):D.openGeneratedDraft284?.(p);
     else if(where==='stat'&&z.mode==='creature'&&z.room)ok=D.openGeneratedStatblock284?.(z.room,p);
     else if(where==='scene'&&z.room&&z.mode!=='npc')ok=D.preparedImport284?.(z.room,z.mode,p,z.source==='prepared');
@@ -135,8 +174,19 @@
   A.generatorMode284=function(){var z=ui(),m=read('gen-mode284');if(!z||!FIELDS[m]||z.source==='discovery')return;pull(z);z.mode=m;z.preview=generate(m,z.ctx);show(z);};
   A.generatorAll284=function(){var z=ui();if(!z)return;pull(z);var old=z.preview;z.preview=generate(z.mode,z.ctx);['qty','count','side','wild','light'].forEach(f=>{if(f in old&&f in z.preview)z.preview[f]=old[f];});show(z);};
   A.generatorFilter284=function(){var z=ui();if(!z)return;pull(z);if(z.preview.mid&&!monsters(z.ctx).some(m=>m.id===z.preview.mid))z.preview.mid='';if(z.preview.item&&!gear(z.ctx).some(g=>g.id===z.preview.item))z.preview.item='';show(z);};
-  A.generatorReroll284=function(id){var z=ui();if(!z||!FIELDS[z.mode].some(a=>a[0]===id))return;pull(z);z.preview[id]=reroll(z.mode,id,z.ctx,z.preview);show(z);};
+  A.generatorReroll284=function(id){var z=ui();if(!z||!FIELDS[z.mode].some(a=>a[0]===id))return;pull(z);var old=z.preview[id];z.preview[id]=reroll(z.mode,id,z.ctx,z.preview);if(id==='mid'&&old!==z.preview.mid)delete z.preview.stats288;show(z);};
   A.generatorImport284=function(id){var z=ui();if(!z)return;pull(z);if(take(z,id))D.ui.generator284=null;else D.toast('Проверьте поля и доступность редактора','err');};
+  A.generatorTarget288=function(){var z=ui();if(!z||!['creature','encounter'].includes(z.mode))return;pull(z);var a=target288(z.ctx,z.preview);if(!a)return D.toast('Нет подходящих вариантов рейтинга','i');z.preview.mid=a.mid;z.preview.count=a.count;delete z.preview.stats288;show(z);};
+  A.generatorRecalc288=function(){var z=ui();if(z){pull(z);show(z);}};
+  A.generatorGroupAdd288=function(){var z=ui();if(!z||z.mode!=='encounter')return;pull(z);var p=z.preview,rows=p.groups288||(p.groups288=[]);if(rows.length>=20)return;rows.push({mid:p.mid,name:p.name,count:1,side:p.side,wild:p.wild});show(z);};
+  A.generatorGroupRemove288=function(id){var z=ui(),i=Number(id)-1;if(!z||i<0)return;pull(z);z.preview.groups288?.splice(i,1);show(z);};
+  A.generatorSplit288=function(id){var z=ui(),i=Number(id);if(!z||z.mode!=='encounter')return;pull(z);var p=z.preview,rows=p.groups288||(p.groups288=[]),a=i?rows[i-1]:p;if(!a||a.count<2||rows.length>=20)return;a.count--;rows.push({mid:a.mid,name:a.name,count:1,side:a.side,wild:a.wild,...(a.stats288?{stats288:clone(a.stats288)}:{})});show(z);};
+  A.generatorStatEdit288=function(id){var z=ui(),i=Number(id);if(!z)return;pull(z);var a=i?z.preview.groups288?.[i-1]:z.preview,e=a&&D.gmDraftFighter288(a);if(!e)return;z.statEdit288={i,e};D.modal(D.mh('Статблок черновика',D.gmStatFields288(e),button('generatorStatSave288','Сохранить в черновик','')+button('generatorStatBack288','Отмена','')));};
+  A.generatorStatSave288=function(){var z=ui(),t=z?.statEdit288;if(!t)return;var a=t.i?z.preview.groups288[t.i-1]:z.preview,e=D.gmReadStat288(clone(t.e)),patch=D.gmStatPatch288(e);if(!patch)return D.toast('Проверьте параметры статблока','err');a.stats288=patch;a.wild=e.wild;delete z.statEdit288;show(z);};
+  A.generatorStatBack288=function(){var z=ui();if(z){delete z.statEdit288;show(z);}};
+  A.generatorLoot288=function(){var z=ui();if(!z||z.mode!=='treasure')return;pull(z);var a=lootRoll288(z.ctx);if(!a)return D.toast('Проверьте диапазоны количества и вероятность','err');z.preview.finds288=a;if(a.length){z.preview.item=a[0].item;z.preview.qty=a[0].qty;}z.preview.money=reroll('treasure','money',z.ctx,z.preview);show(z);};
+  A.generatorFindRemove288=function(id){var z=ui();if(z&&z.preview.finds288){pull(z);z.preview.finds288.splice(Number(id),1);show(z);}};
+  A.generatorFindAdd288=function(){var z=ui();if(!z||!z.preview.finds288||z.preview.finds288.length>=20)return;pull(z);var item=gear(z.ctx)[0];if(item)z.preview.finds288.push({item:item.id,qty:1});show(z);};
   A.generatorBack284=function(){var z=ui();D.ui.generator284=null;if(z?.source==='prepared'&&D.preparedGeneratorBack284?.())return;if(z?.source==='discovery'&&z.room){A.geoLootOpen282(z.site);return;}if(z?.room){A.campMasterOpen(z.room,{dataset:{back:'1'}});return;}D.mc();};
-  D.generator284=Object.freeze({generate,reroll,valid,render,importDraft:take,monsters,gear});
+  D.generator284=Object.freeze({generate,reroll,valid,render,importDraft:take,monsters,gear,rating288,target288,lootRoll288});
 })();

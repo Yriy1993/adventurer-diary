@@ -5878,7 +5878,7 @@
     A.netnpccreate('',{dataset:{room:id}});
     var name=document.getElementById('npc-name'),mon=document.getElementById('npc-mon'),side=document.getElementById('npc-side'),wild=document.getElementById('npc-wild');
     if(!name||!mon||!side||!wild)return false;
-    name.value=p.name;mon.value=p.mid;side.value=p.side;wild.checked=p.wild;return true;
+    name.value=p.name;mon.value=p.mid;side.value=p.side;wild.checked=p.wild; if(npcCompose){npcCompose.preview288={mid:p.mid,stats288:p.stats288||null,override288:true};}return true;
   };
   A.netnpcedit=function(id,el){
     var room=npcRoomFrom(el),n=npcFind(room,id);if(!n||npcLive(room,id))return;
@@ -5896,7 +5896,7 @@
       if(npcList(r).length>=200){D.toast('Достигнут лимит NPC кампании','err');return;}
       var choice=p.ally?allyChoice235(r,D.val('npc-ally-owner')):null;
       if(p.ally&&(!choice||!choice.player&&!choice.local||allyLimit(r,null,choice.player,choice.local))){D.toast('Персонаж недоступен или у него уже пять союзников','err');return;}
-      var e=D.gmMake(name||(m&&m.n),'',m?mid:'',!p.ally&&D.chk('npc-wild'),'');e.side=side;if(p.ally){e.wild=false;e.ben=0;}
+      var e=p.preview288&&m&&p.preview288.mid===mid?D.gmDraftFighter288({mid,name:name||m.n,wild:!p.ally&&D.chk('npc-wild'),side,stats288:p.preview288.stats288}):D.gmMake(name||(m&&m.n),'',m?mid:'',!p.ally&&D.chk('npc-wild'),'');if(!e)return;e.side=side;if(p.ally){e.wild=false;e.ben=0;}
       var n={id:D.uid(),fighter:npcSnapshot(e)};if(p.ally)allySet(n,choice.player,choice.local);r.npcs=npcList(r).concat([n]);
     }
     D.save();npcCompose=null;A.netnoticereturn();D.render(true);D.netRefresh();D.toast('NPC сохранён','ok');
@@ -5919,7 +5919,7 @@
       }else if(row.kind==='catalog'){
         var m=D.mon(row.id);if(!m||!Number.isInteger(row.qty)||row.qty<1||row.qty>20||!['hero','foe','neutral'].includes(row.side)||typeof row.wild!=='boolean'||typeof row.name!=='string'||row.name.length>80)return null;
         for(var i=0;i<row.qty;i++){
-          var e=D.gmMake(row.name||m.n,'',m.id,row.wild,'');e.side=row.side;
+          var e=row.override288||row.stats288?D.gmDraftFighter288(row):D.gmMake(row.name||m.n,'',m.id,row.wild,'');if(!e)return null;e.side=row.side;
           plan.push({record:{id:D.uid(),fighter:npcSnapshot(e)},fresh:true});fresh++;
         }
       }else return null;

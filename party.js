@@ -1245,7 +1245,7 @@
       if(a?.kind==='npc'){
         if(!validId(a.id)||ids.has(a.id)||!arr(r.npcs).some(n=>n.id===a.id&&n.fighter&&!n.summon))return null;
         ids.add(a.id);actors.push({kind:'npc',id:a.id});
-      }else if(a?.kind==='catalog'&&D.mon(a.id)&&positive(a.qty)&&a.qty<=20&&['hero','foe','neutral'].includes(a.side)&&typeof a.wild==='boolean'&&typeof a.name==='string'&&a.name.length<=80)actors.push({kind:'catalog',id:a.id,qty:a.qty,side:a.side,wild:a.wild,name:a.name});
+      }else if(a?.kind==='catalog'&&D.mon(a.id)&&positive(a.qty)&&a.qty<=20&&['hero','foe','neutral'].includes(a.side)&&typeof a.wild==='boolean'&&typeof a.name==='string'&&a.name.length<=80){var patch=a.stats288&&D.gmStatPatch288(a.stats288);if(a.stats288&&!patch)return null;actors.push({kind:'catalog',id:a.id,qty:a.qty,side:a.side,wild:a.wild,name:a.name,...(patch?{stats288:patch}:{}),...(a.override288===true?{override288:true}:{})});}
       else return null;
     }
     if(actors.reduce((n,a)=>n+(a.qty||1),0)>60)return null;
@@ -2668,11 +2668,12 @@ if(x.npc){if(cmd.type==='siteEnter')cmd.type='campNpcEnter';if(!['campNpcEnter',
     if(!keep){D.ui.campMasterRoom=rid;A.preparedEdit283('');}
     var x=preparedUI283();if(!x||x.r!==r)return false;var d=cp(x.d);
     if(mode==='treasure'){
-      if(d.loot.length>=30||!nonnegative(d.money)||d.money+p.money>1000000000)return false;d.loot.push({id:p.item,qty:p.qty});d.money+=p.money;
+      var finds=p.finds288||[{item:p.item,qty:p.qty}];if(d.loot.length+finds.length>30||!nonnegative(d.money)||d.money+p.money>1000000000)return false;finds.forEach(a=>d.loot.push({id:a.item,qty:a.qty}));d.money+=p.money;
       if(p.description)d.reward=(d.reward?d.reward+'\n':'')+p.description;
     }else{
-      if(d.actors.length>=30||d.actors.reduce((n,a)=>n+(a.qty||1),0)+p.count>60)return false;
-      d.actors.push({kind:'catalog',id:p.mid,qty:p.count,side:p.side,wild:p.wild,name:p.name});
+      var groups=[p].concat(arr(p.groups288));
+      if(d.actors.length+groups.length>30||d.actors.reduce((n,a)=>n+(a.qty||1),0)+groups.reduce((n,a)=>n+a.count,0)>60)return false;
+      groups.forEach(a=>d.actors.push({kind:'catalog',id:a.mid,qty:a.count,side:a.side,wild:a.wild,name:a.name,...(a.stats288?{stats288:a.stats288}:{}),override288:true}));
       if(mode==='encounter'){if(!d.title)d.title=p.title;d.scene={...d.scene,light:p.light,weather:p.weather,surface:p.surface};}
       if(p.description)d.description=(d.description?d.description+'\n':'')+p.description;
     }
