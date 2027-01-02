@@ -350,7 +350,8 @@
       '<button class="ib" data-a="gdel" data-id="'+id+'" title="Убрать из боя">'+ic('x')+'</button></span></div>'+
       '<div class="gcollapsed-stats net-battle-mini">'+D.netBattleMini(e,true)+'</div><div class="gbody"><div class="net-battle-live">'+D.netBattleBody(e)+'</div></div></div>';
   }
-  D.gmCard = function (e, i) {
+  D.gmCard = function (e, i, draft288) {
+    if(draft288)return D.gmDraftCard288(e,i);
     if(e.netRef)return netBattleCard(e,i);
     var active = (D.netRoundActive?D.netRoundActive(e):D.gmSameTurn(e,D.S.gm.combat[D.S.gm.turn||0])), hero = e.side === 'hero';
     var border = active ? 'var(--gold)' : hero ? 'rgba(121,207,106,.55)' : 'rgba(224,69,44,.5)';
@@ -958,11 +959,7 @@
   };
 
   /* ---------- модальные окна мастера ---------- */
-  D.gmEditModal = function (id) {
-    var e = D.find(D.S.gm.combat, id);
-    if (!e) return;
-    D.modal(D.mh('Статблок: ' + e.name,
-      '<div class="fg">' +
+  D.gmStatFields288=function(e){return       '<div class="fg">' +
       D.AT.map(function (a) {
         return D.fld(a.n, D.sel('ge-' + a.id, [[4, 'd4'], [6, 'd6'], [8, 'd8'], [10, 'd10'], [12, 'd12'],
           [13, 'd12+1'], [14, 'd12+2'], [16, 'd12+4'], [18, 'd12+6'], [20, 'd12+8'], [22, 'd12+10']], D.mAtv(e, a.id)));
@@ -991,8 +988,24 @@
       '<div class="fld full"><label>Особенности</label><textarea id="ge-sp">' + esc(e.sp || '') + '</textarea></div>' +
       D.fld('Особенностей для БР, пусто — авто', D.inp('ge-feat', e.feat == null ? '' : e.feat, 'number')) +
       '<div class="fld full"><label class="tg"><input type="checkbox" id="ge-wild"' + (e.wild ? ' checked' : '') +
-      (e.fromChar ? ' disabled' : '') + '> дикая карта</label></div></div>',
-      D.okBtn('geditok', id)));
+      (e.fromChar ? ' disabled' : '') + '> дикая карта</label></div></div>';};
+  D.gmEditModal = function (id) {
+    var e = D.find(D.S.gm.combat, id);
+    if (!e) return;
+    D.modal(D.mh('Статблок: ' + e.name,D.gmStatFields288(e),D.okBtn('geditok',id)));
+  };
+  D.gmStatPatch288=function(e){
+    if(!e||!e.at||!D.AT.every(a=>Number.isSafeInteger(e.at[a.id])&&e.at[a.id]>=2&&e.at[a.id]<=100)||!['par','tgh','pace','arm','size'].every(k=>Number.isSafeInteger(e[k])&&Math.abs(e[k])<=1000&&(k==='size'||e[k]>=0))||typeof e.sp!=='string'||e.sp.length>4000||e.feat!==null&&(!Number.isSafeInteger(e.feat)||e.feat<0||e.feat>1000)||!Array.isArray(e.atk)||!e.atk.length||e.atk.length>30||e.atk.some(a=>!a||!['n','sk','dmg'].every(k=>typeof a[k]==='string'&&a[k].length<=120))||!Array.isArray(e.sk)||e.sk.length>100||e.sk.some(a=>!a||typeof a.n!=='string'||a.n.length>100||!Number.isSafeInteger(a.v)||a.v<0||a.v>1000)||!['pw','ge','tr','edges'].every(k=>Array.isArray(e[k])&&e[k].length<=100&&e[k].every(x=>typeof x==='string'&&x.length<=100)))return null;
+    var out={};['at','par','tgh','pace','arm','size','sp','feat','atk','sk','pw','ge','tr','edges'].forEach(k=>out[k]=D.cp(e[k]));out.at=Object.fromEntries(D.AT.map(a=>[a.id,e.at[a.id]]));return out;
+  };
+  D.gmDraftFighter288=function(row){
+    var m=D.mon(row.mid||row.id);if(!m)return null;
+    var e=D.gmMake(row.name||m.n,'',m.id,!!row.wild,'');
+    if(row.stats288){var patch=D.gmStatPatch288(row.stats288);if(!patch)return null;Object.assign(e,patch);}
+    e.wild=!!row.wild;e.ben=e.wild?3:0;e.side=row.side;return e;
+  };
+  D.gmDraftCard288=function(e,i){
+    return '<details class="gcard" style="min-width:0"><summary class="ghead"><b class="gname">'+esc(e.name)+'</b><span class="b">'+(e.wild?'★ Дикая карта':'Статист')+'</span><span class="b bl">БР '+D.battleRating(e)+'</span></summary><div class="gder">Шаг '+e.pace+' · Защита '+e.par+' · Стойкость '+e.tgh+(e.arm?' ('+e.arm+')':'')+'</div><p class="mono">'+D.AT.map(a=>esc(a.n.slice(0,3))+' '+dl(D.mAtv(e,a.id))).join(' · ')+'</p><p>'+e.atk.map(a=>esc(a.n)+' · '+esc(a.dmg)).join(' · ')+'</p><p>'+esc(e.sp||'')+'</p>'+e.tr.map(t=>'<span class="b v">'+esc(D.MTRAITS[t]?.n||t)+'</span>').join('')+'<div><button class="btn bo sm" data-a="generatorStatEdit288" data-id="'+i+'">Редактор статблока</button></div></details>';
   };
   D.gmEdgesModal = function (id) {
     var e = D.find(D.S.gm.combat, id);
@@ -1271,9 +1284,7 @@
     D.save(); D.gmEdgesModal(id); D.patchCard(id);
   };
   A.gedit = function (id) { D.gmEditModal(id); };
-  A.geditok = function (id) {
-    var e = D.find(D.S.gm.combat, id);
-    if (!e) return;
+  D.gmReadStat288=function(e){
     e.at = {};
     D.AT.forEach(function (a) { e.at[a.id] = +D.val('ge-' + a.id) || 4; });
     e.par = D.numv('ge-par'); e.tgh = D.numv('ge-tgh'); e.arm = D.numv('ge-arm');
@@ -1294,6 +1305,12 @@
       return { n: p[0].trim(), v: parseInt(p[1], 10) || 4 };
     });
     if (!e.fromChar) { e.wild = D.chk('ge-wild'); e.ben = e.wild ? 3 : 0; }
+    return e;
+  };
+  A.geditok = function (id) {
+    var e = D.find(D.S.gm.combat, id);
+    if (!e) return;
+    D.gmReadStat288(e);
     D.mc(); D.save(); D.SND.play('ok'); D.render(true);
   };
   A.gdel = function (id) {

@@ -1917,9 +1917,9 @@
     if (!e.wild) br = Math.floor(br / 2);
     return Math.max(0, br);
   };
-  D.sceneDiff = function () {
+  D.sceneDiff = function (draftRows288) {
     var hero = 0, foe = 0;
-    D.S.gm.combat.forEach(function (e) {
+    (Array.isArray(draftRows288)?draftRows288:D.S.gm.combat).forEach(function (e) {
       if(e.netRef)return; /* неполный снимок не позволяет вычислить БР */
       var b = D.battleRating(e);
       if (e.side === 'hero') hero += b; else foe += b;

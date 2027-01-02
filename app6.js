@@ -1975,7 +1975,7 @@
       var c=npcLocalSheet(n),live=npcLive(r,n.id),e=live||n.fighter;
       // Do not publish private master NPCs simply because they exist in a campaign.
       // Guests see only already published friendly fighters or their assigned ally.
-      if(e.dead||!masterView&&!(live&&r.battleVisible&&!live.battleHidden&&!live.battleNameHidden||n.ownerDid===did&&allyOwner(r,n,e)))return;
+      if(e.dead||!masterView&&D.geoNpcHidden286?.(r,n)||!masterView&&!(live&&r.battleVisible&&!live.battleHidden&&!live.battleNameHidden||n.ownerDid===did&&allyOwner(r,n,e)))return;
       var id='peace-n:'+n.id;if(id.length>80)return;
       rows.push(Object.assign({},e,{id:id,name:String(c?.name||e.name).slice(0,80),npcRef:{roomId:r.id,npcId:n.id},_peaceLive:live||(!c?n.fighter:null)}));
     });
@@ -2449,6 +2449,24 @@
     if(row.powerKind==='effect')D.maintenanceBeginHost270(r,row,e);
     if(row.powerId==='smite'&&row.maintenance270)row.maintenance270.recordKind='smite';
     row.delivery={did:p.did,heroId:p.heroId,woundStamp257:Number(p.build)>=257?D.woundStamp257(D.roomWoundClock257(r),Number(p.build)>=263):undefined};return true;}
+  // Called only inside the authoritative party write. Addressed prevalidated
+  // game damage reuses the established incoming/receipt/soak path without
+  // requiring an active round or creating a combatant.
+  D.trapDamage285=function(r,event,targets,damage,ap){
+    if(window.SW_CLOUD_RUNTIME||!r||!automation(r).damage||!damageNumbers(damage,ap)||!Array.isArray(targets)||targets.length>30||damageRows(r).filter(x=>x.status==='pending').length+targets.length>100)return null;
+    var plan=[];
+    for(var t of targets){
+      var p=(r.players||[]).find(m=>m.did===t.did&&m.heroId===t.hero&&!m.kicked&&Number(m.build)>=285);
+      if(!p||!D.netHeroStats(p.heroStats)?.locked||!p.heroRights?.wo||!p.heroRights?.sh)return null;
+      var active=r.battleRound&&netBattleEntry(r,p),e=active?damageTarget(r,active.id):peaceTarget249(r,'master','peace-p:'+p.did+':'+p.heroId);
+      if(!e||!e.netRef)return null;
+      var req=event+':'+p.did;
+      if(damageRows(r).some(x=>x.requestId===req))return null;
+      plan.push({e,row:{id:D.uid(),requestId:req,did:'master',heroId:'master',sender:'Мастер',target:e.id,name:e.name,damage,ap,mode:'auto',epoch:active?r.battleEpoch:peaceEpoch249(r),peace249:!active,status:'pending',at:Date.now()}});
+    }
+    for(var x of plan){if(!damageDeliver(r,x.row,x.e))throw Error('Trap addressed damage delivery changed');appendDamage(r,damageRows(r),x.row);}
+    return plan.map(x=>x.row.id);
+  };
   D.netBattleDamageResult=function(r,did,v){var row=damageRows(r).find(function(x){return x.id===v.id&&x.status==='pending'&&x.delivery&&x.delivery.did===did&&x.delivery.heroId===v.heroId;});if(!row||['applied','rejected'].indexOf(v.result)<0)return false;if(row.powerId==='smite'&&row.powerKind==='effect'&&v.result==='applied'){if(typeof v.smiteUid271!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(v.smiteUid271))return false;row.note=v.smiteUid271;if(row.maintenance270){row.maintenance270.smiteUid271=v.smiteUid271;row.maintenance270.recordKind='smite';}}row.status=v.result;row.finished=Date.now();if(v.result==='applied'&&row.powerKind==='heal'&&D.isHealingPower(row.powerId)&&Number.isInteger(v.healedWounds257)&&v.healedWounds257>=0&&v.healedWounds257<=2)row.effect253='Исцелено ран: '+v.healedWounds257;if(v.result==='applied'&&(!row.powerKind||row.powerKind==='attack'))row.effect253=v.penetrated===true?'Урон применён':'Урон не пробил Стойкость';if(v.result==='rejected'&&row.powerKind==='heal'&&D.healReasonText251(v.healReason251))row.healReason251=v.healReason251;if(v.result==='applied'&&v.penetrated===true&&row.powerKind!=='heal'&&row.powerKind!=='manual'&&row.powerKind!=='effect'){var e=D.S.gm.combat.find(function(x){return x.id===row.target&&battleRoomOf(x)===r.id;});if(e)grantBattleStat(r,e,row.did,'tgh');}delete row.delivery;
     if(row.maintenance270){if(row.status==='applied'){maintenanceActivated270(r,row);if(row.powerId==='smite'&&(r.players||[]).find(p=>p.did===did&&p.heroId===v.heroId)?.heroStats?.smiteEnded271?.includes(row.id))maintenanceEnd270(r,row,'weaponUnavailable271');}else maintenanceEnd270(r,row,'rejected');}
     if(v.result==='applied'&&v.concentration270&&Number((r.players||[]).find(p=>p.did===did)?.build)>=270){
@@ -3302,6 +3320,7 @@
   D.netRoundFinish=function(r,force){
     if(!r||!force&&(pendingReactions(r).length||roundRows(r).some(e=>shockPending260(r,e))))return false;
     var rows=roundRows(r);if(!rows.length&&!r.battleRound)return false;
+    if(r.battleRound)D.lootBattleFinish287?.(r,rows,r.battleEpoch);
     r.battleEndedEpoch=r.battleEpoch||null;
     maintenanceLeaveBattle270(r);
     if(force)pendingReactions(r).forEach(function(row){if(row.rule==='concentration270')maintenanceResolveConcentration270(r,row,-10000,'master');else closeReaction(row,'cancelled','master','Бой завершён принудительно');});
@@ -3363,7 +3382,7 @@
     if(!D.inventoryCommit(function(){return D.netRoundFinish(r,requests.length>0);})){
       D.toast('Завершение боя не сохранено','err');return;
     }
-    D.mc();D.render(true);D.netRefresh();D.toast('Сетевой бой завершён','ok');
+    D.mc();D.render(true);D.netRefresh();D.toast('Сетевой бой завершён','ok');D.lootOpenAfterBattle287?.(r);
   };
   A.netbattleleave=function(){var c=D.cur(),p=c&&personalBattle(c),api=netOnlApi();if(!p||!p.e||!p.b||!p.b.fresh)return;D.conf('Выйти из боя?','Герой и его союзники выйдут из порядка хода. Кампания останется подключённой. Мастер сможет снова добавить героя.','Выйти',function(){var now=personalBattle(c);if(!now||!now.e||!now.b||!now.b.fresh||now.b.data.battleEpoch!==p.b.data.battleEpoch)return;api.battleCommand({type:'leaveBattle',target:now.e.id,heroId:c.id,epoch:now.b.data.battleEpoch});});};
   D.roundFocus243=function(){var r=roundRoom(),q=r?.battleRound;return q?.phase==='active'?roundDisplay(r,roundRows(r)).find(e=>D.netRoundActive(e)&&summonTurnReady(q,e))?.name||'':!r?D.S.gm.combat[D.S.gm.turn||0]?.name||'':'';};
@@ -5859,7 +5878,7 @@
     A.netnpccreate('',{dataset:{room:id}});
     var name=document.getElementById('npc-name'),mon=document.getElementById('npc-mon'),side=document.getElementById('npc-side'),wild=document.getElementById('npc-wild');
     if(!name||!mon||!side||!wild)return false;
-    name.value=p.name;mon.value=p.mid;side.value=p.side;wild.checked=p.wild;return true;
+    name.value=p.name;mon.value=p.mid;side.value=p.side;wild.checked=p.wild; if(npcCompose){npcCompose.preview288={mid:p.mid,stats288:p.stats288||null,override288:true};}return true;
   };
   A.netnpcedit=function(id,el){
     var room=npcRoomFrom(el),n=npcFind(room,id);if(!n||npcLive(room,id))return;
@@ -5877,12 +5896,13 @@
       if(npcList(r).length>=200){D.toast('Достигнут лимит NPC кампании','err');return;}
       var choice=p.ally?allyChoice235(r,D.val('npc-ally-owner')):null;
       if(p.ally&&(!choice||!choice.player&&!choice.local||allyLimit(r,null,choice.player,choice.local))){D.toast('Персонаж недоступен или у него уже пять союзников','err');return;}
-      var e=D.gmMake(name||(m&&m.n),'',m?mid:'',!p.ally&&D.chk('npc-wild'),'');e.side=side;if(p.ally){e.wild=false;e.ben=0;}
+      var e=p.preview288&&m&&p.preview288.mid===mid?D.gmDraftFighter288({mid,name:name||m.n,wild:!p.ally&&D.chk('npc-wild'),side,stats288:p.preview288.stats288}):D.gmMake(name||(m&&m.n),'',m?mid:'',!p.ally&&D.chk('npc-wild'),'');if(!e)return;e.side=side;if(p.ally){e.wild=false;e.ben=0;}
       var n={id:D.uid(),fighter:npcSnapshot(e)};if(p.ally)allySet(n,choice.player,choice.local);r.npcs=npcList(r).concat([n]);
     }
     D.save();npcCompose=null;A.netnoticereturn();D.render(true);D.netRefresh();D.toast('NPC сохранён','ok');
   };
   function npcAddToCombat(r,n){
+    if(D.geoNpcHidden286?.(r,n))return false;
     var id=n.id;if(npcLive(r,id))return false;
     var e=npcSnapshot(n.fighter);e.id=D.uid();e.npcRef={roomId:r.id,npcId:id};if(n.heroId){var c=npcLocalSheet(n);if(c){e.card=D.cp(c.res.card||null);n.lastCard=D.cp(e.card);}}D.S.gm.combat.push(e);alignAllyTurn(e);return true;
   }
@@ -5894,12 +5914,12 @@
     for(var row of rows){
       if(row.kind==='npc'){
         var n=npcFind(r,row.id),live=n&&npcLive(r,n.id),c=n&&npcLocalSheet(n);
-        if(!n||seen.has(n.id)||n.fighter.dead||live?.dead||n.summon||n.heroId&&(!c||!npcEligible(c))||c&&c.res?.dead)return null;
+        if(!n||D.geoNpcHidden286?.(r,n)||seen.has(n.id)||n.fighter.dead||live?.dead||n.summon||n.heroId&&(!c||!npcEligible(c))||c&&c.res?.dead)return null;
         seen.add(n.id);plan.push({record:n,live:!!live});
       }else if(row.kind==='catalog'){
         var m=D.mon(row.id);if(!m||!Number.isInteger(row.qty)||row.qty<1||row.qty>20||!['hero','foe','neutral'].includes(row.side)||typeof row.wild!=='boolean'||typeof row.name!=='string'||row.name.length>80)return null;
         for(var i=0;i<row.qty;i++){
-          var e=D.gmMake(row.name||m.n,'',m.id,row.wild,'');e.side=row.side;
+          var e=row.override288||row.stats288?D.gmDraftFighter288(row):D.gmMake(row.name||m.n,'',m.id,row.wild,'');if(!e)return null;e.side=row.side;
           plan.push({record:{id:D.uid(),fighter:npcSnapshot(e)},fresh:true});fresh++;
         }
       }else return null;

@@ -2675,3 +2675,9 @@ button.camp-tile215:not(:disabled){cursor:pointer}
 .wiz278-list{padding-left:19px;margin:5px 0;min-width:0}.wiz278-list li{padding:3px 0;overflow-wrap:anywhere}.wiz278-list small{display:block;opacity:.85}
 .wiz278 details{min-width:0}.wiz278 details summary{cursor:pointer;padding:5px 0}
 @media(max-width:440px){.wiz278{padding:7px}.wiz278-grid{grid-template-columns:minmax(0,1fr)}.wiz278-actions .btn{flex-basis:100%}}
+
+/* b285: compact, intrinsic columns; never force controls beyond the viewport. */
+.compact-grid285 {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:.5rem;min-width:0;}
+.compact-grid285 > * {min-width:0;overflow-wrap:anywhere;}
+.compact-grid285 input,.compact-grid285 select {max-width:100%;min-width:0;}
+@media (min-width:760px){.compact-grid285{grid-template-columns:repeat(3,minmax(0,1fr));}}
